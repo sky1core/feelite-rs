@@ -1,0 +1,69 @@
+string_length_mixed_width_code_points	string length("A🐎é")	default	n:4
+substring_negative_start_and_two_code_points	substring("A🐎é",-3,2)	default	s:🐎e
+string_join_skips_null_next_to_emoji	string join(["a",null,"🐎"],"|")	default	s:a|🐎
+substring_before_emoji_after_accent	substring before("é🐎ab","🐎")	default	s:é
+substring_after_first_repeated_delimiter	substring after("one:two:three",":")	default	s:two:three
+contains_emoji	contains("🐎ab","🐎")	default	b:true
+starts_with_emoji_and_ascii	starts with("🐎ab","🐎a")	default	b:true
+ends_with_ascii_after_emoji	ends with("🐎ab","ab")	default	b:true
+string_null	string(null)	default	null
+substring_null_length_on_single_character	substring("a",1,null)	default	s:a
+substring_integral_decimal_length	substring("a",1,1.0)	default	s:a
+substring_base_character_in_decomposed_text	substring("a🐎é",3,1)	default	s:e
+substring_combining_mark_at_end	substring("a🐎é",4,1)	default	s:́
+substring_one_regional_indicator	substring("🇺🇸",2,1)	default	s:🇸
+string_length_flag_and_joined_emoji	string length("🇺🇸👨‍👨‍👧‍👦")	default	n:9
+string_length_decomposed_accent	string length("é")	default	n:2
+contains_does_not_normalize	contains("é","é")	default	b:false
+starts_with_empty_prefix	starts with("a","")	default	b:true
+ends_with_empty_suffix	ends with("a","")	default	b:true
+substring_before_case_sensitive_absence	substring before("ABC","a")	default	s:
+substring_after_case_sensitive_absence	substring after("ABC","a")	default	s:
+substring_after_first_repeated_emoji	substring after("🐎a🐎b","🐎")	default	s:a🐎b
+string_join_empty_item_among_nulls	string join([null,"",null,"a",null],":")	default	s::a
+string_join_three_empty_items	string join(["","",""],":")	default	s:::
+string_join_trailing_nulls_without_delimiter	string join(["a",null,null])	default	s:a
+contains_after_block_comment	/* string join */ contains("abc","b")	default	b:true
+substring_suffix_from_third_character	substring("foobar",3)	default	s:obar
+substring_three_characters_from_third_position	substring("foobar",3,3)	default	s:oba
+substring_one_character_from_negative_position	substring("foobar",-2,1)	default	s:a
+substring_suffix_after_emoji	substring("🐎ab",2)	default	s:ab
+substring_emoji_at_negative_position	substring("🐎ab",-3,1)	default	s:🐎
+substring_null_length_on_multiple_characters	substring("abc",1,null)	default	s:abc
+substring_combining_mark_in_middle	substring("éx",2,1)	default	s:́
+string_length_emoji_and_ascii	string length("🐎ab")	default	n:3
+string_length_empty	string length("")	default	n:0
+upper_case_ascii_with_digit	upper case("aBc4")	default	s:ABC4
+lower_case_ascii_with_digit	lower case("aBc4")	default	s:abc4
+upper_case_sharp_s	upper case("Straße")	default	s:STRASSE
+upper_case_ligature	upper case("ﬃ")	default	s:FFI
+lower_case_dotted_i	lower case("İ")	default	s:i̇
+lower_case_final_sigma	lower case("ΟΣ")	default	s:ος
+lower_case_medial_sigma	lower case("ΟΣΑ")	default	s:οσα
+lower_case_ascii_i	lower case("I")	default	s:i
+upper_case_dotless_i	upper case("ı")	default	s:I
+upper_case_emoji	upper case("🐎")	default	s:🐎
+upper_case_empty	upper case("")	default	s:
+substring_before_first_multichar_delimiter	substring before("접두::중간::끝","::")	default	s:접두
+substring_before_missing_match	substring before("foobar","xyz")	default	s:
+substring_before_empty_match	substring before("foobar","")	default	s:
+substring_before_ascii_after_emoji	substring before("🐎bar","bar")	default	s:🐎
+substring_after_middle_match	substring after("foobar","ob")	default	s:ar
+substring_after_match_in_empty_text	substring after("","a")	default	s:
+substring_after_empty_match	substring after("abc","")	default	s:abc
+substring_after_initial_emoji	substring after("🐎ab","🐎")	default	s:ab
+contains_missing_match	contains("foobar","of")	default	b:false
+contains_empty_match_in_empty_text	contains("","")	default	b:true
+starts_with_matching_prefix	starts with("abc","ab")	default	b:true
+starts_with_mismatching_prefix	starts with("abc","bc")	default	b:false
+starts_with_empty_prefix_in_empty_text	starts with("","")	default	b:true
+ends_with_matching_suffix	ends with("abc","bc")	default	b:true
+ends_with_mismatching_suffix	ends with("abc","ab")	default	b:false
+ends_with_empty_suffix_in_empty_text	ends with("","")	default	b:true
+string_join_omitted_delimiter	string join(["a","b","c"])	default	s:abc
+string_join_explicit_delimiter	string join(["a","b","c"],"_")	default	s:a_b_c
+string_join_skips_middle_null	string join(["a",null,"c"],"X")	default	s:aXc
+string_join_empty_list	string join([],"X")	default	s:
+string_join_all_nulls	string join([null,null],"X")	default	s:
+string_join_null_between_empty_strings	string join(["",null,""],"X")	default	s:X
+string_join_null_delimiter	string join(["a","b"],null)	default	s:ab

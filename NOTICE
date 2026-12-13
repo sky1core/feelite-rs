@@ -1,0 +1,18 @@
+FEELite implements a DMN 1.6 FEEL subset. Project code is
+distributed under Apache-2.0; third-party materials retain their own notices.
+
+The source includes material from Apache KIE / Drools 10.2.0 under
+Apache-2.0. The Drools license and complete notice are in LICENSES/.
+
+Unicode case and regex property tables are generated directly from official
+Unicode data. Historical XML character classes come from the W3C XML 1.0
+Fourth Edition productions and XML Schema 1.0 Second Edition block definitions.
+Source versions, hashes and transformations are recorded in
+tools/unicode/sources.json and core/src/eval/regex/unicode_tables.NOTICE. The
+Unicode license is retained in LICENSES/Unicode-LICENSE.txt; XML inputs contain
+only numeric range facts with their source references. The regex parser,
+replacement parser and VM are Rust implementations.
+
+Selected GDA decimal test data retain the attribution of Mike Cowlishaw
+(1981–2010) and IBM Corporation (1981–2008), subject to the ICU permission
+notice in LICENSES/GDA-ICU.txt.

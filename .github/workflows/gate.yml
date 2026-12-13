@@ -1,0 +1,37 @@
+name: Gate
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    if: github.event.repository.private == false
+    name: make gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - name: Install Verus
+        run: |
+          . verification/tool-versions.env
+          curl -fsSL -o "$RUNNER_TEMP/verus.zip" \
+            "https://github.com/verus-lang/verus/releases/download/release/$VERUS_VERSION/verus-$VERUS_VERSION-x86-linux.zip"
+          unzip -q "$RUNNER_TEMP/verus.zip" -d "$RUNNER_TEMP/verus"
+          echo "VERUS=$RUNNER_TEMP/verus/verus-x86-linux/verus" >> "$GITHUB_ENV"
+      - name: Install Kani
+        run: |
+          . verification/tool-versions.env
+          cargo install --locked kani-verifier --version "$KANI_VERSION"
+          cargo kani setup
+          rustup toolchain install nightly-2026-08-21 --profile minimal
+      - name: Gate
+        run: FEEL_GATE_OUT="$RUNNER_TEMP/gate" make gate

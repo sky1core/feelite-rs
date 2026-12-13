@@ -1,0 +1,35 @@
+get_existing_key	get value({a:1},"a")	default	n:1
+get_entries_with_null	get entries({a:1,b:null})	default	[{key:s:a,value:n:1},{key:s:b,value:null}]
+context_from_single_entry	context([{key:"a",value:1}])	default	{a:n:1}
+put_null_at_existing_key	context put({a:1},"a",null)	default	{a:null}
+merge_overlapping_keys	context merge([{a:1},{a:2,b:3}])	default	{a:n:2,b:n:3}
+get_case_mismatched_key	get value({a:1},"A")	default	null
+put_nested_key_in_empty_context	context put({a:{}} ,["a","b"],1)	default	{a:{b:n:1}}
+put_null_through_single_key_path	context put({},["a"],null)	default	{a:null}
+merge_three_contexts_with_null	context merge([{a:1,b:2},{b:4,c:3},{a:null}])	default	{a:null,b:n:4,c:n:3}
+merge_replaces_nested_value	context merge([{x:{a:1}},{x:{b:2}}])	default	{x:{b:n:2}}
+get_value_from_parenthesized_context	get value(({a:1}),"a")	default	n:1
+get_missing_key	get value({a:1},"missing")	default	null
+get_present_null	get value({a:null},"a")	default	null
+get_entries_preserve_order_and_null	get entries({x:1,y:null})	default	[{key:s:x,value:n:1},{key:s:y,value:null}]
+get_entries_of_empty_context	get entries({})	default	[]
+context_ignores_extra_entry_field	context([{key:"a",value:1},{key:"b",value:2,extra:3}])	default	{a:n:1,b:n:2}
+context_from_empty_list	context([])	default	{}
+put_appends_missing_key	context put({x:1},"y",2)	default	{x:n:1,y:n:2}
+put_replaces_key_in_place	context put({x:1,y:0,z:0},"y",2)	default	{x:n:1,y:n:2,z:n:0}
+put_replaces_nested_key	context put({x:1,y:{a:0}},["y","a"],2)	default	{x:n:1,y:{a:n:2}}
+merge_preserves_order_with_replacement	context merge([{x:1,y:0},{y:2,z:3}])	default	{x:n:1,y:n:2,z:n:3}
+merge_empty_list	context merge([])	default	{}
+get_uppercase_key	get value({a:1,A:2},"A")	default	n:2
+get_key_with_spaces	get value({a:1,A:2}," a ")	default	null
+get_lowercase_key	get value({a:1,A:2},"a")	default	n:1
+get_longer_key_with_shared_prefix	get value({a:1},"aa")	default	null
+get_missing_non_ascii_key	get value({a:1},"é")	default	null
+entries_preserve_mixed_case_key_order	get entries(context([{key:"z",value:1},{key:"A",value:2},{key:"a",value:3}]))	default	[{key:s:z,value:n:1},{key:s:A,value:n:2},{key:s:a,value:n:3}]
+put_preserves_mixed_case_key_order	context put(context put({},"z",1),"A",2)	default	{z:n:1,A:n:2}
+put_preserves_nested_key_order	context put({a:{z:1,b:0},c:4},["a","b"],2)	default	{a:{z:n:1,b:n:2},c:n:4}
+put_appends_case_distinct_nested_key	context put({a:{z:1,b:0},c:4},["a","Z"],2)	default	{a:{z:n:1,b:n:0,Z:n:2},c:n:4}
+merge_preserves_case_distinct_keys	context merge([{z:1,A:2},{z:3,a:4}])	default	{z:n:3,A:n:2,a:n:4}
+get_value_from_function_result	{f:function(x) {a:x},r:get value(f(7),"a")}.r	default	n:7
+merge_function_results	{f:function(x) {a:x},r:context merge([f(7),f(8)])}.r	default	{a:n:8}
+put_value_in_function_result	{f:function(x) {a:x},r:context put(f(7),"a",8)}.r	default	{a:n:8}

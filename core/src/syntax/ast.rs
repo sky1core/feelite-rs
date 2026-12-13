@@ -1,0 +1,165 @@
+// SPDX-License-Identifier: Apache-2.0
+use super::names::Builtin;
+use crate::{Number, Span, logic_truth::LogicalOp};
+use std::sync::Arc;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Op {
+    Plus,
+    Minus,
+    Multiply,
+    Divide,
+    Power,
+    Eq,
+    Ne,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+}
+
+impl Op {
+    pub(super) fn precedence(self) -> u8 {
+        match self {
+            Self::Eq | Self::Ne | Self::Lt | Self::Le | Self::Gt | Self::Ge => 3,
+            Self::Plus | Self::Minus => 4,
+            Self::Multiply | Self::Divide => 5,
+            Self::Power => 6,
+        }
+    }
+
+    pub(crate) fn text(self) -> &'static str {
+        match self {
+            Self::Plus => "+",
+            Self::Minus => "-",
+            Self::Multiply => "*",
+            Self::Divide => "/",
+            Self::Power => "**",
+            Self::Eq => "=",
+            Self::Ne => "!=",
+            Self::Lt => "<",
+            Self::Le => "<=",
+            Self::Gt => ">",
+            Self::Ge => ">=",
+        }
+    }
+}
+
+pub(crate) struct ContextEntry {
+    pub(crate) key: Arc<str>,
+    pub(crate) span: Span,
+    pub(crate) value: Expr,
+    pub(crate) duplicate: bool,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum Conversion {
+    String,
+    Scalar(ScalarConversion),
+}
+
+impl Conversion {
+    pub(crate) fn text(self) -> &'static str {
+        match self {
+            Self::String => "string",
+            Self::Scalar(conversion) => conversion.text(),
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum ScalarConversion {
+    Number,
+    Not,
+}
+
+impl ScalarConversion {
+    pub(crate) fn text(self) -> &'static str {
+        match self {
+            Self::Number => "number",
+            Self::Not => "not",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum SourceType {
+    Number,
+    String,
+    Boolean,
+    Any,
+    Null,
+}
+
+impl SourceType {
+    pub(crate) const NAMES: [(&'static str, Self); 5] = [
+        ("number", Self::Number),
+        ("string", Self::String),
+        ("boolean", Self::Boolean),
+        ("Any", Self::Any),
+        ("Null", Self::Null),
+    ];
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum IterationKind {
+    For,
+    Some,
+    Every,
+}
+
+pub(crate) struct IterationBinding {
+    pub(crate) source: Box<Expr>,
+    pub(crate) end: Option<Box<Expr>>,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum CalleeKind {
+    Local { up: usize, slot: usize },
+    Host(usize),
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Callee {
+    pub(crate) span: Span,
+    pub(crate) kind: CalleeKind,
+}
+
+pub(crate) enum ExprKind {
+    Conversion(Conversion, Vec<Expr>),
+    Builtin(Builtin, Arc<str>, Vec<Expr>),
+    Number(Number),
+    Null,
+    Text(Arc<str>),
+    Boolean(bool),
+    Local(usize, usize),
+    Host(usize, Arc<str>),
+    If(Box<Expr>, Box<Expr>, Box<Expr>),
+    Iteration(IterationKind, IterationBinding, Box<Expr>),
+    Function(usize, Box<Expr>),
+    Call(Callee, Vec<Expr>, Arc<str>),
+    List(Vec<Expr>),
+    Context(Vec<ContextEntry>),
+    Member(Box<Expr>, Arc<str>),
+    Filter(Box<Expr>, Box<Expr>, bool),
+    Negate(Box<Expr>),
+    Binary(Op, Box<Expr>, Box<Expr>),
+    Logical(LogicalOp, Box<Expr>, Box<Expr>),
+    Membership(Box<Expr>, Box<Expr>),
+    Instance(Box<Expr>, SourceType),
+}
+
+pub(crate) struct Expr {
+    pub(crate) span: Span,
+    pub(crate) kind: ExprKind,
+    pub(super) height: u32,
+    pub(super) token_start: u32,
+    pub(super) token_end: u32,
+}
+
+impl Expr {
+    /// The parser established these UTF-8 boundaries in the program source.
+    pub(crate) fn operation_text<'a>(&self, source: &'a str) -> &'a str {
+        &source[self.token_start as usize..self.token_end as usize]
+    }
+}

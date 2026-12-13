@@ -1,0 +1,59 @@
+string_no_arguments	string()	ordinary	INVALID_ARITY	string	argument count: string no arguments		0	8	1	1
+string_two_arguments	string(1,2)	ordinary	INVALID_ARITY	string	argument count: string two arguments		0	11	1	1
+substring_numeric_receiver	substring(5,1)	ordinary	TYPE_MISMATCH	substring	argument type: substring numeric receiver		0	14	1	1
+substring_list_start	substring("ab",[1],1)	invalid	SUBSET_UNSUPPORTED	substring	unsupported form: substring list start		0	21	1	1
+substring_list_length_on_single_character	substring("a",1,[1])	invalid	SUBSET_UNSUPPORTED	substring	unsupported form: substring list length on single character		0	20	1	1
+substring_null_receiver_start_two	substring(null,2)	ordinary	INVALID_ARGUMENT	substring	argument domain: substring null receiver start two	DMN 1.6 Tables 75, 76, 81, 82	0	17	1	1
+substring_list_length_on_two_characters	substring("bc",1,[1])	invalid	SUBSET_UNSUPPORTED	substring	unsupported form: substring list length on two characters		0	21	1	1
+substring_zero_start_with_length	substring("ab",0,1)	ordinary	INVALID_ARGUMENT	substring	argument domain: substring zero start with length	DMN 1.6 Tables 75, 76, 81, 82	0	19	1	1
+substring_string_length	substring("a",1,"b")	ordinary	TYPE_MISMATCH	substring	argument type: substring string length		0	20	1	1
+substring_nested_list_length	substring("a",1,[[1]])	ordinary	TYPE_MISMATCH	substring	argument type: substring nested list length		0	22	1	1
+substring_length_beyond_i64	substring("a",1,9223372036854775808)	ordinary	INVALID_ARGUMENT	substring	argument domain: substring length beyond i64	DMN 1.6 Tables 75, 76, 81, 82	0	36	1	1
+string_length_singleton_list	string length(["x"])	invalid	SUBSET_UNSUPPORTED	string length	unsupported form: string length singleton list		0	20	1	1
+string_length_nested_list	string length([["x"]])	ordinary	TYPE_MISMATCH	string length	argument type: string length nested list		0	22	1	1
+string_length_empty_list	string length([])	ordinary	TYPE_MISMATCH	string length	argument type: string length empty list		0	17	1	1
+upper_case_list	upper case(["x"])	invalid	SUBSET_UNSUPPORTED	upper case	unsupported form: upper case list		0	17	1	1
+substring_before_list_receiver	substring before(["abc"],"b")	invalid	SUBSET_UNSUPPORTED	substring before	unsupported form: substring before list receiver		0	29	1	1
+contains_list_search	contains("abc",["b"])	invalid	SUBSET_UNSUPPORTED	contains	unsupported form: contains list search		0	21	1	1
+contains_list_receiver_and_search	contains(["abc"],["b"])	invalid	SUBSET_UNSUPPORTED	contains	unsupported form: contains list receiver and search		0	23	1	1
+string_join_string_receiver_with_null_delimiter	string join("a",null)	invalid	SUBSET_UNSUPPORTED	string join	unsupported form: string join string receiver with null delimiter		0	21	1	1
+string_join_numeric_receiver	string join(1,"x")	invalid	SUBSET_UNSUPPORTED	string join	unsupported form: string join numeric receiver		0	18	1	1
+string_join_list_delimiter_with_pair	string join(["a","b"],["x"])	invalid	SUBSET_UNSUPPORTED	string join	unsupported form: string join list delimiter with pair		0	28	1	1
+string_join_list_delimiter_with_singleton	string join(["a"],["x"])	invalid	SUBSET_UNSUPPORTED	string join	unsupported form: string join list delimiter with singleton		0	24	1	1
+string_join_nested_item_with_string	string join(["a",["b"]],"|")	ordinary	TYPE_MISMATCH	string join	argument type: string join nested item with string		0	28	1	1
+string_join_only_nested_item	string join([["a"]],"|")	invalid	SUBSET_UNSUPPORTED	string join	unsupported form: string join only nested item		0	24	1	1
+string_join_null_and_number	string join([null,2],"|")	ordinary	TYPE_MISMATCH	string join	argument type: string join null and number		0	25	1	1
+string_join_no_arguments	string join()	ordinary	INVALID_ARITY	string join	argument count: string join no arguments		0	13	1	1
+string_join_as_value	string join	compile	SUBSET_UNSUPPORTED		unsupported form: string join as value		0	11	1	1
+upper_case_as_value	upper case	compile	SUBSET_UNSUPPORTED		unsupported form: upper case as value		0	10	1	1
+string_as_value	string	compile	SUBSET_UNSUPPORTED		unsupported form: string as value		0	6	1	1
+string_builtin_as_context_key	{string:1}	compile	SUBSET_UNSUPPORTED		unsupported form: string builtin as context key		1	7	1	2
+contains_builtin_as_context_key	{contains:1}	compile	SUBSET_UNSUPPORTED		unsupported form: contains builtin as context key		1	9	1	2
+upper_case_as_context_value	{x:upper case}.x	compile	SUBSET_UNSUPPORTED		unsupported form: upper case as context value		3	13	1	4
+substring_fractional_start_and_length	substring("a🐎b",2.9,1.9)	invalid	SUBSET_UNSUPPORTED	substring	unsupported form: substring fractional start and length		0	27	1	1
+substring_named_arguments	substring(length:1,string:"a🐎b",start position:-2)	compile	SUBSET_UNSUPPORTED		unsupported form: substring named arguments		10	16	1	11
+contains_named_arguments	contains(match:"b",string:"abc")	compile	SUBSET_UNSUPPORTED		unsupported form: contains named arguments		9	14	1	10
+string_join_named_arguments	string join(delimiter:"🐎",list:["a","b"])	compile	SUBSET_UNSUPPORTED		unsupported form: string join named arguments		12	21	1	13
+substring_null_receiver_start_one	substring(null,1)	ordinary	INVALID_ARGUMENT	substring	argument domain: substring null receiver start one	DMN 1.6 Tables 75, 76, 81, 82	0	17	1	1
+substring_null_start	substring("a",null)	ordinary	INVALID_ARGUMENT	substring	argument domain: substring null start	DMN 1.6 Tables 75, 76, 81, 82	0	19	1	1
+substring_empty_receiver	substring("",1)	ordinary	INVALID_ARGUMENT	substring	argument domain: substring empty receiver	DMN 1.6 Tables 75, 76, 81, 82	0	15	1	1
+substring_zero_start_without_length	substring("a",0)	ordinary	INVALID_ARGUMENT	substring	argument domain: substring zero start without length	DMN 1.6 Tables 75, 76, 81, 82	0	16	1	1
+substring_positive_start_outside_single_character	substring("a",2)	ordinary	INVALID_ARGUMENT	substring	argument domain: substring positive start outside single character	DMN 1.6 Tables 75, 76, 81, 82	0	16	1	1
+substring_negative_start_outside_single_character	substring("a",-2)	ordinary	INVALID_ARGUMENT	substring	argument domain: substring negative start outside single character	DMN 1.6 Tables 75, 76, 81, 82	0	17	1	1
+substring_length_past_end	substring("a",1,2)	ordinary	INVALID_ARGUMENT	substring	argument domain: substring length past end	DMN 1.6 Tables 75, 76, 81, 82	0	18	1	1
+substring_zero_length	substring("a",1,0)	ordinary	INVALID_ARGUMENT	substring	argument domain: substring zero length	DMN 1.6 Tables 75, 76, 81, 82	0	18	1	1
+substring_negative_length	substring("a",1,-1)	ordinary	INVALID_ARGUMENT	substring	argument domain: substring negative length	DMN 1.6 Tables 75, 76, 81, 82	0	19	1	1
+substring_fractional_length	substring("a",1,0.5)	invalid	SUBSET_UNSUPPORTED	substring	unsupported form: substring fractional length		0	20	1	1
+substring_start_beyond_u32	substring("a",4294967297)	ordinary	INVALID_ARGUMENT	substring	argument domain: substring start beyond u32	DMN 1.6 Tables 75, 76, 81, 82	0	25	1	1
+substring_exponent_start	substring("a",1e100)	compile	SYNTAX_ERROR		expression syntax: substring exponent start		14	19	1	15
+string_length_null	string length(null)	ordinary	INVALID_ARGUMENT	string length	argument domain: string length null	DMN 1.6 Tables 75, 76, 81, 82	0	19	1	1
+upper_case_null	upper case(null)	ordinary	INVALID_ARGUMENT	upper case	argument domain: upper case null	DMN 1.6 Tables 75, 76, 81, 82	0	16	1	1
+lower_case_null	lower case(null)	ordinary	INVALID_ARGUMENT	lower case	argument domain: lower case null	DMN 1.6 Tables 75, 76, 81, 82	0	16	1	1
+substring_before_null_search	substring before("abc",null)	ordinary	INVALID_ARGUMENT	substring before	argument domain: substring before null search	DMN 1.6 Tables 75, 76, 81, 82	0	28	1	1
+substring_after_null_receiver	substring after(null,"a")	ordinary	INVALID_ARGUMENT	substring after	argument domain: substring after null receiver	DMN 1.6 Tables 75, 76, 81, 82	0	25	1	1
+contains_null_search	contains("a",null)	ordinary	INVALID_ARGUMENT	contains	argument domain: contains null search	DMN 1.6 Tables 75, 76, 81, 82	0	18	1	1
+starts_with_null_receiver	starts with(null,"a")	ordinary	INVALID_ARGUMENT	starts with	argument domain: starts with null receiver	DMN 1.6 Tables 75, 76, 81, 82	0	21	1	1
+ends_with_null_search	ends with("a",null)	ordinary	INVALID_ARGUMENT	ends with	argument domain: ends with null search	DMN 1.6 Tables 75, 76, 81, 82	0	19	1	1
+string_join_null_receiver	string join(null)	ordinary	INVALID_ARGUMENT	string join	argument domain: string join null receiver	DMN 1.6 Tables 75, 76, 81, 82	0	17	1	1
+string_join_string_and_number	string join(["a",1])	ordinary	TYPE_MISMATCH	string join	argument type: string join string and number		0	20	1	1
+string_join_boolean_item	string join([true])	ordinary	TYPE_MISMATCH	string join	argument type: string join boolean item		0	19	1	1

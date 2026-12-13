@@ -1,0 +1,510 @@
+{
+  "AlphabeticPresentationForms": [
+    [
+      64256,
+      64335
+    ]
+  ],
+  "Arabic": [
+    [
+      1536,
+      1791
+    ]
+  ],
+  "ArabicPresentationForms-A": [
+    [
+      64336,
+      65023
+    ]
+  ],
+  "ArabicPresentationForms-B": [
+    [
+      65136,
+      65278
+    ]
+  ],
+  "Armenian": [
+    [
+      1328,
+      1423
+    ]
+  ],
+  "Arrows": [
+    [
+      8592,
+      8703
+    ]
+  ],
+  "BasicLatin": [
+    [
+      0,
+      127
+    ]
+  ],
+  "Bengali": [
+    [
+      2432,
+      2559
+    ]
+  ],
+  "BlockElements": [
+    [
+      9600,
+      9631
+    ]
+  ],
+  "Bopomofo": [
+    [
+      12544,
+      12591
+    ]
+  ],
+  "BopomofoExtended": [
+    [
+      12704,
+      12735
+    ]
+  ],
+  "BoxDrawing": [
+    [
+      9472,
+      9599
+    ]
+  ],
+  "BraillePatterns": [
+    [
+      10240,
+      10495
+    ]
+  ],
+  "CJKCompatibility": [
+    [
+      13056,
+      13311
+    ]
+  ],
+  "CJKCompatibilityForms": [
+    [
+      65072,
+      65103
+    ]
+  ],
+  "CJKCompatibilityIdeographs": [
+    [
+      63744,
+      64255
+    ]
+  ],
+  "CJKRadicalsSupplement": [
+    [
+      11904,
+      12031
+    ]
+  ],
+  "CJKSymbolsandPunctuation": [
+    [
+      12288,
+      12351
+    ]
+  ],
+  "CJKUnifiedIdeographs": [
+    [
+      19968,
+      40959
+    ]
+  ],
+  "CJKUnifiedIdeographsExtensionA": [
+    [
+      13312,
+      19893
+    ]
+  ],
+  "Cherokee": [
+    [
+      5024,
+      5119
+    ]
+  ],
+  "CombiningDiacriticalMarks": [
+    [
+      768,
+      879
+    ]
+  ],
+  "CombiningHalfMarks": [
+    [
+      65056,
+      65071
+    ]
+  ],
+  "CombiningMarksforSymbols": [
+    [
+      8400,
+      8447
+    ]
+  ],
+  "ControlPictures": [
+    [
+      9216,
+      9279
+    ]
+  ],
+  "CurrencySymbols": [
+    [
+      8352,
+      8399
+    ]
+  ],
+  "Cyrillic": [
+    [
+      1024,
+      1279
+    ]
+  ],
+  "Devanagari": [
+    [
+      2304,
+      2431
+    ]
+  ],
+  "Dingbats": [
+    [
+      9984,
+      10175
+    ]
+  ],
+  "EnclosedAlphanumerics": [
+    [
+      9312,
+      9471
+    ]
+  ],
+  "EnclosedCJKLettersandMonths": [
+    [
+      12800,
+      13055
+    ]
+  ],
+  "Ethiopic": [
+    [
+      4608,
+      4991
+    ]
+  ],
+  "GeneralPunctuation": [
+    [
+      8192,
+      8303
+    ]
+  ],
+  "GeometricShapes": [
+    [
+      9632,
+      9727
+    ]
+  ],
+  "Georgian": [
+    [
+      4256,
+      4351
+    ]
+  ],
+  "Greek": [
+    [
+      880,
+      1023
+    ]
+  ],
+  "GreekExtended": [
+    [
+      7936,
+      8191
+    ]
+  ],
+  "Gujarati": [
+    [
+      2688,
+      2815
+    ]
+  ],
+  "Gurmukhi": [
+    [
+      2560,
+      2687
+    ]
+  ],
+  "HalfwidthandFullwidthForms": [
+    [
+      65280,
+      65519
+    ]
+  ],
+  "HangulCompatibilityJamo": [
+    [
+      12592,
+      12687
+    ]
+  ],
+  "HangulJamo": [
+    [
+      4352,
+      4607
+    ]
+  ],
+  "HangulSyllables": [
+    [
+      44032,
+      55203
+    ]
+  ],
+  "Hebrew": [
+    [
+      1424,
+      1535
+    ]
+  ],
+  "Hiragana": [
+    [
+      12352,
+      12447
+    ]
+  ],
+  "IPAExtensions": [
+    [
+      592,
+      687
+    ]
+  ],
+  "IdeographicDescriptionCharacters": [
+    [
+      12272,
+      12287
+    ]
+  ],
+  "Kanbun": [
+    [
+      12688,
+      12703
+    ]
+  ],
+  "KangxiRadicals": [
+    [
+      12032,
+      12255
+    ]
+  ],
+  "Kannada": [
+    [
+      3200,
+      3327
+    ]
+  ],
+  "Katakana": [
+    [
+      12448,
+      12543
+    ]
+  ],
+  "Khmer": [
+    [
+      6016,
+      6143
+    ]
+  ],
+  "Lao": [
+    [
+      3712,
+      3839
+    ]
+  ],
+  "Latin-1Supplement": [
+    [
+      128,
+      255
+    ]
+  ],
+  "LatinExtended-A": [
+    [
+      256,
+      383
+    ]
+  ],
+  "LatinExtended-B": [
+    [
+      384,
+      591
+    ]
+  ],
+  "LatinExtendedAdditional": [
+    [
+      7680,
+      7935
+    ]
+  ],
+  "LetterlikeSymbols": [
+    [
+      8448,
+      8527
+    ]
+  ],
+  "Malayalam": [
+    [
+      3328,
+      3455
+    ]
+  ],
+  "MathematicalOperators": [
+    [
+      8704,
+      8959
+    ]
+  ],
+  "MiscellaneousSymbols": [
+    [
+      9728,
+      9983
+    ]
+  ],
+  "MiscellaneousTechnical": [
+    [
+      8960,
+      9215
+    ]
+  ],
+  "Mongolian": [
+    [
+      6144,
+      6319
+    ]
+  ],
+  "Myanmar": [
+    [
+      4096,
+      4255
+    ]
+  ],
+  "NumberForms": [
+    [
+      8528,
+      8591
+    ]
+  ],
+  "Ogham": [
+    [
+      5760,
+      5791
+    ]
+  ],
+  "OpticalCharacterRecognition": [
+    [
+      9280,
+      9311
+    ]
+  ],
+  "Oriya": [
+    [
+      2816,
+      2943
+    ]
+  ],
+  "PrivateUse": [
+    [
+      57344,
+      63743
+    ]
+  ],
+  "Runic": [
+    [
+      5792,
+      5887
+    ]
+  ],
+  "Sinhala": [
+    [
+      3456,
+      3583
+    ]
+  ],
+  "SmallFormVariants": [
+    [
+      65104,
+      65135
+    ]
+  ],
+  "SpacingModifierLetters": [
+    [
+      688,
+      767
+    ]
+  ],
+  "Specials": [
+    [
+      65279,
+      65279
+    ],
+    [
+      65520,
+      65533
+    ]
+  ],
+  "SuperscriptsandSubscripts": [
+    [
+      8304,
+      8351
+    ]
+  ],
+  "Syriac": [
+    [
+      1792,
+      1871
+    ]
+  ],
+  "Tamil": [
+    [
+      2944,
+      3071
+    ]
+  ],
+  "Telugu": [
+    [
+      3072,
+      3199
+    ]
+  ],
+  "Thaana": [
+    [
+      1920,
+      1983
+    ]
+  ],
+  "Thai": [
+    [
+      3584,
+      3711
+    ]
+  ],
+  "Tibetan": [
+    [
+      3840,
+      4095
+    ]
+  ],
+  "UnifiedCanadianAboriginalSyllabics": [
+    [
+      5120,
+      5759
+    ]
+  ],
+  "YiRadicals": [
+    [
+      42128,
+      42191
+    ]
+  ],
+  "YiSyllables": [
+    [
+      40960,
+      42127
+    ]
+  ]
+}
