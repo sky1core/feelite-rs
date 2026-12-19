@@ -407,3 +407,103 @@ normalize_far_below_valuation!(normalize_far_below_v2_12_15, 12, 15, 17);
 normalize_far_below_valuation!(normalize_far_below_v2_16_19, 16, 19, 21);
 #[cfg(extended_decimal_checks)]
 normalize_far_below_valuation!(normalize_far_below_v2_20_63, 20, 63, 21);
+
+fn unexpected_division(_: &[u64], _: u64, _: &mut [u64]) -> u64 {
+    panic!("no decimal factor can be removed")
+}
+
+#[kani::proof]
+#[kani::unwind(2)]
+#[kani::stub(crate::div_word::div_word, unexpected_division)]
+fn irreducible_wide_coefficient_is_rejected() {
+    let mut words: [u64; 8] = kani::any();
+    let n = usize::from(kani::any::<u8>());
+    kani::assume((5..=8).contains(&n));
+    kani::assume(words[n - 1] != 0);
+    let e: i128 = kani::any();
+    kani::assume((-(1i128 << 64)..=1i128 << 64).contains(&e));
+    kani::assume(words[0] & 1 == 1 || e >= MAX);
+    let negative: bool = kani::any();
+    same(
+        actual(&mut words[..n], e, negative),
+        Err(FixedExactError::Unrepresentable),
+    );
+    kani::cover!(n == 5 && e == 0 && negative);
+    kani::cover!(n == 8 && e < MIN && !negative);
+    kani::cover!(e == MAX && words[0] == 0);
+    kani::cover!(e > MAX && words[0] & 1 == 0);
+}
+
+const fn append_digits(mut words: [u64; 8], digit: u64, count: usize) -> [u64; 8] {
+    let mut position = 0;
+    while position < count {
+        let mut carry = digit as u128;
+        let mut index = 0;
+        while index < words.len() {
+            let next = words[index] as u128 * 10 + carry;
+            words[index] = next as u64;
+            carry = next >> 64;
+            index += 1;
+        }
+        assert!(carry == 0);
+        position += 1;
+    }
+    words
+}
+
+fn check_padded_product(coefficient: [u64; 4], exponent: i64, negative: bool) {
+    use super::{FixedExactDecimal, FixedExactOperation, fixed_decimal_arithmetic};
+    use crate::Uint256;
+
+    const TEN77: [u64; 8] = append_digits([1, 0, 0, 0, 0, 0, 0, 0], 0, 77);
+    let [a, b, c, d, 0, 0, 0, 0] = TEN77 else {
+        unreachable!()
+    };
+    let right_negative: bool = kani::any();
+    let left =
+        FixedExactDecimal::from_parts(Uint256(coefficient), exponent, negative != right_negative);
+    let padded = FixedExactDecimal::from_parts(Uint256([a, b, c, d]), -77, right_negative);
+    let unit = FixedExactDecimal::from_parts(Uint256([1, 0, 0, 0]), 0, right_negative);
+    for right in [padded, unit] {
+        same(
+            fixed_decimal_arithmetic(FixedExactOperation::Multiply, left, right)
+                .map(|v| (v.coefficient.0, v.exponent, v.negative)),
+            Ok((coefficient, exponent, negative)),
+        );
+    }
+}
+
+#[kani::proof]
+#[kani::unwind(9)]
+fn normalize_padded_product_in_range() {
+    const VALUE: [u64; 8] = append_digits([0; 8], 9, 74);
+    const FULL: [u64; 8] = append_digits(VALUE, 0, 77);
+    let negative: bool = kani::any();
+    let mut words = FULL;
+    let [a, b, c, d, 0, 0, 0, 0] = VALUE else {
+        unreachable!()
+    };
+    same(
+        actual(&mut words, -77, negative),
+        Ok(([a, b, c, d], 0, negative)),
+    );
+    check_padded_product([a, b, c, d], 0, negative);
+    kani::cover!(negative);
+    kani::cover!(!negative);
+}
+
+#[kani::proof]
+#[kani::unwind(9)]
+fn normalize_padded_maximum_at_min_exponent() {
+    const M: u64 = u64::MAX;
+    const FULL: [u64; 8] = append_digits([M, M, M, M, 0, 0, 0, 0], 0, 77);
+    let negative: bool = kani::any();
+    let mut words = FULL;
+    same(
+        actual(&mut words, MIN - 77, negative),
+        Ok(([M; 4], i64::MIN, negative)),
+    );
+    check_padded_product([M; 4], i64::MIN, negative);
+    kani::cover!(negative);
+    kani::cover!(!negative);
+}

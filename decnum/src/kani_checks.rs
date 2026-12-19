@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-use crate::Uint256;
+use crate::{Uint256, radix_carry::LimbOp};
 
 #[kani::proof]
 #[kani::unwind(6)]
@@ -9,7 +9,7 @@ fn limb_add_sub_preserve_carry_and_borrow() {
     let right: [u64; 4] = kani::any();
     let (actual_sum, no_overflow) = Uint256(left).add_with_status(Uint256(right));
     let actual_diff = Uint256(left).wrapping_sub(Uint256(right));
-    let (diff_with_status, borrow) = crate::radix_carry::combine(left, right, true);
+    let (diff_with_status, borrow) = crate::radix_carry::combine(left, right, LimbOp::Subtract);
 
     // Interpret each little-endian payload as H * 2^128 + L.
     fn halves([w0, w1, w2, w3]: [u64; 4]) -> (u128, u128) {
@@ -405,6 +405,75 @@ fn compose_out_of_place_word_division() {
     kani::cover!(n == 4 && k == 19);
 }
 
+static IDENTITY_NEXT: AtomicUsize = AtomicUsize::new(0);
+static IDENTITY_DIVISOR: AtomicU64 = AtomicU64::new(0);
+static IDENTITY_QUOTIENT: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
+static IDENTITY_PRODUCT_LOW: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
+static IDENTITY_PRODUCT_HIGH: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
+
+fn divide_limb_recording_product(word: u64, incoming: u64, divisor: u64) -> (u64, u64) {
+    assert_eq!(divisor, IDENTITY_DIVISOR.load(Relaxed));
+    assert!(incoming < divisor);
+    let next = IDENTITY_NEXT.load(Relaxed);
+    assert!(next > 0);
+    let at = next - 1;
+    IDENTITY_NEXT.store(at, Relaxed);
+    let q: u64 = kani::any();
+    let r: u64 = kani::any();
+    kani::assume(r < divisor);
+    let product = u128::from(q) * u128::from(divisor);
+    let (sum, wrapped) = product.overflowing_add(u128::from(r));
+    kani::assume(!wrapped);
+    kani::assume(sum == (u128::from(incoming) << 64) | u128::from(word));
+    IDENTITY_QUOTIENT[at].store(q, Relaxed);
+    IDENTITY_PRODUCT_LOW[at].store(product as u64, Relaxed);
+    IDENTITY_PRODUCT_HIGH[at].store((product >> 64) as u64, Relaxed);
+    (q, r)
+}
+
+fn check_division_identity<const N: usize>(divisor: u64) -> u64 {
+    let original: [u64; N] = kani::any();
+    let mut quotient = original;
+    IDENTITY_NEXT.store(N, Relaxed);
+    IDENTITY_DIVISOR.store(divisor, Relaxed);
+    let remainder = crate::div_word::div_word_in_place(quotient.as_mut_slice(), divisor);
+    assert_eq!(IDENTITY_NEXT.load(Relaxed), 0);
+    assert!(remainder < divisor);
+    let mut carry = remainder;
+    for i in 0..N {
+        assert_eq!(quotient[i], IDENTITY_QUOTIENT[i].load(Relaxed));
+        let product = (u128::from(IDENTITY_PRODUCT_HIGH[i].load(Relaxed)) << 64)
+            | u128::from(IDENTITY_PRODUCT_LOW[i].load(Relaxed));
+        assert_eq!(u128::from(quotient[i]) * u128::from(divisor), product);
+        let (sum, wrapped) = product.overflowing_add(u128::from(carry));
+        assert!(!wrapped);
+        assert_eq!(sum as u64, original[i]);
+        carry = (sum >> 64) as u64;
+    }
+    assert_eq!(carry, 0);
+    remainder
+}
+
+macro_rules! word_division_identity {
+    ($name:ident, $words:literal) => {
+        #[kani::proof]
+        #[kani::stub(crate::div_word::divide_limb, divide_limb_recording_product)]
+        #[kani::solver(kissat)]
+        #[kani::unwind(5)]
+        fn $name() {
+            let divisor: u64 = kani::any();
+            kani::assume(divisor != 0);
+            let remainder = check_division_identity::<$words>(divisor);
+            kani::cover!(remainder == 0);
+            kani::cover!(remainder == divisor - 1);
+        }
+    };
+}
+word_division_identity!(word_division_identity_w1, 1);
+word_division_identity!(word_division_identity_w2, 2);
+word_division_identity!(word_division_identity_w3, 3);
+word_division_identity!(word_division_identity_w4, 4);
+
 const DECIMAL_BLOCK_BASE: u64 = 10_000_000_000_000_000_000;
 const DECIMAL_BLOCK_QUOTIENT_MAX: [[u64; 4]; 4] = [
     [
@@ -555,8 +624,16 @@ fn check_writer_start<const BLOCKS: usize>() {
     WRITER_BLOCK_COUNT.store(BLOCKS, Relaxed);
     WRITER_TOP_BLOCK.store(top, Relaxed);
     let mut out: [u8; 78] = kani::any();
-    let first =
-        crate::fixed_decimal_coefficient::coefficient_into_decimal(Uint256(kani::any()), &mut out);
+    let coefficient = Uint256(kani::any());
+    let first = crate::fixed_decimal_coefficient::coefficient_into_decimal(coefficient, &mut out);
+    assert_eq!(coefficient.digits(), (78 - first) as i64);
+    kani::cover!(top == u64::from(BLOCKS != 0));
+    let max_top = if BLOCKS == 4 {
+        DECIMAL_BLOCK_QUOTIENT_MAX[3][0]
+    } else {
+        DECIMAL_BLOCK_BASE - 1
+    };
+    kani::cover!(top == max_top);
     let powers: [u64; 20] = [
         1,
         10,
@@ -1599,19 +1676,6 @@ fn any_public_digits() {
 }
 
 #[kani::proof]
-#[kani::unwind(41)]
-fn pow_ten_u128() {
-    let exponent: u32 = kani::any_where(|n| *n <= 38);
-    let mut expected = 1u128;
-    for _ in 0..exponent {
-        expected *= 10;
-    }
-    assert_eq!(10u128.pow(exponent), expected);
-    kani::cover!(exponent == 0);
-    kani::cover!(exponent == 38);
-}
-
-#[kani::proof]
 fn abs_diff_i64() {
     let a: i64 = kani::any();
     let b: i64 = kani::any();
@@ -1624,41 +1688,59 @@ fn abs_diff_i64() {
 }
 
 #[kani::proof]
-fn filter_callback() {
-    let input: Option<u128> = kani::any();
-    let keep: bool = kani::any();
-    let mut calls = 0;
-    let got = input.filter(|&value| {
-        calls += 1;
-        assert_eq!(Some(value), input);
-        keep
+#[kani::unwind(6)]
+fn iteration_endpoint_integer() {
+    use crate::fixed_exact::FixedExactDecimal;
+    use crate::fixed_index::{IntegerEndpointError, bounded_integer_endpoint};
+
+    let words: [u64; 4] = kani::any();
+    let negative: bool = kani::any();
+    let result = bounded_integer_endpoint(FixedExactDecimal {
+        coefficient: Uint256(words),
+        exponent: 0,
+        negative,
     });
-    let (expected, expected_calls) = match input {
-        None => (None, 0),
-        Some(value) if keep => (Some(value), 1),
-        Some(_) => (None, 1),
+    let [low, a, b, c] = words;
+    let limit = 10_u64.pow(18);
+    let expected = if a == 0 && b == 0 && c == 0 && low < limit {
+        let value = low as i64;
+        Ok(if negative { -value } else { value })
+    } else {
+        Err(IntegerEndpointError::Magnitude)
     };
-    assert_eq!(got, expected);
-    assert_eq!(calls, expected_calls);
-    kani::cover!(input.is_none() && calls == 0);
-    kani::cover!(input.is_some() && keep && calls == 1);
-    kani::cover!(input.is_some() && !keep && calls == 1);
+    assert_eq!(result, expected);
+    kani::cover!(result == Ok(0) && negative);
+    kani::cover!(result == Ok(limit as i64 - 1));
+    kani::cover!(result == Ok(1 - limit as i64));
+    let at_limit = low == limit && a == 0 && b == 0 && c == 0;
+    kani::cover!(at_limit && negative);
+    kani::cover!(at_limit && !negative);
+    kani::cover!(c != 0 && low == 0);
 }
 
 #[kani::proof]
-fn filter_endpoint_limit() {
-    const LIMIT: u128 = 10u128.pow(38);
-    const DECIMAL_LIMIT: u128 = 100_000_000_000_000_000_000_000_000_000_000_000_000;
-    let input: Option<u128> = kani::any();
-    let expected = match input {
-        Some(value) if value < DECIMAL_LIMIT => Some(value),
-        _ => None,
+#[kani::unwind(6)]
+fn iteration_endpoint_tenths() {
+    use crate::fixed_exact::FixedExactDecimal;
+    use crate::fixed_index::{IntegerEndpointError, bounded_integer_endpoint};
+
+    let low: u8 = kani::any();
+    let negative: bool = kani::any();
+    let result = bounded_integer_endpoint(FixedExactDecimal {
+        coefficient: Uint256([u64::from(low), 0, 0, 0]),
+        exponent: -1,
+        negative,
+    });
+    let expected = if low.is_multiple_of(10) {
+        let value = i64::from(low / 10);
+        Ok(if negative { -value } else { value })
+    } else {
+        Err(IntegerEndpointError::Fractional)
     };
-    assert_eq!(input.filter(|&value| value < LIMIT), expected);
-    kani::cover!(input.is_none());
-    kani::cover!(input == Some(DECIMAL_LIMIT - 1));
-    kani::cover!(input == Some(DECIMAL_LIMIT));
-    kani::cover!(input == Some(u128::MAX));
+    assert_eq!(result, expected);
+    kani::cover!(result == Ok(1));
+    kani::cover!(result == Ok(-1));
+    kani::cover!(result == Err(IntegerEndpointError::Fractional));
 }
 
 #[cfg(extended_numeric_checks)]
@@ -1826,4 +1908,341 @@ fn discard_midpoint() {
     kani::cover!(midpoint == Ordering::Greater);
     kani::cover!(leading_two == 50 && midpoint == Ordering::Greater);
     kani::cover!(leading_two == 50 && midpoint == Ordering::Equal);
+}
+
+#[kani::proof]
+fn positive_decimal_new_keeps_exactly_nonnegative_nonzero() {
+    let words: [u64; 4] = kani::any();
+    let exponent: i64 = kani::any();
+    let negative: bool = kani::any();
+    let value = crate::fixed_exact::FixedExactDecimal {
+        coefficient: Uint256(words),
+        exponent,
+        negative,
+    };
+    let nonzero = words[0] != 0 || words[1] != 0 || words[2] != 0 || words[3] != 0;
+    let actual = crate::positive_decimal::PositiveDecimal::new(value);
+    assert_eq!(actual.is_some(), !negative && nonzero);
+    if let Some(kept) = actual {
+        let kept = kept.get();
+        assert_eq!(kept.coefficient.0, words);
+        assert_eq!(kept.exponent, exponent);
+        assert_eq!(kept.negative, negative);
+    }
+    kani::cover!(actual.is_some() && words[0] == 0 && words[3] != 0 && exponent == i64::MIN);
+    kani::cover!(actual.is_some() && words[0] != 0 && exponent == i64::MAX);
+    kani::cover!(actual.is_none() && negative && nonzero);
+    kani::cover!(actual.is_none() && !negative && !nonzero);
+    kani::cover!(actual.is_none() && negative && !nonzero);
+}
+
+/// Checks `left + right = result + flag * 2^(64N)` for addition and
+/// `result + right = left + flag * 2^(64N)` for subtraction, word by word.
+fn check_combine_identity<const N: usize>(left: [u64; N], right: [u64; N], subtract: bool) -> bool {
+    let mut result = left;
+    let result = result.as_mut_slice();
+    let op = if subtract {
+        LimbOp::Subtract
+    } else {
+        LimbOp::Add
+    };
+    let flag = crate::radix_carry::combine_equal_width(result, &right, op);
+    assert_eq!(result.len(), N);
+
+    let mut carry = 0u128;
+    for i in 0..N {
+        let (summand, expected) = if subtract {
+            (result[i], left[i])
+        } else {
+            (left[i], result[i])
+        };
+        let sum = u128::from(summand) + u128::from(right[i]) + carry;
+        assert_eq!(sum as u64, expected);
+        carry = sum >> 64;
+    }
+    assert_eq!(carry, u128::from(flag));
+    flag
+}
+
+#[kani::proof]
+#[kani::unwind(10)]
+fn combine_eight_words_all_inputs() {
+    let subtract: bool = kani::any();
+    let flag = check_combine_identity::<8>(kani::any(), kani::any(), subtract);
+    kani::cover!(subtract && flag);
+    kani::cover!(subtract && !flag);
+    kani::cover!(!subtract && flag);
+    kani::cover!(!subtract && !flag);
+}
+
+#[kani::proof]
+#[kani::unwind(7)]
+fn combine_u64_width4() {
+    let subtract: bool = kani::any();
+    let flag = check_combine_identity::<4>(kani::any(), kani::any(), subtract);
+    kani::cover!(subtract && flag);
+    kani::cover!(subtract && !flag);
+    kani::cover!(!subtract && flag);
+    kani::cover!(!subtract && !flag);
+}
+
+#[kani::proof]
+#[kani::unwind(8)]
+fn combine_u64_width5() {
+    let subtract: bool = kani::any();
+    let flag = check_combine_identity::<5>(kani::any(), kani::any(), subtract);
+    kani::cover!(subtract && flag);
+    kani::cover!(subtract && !flag);
+    kani::cover!(!subtract && flag);
+    kani::cover!(!subtract && !flag);
+}
+
+#[kani::proof]
+#[kani::unwind(10)]
+fn combine_u64_width7() {
+    let subtract: bool = kani::any();
+    let flag = check_combine_identity::<7>(kani::any(), kani::any(), subtract);
+    kani::cover!(subtract && flag);
+    kani::cover!(subtract && !flag);
+    kani::cover!(!subtract && flag);
+    kani::cover!(!subtract && !flag);
+}
+
+fn check_compare_u64<const N: usize>() {
+    use core::cmp::Ordering;
+
+    let left: [u64; N] = kani::any();
+    let right: [u64; N] = kani::any();
+    let mut want = Ordering::Equal;
+    // A later, more-significant mismatch overwrites any lower-limb mismatch.
+    for i in 0..N {
+        if left[i] != right[i] {
+            want = if left[i] < right[i] {
+                Ordering::Less
+            } else {
+                Ordering::Greater
+            };
+        }
+    }
+    let got = crate::payload::compare_equal_width::<u64>(&left, &right);
+    assert_eq!(got, want);
+    kani::cover!(got == Ordering::Less);
+    kani::cover!(got == Ordering::Equal);
+    kani::cover!(got == Ordering::Greater);
+    kani::cover!(left[0] != right[0] && (1..N).all(|i| left[i] == right[i]));
+}
+
+fn check_integer_words<const N: usize>() {
+    let words: [u64; N] = kani::any();
+    let mut want = 0;
+    for i in 0..N {
+        if words[i] != 0 {
+            want = i + 1;
+        }
+    }
+    let got = crate::payload::integer_words(&words);
+    assert_eq!(got, want);
+    kani::cover!(got == 0);
+    kani::cover!(got == 1);
+    kani::cover!(got == N);
+}
+
+#[kani::proof]
+#[kani::unwind(8)]
+fn compare_u64_width5() {
+    check_compare_u64::<5>();
+}
+
+#[kani::proof]
+#[kani::unwind(10)]
+fn compare_u64_width7() {
+    check_compare_u64::<7>();
+}
+
+#[kani::proof]
+#[kani::unwind(11)]
+fn compare_u64_width8() {
+    check_compare_u64::<8>();
+}
+
+#[kani::proof]
+#[kani::unwind(17)]
+fn integer_words_width14() {
+    check_integer_words::<14>();
+}
+
+#[kani::proof]
+#[kani::unwind(10)]
+fn zip_mut_shared_u64_widths_through_eight() {
+    let left_old: [u64; 8] = kani::any();
+    let right: [u64; 8] = kani::any();
+    let right_old = right;
+    let replacements: [u64; 8] = kani::any();
+    let left_len: usize = kani::any_where(|n| *n <= 8);
+    let right_len: usize = kani::any_where(|n| *n <= 8);
+    let expected_count = left_len.min(right_len);
+    let mut left = left_old;
+    let left_start = left.as_ptr();
+    let right_start = right.as_ptr();
+    {
+        let mut zip = left[..left_len].iter_mut().zip(right[..right_len].iter());
+        let mut count = 0;
+        while let Some((word, rhs)) = zip.next() {
+            assert!(count < expected_count);
+            assert_eq!(std::ptr::from_ref(word), left_start.wrapping_add(count));
+            assert_eq!(std::ptr::from_ref(rhs), right_start.wrapping_add(count));
+            assert_eq!(*word, left_old[count]);
+            assert_eq!(*rhs, right_old[count]);
+            *word = replacements[count];
+            count += 1;
+        }
+        assert_eq!(count, expected_count);
+        assert!(zip.next().is_none());
+        assert!(zip.next().is_none());
+        assert!(zip.next().is_none());
+    }
+    for i in 0..8 {
+        assert_eq!(
+            left[i],
+            if i < expected_count {
+                replacements[i]
+            } else {
+                left_old[i]
+            }
+        );
+        assert_eq!(right[i], right_old[i]);
+    }
+    kani::cover!(left_len == 0 && right_len == 0);
+    kani::cover!(left_len == 8 && right_len == 8);
+    kani::cover!(left_len < right_len && expected_count > 0);
+    kani::cover!(left_len > right_len && expected_count > 0);
+}
+
+#[kani::proof]
+fn exact_i128_unsigned_abs() {
+    let x: i128 = kani::any();
+    let magnitude = x.unsigned_abs();
+    // |x| = -(x+1) + 1 for x < 0; the signed intermediate fits even at MIN.
+    let expected = if x < 0 {
+        (-(x + 1)) as u128 + 1
+    } else {
+        x as u128
+    };
+    assert_eq!(magnitude, expected);
+    kani::cover!(x == i128::MIN);
+    kani::cover!(x == 0);
+    kani::cover!(x > 0);
+}
+
+#[kani::proof]
+fn exact_i128_try_from_exponent() {
+    let x: i128 = kani::any();
+    let signed = i64::try_from(x);
+    let unsigned = u64::try_from(x);
+    if x >= i64::MIN as i128 && x <= i64::MAX as i128 {
+        assert_eq!(i128::from(signed.unwrap()), x);
+    } else {
+        assert!(signed.is_err());
+    }
+    if x >= 0 && x <= u64::MAX as i128 {
+        assert_eq!(i128::from(unsigned.unwrap()), x);
+    } else {
+        assert!(unsigned.is_err());
+    }
+    kani::cover!(x == i64::MIN as i128);
+    kani::cover!(x == i64::MIN as i128 - 1);
+    kani::cover!(x == i64::MAX as i128);
+    kani::cover!(x == i64::MAX as i128 + 1);
+    kani::cover!(x == -1);
+    kani::cover!(x == 0);
+    kani::cover!(x == u64::MAX as i128);
+    kani::cover!(x == u64::MAX as i128 + 1);
+}
+
+#[kani::proof]
+fn exact_u64_carrying_add_borrowing_sub() {
+    let a: u64 = kani::any();
+    let b: u64 = kani::any();
+    let incoming: bool = kani::any();
+    let (sum, carry) = a.carrying_add(b, incoming);
+    let (difference, borrow) = a.borrowing_sub(b, incoming);
+    let radix = 1u128 << 64;
+    assert_eq!(
+        u128::from(sum) + radix * u128::from(carry),
+        u128::from(a) + u128::from(b) + u128::from(incoming)
+    );
+    assert_eq!(
+        u128::from(difference) + u128::from(b) + u128::from(incoming),
+        u128::from(a) + radix * u128::from(borrow)
+    );
+    kani::cover!(incoming && carry);
+    kani::cover!(incoming && !carry);
+    kani::cover!(!incoming && carry);
+    kani::cover!(!incoming && !carry);
+    kani::cover!(incoming && borrow);
+    kani::cover!(incoming && !borrow);
+    kani::cover!(!incoming && borrow);
+    kani::cover!(!incoming && !borrow);
+}
+
+#[kani::proof]
+fn exact_u64_trailing_zeros_divisibility() {
+    let a: u64 = kani::any();
+    let k: u32 = kani::any_where(|k| *k <= 64);
+    let bits = a.trailing_zeros();
+    let mask = (1u128 << k) - 1;
+    assert!(bits <= 64);
+    // A power of two divides the value exactly when none of its low k bits is set.
+    assert_eq!(u128::from(a) & mask == 0, k <= bits);
+    kani::cover!(a == 0 && k == 64);
+    kani::cover!(a == 1 && k == 1);
+    kani::cover!(a == 1 << 63 && k == 63);
+    kani::cover!(a == 1 << 63 && k == 64);
+}
+
+#[kani::proof]
+#[kani::unwind(10)]
+fn rposition_fresh_middle_widths() {
+    let words: [u64; 7] = kani::any();
+    let len: usize = kani::any_where(|n| (5..=7).contains(n));
+    check_rposition(&words[..len], 0);
+}
+
+#[kani::proof]
+#[kani::unwind(12)]
+fn slice_next_and_next_back_up_to_eight() {
+    let words: [u64; 8] = kani::any();
+    let mut first: usize = kani::any_where(|n| *n <= 8);
+    let mut end: usize = kani::any_where(|n| first <= *n && *n <= 8);
+    let initial_len = end - first;
+    let from_back: [bool; 10] = kani::any();
+    let mut it = words[first..end].iter();
+    for back in from_back {
+        let got = if back { it.next_back() } else { it.next() };
+        let expected = if first == end {
+            None
+        } else if back {
+            end -= 1;
+            Some(end)
+        } else {
+            let i = first;
+            first += 1;
+            Some(i)
+        };
+        match (got, expected) {
+            (Some(word), Some(i)) => {
+                assert_eq!(std::ptr::from_ref(word), words.as_ptr().wrapping_add(i));
+                assert_eq!(*word, words[i]);
+            }
+            (None, None) => (),
+            _ => panic!("incorrect slice iterator endpoint"),
+        }
+        assert_eq!(it.as_slice().len(), end - first);
+        if first != end {
+            assert_eq!(it.as_slice().as_ptr(), words.as_ptr().wrapping_add(first));
+        }
+    }
+    kani::cover!(initial_len == 0);
+    kani::cover!(initial_len == 8 && from_back[0] && !from_back[1]);
+    kani::cover!(initial_len == 8 && !from_back[0] && from_back[1]);
 }

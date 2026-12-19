@@ -38,7 +38,7 @@ pub fn check(
     label: &str,
 ) {
     equal_exact(value, expected_text, label);
-    let rendered = value.as_number().unwrap().to_decimal_text(65_536);
+    let rendered = value.as_number().unwrap().to_decimal_text();
     assert_eq!(
         rendered.as_deref().map_err(|e| *e),
         expected_display,

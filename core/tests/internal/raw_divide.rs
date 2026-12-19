@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use feelite::{
-    DivisionMode, Environment, EvaluationContext, EvaluationOptions, EvaluationOutcome,
-    EvaluationStop, RuntimeFailure, Value, compile,
+    DivisionMode, Environment, EvaluationContext, EvaluationOutcome, EvaluationStop,
+    RuntimeFailure, Value, compile,
 };
 
 fn number(result: Result<EvaluationOutcome, RuntimeFailure>) -> String {
     match result {
-        Ok(EvaluationOutcome::Value(Value::Number(n))) => n.to_decimal_text(4096).unwrap(),
+        Ok(EvaluationOutcome::Value(Value::Number(n))) => n.to_decimal_text().unwrap(),
         Ok(EvaluationOutcome::NullWithError(d)) => {
             format!("null:{}:{}:{}", d.code, d.operation, d.cause)
         }
@@ -22,11 +22,9 @@ fn raw_divide_honors_cancellation_before_work() {
     let (context, cancel) = EvaluationContext::cancellable();
     cancel.cancel();
     assert!(matches!(
-        compile("(2.00**100)/10").unwrap().evaluate_with_options(
-            None,
-            &context,
-            EvaluationOptions::default()
-        ),
+        compile("(2.00**100)/10")
+            .unwrap()
+            .evaluate_with_context(None, &context),
         Err(RuntimeFailure::Stopped(EvaluationStop::Cancelled))
     ));
 }
@@ -108,7 +106,6 @@ fn slash_dispatches_by_compiled_environment() {
     assert!(matches!(value, EvaluationOutcome::Value(Value::String(text)) if text.as_ref() == "3"));
 }
 
-// Exact 1/2^111 needs normalized coefficient 5^111 > 2^256; zero is an invalid divisor in every mode.
 #[test]
 fn exact_and_directed_slash_keeps_semantic_boundaries() {
     let floor = division_environment(DivisionMode::Floor, 19);
@@ -122,11 +119,11 @@ fn exact_and_directed_slash_keeps_semantic_boundaries() {
         program.evaluate_prepared(&ceil.prepare_input([]).unwrap()),
         Err(RuntimeFailure::EnvironmentMismatch)
     ));
-    for exp in [110u32, 111] {
+    for exp in [76u32, 77, 110, 111] {
         let b = 1u128 << exp;
         let source = format!("div(1,{b}) * {b} = 1");
         let actual = compile(&source).unwrap().evaluate().unwrap();
-        if exp == 110 {
+        if exp == 76 {
             assert!(matches!(
                 actual,
                 EvaluationOutcome::Value(Value::Boolean(true))
@@ -176,7 +173,7 @@ fn exact_slash_refusal_cannot_publish_a_zero_or_partially_built_list() {
                         let Value::Number(n) = value else {
                             panic!("expected number")
                         };
-                        n.to_decimal_text(4096).unwrap()
+                        n.to_decimal_text().unwrap()
                     })
                     .collect();
                 assert_eq!(texts, ["7", "0"], "{expression}");

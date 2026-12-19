@@ -32,11 +32,7 @@ fn execute(
         )
         .unwrap();
     let program = env.compile(source).unwrap();
-    match program.evaluate_with_options(
-        Some(&prepared),
-        &EvaluationContext::new(),
-        crate::EvaluationOptions::default(),
-    ) {
+    match program.evaluate_with_context(Some(&prepared), &EvaluationContext::new()) {
         Ok(crate::EvaluationOutcome::Value(value)) => Ok(value),
         Ok(crate::EvaluationOutcome::NullWithError(d)) => Err(d),
         unexpected => panic!("unexpected public regex outcome: {unexpected:?}"),

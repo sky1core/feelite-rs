@@ -38,7 +38,7 @@ fn exact_decimal_roots_keep_their_values_or_half_even_round() {
             .evaluate_value()
             .unwrap();
         assert_eq!(
-            value.as_number().unwrap().to_decimal_text(128).unwrap(),
+            value.as_number().unwrap().to_decimal_text().unwrap(),
             expected,
             "sqrt({input}), scale {scale}"
         );
@@ -122,7 +122,7 @@ fn inexact_roots_follow_the_general_error_bound() {
             .evaluate_value()
             .unwrap();
         general_decimal::assert_general(
-            &value.as_number().unwrap().to_decimal_text(128).unwrap(),
+            &value.as_number().unwrap().to_decimal_text().unwrap(),
             reference,
             scale as u32,
             &source,
@@ -139,7 +139,7 @@ fn decimal_power_product(exponent: usize) -> String {
 #[test]
 fn roots_keep_exact_intermediates_across_radicand_widths() {
     let env = environment(38);
-    for exponent in [328, 330, 390] {
+    for exponent in [66, 72, 74] {
         let source = format!(
             "sqrt(4*{}) = 2*{}",
             decimal_power_product(exponent),
@@ -153,20 +153,27 @@ fn roots_keep_exact_intermediates_across_radicand_widths() {
 #[test]
 fn nonrepresentable_and_negative_roots_keep_their_error_codes() {
     let env = environment(38);
-    for (source, code) in [
+    for (source, code, operation) in [
         (
             format!("sqrt(3*{})*0", decimal_power_product(500)),
             "NUMBER_OVERFLOW",
+            "*",
         ),
         (
             format!("sqrt(4*{})", decimal_power_product(76)),
             "NUMBER_OVERFLOW",
+            "*",
         ),
-        ("sqrt(-1)".to_owned(), "INVALID_ARGUMENT"),
+        (
+            format!("sqrt(2*{})", decimal_power_product(74)),
+            "NUMBER_OVERFLOW",
+            "sqrt",
+        ),
+        ("sqrt(-1)".to_owned(), "INVALID_ARGUMENT", "sqrt"),
     ] {
         let result = env.compile(&source).unwrap().evaluate().unwrap();
         assert!(
-            matches!(result, EvaluationOutcome::NullWithError(error) if error.code == code && error.operation.as_ref() == "sqrt"),
+            matches!(result, EvaluationOutcome::NullWithError(error) if error.code == code && error.operation.as_ref() == operation),
             "{source}",
         );
     }

@@ -1,9 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
-use super::{builtin_binding::IntegerSlots, builtin_collection::failure, *};
+use super::{
+    builtin_binding::IntegerSlots,
+    builtin_collection::failure,
+    casing_context::{CASE_IGNORABLE, CASED},
+    *,
+};
 use crate::syntax::StringBuiltin as S;
 
+const CASE_BYTES: &str = "Unicode case string bytes";
+
+fn next_is_cased(mut chars: impl Iterator<Item = char>) -> bool {
+    chars
+        .find(|&c| !in_char_ranges(CASE_IGNORABLE, c))
+        .is_some_and(|c| in_char_ranges(CASED, c))
+}
+
 struct Call<'a> {
-    max_bytes: usize,
     name: &'a str,
     span: Span,
 }
@@ -20,7 +32,7 @@ impl Call<'_> {
     }
 
     fn bounded(&self, bytes: usize, detail: &str) -> EvaluationResult<()> {
-        (bytes <= self.max_bytes)
+        (bytes <= crate::limits::MAX_VALUE_STRING_BYTES)
             .then_some(())
             .ok_or_else(|| self.resource(detail))
     }
@@ -79,14 +91,34 @@ impl Call<'_> {
         Ok(Value::String(text[first..end].into()))
     }
 
-    fn casing(&self, text: &str, upper: bool) -> EvaluationResult<Value> {
-        const DETAIL: &str = "Unicode case string bytes";
-        let output = if upper {
-            text.to_uppercase()
-        } else {
-            text.to_lowercase()
-        };
-        self.bounded(output.len(), DETAIL)?;
+    fn push_mapped(&self, output: &mut String, c: char) -> EvaluationResult<()> {
+        self.bounded(output.len() + c.len_utf8(), CASE_BYTES)?;
+        output.push(c);
+        Ok(())
+    }
+
+    fn upper_case(&self, text: &str) -> EvaluationResult<Value> {
+        let mut output = String::with_capacity(text.len());
+        for mapped in text.chars().flat_map(char::to_uppercase) {
+            self.push_mapped(&mut output, mapped)?;
+        }
+        Ok(Value::String(output.into()))
+    }
+
+    fn lower_case(&self, text: &str) -> EvaluationResult<Value> {
+        let mut output = String::with_capacity(text.len());
+        for (i, c) in text.char_indices() {
+            if c == 'Σ' {
+                self.bounded(output.len() + 'σ'.len_utf8(), CASE_BYTES)?;
+                let final_sigma = next_is_cased(text[..i].chars().rev())
+                    && !next_is_cased(text[i + c.len_utf8()..].chars());
+                output.push(if final_sigma { 'ς' } else { 'σ' });
+            } else {
+                for mapped in c.to_lowercase() {
+                    self.push_mapped(&mut output, mapped)?;
+                }
+            }
+        }
         Ok(Value::String(output.into()))
     }
 
@@ -127,14 +159,6 @@ fn after(text: &str, pattern: &str) -> Value {
     )
 }
 
-fn edge_matches(text: &str, pattern: &str, starts: bool) -> Value {
-    Value::Boolean(if starts {
-        text.starts_with(pattern)
-    } else {
-        text.ends_with(pattern)
-    })
-}
-
 fn codepoint_count(text: &str) -> usize {
     text.as_bytes()
         .iter()
@@ -143,18 +167,13 @@ fn codepoint_count(text: &str) -> usize {
 }
 
 pub(super) fn evaluate(
-    limits: ValueLimits,
     operation: S,
     name: &str,
     span: Span,
     args: &[Value],
     integers: &IntegerSlots,
 ) -> EvaluationResult<Value> {
-    let call = Call {
-        max_bytes: limits.max_string_bytes(),
-        name,
-        span,
-    };
+    let call = Call { name, span };
     let text = || call.text(&args[0]);
     let pattern = || call.text(&args[1]);
     match operation {
@@ -167,16 +186,10 @@ pub(super) fn evaluate(
             ))
         }
         S::Substring => call.substring(text()?, integers),
-        S::UpperCase | S::LowerCase => {
-            let text = text()?;
-
-            call.casing(text, operation == S::UpperCase)
-        }
-        S::StartsWith | S::EndsWith => {
-            let (text, pattern) = (text()?, pattern()?);
-
-            Ok(edge_matches(text, pattern, operation == S::StartsWith))
-        }
+        S::UpperCase => call.upper_case(text()?),
+        S::LowerCase => call.lower_case(text()?),
+        S::StartsWith => Ok(Value::Boolean(text()?.starts_with(pattern()?))),
+        S::EndsWith => Ok(Value::Boolean(text()?.ends_with(pattern()?))),
         S::Contains => Ok(Value::Boolean(text()?.contains(pattern()?))),
         S::Before => Ok(before(text()?, pattern()?)),
         S::After => Ok(after(text()?, pattern()?)),
@@ -199,7 +212,6 @@ mod tests {
         ] {
             let args = [Value::String(input.into())];
             let call = Call {
-                max_bytes: expected.len(),
                 name: if upper { "upper case" } else { "lower case" },
                 span: Span {
                     start: 0,
@@ -208,9 +220,13 @@ mod tests {
                     column: 1,
                 },
             };
-            let rendered = call
-                .casing(args[0].as_str().unwrap(), upper)
-                .unwrap_or_else(|_| panic!("the mapped result fits the configured byte limit"));
+            let input = args[0].as_str().unwrap();
+            let rendered = if upper {
+                call.upper_case(input)
+            } else {
+                call.lower_case(input)
+            }
+            .unwrap_or_else(|_| panic!("the mapped result fits the string limit"));
             assert_eq!(rendered.as_str(), Some(expected.as_str()));
         }
     }
@@ -220,7 +236,6 @@ mod tests {
     #[test]
     fn final_sigma_skips_a_scalar_with_both_context_properties() {
         let call = Call {
-            max_bytes: 256,
             name: "lower case",
             span: Span {
                 start: 0,
@@ -236,7 +251,7 @@ mod tests {
             ("\u{0345}Σ", "\u{0345}σ"),
         ] {
             let value = call
-                .casing(input, false)
+                .lower_case(input)
                 .unwrap_or_else(|_| panic!("small output fits"));
             assert_eq!(value.as_str(), Some(expected), "{input}");
         }
@@ -261,16 +276,18 @@ mod tests {
             line: 1,
             column: 1,
         };
-        let plan = |limit| {
-            Call {
-                max_bytes: limit,
-                name: "string join",
-                span,
-            }
-            .join(&args)
+        let call = Call {
+            name: "string join",
+            span,
         };
-        assert!(plan(128).is_err());
-        let fitted = plan(400).unwrap_or_else(|_| panic!("correct byte cap"));
+        let fitted = call
+            .join(&args)
+            .unwrap_or_else(|_| panic!("small output fits"));
+        let words = Value::new_list(vec![Value::new_string(b"a").unwrap(); 4]).unwrap();
+        let long_separator = Value::new_string("é".repeat(15_000).as_bytes()).unwrap();
+        assert!(
+            matches!(call.join(&[words,long_separator]),Err(EvaluationFailure::Failure(d)) if d.code=="RESOURCE_LIMIT")
+        );
         assert_eq!(fitted.as_str(), Some(expected.as_str()));
     }
 
@@ -286,7 +303,6 @@ fn pure_string_operations_preserve_code_points_and_diagnostics() {
     use super::tests::FailureDiagnostic as _;
     let span = crate::compile("\"\"").unwrap().root.span;
     let call = Call {
-        max_bytes: 80,
         name: "string test",
         span,
     };
@@ -306,17 +322,23 @@ fn pure_string_operations_preserve_code_points_and_diagnostics() {
         )),
         "é"
     );
-    assert_eq!(text(call.casing("ΟΣ", false)), "ος");
-    assert_eq!(text(call.casing("ß", true)), "SS");
+    assert_eq!(text(call.lower_case("ΟΣ")), "ος");
+    assert_eq!(text(call.upper_case("ß")), "SS");
     assert!(source.contains("é"));
-    assert!(matches!(
-        edge_matches(source, "🦉", true),
-        Value::Boolean(true)
-    ));
-    assert!(matches!(
-        edge_matches(source, "猫", false),
-        Value::Boolean(true)
-    ));
+    for (op, name, pattern) in [
+        (S::StartsWith, "starts with", "🦉"),
+        (S::EndsWith, "ends with", "猫"),
+    ] {
+        let args = [Value::String(source.into()), Value::String(pattern.into())];
+        let integers = IntegerSlots {
+            first: None,
+            length: None,
+        };
+        assert!(matches!(
+            output(evaluate(op, name, span, &args, &integers)),
+            Value::Boolean(true)
+        ));
+    }
     assert_eq!(before(source, "é").as_str().unwrap(), "🦉");
     assert_eq!(after(source, "é").as_str().unwrap(), "猫");
 
@@ -346,13 +368,8 @@ fn pure_string_operations_preserve_code_points_and_diagnostics() {
         .code,
         "INVALID_ARGUMENT"
     );
-    let capped = Call {
-        max_bytes: 1,
-        ..call
-    };
     assert_eq!(
-        capped
-            .casing(&"ß".repeat(16), true)
+        call.upper_case(&"ΐ".repeat(12_000))
             .unwrap_err()
             .into_diagnostic()
             .code,

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 #[path = "support/plain_numeric_assert.rs"]
 mod plain_numeric_assert;
-use feelite::{EvaluationOutcome, NumberFormatError, Value, compile};
+use feelite::{EvaluationOutcome, Value, compile};
 
 fn assert_decimal_text(value: &Value, expected: &str) {
     assert_eq!(
-        value.as_number().unwrap().to_decimal_text(78).unwrap(),
+        value.as_number().unwrap().to_decimal_text().unwrap(),
         expected
     );
 }
@@ -36,10 +36,8 @@ fn decimal_text_renders_the_normalized_value() {
     let text = format!("0.5{}", "0".repeat(74));
     let value = plain_numeric_assert::number_from_arithmetic(&text);
     assert_decimal_text(&value, "0.5");
-    assert_eq!(
-        value.as_number().unwrap().to_decimal_text(1),
-        Err(NumberFormatError::OutputTooLarge)
-    );
+    let least = Value::new_number(&format!("-0.{}1", "0".repeat(37))).unwrap();
+    assert_decimal_text(&least, &format!("-0.{}1", "0".repeat(37)));
 }
 
 // The host formatter, FEEL string conversion, and both JSON encoders use the same decimal spelling.
@@ -83,7 +81,7 @@ fn string_number_preserves_numeric_domain_boundaries() {
         ("10**30 * 10**20".to_owned(), "NUMBER_OVERFLOW"),
         ("10**37 * 10".to_owned(), "NUMBER_OVERFLOW"),
         (
-            format!("7 * {subquantum} * {subquantum} * 0.0001"),
+            format!("7 * {subquantum} * {subquantum} * 0.01"),
             "NUMBER_OVERFLOW",
         ),
         (format!("0.{}1 * 0.9", "0".repeat(37)), "NUMBER_OVERFLOW"),

@@ -7,7 +7,9 @@ pub fn exact_expression(text: &str) -> String {
         .strip_prefix('-')
         .map_or((false, text), |rest| (true, rest));
     let (integer, fraction) = mantissa.split_once('.').unwrap_or((mantissa, ""));
-    let digits = format!("{integer}{fraction}");
+    let normalized = fraction.trim_end_matches('0');
+    let padding = &fraction[normalized.len()..];
+    let digits = format!("{integer}{normalized}");
     assert!(digits.bytes().all(|byte| byte.is_ascii_digit()));
     let digits = digits.trim_start_matches('0');
     if digits.is_empty() {
@@ -22,11 +24,15 @@ pub fn exact_expression(text: &str) -> String {
             10u64.pow(chunk.len() as u32)
         );
     }
-    let mut fractional = fraction.len();
+    let mut fractional = normalized.len();
     while fractional != 0 {
         let step = fractional.min(38);
         expression = format!("({expression}) * 0.{}1", "0".repeat(step - 1));
         fractional -= step;
+    }
+    for chunk in padding.as_bytes().chunks(37) {
+        let zeros = std::str::from_utf8(chunk).unwrap();
+        expression = format!("({expression}) * 1.{zeros}");
     }
     if negative {
         format!("-({expression})")

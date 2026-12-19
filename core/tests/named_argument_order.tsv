@@ -1,0 +1,17 @@
+a-host-reverse-1	h(b: t(2), a: t(1))	2 1	[1,2]
+a-host-reverse-2	h(b: t(7), a: t(4))	7 4	[4,7]
+a-user-reverse-1	{f: function(a,b) a - b, r: f(b: t(1), a: t(5))}.r	1 5	4
+a-user-reverse-unused	{f: function(a,b) a, r: f(b: t(7), a: t(5))}.r	7 5	5
+a-builtin-reverse-modulo	modulo(divisor: t(3), dividend: t(8))	3 8	2
+a-builtin-reverse-substring	substring(start position: t(2), string: t("abc"))	2 "abc"	"bc"
+b-nested-host	h(b: h(b: t(2), a: t(1)), a: t(3))	2 1 3	[3,[1,2]]
+b-nested-builtin	h(b: substring(start position: t(2), string: t("abc")), a: t(3))	2 "abc" 3	[3,"bc"]
+c-early-sqrt	h(b: sqrt(number: t(-1)), a: t(2))	-1	null+diagnostic
+c-early-log	h(a: log(number: t(0)), b: t(3))	0	null+diagnostic
+d-late-modulo	modulo(divisor: t(0), dividend: t(8))	0 8	null+diagnostic
+d-late-substring	substring(length: t(1), start position: t(9), string: t("abc"))	1 9 "abc"	null+diagnostic
+e-dead-unknown-host	if false then h(zz: t(1)) else 2		compile-refusal
+e-dead-duplicate-host	if t(false) then h(a: t(1), a: t(2)) else t(3)		compile-refusal
+e-dead-builtin-label	if t(false) then abs(x: t(1)) else t(3)		compile-refusal
+f-missing-host	h(b: t(2))	2	[null,2]
+f-missing-user	{f: function(a,b,c) [a,b,c], r: f(c: t(3), a: t(1))}.r	3 1	[1,null,3]

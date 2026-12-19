@@ -32,6 +32,7 @@ fn nested_grammar_forms_compile_and_drop_on_a_small_caller_stack() {
                     match compile_with_options(source.as_bytes(), CompileOptions::default()) {
                         Ok(program) => drop(program),
                         Err(error) if error.code == "COMPILE_LIMIT" => {
+                            assert_ne!(kind, "group", "grouping must not add AST depth at {depth}");
                             assert!(depth > 24, "{kind}: refused an interior input at {depth}");
                             refused = true;
                             break;
@@ -39,7 +40,7 @@ fn nested_grammar_forms_compile_and_drop_on_a_small_caller_stack() {
                         Err(error) => panic!("{kind} at depth {depth}: {error:?}"),
                     }
                 }
-                assert!(refused, "{kind}: no compile refusal for excessive nesting");
+                assert_eq!(refused, kind != "group", "{kind}: wrong AST-depth policy");
             }
         })
         .unwrap()
@@ -48,20 +49,27 @@ fn nested_grammar_forms_compile_and_drop_on_a_small_caller_stack() {
 }
 
 #[test]
-fn compiler_rejects_options_that_raise_its_limits() {
-    for options in [
-        CompileOptions {
-            max_source_bytes: i64::MAX,
-            ..CompileOptions::default()
-        },
-        CompileOptions {
-            max_depth: i64::MAX,
-            ..CompileOptions::default()
-        },
-    ] {
-        assert!(matches!(
-            compile_with_options(b"1", options),
-            Err(d) if d.code == "INVALID_OPTIONS"
-        ));
-    }
+fn source_byte_and_tree_height_limits_are_fixed() {
+    let options = CompileOptions {
+        source_id: b"fixed-compile-limits",
+    };
+    let CompileOptions { source_id } = options;
+    assert_eq!(source_id, b"fixed-compile-limits");
+
+    let group = |depth| format!("{}1{}", "(".repeat(depth), ")".repeat(depth));
+    let grouped = compile_with_options(group(25_000).as_bytes(), options).unwrap();
+    assert_eq!(grouped.evaluate_value().unwrap().to_json().unwrap(), b"1");
+    let over = group(45_000);
+    assert!(matches!(
+        compile_with_options(over.as_bytes(), options),
+        Err(d) if d.code == "COMPILE_LIMIT" && d.source_id() == "fixed-compile-limits"
+    ));
+
+    let unary = |height| format!("{}1", "-".repeat(height));
+    let admitted = compile_with_options(unary(71).as_bytes(), options).unwrap();
+    assert_eq!(admitted.evaluate_value().unwrap().to_json().unwrap(), b"-1");
+    assert!(matches!(
+        compile_with_options(unary(184).as_bytes(), options),
+        Err(d) if d.code == "COMPILE_LIMIT" && d.source_id() == "fixed-compile-limits"
+    ));
 }

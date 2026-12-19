@@ -2,8 +2,7 @@
 use feelite::{EvaluationOutcome, JsonError, Value, ValueBuildError, compile};
 
 #[test]
-fn a_recognized_exponent_spelling_still_obeys_the_shared_raw_byte_cap() {
-    // The raw numeric text cap is checked before its grammar.
+fn exponent_length_precedes_syntax_and_excludes_the_source_operator() {
     // RFC 8259 §6 permits an exponent lexeme in JSON, but this subset does not.
     // These spellings keep the same mathematical value regardless of byte count.
     let boundary = format!("1e+{}", "0".repeat(38));
@@ -35,15 +34,24 @@ fn a_recognized_exponent_spelling_still_obeys_the_shared_raw_byte_cap() {
         let EvaluationOutcome::NullWithError(conversion) = outcome else {
             panic!("expected numeric conversion failure, got {outcome:?}");
         };
-        if text.len() == 41 {
-            assert_eq!(literal.code.as_ref(), "SYNTAX_ERROR");
-            assert_eq!(conversion.code.as_ref(), "INVALID_ARGUMENT");
-        } else {
+        let start = usize::from(text.starts_with('-'));
+        if text.len() - start > 41 {
             assert_eq!(literal.code.as_ref(), "INVALID_VALUE");
             assert_eq!(literal.code, conversion.code);
             assert_eq!(literal.message, conversion.message);
-            assert_eq!(literal.span.start..literal.span.end, 0..text.len());
+            assert_eq!(literal.operation.as_ref(), &text[start..]);
+        } else {
+            assert_eq!(literal.code.as_ref(), "SYNTAX_ERROR");
         }
+        assert_eq!(literal.span.start..literal.span.end, start..text.len());
+        assert_eq!(
+            conversion.code.as_ref(),
+            if text.len() == 41 {
+                "INVALID_ARGUMENT"
+            } else {
+                "INVALID_VALUE"
+            }
+        );
     }
 
     // Unary '-' separated by trivia, and binary '-' even adjacent to its

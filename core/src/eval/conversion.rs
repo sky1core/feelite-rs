@@ -8,6 +8,7 @@ use crate::Diagnostic;
 use crate::Entry;
 use crate::Span;
 use crate::Value;
+use crate::limits::MAX_VALUE_STRING_BYTES;
 use crate::number::{decimal_text, literal};
 use crate::syntax::ScalarConversion;
 fn invalid_number(span: Span, operation: &str, message: &str) -> EvaluationFailure {
@@ -129,7 +130,7 @@ enum RenderStep<'a> {
     Context(std::slice::Iter<'a, Entry>, bool),
 }
 
-pub(super) fn render_string(values: &[Value], span: Span, cap: usize) -> EvaluationResult<Value> {
+pub(super) fn render_string(values: &[Value], span: Span) -> EvaluationResult<Value> {
     let [value] = values else {
         return Err(semantic_stop(
             Diagnostic::new(
@@ -158,7 +159,11 @@ pub(super) fn render_string(values: &[Value], span: Span, cap: usize) -> Evaluat
     } else {
         0
     };
-    let output_bound = layout.usage.bytes.saturating_add(framing).min(cap);
+    let output_bound = layout
+        .usage
+        .bytes
+        .saturating_add(framing)
+        .min(MAX_VALUE_STRING_BYTES);
     let cursor_bound = layout.height.saturating_add(1);
     let text = String::with_capacity(output_bound);
     let mut pending = Vec::with_capacity(cursor_bound);
@@ -167,7 +172,6 @@ pub(super) fn render_string(values: &[Value], span: Span, cap: usize) -> Evaluat
         pending,
         text,
         span,
-        max_bytes: cap,
     };
     while let Some(step) = render.pending.pop() {
         render.advance(step)?;
@@ -179,7 +183,6 @@ struct StringRendering<'a> {
     pending: Vec<RenderStep<'a>>,
     text: String,
     span: Span,
-    max_bytes: usize,
 }
 
 impl<'a> StringRendering<'a> {
@@ -189,7 +192,7 @@ impl<'a> StringRendering<'a> {
     }
 
     fn write(&mut self, text: &str) -> EvaluationResult<()> {
-        if !decimal_text::fits_output(self.text.len(), text.len(), self.max_bytes) {
+        if !decimal_text::fits_output(self.text.len(), text.len(), MAX_VALUE_STRING_BYTES) {
             return Err(EvaluationFailure::Failure(self.limited()));
         }
         self.text.push_str(text);
@@ -271,16 +274,10 @@ fn pure_scalar_conversions_compute_not_and_number() {
 }
 
 #[cfg(kani)]
-mod number_string_cap_kani {
+mod number_string_kani {
     use super::{EvaluationFailure, Span, Value, render_string};
     use crate::Diagnostic;
-    use crate::number::{DigitDomain, decimal_text::decimal_text_cap_kani::arbitrary_number};
-
-    fn default_string_limit() -> usize {
-        crate::eval::EvaluationLimits::DEFAULT
-            .value_limits()
-            .max_string_bytes()
-    }
+    use crate::number::{DigitDomain, decimal_text::decimal_text_kani::arbitrary_number};
 
     fn arbitrary_span() -> Span {
         Span {
@@ -330,7 +327,7 @@ mod number_string_cap_kani {
         let n = arbitrary_number(Err(domain));
         let span = arbitrary_span();
         let input = [Value::Number(n)];
-        let result = render_string(&input, span, default_string_limit());
+        let result = render_string(&input, span);
         core::mem::forget(input);
         assert!(matches!(&result, Err(EvaluationFailure::SemanticStop(_))));
         if let Err(EvaluationFailure::SemanticStop(diagnostic)) = &result {
@@ -362,34 +359,22 @@ mod number_string_cap_kani {
         let position: u8 = kani::any();
         let input = Value::Number(contract::prepare_public_input(position));
         let span = arbitrary_span();
-        let cap: usize = kani::any();
         let mut rendering = super::StringRendering {
             pending: Vec::new(),
-            text: String::with_capacity(cap.min(41)),
+            text: String::with_capacity(41),
             span,
-            max_bytes: cap,
         };
         let result = rendering.advance(super::RenderStep::Value(&input));
         let (len, expected_byte) = contract::observed_output();
         assert!(rendering.pending.is_empty());
-        if result.is_ok() {
-            assert!(len <= cap);
-            assert_eq!(rendering.text.len(), len);
-            let i = usize::from(position);
-            if i < len {
-                assert_eq!(rendering.text.as_bytes()[i], expected_byte);
-            }
-        } else {
-            assert_ne!(cap, default_string_limit());
-            assert!(rendering.text.is_empty());
-            assert!(matches!(&result, Err(EvaluationFailure::Failure(_))));
-            if let Err(EvaluationFailure::Failure(diagnostic)) = &result {
-                assert_bytes(diagnostic.code.as_bytes(), b"RESOURCE_LIMIT");
-                assert_site(diagnostic, span);
-            }
+        assert!(result.is_ok());
+        assert_eq!(rendering.text.len(), len);
+        let i = usize::from(position);
+        if i < len {
+            assert_eq!(rendering.text.as_bytes()[i], expected_byte);
         }
-        kani::cover!(cap < len && result.is_err());
-        kani::cover!(cap == default_string_limit() && len == 41 && result.is_ok());
+        kani::cover!(len == 1 && position == 0);
+        kani::cover!(len == 41 && position == 40);
         kani::cover!(position > 0 && usize::from(position) < len && result.is_ok());
         core::mem::forget(rendering);
         core::mem::forget(input);

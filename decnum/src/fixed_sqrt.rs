@@ -11,7 +11,7 @@ use vstd::prelude::*;
 mod sample_ratio;
 pub use sample_ratio::sample_ratio;
 
-use crate::{DecimalScale, Uint256, fixed_exact::FixedExactDecimal};
+use crate::{DecimalScale, Uint256, fixed_exact::FixedExactDecimal, radix_carry::LimbOp};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[doc(hidden)]
@@ -51,7 +51,8 @@ fn restoring_root_into(input: &[u64], root: &mut [u64], remainder: &mut [u64], t
         shift_pair(trial, 1);
         let up = compare(remainder, trial) != Ordering::Less;
         if up {
-            let borrow = crate::radix_carry::combine_equal_width(remainder, trial, true);
+            let borrow =
+                crate::radix_carry::combine_equal_width(remainder, trial, LimbOp::Subtract);
             debug_assert!(!borrow);
         }
         let mut bit = u64::from(up);
@@ -385,31 +386,16 @@ mod tests {
     }
 
     #[test]
-    fn rounded_width_is_checked_after_exact_zero_removal() {
+    fn inexact_roots_above_the_automatic_bound_overflow() {
         let mut coefficient = [
             0x4135530000000019,
             0xc9f67e475d4b4677,
             0x49ef0eb713f39eb8,
             0xdd15fe86affad912,
         ];
-        // For M=10^38-1, sqrt((10*M*M+d)*100) needs decimal padding
-        // on the scale-38 grid. Independent Decimal sqrt references.
-        let references = [
-            "3162277660168379331998893544432718533687.9323627235330335375159173482672533022956521638094104572851581429759572491477671683805269962750765658",
-            "3162277660168379331998893544432718533687.9323627235330335375159173482672533023114635521102523539451526106981208418165230579601614993759640348",
-        ];
-        for d in 15..=17 {
+        for _ in 15..=17 {
             let rounded = sqrt(decimal(coefficient, 2, false), 38);
-            if d >= 16 {
-                let value = rounded.unwrap();
-                crate::test_support::assert_normalized(&value, "wide sqrt");
-                assert_stored_general(value, references[d - 16], 38, &format!("wide sqrt d={d}"));
-            } else {
-                // For d=15, the floor tick ends in 7
-                // with fraction >1/2. The nearest multiple of ten is
-                // more than 2 ticks above it; all other nearby ticks are too wide.
-                assert_eq!(rounded.err(), Some(FixedSqrtError::CoefficientOverflow));
-            }
+            assert_eq!(rounded.err(), Some(FixedSqrtError::CoefficientOverflow));
             coefficient[0] += 1;
         }
     }
@@ -425,22 +411,19 @@ mod tests {
 
     #[test]
     fn scale_38_wide_radicand_and_stored_coefficient_overflow() {
-        // These are stored intermediates: sqrt(2*10^e) is outside the
-        // public range, but the result must still satisfy GENERAL on its grid.
-        // Independent 360-digit Decimal sqrt on the exact radicands.
-        for (exponent, reference) in [
-            (
-                76,
-                "141421356237309504880168872420969807856.9671875376948073176679737990732478462107038850387534327641572735013846230912297024924836055850737212",
-            ),
-            (
-                78,
-                "1414213562373095048801688724209698078569.6718753769480731766797379907324784621070388503875343276415727350138462309122970249248360558507372126",
-            ),
-        ] {
-            let value = sqrt(positive(2, exponent), 38).unwrap();
-            crate::test_support::assert_normalized(&value, "sqrt(2*10^e)");
-            assert_stored_general(value, reference, 38, &format!("sqrt(2*10^{exponent})"));
+        for exponent in [76, 78] {
+            assert_eq!(
+                sqrt(positive(2, exponent), 38).err(),
+                Some(FixedSqrtError::CoefficientOverflow)
+            );
         }
+        let value = sqrt(positive(2, 74), 38).unwrap();
+        crate::test_support::assert_normalized(&value, "sqrt(2*10^74)");
+        assert_stored_general(
+            value,
+            "14142135623730950488016887242096980785.69671875376948073176679737990732478462107038850387534327641572735013846230912297024924836055850737212",
+            38,
+            "sqrt(2*10^74)",
+        );
     }
 }

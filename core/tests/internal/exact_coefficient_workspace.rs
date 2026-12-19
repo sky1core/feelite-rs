@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 use super::plain_numeric_assert;
-use feelite::{Environment, EvaluationContext, EvaluationOptions, EvaluationStop, RuntimeFailure};
+use feelite::{Environment, EvaluationContext, EvaluationStop, RuntimeFailure};
 
 // Normalized storage preserves exact values when admitted, and cancellation never supplies a
 // value.
@@ -25,7 +25,7 @@ fn normalized_exact_arithmetic_preserves_values_and_honors_cancellation() {
             plain_numeric_assert::check(value, expected, Ok(expected), expression);
         });
         assert!(matches!(
-            program.evaluate_with_options(Some(&input), &cancelled, EvaluationOptions::default()),
+            program.evaluate_with_context(Some(&input), &cancelled),
             Err(RuntimeFailure::Stopped(EvaluationStop::Cancelled))
         ));
     }

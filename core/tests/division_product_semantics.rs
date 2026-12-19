@@ -27,7 +27,7 @@ fn nonterminating_multiword_division_keeps_its_half_even_result() {
         .evaluate_prepared_value(&input)
         .unwrap();
     assert_eq!(
-        actual.as_number().unwrap().to_decimal_text(64).unwrap(),
+        actual.as_number().unwrap().to_decimal_text().unwrap(),
         "2.0000000000000000001"
     );
 }

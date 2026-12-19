@@ -206,8 +206,8 @@ def case_tables(lower, upper):
     return cases, variants
 
 
-def rust_array(name, rust_type, rows, render, width=4):
-    lines = ["#[rustfmt::skip]", f"static {name}: &[{rust_type}] = &["]
+def rust_array(name, rust_type, rows, render, width=4, *, visibility=""):
+    lines = ["#[rustfmt::skip]", f"{visibility}static {name}: &[{rust_type}] = &["]
     for i in range(0, len(rows), width):
         lines.append("    " + " ".join(render(value) + "," for value in rows[i:i + width]))
     return "\n".join(lines + ["];", ""])
@@ -243,20 +243,41 @@ def generated():
     return data
 
 
+def casing_context():
+    properties = {"Cased": [], "Case_Ignorable": []}
+    for line in (UNICODE / "DerivedCoreProperties.txt").read_text().splitlines():
+        fields = line.partition("#")[0].split(";")
+        if len(fields) < 2 or fields[1].strip() not in properties:
+            continue
+        bounds = fields[0].strip().split("..")
+        properties[fields[1].strip()].append((int(bounds[0], 16), int(bounds[-1], 16)))
+    data = HEADER
+    for name, intervals in properties.items():
+        data += rust_array(
+            name.upper(), "(u32, u32)", merge(intervals),
+            lambda r: f"(0x{r[0]:x}, 0x{r[1]:x})", visibility="pub(super) ",
+        )
+    return data
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fetch", action="store_true", help="download and verify pinned official inputs")
     parser.add_argument("--check", action="store_true", help="check that checked-in generated tables are exact")
     args = parser.parse_args()
     source_inputs(args.fetch)
-    path = ROOT / "core/src/eval/regex/unicode_tables_data.rs"
-    data = generated().encode("utf-8")
-    if args.check:
-        if path.read_bytes() != data:
-            raise SystemExit(f"generated Unicode table differs: {path.relative_to(ROOT)}")
-    else:
-        path.write_bytes(data)
-    print(f"{path.relative_to(ROOT)}: {len(data)} bytes, sha256 {hashlib.sha256(data).hexdigest()}")
+    for filename, source in [
+        ("regex/unicode_tables_data.rs", generated()),
+        ("casing_context.rs", casing_context()),
+    ]:
+        path = ROOT / "core/src/eval" / filename
+        data = source.encode("utf-8")
+        if args.check:
+            if path.read_bytes() != data:
+                raise SystemExit(f"generated Unicode table differs: {path.relative_to(ROOT)}")
+        else:
+            path.write_bytes(data)
+        print(f"{path.relative_to(ROOT)}: {len(data)} bytes, sha256 {hashlib.sha256(data).hexdigest()}")
 
 
 if __name__ == "__main__":

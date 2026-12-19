@@ -12,7 +12,6 @@ fn tiny_power(n: usize) -> String {
     std::iter::repeat_n(tiny, n).collect::<Vec<_>>().join(" * ")
 }
 
-// A normalized 256-bit overflow is rejected by rounded slash before integer power can consume it.
 #[test]
 fn rounded_power_cannot_consume_an_overwidth_rounded_quotient() {
     let supported = format!("(1 / (3 * {})) ** -1", tiny_power(1));
@@ -20,9 +19,9 @@ fn rounded_power_cannot_consume_an_overwidth_rounded_quotient() {
     let EvaluationOutcome::Value(Value::Number(n)) = result else {
         panic!("supported inverse was refused: {result:?}");
     };
-    assert_eq!(n.to_decimal_text(128).unwrap(), "0");
+    assert_eq!(n.to_decimal_text().unwrap(), "0");
 
-    let producer = format!("1 / (3 * {})", tiny_power(3));
+    let producer = format!("1 / (3 * {})", tiny_power(2));
     for exponent in ["-1", "1.000", "1"] {
         let source = format!("({producer}) ** {exponent}");
         let result = compile(&source).unwrap().evaluate().unwrap();
@@ -36,11 +35,10 @@ fn rounded_power_cannot_consume_an_overwidth_rounded_quotient() {
     }
 }
 
-// Admitted calculations retain the exact value or report 256-bit overflow without returning a partial value.
 #[test]
 fn rounded_division_preserves_values_and_numeric_overflow_across_evaluation_outcomes() {
     let supported = tiny_power(1);
-    let overwidth = tiny_power(3);
+    let overwidth = tiny_power(2);
     for (source, overflow) in [
         (
             format!("(1 / (3 * {supported})) / (1 / ({supported}))"),
@@ -50,7 +48,7 @@ fn rounded_division_preserves_values_and_numeric_overflow_across_evaluation_outc
             format!("(1 / (3 * {overwidth})) / (1 / ({overwidth}))"),
             true,
         ),
-        (format!("1 / (3 * {})", tiny_power(4)), true),
+        (format!("1 / (3 * {overwidth})"), true),
     ] {
         let program = compile(&source).unwrap();
         evaluation_outcomes::assert_outcome(&program, None, |outcome| {
@@ -72,7 +70,7 @@ fn rounded_division_preserves_values_and_numeric_overflow_across_evaluation_outc
                 let quantum = 10u128.pow(19);
                 let coefficient = quantum / 3;
                 assert_eq!(
-                    number.to_decimal_text(78).unwrap(),
+                    number.to_decimal_text().unwrap(),
                     format!("0.{coefficient:019}")
                 );
             }
@@ -97,7 +95,7 @@ fn bounded_finite_quotients_preserve_half_even_values_across_evaluation_outcomes
         let program = env.compile(&source).unwrap();
         evaluation_outcomes::assert_value(&program, None, |value| {
             assert_eq!(
-                value.as_number().unwrap().to_decimal_text(78).unwrap(),
+                value.as_number().unwrap().to_decimal_text().unwrap(),
                 expected,
                 "{source}"
             );
@@ -132,7 +130,7 @@ fn rounded_slash_preserves_quotient() {
     let program = compile("9999999999999999999/7").unwrap();
     evaluation_outcomes::assert_value(&program, None, |value| {
         assert_eq!(
-            value.as_number().unwrap().to_decimal_text(80).unwrap(),
+            value.as_number().unwrap().to_decimal_text().unwrap(),
             "1428571428571428571.2857142857142857143"
         );
     });
@@ -155,7 +153,7 @@ fn fixed_division_publishes_the_exact_or_half_even_result() {
             let EvaluationOutcome::Value(Value::Number(number)) = outcome else {
                 panic!("{source}: {outcome:?}");
             };
-            assert_eq!(number.to_decimal_text(41).unwrap(), expected);
+            assert_eq!(number.to_decimal_text().unwrap(), expected);
         });
     }
 }

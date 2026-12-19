@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 use std::{error::Error, fmt, sync::Arc};
+#[cfg(verus_keep_ghost)]
+use vstd::prelude::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub struct Span {
     pub start: usize,
     pub end: usize,

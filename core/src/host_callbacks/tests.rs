@@ -3,9 +3,9 @@ use super::*;
 
 fn function(name: &str, parameters: &[&str]) -> HostFunction {
     HostFunction::new(name, parameters, |_, values| {
-        Ok(HostCallReport {
+        Ok(HostCallReport::Success {
             value: values.first().cloned().unwrap_or(Value::Null),
-            issues: Vec::new(),
+            warnings: Vec::new(),
         })
     })
 }
@@ -17,16 +17,16 @@ fn registration_preserves_callback_behavior_and_arity_without_invoking_it() {
     let observed = Arc::clone(&calls);
     let first = HostFunction::new("zed", &["value", "fallback"], move |_, values| {
         observed.fetch_add(1, Ordering::SeqCst);
-        Ok(HostCallReport {
+        Ok(HostCallReport::Success {
             value: values[1].clone(),
-            issues: Vec::new(),
+            warnings: Vec::new(),
         })
     });
     let registered = register(&[], vec![first, function("alpha", &[])]).unwrap();
     assert_eq!(
         registered
             .iter()
-            .map(|f| (f.name.as_ref(), f.arity))
+            .map(|f| (f.name.as_ref(), f.parameters.len()))
             .collect::<Vec<_>>(),
         [("alpha", 0), ("zed", 2)]
     );
@@ -36,25 +36,22 @@ fn registration_preserves_callback_behavior_and_arity_without_invoking_it() {
         &[Value::Boolean(false), Value::Boolean(true)],
     )
     .unwrap();
-    assert_eq!(report.value.as_bool(), Some(true));
-    assert!(report.issues.is_empty());
+    let HostCallReport::Success { value, warnings } = report else {
+        panic!("expected a successful callback")
+    };
+    assert_eq!(value.as_bool(), Some(true));
+    assert!(warnings.is_empty());
     assert_eq!(calls.load(Ordering::SeqCst), 1);
 }
 
 #[test]
-fn registration_rejects_collisions_missing_callbacks_and_duplicate_formals() {
+fn registration_rejects_collisions_and_duplicate_formals() {
     assert_eq!(
         register(&[], vec![function("relay", &[]), function("relay", &[])]).err(),
         Some(HostRegistrationError::InvalidOrCollidingFunction)
     );
     assert_eq!(
         register(&[Arc::from("relay")], vec![function("relay", &[])]).err(),
-        Some(HostRegistrationError::InvalidOrCollidingFunction)
-    );
-    let mut missing = function("relay", &[]);
-    missing.invoke = None;
-    assert_eq!(
-        register(&[], vec![missing]).err(),
         Some(HostRegistrationError::InvalidOrCollidingFunction)
     );
     assert_eq!(
@@ -64,19 +61,19 @@ fn registration_rejects_collisions_missing_callbacks_and_duplicate_formals() {
 }
 
 #[test]
-fn callback_shapes_and_reserved_names_follow_the_subset_contract() {
-    let mut typed_parameter = function("relay", &["value"]);
-    typed_parameter.parameters[0].1 = Shape::number();
-    assert_eq!(
-        register(&[], vec![typed_parameter]).err(),
-        Some(HostRegistrationError::InvalidParameterType)
-    );
-    let mut typed_result = function("relay", &[]);
-    typed_result.result = Shape::boolean();
-    assert_eq!(
-        register(&[], vec![typed_result]).err(),
-        Some(HostRegistrationError::InvalidResultType)
-    );
+fn host_function_accepts_names_and_a_required_callback() {
+    let HostFunction {
+        name,
+        parameters,
+        invoke,
+    } = function("relay", &["x", "y"]);
+    assert_eq!(name, "relay");
+    assert_eq!(parameters, ["x", "y"]);
+    let _: Arc<HostCallback> = invoke;
+}
+
+#[test]
+fn callback_reserved_names_follow_the_subset_contract() {
     assert!(register(&[], vec![function("abs", &[])]).is_err());
     assert_eq!(
         register(&[], vec![function("relay", &["item"])]).err(),
@@ -105,8 +102,10 @@ fn registration_bounds_actual_name_bytes_and_reports_unparsable_names() {
 // names supplied by registration must be accepted raw
 // identifiers, not normalized from selectors.
 #[test]
-fn callback_names_are_raw_ascii_identifiers() {
-    for name in [" relay ", "/* comment */relay", "relay other", "호출"] {
+fn callback_names_are_raw_identifiers() {
+    assert!(register(&[], vec![function("호출", &["인자"])]).is_ok());
+    assert!(register(&[], vec![function("relay", &["호출"])]).is_ok());
+    for name in [" relay ", "/* comment */relay", "relay other", "호 출"] {
         assert_eq!(
             register(&[], vec![function(name, &[])]).err(),
             Some(HostRegistrationError::InvalidFunctionName)

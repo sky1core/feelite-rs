@@ -1,54 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
-use super::configured_limits::configured_limit;
 use crate::Entry;
 use crate::EvaluationContext;
-use crate::EvaluationOptions;
 use crate::Span;
 use crate::Value;
 use crate::host_callbacks::ValidHostFunction;
-use crate::iteration::iteration_output;
 use crate::syntax::Expr;
-pub(super) use crate::value::ValueLimits;
 use crate::{Diagnostic, RuntimeFailure};
 use feelite_decnum::DecimalScale;
 use std::collections::HashMap;
 
-#[derive(Clone, Copy)]
-pub(crate) struct EvaluationLimits {
-    operation_units: usize,
-    steps: usize,
-    call_depth: usize,
-    value: ValueLimits,
-}
-
-impl EvaluationLimits {
-    pub(crate) fn value_limits(&self) -> ValueLimits {
-        self.value
-    }
-
-    pub(crate) const DEFAULT: Self = Self {
-        operation_units: 1 << 20,
-        steps: 100_000,
-        call_depth: Self::MAX_CALL_DEPTH,
-        value: ValueLimits::HARD,
-    };
-
-    pub(super) const MAX_CALL_DEPTH: usize = 128;
-
-    pub(crate) fn from_options(options: EvaluationOptions) -> Option<Self> {
-        let d = Self::DEFAULT;
-        Some(Self {
-            steps: configured_limit(options.max_steps, d.steps)?,
-            operation_units: configured_limit(options.max_operation_units, d.operation_units)?,
-            call_depth: configured_limit(options.max_call_depth, d.call_depth)?,
-            value: ValueLimits::new(
-                configured_limit(options.max_items, d.value.items)?,
-                configured_limit(options.max_value_bytes, d.value.bytes)?,
-                configured_limit(options.max_string_bytes, d.value.strings)?,
-            ),
-        })
-    }
-}
+const MAX_OPERATION_UNITS: usize = 1 << 20;
+const MAX_STEPS: usize = 100_000;
 
 #[derive(Clone)]
 pub(super) struct SourceFunction<'expr> {
@@ -85,8 +47,6 @@ pub(super) struct Evaluation<'a, 'expr> {
     iterators: Vec<Value>,
     operations: usize,
     steps_remaining: usize,
-    call_depth_remaining: usize,
-    layout: ValueLimits,
     pub(super) warnings: Vec<Diagnostic>,
 }
 
@@ -133,22 +93,9 @@ impl<'a, 'expr> Evaluation<'a, 'expr> {
         )
     }
 
-    pub(super) fn call_depth_available(&self) -> bool {
-        self.call_depth_remaining != 0
-    }
-
-    pub(super) fn enter_source_call(&mut self) {
-        self.call_depth_remaining -= 1;
-    }
-
-    pub(super) fn leave_source_call(&mut self) {
-        self.call_depth_remaining += 1;
-    }
-
     pub(super) fn with_context(
         input: Option<&'a HashMap<usize, Value>>,
         automatic_scale: DecimalScale,
-        limits: EvaluationLimits,
         context: &'a EvaluationContext,
     ) -> Self {
         Self {
@@ -160,16 +107,10 @@ impl<'a, 'expr> Evaluation<'a, 'expr> {
             frames: Vec::new(),
             contexts: Vec::new(),
             iterators: Vec::new(),
-            operations: limits.operation_units,
-            steps_remaining: limits.steps,
-            call_depth_remaining: limits.call_depth,
-            layout: limits.value_limits(),
+            operations: MAX_OPERATION_UNITS,
+            steps_remaining: MAX_STEPS,
             warnings: Vec::new(),
         }
-    }
-
-    pub(super) fn collection_size(&self) -> iteration_output::Size {
-        self.layout.collection_size()
     }
 
     pub(super) fn push_context(&mut self, entries: Vec<Entry>) -> ContextSlot {
@@ -216,16 +157,6 @@ impl<'a, 'expr> Evaluation<'a, 'expr> {
             Some(Frame::Formals { .. } | Frame::FilterIndex) | None => {}
         }
     }
-
-    pub(super) fn value_limits(&self) -> ValueLimits {
-        self.layout
-    }
-}
-
-impl ValueLimits {
-    pub(super) fn collection_size(&self) -> iteration_output::Size {
-        iteration_output::Size::new(*self)
-    }
 }
 
 #[cfg(test)]
@@ -235,12 +166,7 @@ pub(super) mod frame_storage_tests {
     use crate::eval::tests::FailureDiagnostic as _;
 
     fn state(context: &EvaluationContext) -> Evaluation<'_, '_> {
-        Evaluation::with_context(
-            None,
-            feelite_decnum::DecimalScale::DEFAULT,
-            EvaluationLimits::DEFAULT,
-            context,
-        )
+        Evaluation::with_context(None, feelite_decnum::DecimalScale::DEFAULT, context)
     }
 
     #[test]
@@ -294,9 +220,9 @@ pub(super) mod frame_storage_tests {
                 "test_callback",
                 &[],
                 |_, _| {
-                    Ok(crate::HostCallReport {
+                    Ok(crate::HostCallReport::Success {
                         value: Value::Boolean(true),
-                        issues: vec![],
+                        warnings: vec![],
                     })
                 },
             )])
@@ -350,7 +276,7 @@ pub(super) mod frame_storage_tests {
         let actual = values
             .as_slice()
             .iter()
-            .map(|value| value.as_number().unwrap().to_decimal_text(16).unwrap())
+            .map(|value| value.as_number().unwrap().to_decimal_text().unwrap())
             .collect::<Vec<_>>();
         assert_eq!(actual, ["14", "15"]);
         let mut fresh = state(&context);

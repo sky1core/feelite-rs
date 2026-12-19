@@ -9,7 +9,7 @@ use feelite_decnum::fixed_index::{FixedI64, fixed_i64};
 use feelite_decnum::{
     DecimalScale,
     fixed_division::CompactDivisionKind,
-    fixed_exact::{FixedExactOperation, fixed_decimal_arithmetic},
+    fixed_exact::{FixedExactDecimal, FixedExactOperation, fixed_decimal_arithmetic},
     positive_decimal::PositiveDecimal,
     rounded_power::{
         PowerExponent, PowerPrecision, PowerWorkspace, RoundedPower, integer_power_stage_bound,
@@ -247,6 +247,17 @@ pub(super) fn range_overflow(span: Span, operation: &str) -> EvaluationFailure {
     )
 }
 
+pub(super) fn store(
+    span: Span,
+    operation: &str,
+    value: FixedExactDecimal,
+) -> EvaluationResult<Number> {
+    match crate::number::decimal_text::stored_number(value) {
+        Some(number) => Ok(number),
+        None => Err(range_overflow(span, operation)),
+    }
+}
+
 pub(super) fn fixed_stored_operation(
     span: Span,
     operation: &str,
@@ -256,7 +267,7 @@ pub(super) fn fixed_stored_operation(
 ) -> EvaluationResult<Number> {
     let fixed = fixed_decimal_arithmetic(op, a.exact_operand(), b.exact_operand())
         .map_err(|_| range_overflow(span, operation))?;
-    Ok(Number::from_exact(fixed))
+    store(span, operation, fixed)
 }
 
 #[cfg(test)]
@@ -379,21 +390,24 @@ fn add_sub_reject_out_of_range_coefficients() {
 
 #[cfg(test)]
 #[test]
-fn addition_and_subtraction_preserve_singleton_operand_conversion() {
+fn addition_and_subtraction_require_numeric_operands_for_numeric_results() {
     use crate::EvaluationOutcome;
-    for (expression, expected) in [
-        ("7+2", "9"),
-        ("7-2", "5"),
-        ("[7]+[2]", "9"),
-        ("[7]-[2]", "5"),
-    ] {
+    for (expression, expected) in [("7+2", "9"), ("7-2", "5")] {
         let program = crate::compile(expression).unwrap();
         assert!(
             matches!(
                 program.evaluate(),
-                Ok(EvaluationOutcome::Value(value)) if value.as_number().unwrap().to_decimal_text(8).unwrap() == expected
+                Ok(EvaluationOutcome::Value(value)) if value.as_number().unwrap().to_decimal_text().unwrap() == expected
             ),
             "{expression}"
+        );
+    }
+    for (expression, operation) in [("[7]+[2]", "+"), ("[7]-[2]", "-")] {
+        let outcome = crate::compile(expression).unwrap().evaluate().unwrap();
+        assert!(
+            matches!(&outcome, EvaluationOutcome::NullWithError(error)
+                if error.code == "TYPE_MISMATCH" && error.operation.as_ref() == operation),
+            "{expression}: {outcome:?}"
         );
     }
 }
@@ -433,7 +447,7 @@ fn prepared_arithmetic_depends_on_value_and_rounding_mode() {
         let EvaluationOutcome::Value(Value::Number(n)) = result else {
             panic!("{expr}: {result:?}");
         };
-        assert_eq!(n.to_decimal_text(128).unwrap(), expected, "{expr}");
+        assert_eq!(n.to_decimal_text().unwrap(), expected, "{expr}");
     }
 }
 
@@ -485,7 +499,7 @@ fn rounded_power_handles_nonrepresentable_exact_reciprocals() {
         else {
             panic!("reciprocal certifies at the initial precision");
         };
-        number.to_decimal_text(41).unwrap()
+        number.to_decimal_text().unwrap()
     };
     assert_eq!(certify(&Number::from_i64(3), 12), "0.333333333333");
 
@@ -563,5 +577,5 @@ fn power_stage_requests_refinement_when_endpoints_disagree() {
     else {
         panic!("expected the refined enclosure to certify the value")
     };
-    assert_eq!(settled.to_decimal_text(41).unwrap(), "1.1");
+    assert_eq!(settled.to_decimal_text().unwrap(), "1.1");
 }

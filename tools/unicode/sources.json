@@ -13,6 +13,12 @@
       "url": "https://www.unicode.org/Public/17.0.0/ucd/SpecialCasing.txt"
     },
     {
+      "file": "17.0.0/DerivedCoreProperties.txt",
+      "sha256": "24c7fed1195c482faaefd5c1e7eb821c5ee1fb6de07ecdbaa64b56a99da22c08",
+      "transform": "copy",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/DerivedCoreProperties.txt"
+    },
+    {
       "file": "17.0.0/Blocks.txt",
       "sha256": "c0edefaf1a19771e830a82735472716af6bf3c3975f6c2a23ffbe2580fbbcb15",
       "transform": "copy",

@@ -23,32 +23,37 @@ pub(crate) fn multiply_add(words: &mut [u64], factor: u64, incoming: u64) -> u64
     carry
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum LimbOp {
+    Add,
+    Subtract,
+}
+
 #[inline]
 pub(crate) fn combine<const N: usize>(
     mut left: [u64; N],
     right: [u64; N],
-    subtract: bool,
+    op: LimbOp,
 ) -> ([u64; N], bool) {
-    let propagated = combine_equal_width(&mut left, &right, subtract);
+    let propagated = combine_equal_width(&mut left, &right, op);
     (left, propagated)
 }
 
 #[inline]
-pub(crate) fn combine_equal_width(left: &mut [u64], right: &[u64], subtract: bool) -> bool {
+pub(crate) fn combine_equal_width(left: &mut [u64], right: &[u64], op: LimbOp) -> bool {
     debug_assert_eq!(left.len(), right.len());
     let mut propagated = false;
     for (word, &rhs) in left.iter_mut().zip(right) {
-        (*word, propagated) = combine_word(*word, rhs, propagated, subtract);
+        (*word, propagated) = combine_word(*word, rhs, propagated, op);
     }
     propagated
 }
 
 #[inline]
-pub(crate) fn combine_word(left: u64, right: u64, carry: bool, subtract: bool) -> (u64, bool) {
-    if subtract {
-        left.borrowing_sub(right, carry)
-    } else {
-        left.carrying_add(right, carry)
+pub(crate) fn combine_word(left: u64, right: u64, carry: bool, op: LimbOp) -> (u64, bool) {
+    match op {
+        LimbOp::Add => left.carrying_add(right, carry),
+        LimbOp::Subtract => left.borrowing_sub(right, carry),
     }
 }
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-use crate::Uint256;
+use crate::{Uint256, radix_carry::LimbOp};
 
 #[doc(hidden)]
 pub mod mean_quotient;
@@ -138,7 +138,7 @@ pub(crate) fn restoring_limb_div_rem<const WORDS: usize, const REM: usize>(
                     core::cmp::Ordering::Less
                 )
             {
-                crate::radix_carry::combine_equal_width(&mut remainder, &d, true);
+                crate::radix_carry::combine_equal_width(&mut remainder, &d, LimbOp::Subtract);
                 quotient[i] |= 1 << bit;
             }
         }

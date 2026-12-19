@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use crate::Uint256;
+#[cfg(verus_keep_ghost)]
+use crate::magnitude;
 use core::num::NonZeroU64;
+#[cfg(verus_keep_ghost)]
+use vstd::{arithmetic::power::pow, prelude::*};
+
+#[cfg(verus_keep_ghost)]
+pub(crate) mod proof_math;
 
 /// A rational number reduced by its GCD. Its denominator is decomposed as
 /// `denominator = 2^twos * 5^fives * residual`.
@@ -39,6 +46,7 @@ pub(crate) fn reduce_denominator(numerator: u64, denominator: NonZeroU64) -> Red
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy)]
 pub(crate) enum DecimalFactor {
     Two,
@@ -46,7 +54,21 @@ pub(crate) enum DecimalFactor {
     Ten,
 }
 
+#[cfg(verus_keep_ghost)]
+verus! {
+    pub(crate) open spec fn factor_value(factor: DecimalFactor) -> int {
+        match factor {
+            DecimalFactor::Two => 2,
+            DecimalFactor::Five => 5,
+            DecimalFactor::Ten => 10,
+        }
+    }
+}
 impl DecimalFactor {
+    #[cfg_attr(verus_keep_ghost, verus_spec(out =>
+        ensures 0 <= magnitude(out.0), out.1 < factor_value(self),
+            magnitude(value) == magnitude(out.0) * factor_value(self) + out.1 as int,
+    ))]
     fn divide(self, value: Uint256) -> (Uint256, u64) {
         match self {
             Self::Two => value.div_word(2),
@@ -59,19 +81,77 @@ impl DecimalFactor {
 /// Remove up to `limit` exact factors, returning the remaining coefficient
 /// and the count removed. For a nonzero coefficient the valuation is at most
 /// 255; callers that need it in full can pass that bound.
+#[cfg_attr(verus_keep_ghost, verus_spec(out =>
+    ensures out.1 <= limit, out.1 <= 255,
+        magnitude(value) == magnitude(out.0) * pow(factor_value(factor), out.1 as nat),
+        (magnitude(value) > 0 ==> magnitude(out.0) > 0),
+        (magnitude(value) == 0 ==> magnitude(out.0) == 0 &&
+            out.1 as int == if limit < 255 { limit as int } else { 255int }),
+        (magnitude(value) > 0 && out.1 < limit ==> magnitude(out.0) % factor_value(factor) != 0),
+))]
 pub(crate) fn remove_factors(
     mut value: Uint256,
     factor: DecimalFactor,
     limit: u64,
 ) -> (Uint256, u32) {
+    #[cfg(verus_keep_ghost)]
+    proof_decl! {
+        let ghost initial = value;
+    }
+    #[cfg(verus_keep_ghost)]
+    proof! {
+        broadcast use vstd::std_specs::iter::group_iter_axioms;
+        crate::prefix_range(initial.0, 4);
+        vstd::arithmetic::power::lemma_pow0(factor_value(factor));
+    }
     let mut removed = 0;
+    #[cfg_attr(verus_keep_ghost, verus_spec(ix =>
+        invariant
+            removed <= limit,
+            removed <= 255,
+            0 <= magnitude(value),
+            magnitude(initial) == magnitude(value) * pow(factor_value(factor), removed as nat),
+            (magnitude(initial) > 0 ==> magnitude(value) > 0),
+            (magnitude(initial) == 0 ==> magnitude(value) == 0),
+        invariant_except_break
+            removed as int == ix.index(),
+            ix.seq().len() == if limit < 255 { limit as nat } else { 255nat },
+        ensures
+            removed as int == (if limit < 255 { limit as int } else { 255int })
+                || magnitude(value) % factor_value(factor) != 0,
+    ))]
     for _ in 0..limit.min(255) {
         let (reduced, remainder) = factor.divide(value);
         if remainder != 0 {
+            #[cfg(verus_keep_ghost)]
+            proof! {
+                vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse(
+                    magnitude(value), factor_value(factor), magnitude(reduced), remainder as int,
+                );
+            }
             break;
+        }
+        #[cfg(verus_keep_ghost)]
+        proof! {
+            let base = factor_value(factor);
+            let power = pow(base, removed as nat);
+            vstd::arithmetic::power::lemma_pow_adds(base, removed as nat, 1);
+            vstd::arithmetic::power::lemma_pow1(base);
+            assert(magnitude(initial) == magnitude(reduced) * pow(base, (removed + 1) as nat))
+                by (nonlinear_arith)
+                requires
+                    magnitude(initial) == magnitude(value) * power,
+                    magnitude(value) == magnitude(reduced) * base,
+                    pow(base, (removed + 1) as nat) == power * base;
         }
         value = reduced;
         removed += 1;
+    }
+    #[cfg(verus_keep_ghost)]
+    proof! {
+        if magnitude(initial) > 0 && removed == 255 {
+            proof_math::factor_cap_complete(magnitude(initial), magnitude(value), factor_value(factor));
+        }
     }
     (value, removed)
 }

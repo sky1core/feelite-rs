@@ -1,18 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 use feelite::{
-    Environment, EvaluationContext, EvaluationOptions, EvaluationOutcome, EvaluationStop,
-    RuntimeFailure, Value,
+    Environment, EvaluationContext, EvaluationOutcome, EvaluationStop, RuntimeFailure, Value,
 };
 
 fn evaluate(source: &str, input: Value) -> Value {
     let env = Environment::new(["x"]).unwrap();
     let input = env.prepare_input([("x", input)]).unwrap();
     let program = env.compile(source).unwrap();
-    let result = program.evaluate_with_options(
-        Some(&input),
-        &EvaluationContext::new(),
-        EvaluationOptions::default(),
-    );
+    let result = program.evaluate_with_context(Some(&input), &EvaluationContext::new());
     let Ok(EvaluationOutcome::Value(value)) = result else {
         panic!("{source}: {result:?}");
     };
@@ -21,7 +16,7 @@ fn evaluate(source: &str, input: Value) -> Value {
 
 fn assert_number(source: &str, value: &Value, expected: &str) {
     assert_eq!(
-        value.as_number().unwrap().to_decimal_text(41).unwrap(),
+        value.as_number().unwrap().to_decimal_text().unwrap(),
         expected,
         "{source}"
     );
@@ -35,7 +30,7 @@ fn collection_builders_handle_nested_small_and_large_values() {
         for (source, expected) in [
             ("count(reverse(x))", "1"),
             ("count(append(x,null))", "2"),
-            ("count(x[true])", "1"),
+            ("count(x[not(item instance of number)])", "1"),
         ] {
             assert_number(source, &evaluate(source, input.clone()), expected);
         }
@@ -49,16 +44,16 @@ fn collection_builders_handle_nested_small_and_large_values() {
 #[test]
 fn large_flat_reverse_and_filter_keep_counts_and_cancel_independently() {
     const COUNT: usize = 99_000;
-    let list = Value::new_list(vec![Value::Null; COUNT]).unwrap();
+    let list = Value::new_list(vec![Value::Boolean(true); COUNT]).unwrap();
     let env = Environment::new(["x"]).unwrap();
     let input = env.prepare_input([("x", list.clone())]).unwrap();
-    for source in ["count(reverse(x))", "count(x[true])"] {
+    for source in ["count(reverse(x))", "count(x[item])"] {
         assert_number(source, &evaluate(source, list.clone()), "99000");
         let program = env.compile(source).unwrap();
         let (context, signal) = EvaluationContext::cancellable();
         signal.cancel();
         assert!(matches!(
-            program.evaluate_with_options(Some(&input), &context, EvaluationOptions::default()),
+            program.evaluate_with_context(Some(&input), &context),
             Err(RuntimeFailure::Stopped(EvaluationStop::Cancelled))
         ));
     }
@@ -106,7 +101,7 @@ fn boolean_list_evaluation_reports_cancellation_and_expiry() {
         (expired, EvaluationStop::DeadlineExceeded),
     ] {
         assert!(matches!(
-            program.evaluate_with_options(Some(&input), &context, EvaluationOptions::default()),
+            program.evaluate_with_context(Some(&input), &context),
             Err(RuntimeFailure::Stopped(stop)) if stop == expected
         ));
     }
@@ -175,6 +170,46 @@ fn union_of_repeated_nulls_and_empty_list_succeeds_at_default_limits() {
 }
 
 #[test]
+fn large_distinct_and_union_preserve_the_first_occurrence() {
+    let rows = Value::new_list((0..4096).rev().map(Value::from).collect()).unwrap();
+    for source in ["distinct values(x)", "union([], x, [0], x)"] {
+        let result = evaluate(source, rows.clone());
+        let items = result.as_list().unwrap();
+        assert_eq!(items.len(), 4096, "{source}");
+        for (i, item) in items.iter().enumerate() {
+            assert_number(source, item, &(4095 - i).to_string());
+        }
+    }
+}
+
+#[test]
+fn duplicate_heavy_distinct_and_union_preserve_a_single_null() {
+    let rows = Value::new_list(vec![Value::Null; 16384]).unwrap();
+    for source in ["distinct values(x)", "union(x, [], x)"] {
+        let result = evaluate(source, rows.clone());
+        assert!(matches!(result.as_list(), Some([Value::Null])), "{source}");
+    }
+}
+
+#[test]
+fn distinct_and_union_compare_nested_values_and_retain_the_first_key_order() {
+    let left = r#"{z:[1.00,{k:-0.0}],a:"α"}"#;
+    let equal = r#"{a:"α",z:[1,{k:0}]}"#;
+    let different = r#"{a:"α",z:[1,{k:"0"}]}"#;
+    let expected =
+        r#"[{"z":[1,{"k":0}],"a":"α"},{"a":"α","z":[1,{"k":"0"}]},[0,1],[1,0],null,false,0]"#;
+    for source in [
+        format!(
+            "distinct values([{left},{equal},{different},[0,1],[1,0],null,false,0,[0.0,1],null])"
+        ),
+        format!("union([{left}],[],[{equal},{different},[0,1],[1,0]],[null,false,0,[0.0,1],null])"),
+    ] {
+        let result = evaluate(&source, Value::Null);
+        assert_eq!(result.to_json().unwrap(), expected.as_bytes(), "{source}");
+    }
+}
+
+#[test]
 fn collection_order_and_scalar_index_misses() {
     for (source, expected) in [
         ("concatenate([1,2,1],[2,3])", b"[1,2,1,2,3]".as_slice()),
@@ -203,12 +238,12 @@ fn growing_collection_result_fails_without_partial_output() {
     let program = feelite::compile(&source).unwrap();
     let value = program.evaluate_value().unwrap();
     assert_eq!(value.as_list().unwrap().len(), 300);
-    let options = EvaluationOptions {
-        max_items: 150,
-        ..EvaluationOptions::default()
-    };
+    let env = Environment::new(["rows"]).unwrap();
+    let input = env
+        .prepare_input([("rows", Value::new_list(vec![Value::Null; 33334]).unwrap())])
+        .unwrap();
     assert!(matches!(
-        program.evaluate_with_options(None, &EvaluationContext::new(), options),
+        env.compile("concatenate(rows,rows,rows)").unwrap().evaluate_prepared(&input),
         Err(RuntimeFailure::Diagnostic(d))
             if d.code == "RESOURCE_LIMIT" && d.operation.as_ref() == "concatenate"
     ));

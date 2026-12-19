@@ -4,7 +4,7 @@ use crate::{
     BindingError, Value, ValueKind,
     limits::{MAX_HOST_BYTES, MAX_HOST_FIELDS, MAX_VALUE_DEPTH},
     syntax,
-    value::{Kinds, LayoutUse},
+    value::Kinds,
 };
 use std::{
     collections::{BTreeMap, btree_map::Entry},
@@ -163,28 +163,17 @@ impl Shape {
         self.cost
     }
 
-    pub(crate) fn check_prepared_value(
-        &self,
-        value: &Value,
-        size: &mut LayoutUse,
-    ) -> Result<(), BindingError> {
-        let shape = self.plan_match(value);
+    pub(crate) fn check_prepared_value(&self, value: &Value) -> Result<(), BindingError> {
         let layout = value.layout();
-        let needs_walk = !matches!(shape, ShapeMatch::Valid);
-        if matches!(shape, ShapeMatch::Invalid) || (!needs_walk && !layout.host_valid()) {
+        if layout.contains_function {
             return Err(BindingError::InvalidValue);
         }
-        // Do not traverse a reached input exceeding the hard logical cap.
-        // The outcome of nonrecursive shape validation is already known.
-        let accepted = layout.with_root_usage(*size);
-        crate::value::ValueLimits::HARD
-            .check(accepted)
+        layout
+            .check_size()
             .map_err(|_| BindingError::ResourceLimit)?;
-        // Check the declared shape before validating the host value.
-        if needs_walk && (!shape.conforms() || !layout.host_valid()) {
+        if !self.plan_match(value).conforms() {
             return Err(BindingError::InvalidValue);
         }
-        *size = accepted.usage;
         Ok(())
     }
 
@@ -283,8 +272,7 @@ mod tests {
     use super::*;
 
     fn validate_input(shape: &Shape, value: &Value) -> Result<(), BindingError> {
-        let mut size = LayoutUse::EMPTY;
-        shape.check_prepared_value(value, &mut size)
+        shape.check_prepared_value(value)
     }
 
     fn numbered_context(count: usize) -> Value {

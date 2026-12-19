@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-use feelite::{
-    Environment, EvaluationContext, EvaluationOptions, EvaluationStop, RuntimeFailure, Value,
-};
+use feelite::{Environment, EvaluationContext, EvaluationStop, RuntimeFailure, Value};
 use std::time::Instant;
 
 // The evaluator checks the deadline before membership work.
@@ -20,7 +18,7 @@ fn membership_checks_an_expired_deadline_before_starting() {
         let ctx = EvaluationContext::new().with_deadline(Instant::now());
         assert!(
             matches!(
-                p.evaluate_with_options(Some(&input), &ctx, EvaluationOptions::default()),
+                p.evaluate_with_context(Some(&input), &ctx),
                 Err(RuntimeFailure::Stopped(EvaluationStop::DeadlineExceeded))
             ),
             "{source}: caller deadline must remain a stop"

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
-use super::{Builtin, Callee, Conversion, Infix, TailAction};
+use super::{Arguments, Builtin, Callee, CalleeKind, Conversion, Infix, NamedForms, TailAction};
 use super::{
     ContextEntry, Expr, ExprKind, ExpressionStop, FilterItems, FunctionRestriction,
-    IterationHeader, IterationKind, LocalBinding, LocalScope, Op, Parser, ReferenceAction,
-    TokenKind, keyword, limit, primary_exclusion,
+    IterationHeader, IterationKind, Label, LocalBinding, LocalScope, Op, Parser, ReferenceAction,
+    TokenKind, keyword, primary_exclusion,
 };
 use crate::{Diagnostic, Span};
 use std::sync::Arc;
@@ -54,7 +54,12 @@ enum ConditionalPhase {
 enum CallHead {
     Builtin(Builtin, Arc<str>),
     Conversion(Conversion),
-    Invocation(Callee, Arc<str>, Span),
+    Invocation {
+        callee: Callee,
+        operation: Arc<str>,
+        token: Span,
+        function: Option<usize>,
+    },
 }
 
 enum IterationPhase<'a> {
@@ -87,6 +92,7 @@ enum PendingHead<'a> {
         span: Span,
         head: CallHead,
         args: Vec<Expr>,
+        labels: Vec<Label>,
         height: u32,
     },
     Group(Span, ExpressionStop),
@@ -112,23 +118,25 @@ impl<'a> Parser<'a> {
         let mut pending = Vec::new();
         let mut precedence = 1;
         'next: loop {
-            let head = self.expression_head(pending.len())?;
+            let head = self.expression_head()?;
             let left = match head {
                 Head::Ready(left) => left,
                 Head::Call(callee, head) => {
                     self.bump();
                     if self.call_args_at_close() {
                         let close = self.close_call_args()?;
-                        self.finish_call_head(callee, head, Vec::new(), close, 1)?
+                        self.finish_call_head(callee, head, Vec::new(), &[], close, 1)?
                     } else {
+                        let labels = self.argument_label().into_iter().collect();
                         let previous_stop = self
                             .expression_stop
-                            .replace((pending.len() + 1, ExpressionStop::Argument { first: true }));
+                            .replace((pending.len() + 1, ExpressionStop::Nested));
                         pending.push(ExpressionFrame {
                             head: PendingHead::Arguments {
                                 span: callee,
                                 head,
                                 args: Vec::new(),
+                                labels,
                                 height: 1,
                             },
                             precedence,
@@ -400,8 +408,11 @@ impl<'a> Parser<'a> {
             PendingHead::Context(mut context) => {
                 self.direct_function = context.key.previous_direct;
                 self.store_context_frame_entry(&mut context, complete);
-                if matches!(self.current().kind, TokenKind::Comma) {
+                let comma = matches!(self.current().kind, TokenKind::Comma);
+                if comma {
                     self.bump();
+                }
+                if comma && !matches!(self.current().kind, TokenKind::CloseContext) {
                     context.key = self.begin_context_frame_entry(context.open)?;
                     ParseChild {
                         head: PendingHead::Context(context),
@@ -446,29 +457,40 @@ impl<'a> Parser<'a> {
                 span,
                 head,
                 mut args,
+                mut labels,
                 height,
             } => {
                 let height = height.max(1 + complete.height);
 
                 args.push(complete);
                 if self.advance_call_args() {
+                    const MIXED: &str = "a call cannot mix positional and named arguments";
+                    match self.argument_label() {
+                        Some(label) if labels.is_empty() => {
+                            return Err(super::syntax(self.label_colon(&label), MIXED));
+                        }
+                        Some(label) => labels.push(label),
+                        None if labels.is_empty() => {}
+                        None => return Err(super::syntax(self.current().span, MIXED)),
+                    }
                     ParseChild {
                         head: PendingHead::Arguments {
                             span,
                             head,
                             args,
+                            labels,
                             height,
                         },
-                        stop: Some(ExpressionStop::Argument { first: false }),
+                        stop: Some(ExpressionStop::Nested),
                     }
                 } else {
                     let close = self.close_call_args()?;
-                    Complete(self.finish_call_head(span, head, args, close, height)?)
+                    Complete(self.finish_call_head(span, head, args, &labels, close, height)?)
                 }
             }
             PendingHead::Group(span, role) => {
                 let token = self.current();
-                if let Some(error) = self.owner_stop(role, token, complete.span) {
+                if let Some(error) = self.owner_stop(role, token) {
                     return Err(error);
                 }
                 if !matches!(token.kind, TokenKind::Close) {
@@ -566,16 +588,10 @@ impl<'a> Parser<'a> {
         }
     }
 
-    fn expression_head(&mut self, frame_index: usize) -> Result<Head<'a>, Diagnostic> {
+    fn expression_head(&mut self) -> Result<Head<'a>, Diagnostic> {
         let token = self.current();
         if let Some(error) = primary_exclusion(token) {
             return Err(error);
-        }
-        if frame_index >= self.max_depth {
-            return Err(limit(
-                token.span,
-                "syntax exceeds the configured nesting bound",
-            ));
         }
         if matches!(token.kind, TokenKind::Word("if")) {
             let start = self.bump().span;
@@ -614,15 +630,20 @@ impl<'a> Parser<'a> {
             && !keyword(name)
         {
             self.bump();
-            match self.prepare_reference(name, token.span, frame_index)? {
+            match self.prepare_reference(name, token.span)? {
                 ReferenceAction::Finished(expr) => Ok(Head::Ready(expr)),
-                ReferenceAction::Invocation(callee) => {
+                ReferenceAction::Invocation(callee, function) => {
                     let span = callee.span;
                     let operation = Arc::from(&self.source[span.start..span.end]);
                     let token = self.current().span;
                     Ok(Head::Call(
                         span,
-                        CallHead::Invocation(callee, operation, token),
+                        CallHead::Invocation {
+                            callee,
+                            operation,
+                            token,
+                            function,
+                        },
                     ))
                 }
                 ReferenceAction::Conversion { span, conversion } => {
@@ -643,13 +664,51 @@ impl<'a> Parser<'a> {
         span: Span,
         head: CallHead,
         args: Vec<Expr>,
+        labels: &[Label],
         close: Span,
         height: u32,
     ) -> Result<Expr, Diagnostic> {
+        let named = if labels.is_empty() {
+            None
+        } else {
+            Some(Box::new(match &head {
+                CallHead::Builtin(name, _) => {
+                    self.builtin_arguments(labels, NamedForms::of_builtin(*name))?
+                }
+                CallHead::Conversion(conversion) => {
+                    self.builtin_arguments(labels, NamedForms::of_conversion(*conversion))?
+                }
+                CallHead::Invocation {
+                    function: Some(function),
+                    ..
+                } => {
+                    let formals = &self.functions[*function];
+                    self.function_arguments(labels, formals.len(), |name| {
+                        formals.get(name).map(|formal| formal.slot)
+                    })?
+                }
+                CallHead::Invocation { callee, .. } => {
+                    let CalleeKind::Host(slot) = callee.kind else {
+                        unreachable!("a source function call has its formals")
+                    };
+                    let host = &self.callbacks[slot];
+                    self.function_arguments(labels, host.parameters.len(), |name| {
+                        host.parameter(name)
+                    })?
+                }
+            }))
+        };
+        let args = Arguments {
+            exprs: args.into_boxed_slice(),
+            named,
+        };
         match head {
-            CallHead::Invocation(callee, operation, token) => {
-                self.finish_invocation(callee, args, operation, token, close, height.max(2))
-            }
+            CallHead::Invocation {
+                callee,
+                operation,
+                token,
+                ..
+            } => self.finish_invocation(callee, args, operation, token, close, height.max(2)),
             CallHead::Builtin(name, operation) => {
                 self.finish_builtin_call(name, span, operation, args, close, height)
             }
@@ -680,7 +739,10 @@ impl<'a> Parser<'a> {
 
     fn store_context_frame_entry(&mut self, ctx: &mut ContextFrame<'a>, value: Expr) {
         let key = &ctx.key;
-        let is_function = matches!(value.kind, ExprKind::Function(..));
+        // A function is accepted only as the direct value of an entry, so
+        // the formals recorded last belong to this value.
+        let function =
+            matches!(value.kind, ExprKind::Function(..)).then(|| self.functions.len() - 1);
         ctx.height = ctx.height.max(1 + value.height);
         let scope = self.scopes.last_mut().expect("context scope");
 
@@ -689,7 +751,7 @@ impl<'a> Parser<'a> {
                 key.raw,
                 LocalBinding {
                     slot: ctx.entries.len(),
-                    function: is_function,
+                    function,
                 },
             )
             .is_some();

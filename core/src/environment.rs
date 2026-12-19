@@ -51,13 +51,25 @@ impl Environment {
     pub fn new<S: AsRef<str>>(
         declarations: impl IntoIterator<Item = S>,
     ) -> Result<Self, BindingError> {
-        Self::build(declarations.into_iter().map(|name| (name, Shape::any())))
+        let mut bytes = 0;
+        Self::build(
+            declarations
+                .into_iter()
+                .enumerate()
+                .map(|(i, name)| checked_declaration(&mut bytes, i, name.as_ref(), Shape::any())),
+        )
     }
 
     pub fn from_declarations(
         declarations: impl IntoIterator<Item = Declaration>,
     ) -> Result<Self, BindingError> {
-        Self::build(declarations.into_iter().map(|decl| (decl.name, decl.shape)))
+        let mut bytes = 0;
+        Self::build(
+            declarations
+                .into_iter()
+                .enumerate()
+                .map(|(i, decl)| checked_declaration(&mut bytes, i, decl.name, decl.shape)),
+        )
     }
 
     /// Sets the environment-wide half-even rounding scale for automatic-scale operations.
@@ -80,19 +92,13 @@ impl Environment {
         Ok(environment)
     }
 
-    fn build<S: AsRef<str>>(
-        declarations: impl Iterator<Item = (S, Shape)>,
+    fn build(
+        declarations: impl Iterator<Item = Result<Declaration, BindingError>>,
     ) -> Result<Self, BindingError> {
         let mut bindings = BTreeMap::new();
-        let mut bytes = 0;
-        for (name, shape) in declarations {
-            let name = name.as_ref();
-            let items = 1 + shape.declaration_cost();
-            check_binding_size(&mut bytes, bindings.len(), name.len(), items)?;
-            if !syntax::valid_declaration_name(name) {
-                return Err(BindingError::InvalidDeclaration);
-            }
-            if bindings.insert(Arc::<str>::from(name), shape).is_some() {
+        for declaration in declarations {
+            let Declaration { name, shape } = declaration?;
+            if bindings.insert(name, shape).is_some() {
                 return Err(BindingError::DuplicateDeclaration);
             }
         }
@@ -132,39 +138,39 @@ impl Environment {
         &self,
         values: impl IntoIterator<Item = (&'a str, Value)>,
     ) -> Result<PreparedInput, BindingError> {
-        let mut rows = Vec::new();
-        let mut raw_bytes = 0;
+        let mut slots = HashMap::new();
         for (name, value) in values {
-            check_binding_size(&mut raw_bytes, rows.len(), name.len(), 0)?;
-            let name = syntax::binding_word(name).ok_or(BindingError::UndeclaredInput)?;
-            rows.push((name, value));
-        }
-        // Check shapes in resolved name order, regardless of input order
-        // or trivia around selectors.
-        rows.sort_unstable_by_key(|(name, _)| *name);
-        let mut slots = HashMap::with_capacity(rows.len());
-        let mut previous = None;
-        let mut value_size = crate::value::LayoutUse::EMPTY;
-        for (name, value) in rows {
             let slot = self
                 .names
                 .binary_search_by(|n| n.as_ref().cmp(name))
                 .map_err(|_| BindingError::UndeclaredInput)?;
-            if previous == Some(slot) {
+            let std::collections::hash_map::Entry::Vacant(entry) = slots.entry(slot) else {
                 return Err(BindingError::DuplicateInput);
-            }
-            self.shapes[slot].check_prepared_value(&value, &mut value_size)?;
-            slots.insert(slot, value);
-            previous = Some(slot);
+            };
+            self.shapes[slot].check_prepared_value(&value)?;
+            entry.insert(value);
         }
         Ok(PreparedInput {
             backing: Arc::new(PreparedInputData {
                 environment: self.clone(),
                 slots,
-                value_size,
             }),
         })
     }
+}
+
+fn checked_declaration(
+    bytes: &mut usize,
+    index: usize,
+    name: impl AsRef<str> + Into<Arc<str>>,
+    shape: Shape,
+) -> Result<Declaration, BindingError> {
+    let raw = name.as_ref();
+    check_binding_size(bytes, index, raw.len(), 1 + shape.declaration_cost())?;
+    if !syntax::valid_declaration_name(raw) {
+        return Err(BindingError::InvalidDeclaration);
+    }
+    Ok(Declaration::new(name, shape))
 }
 
 fn check_binding_size(
@@ -189,7 +195,6 @@ pub struct PreparedInput {
 pub(crate) struct PreparedInputData {
     pub(crate) environment: Environment,
     pub(crate) slots: HashMap<usize, Value>,
-    pub(crate) value_size: crate::value::LayoutUse,
 }
 impl fmt::Display for BindingError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -209,7 +214,7 @@ impl Error for BindingError {}
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Entry, value::LayoutUse};
+    use crate::Entry;
 
     #[test]
     fn excess_context_fields_are_refused_before_accepting_input_layout() {
@@ -228,12 +233,11 @@ mod tests {
         let excess = context(&["a", "b"]);
         let fits_shape = context(&["a"]);
 
-        let mut size = LayoutUse::EMPTY;
         assert_eq!(
-            shape.check_prepared_value(&excess, &mut size),
+            shape.check_prepared_value(&excess),
             Err(BindingError::InvalidValue)
         );
-        assert!(shape.check_prepared_value(&fits_shape, &mut size).is_ok());
+        assert!(shape.check_prepared_value(&fits_shape).is_ok());
 
         let env = Environment::from_declarations([Declaration::new("x", shape)]).unwrap();
         assert!(matches!(
@@ -243,25 +247,32 @@ mod tests {
         assert!(env.prepare_input([("x", fits_shape)]).is_ok());
     }
     #[test]
-    fn prepared_input_resolves_single_binding_words_and_checks_duplicates() {
-        let environment = Environment::new(["x"]).unwrap();
-        for name in [" x ", "/* comment */x", "x//tail"] {
-            assert!(
-                environment.prepare_input([(name, Value::Null)]).is_ok(),
-                "{name}"
-            );
-        }
-        for name in ["x y", "한글", "x+0", "x + 1"] {
+    fn prepared_input_distinguishes_exact_and_duplicate_names() {
+        let environment = Environment::new(["x", "X"]).unwrap();
+        assert!(
+            environment
+                .prepare_input([("x", Value::Null), ("X", Value::Null)])
+                .is_ok()
+        );
+        for name in [
+            " x ",
+            "/* comment */x",
+            "x//tail",
+            "x y",
+            "한글",
+            "x+0",
+            "x + 1",
+        ] {
             assert!(
                 matches!(
-                    environment.prepare_input([(name, Value::Null)]),
+                    environment.prepare_input([("x", Value::Null), (name, Value::Null)]),
                     Err(BindingError::UndeclaredInput)
                 ),
                 "{name}"
             );
         }
         assert!(matches!(
-            environment.prepare_input([("x", Value::Null), (" x ", Value::Null)]),
+            environment.prepare_input([("x", Value::Null), ("x", Value::Null)]),
             Err(BindingError::DuplicateInput)
         ));
     }
@@ -303,14 +314,12 @@ mod tests {
             Err(BindingError::InvalidValue)
         ));
 
-        let context_with_invalid_host_key = Value::new_context(vec![Entry {
-            name: "invalid-key".into(),
-            value: Value::Null,
-        }])
-        .unwrap();
         assert!(matches!(
-            environment.prepare_input([("x", context_with_invalid_host_key)]),
-            Err(BindingError::InvalidValue)
+            Value::new_context(vec![Entry {
+                name: "invalid-key".into(),
+                value: Value::Null,
+            }]),
+            Err(crate::ValueBuildError::InvalidValue)
         ));
 
         let function = crate::compile("{base:3,f:function(x)base+x}")

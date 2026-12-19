@@ -2,8 +2,9 @@
 
 use crate::{
     Entry, JsonError, Value,
-    number::{LOGICAL_NUMBER_BYTES, literal},
-    value::{Collection, LayoutUse, MAX_DEPTH, ValueLayout, ValueLimits},
+    limits::{MAX_VALUE_BYTES, MAX_VALUE_ITEMS, MAX_VALUE_STRING_BYTES},
+    number::{LOGICAL_NUMBER_BYTES, decimal_text::fits_output, literal},
+    value::{Collection, LayoutUse, MAX_DEPTH, ValueLayout},
 };
 use std::{collections::BTreeSet, sync::Arc};
 
@@ -48,9 +49,7 @@ pub(crate) fn decode(input: &[u8]) -> Result<Value, JsonError> {
 pub(crate) fn decode_tagged(input: &[u8]) -> Result<Value, JsonError> {
     let mut cursor = decoder(input)?;
     cursor.tagged_delimiter(b'[')?;
-    if cursor.read_string(StringRoom::Tag)? != VERSION {
-        return Err(JsonError::InvalidValue);
-    }
+    cursor.read_tag([(VERSION, ())])?;
     cursor.tagged_delimiter(b',')?;
     let result = cursor.value(Format::Tagged)?;
     cursor.tagged_delimiter(b']')?;
@@ -86,10 +85,93 @@ fn escaped_char(data: &[u8], start: usize) -> Result<(char, usize), WireError> {
     Ok((decoded.ok_or(WireError::InvalidUnicode)?, end))
 }
 
+fn canonical_composition(
+    ch: char,
+    left: Option<char>,
+    next_mark: Option<(char, u8)>,
+    hidden_marks: &mut Vec<(char, u8, char)>,
+) -> Option<char> {
+    use unicode_normalization::char::{canonical_combining_class, compose, decompose_canonical};
+    let mut first = true;
+    let mut combined = None;
+    decompose_canonical(ch, |part| {
+        if first {
+            first = false;
+            if left.is_none_or(|s| compose(s, part).is_none()) {
+                combined = Some(part);
+            }
+        } else if let Some(base) = combined {
+            combined = compose(base, part);
+            if combined.is_some() {
+                let class = match next_mark {
+                    Some((next, class)) if next == part => class,
+                    _ => canonical_combining_class(part),
+                };
+                if class != 0 {
+                    hidden_marks.push((part, class, base));
+                }
+            }
+        }
+    });
+    combined.filter(|&s| s == ch)
+}
+
+fn checked_nfc_class(
+    starter: &mut Option<(char, bool)>,
+    previous_class: u8,
+    hidden_marks: &mut Vec<(char, u8, char)>,
+    ch: char,
+) -> Option<u8> {
+    use unicode_normalization::{
+        IsNormalized,
+        char::{canonical_combining_class, is_combining_mark},
+        is_nfc_quick,
+    };
+    let class = if is_combining_mark(ch) {
+        match hidden_marks.iter().find(|(mark, _, _)| *mark == ch) {
+            Some(&(_, class, _)) => class,
+            None => canonical_combining_class(ch),
+        }
+    } else {
+        match is_nfc_quick([ch].into_iter()) {
+            IsNormalized::No => return None,
+            IsNormalized::Yes => {
+                hidden_marks.clear();
+                *starter = Some((ch, true));
+                return Some(0);
+            }
+            IsNormalized::Maybe => 0,
+        }
+    };
+    if class != 0 && previous_class > class {
+        return None;
+    }
+    let mut left = None;
+    if let Some((base, needs_parts)) = *starter
+        && (previous_class == 0 || previous_class < class)
+    {
+        left = Some(base);
+        if class != 0 {
+            if needs_parts {
+                canonical_composition(base, None, Some((ch, class)), hidden_marks)?;
+                *starter = Some((base, false));
+            }
+            if let Some(&(_, _, prefix)) = hidden_marks.iter().find(|(_, k, _)| *k > class) {
+                left = Some(prefix);
+            }
+        }
+    }
+    if class == 0 {
+        hidden_marks.clear();
+        *starter = Some((ch, false));
+    }
+    canonical_composition(ch, left, None, hidden_marks)?;
+    Some(class)
+}
+
 enum StringRoom {
     Bytes(usize),
     Decimal,
-    Tag,
 }
 
 struct Cursor<'a> {
@@ -139,13 +221,10 @@ impl ContextRows {
         if tagged {
             cursor.tagged_delimiter(b'[')?;
         }
-        let name = cursor.string().map_err(|error| match error {
+        let name = cursor.context_key().map_err(|error| match error {
             JsonError::Malformed if !tagged => JsonError::InvalidValue,
             error => error,
         })?;
-        if !crate::syntax::ascii_identifier(&name) {
-            return Err(JsonError::InvalidContextKey);
-        }
         let name: Arc<str> = name.into();
         if !self.keys.insert(Arc::clone(&name)) {
             return Err(if tagged {
@@ -163,14 +242,7 @@ impl ContextRows {
     }
 
     fn push(&mut self, name: Arc<str>, value: Value) {
-        self.layout.push(
-            value.layout(),
-            value.kind(),
-            Some(crate::value::LayoutKey::Classified {
-                name: &name,
-                identifiers_valid: true,
-            }),
-        );
+        self.layout.push(value.layout(), value.kind(), Some(&name));
         self.rows.push(Entry { name, value });
     }
 
@@ -205,7 +277,7 @@ impl<'a> Cursor<'a> {
 
     fn begin_value(&mut self, depth: usize) -> Result<(), WireError> {
         self.items += 1;
-        if depth > MAX_DEPTH || self.items > ValueLimits::HARD.items {
+        if depth > MAX_DEPTH || self.items > MAX_VALUE_ITEMS {
             return Err(WireError::Limit);
         }
         Ok(())
@@ -213,7 +285,7 @@ impl<'a> Cursor<'a> {
 
     fn decoded_bytes(&mut self, bytes: usize) -> Result<(), WireError> {
         self.bytes += bytes;
-        if self.bytes > ValueLimits::HARD.bytes {
+        if self.bytes > MAX_VALUE_BYTES {
             return Err(WireError::Limit);
         }
         Ok(())
@@ -236,16 +308,17 @@ impl<'a> Cursor<'a> {
             self.begin_value(pending.len() + 1)?;
             let tag = if tagged {
                 self.tagged_delimiter(b'[')?;
-                let tag = match self.read_string(StringRoom::Tag)?.as_str() {
-                    "null" => Tag::Null,
-                    "boolean" => Tag::Boolean,
-                    "number" => Tag::Number,
-                    "string" => Tag::String,
-                    "list" => Tag::List,
-                    "context" => Tag::Context,
-                    "function" => return Err(JsonError::UnsupportedType),
-                    _ => return Err(JsonError::InvalidValue),
-                };
+                let tag = self
+                    .read_tag([
+                        ("null", Some(Tag::Null)),
+                        ("boolean", Some(Tag::Boolean)),
+                        ("number", Some(Tag::Number)),
+                        ("string", Some(Tag::String)),
+                        ("list", Some(Tag::List)),
+                        ("context", Some(Tag::Context)),
+                        ("function", None),
+                    ])?
+                    .ok_or(JsonError::UnsupportedType)?;
                 if !matches!(tag, Tag::Null) {
                     self.tagged_delimiter(b',')?;
                 }
@@ -448,18 +521,120 @@ impl<'a> Cursor<'a> {
         Ok(false)
     }
 
+    fn string_room(&self) -> usize {
+        MAX_VALUE_STRING_BYTES.min(MAX_VALUE_BYTES.saturating_sub(self.bytes))
+    }
+
+    fn context_key(&mut self) -> Result<String, JsonError> {
+        if !self.eat(b'"') {
+            return Err(JsonError::InvalidValue);
+        }
+        let room = self.string_room();
+        let mut key = String::new();
+        let mut hidden_marks = Vec::new();
+        let mut starter = None;
+        let mut previous_class = 0;
+        while let Some(ch) = self.string_char()? {
+            if !crate::syntax::name_char(ch, key.is_empty()) {
+                return Err(JsonError::InvalidContextKey);
+            }
+            let class = if ch.is_ascii() || ('\u{ac00}'..='\u{d7a3}').contains(&ch) {
+                hidden_marks.clear();
+                starter = Some((ch, false));
+                0
+            } else {
+                checked_nfc_class(&mut starter, previous_class, &mut hidden_marks, ch)
+                    .ok_or(JsonError::InvalidContextKey)?
+            };
+            if !fits_output(key.len(), ch.len_utf8(), room) {
+                return Err(JsonError::ResourceLimit);
+            }
+            previous_class = class;
+            key.push(ch);
+        }
+        if key.is_empty() {
+            return Err(JsonError::InvalidContextKey);
+        }
+        self.bytes += key.len();
+        Ok(key)
+    }
+
     fn string(&mut self) -> Result<String, JsonError> {
-        let room = ValueLimits::HARD.string_room(self.bytes);
-        let text = self.read_string(StringRoom::Bytes(room))?;
+        let text = self.read_string(StringRoom::Bytes(self.string_room()))?;
         self.bytes += text.len();
         Ok(text)
+    }
+
+    #[inline(always)]
+    fn string_char(&mut self) -> Result<Option<char>, JsonError> {
+        let byte = self.raw().ok_or(JsonError::Malformed)?;
+        let start = self.offset;
+        self.offset += 1;
+        match byte {
+            b'"' => return Ok(None),
+            b'\\' => {}
+            0..=0x1f => return Err(JsonError::Malformed),
+            0x20..=0x7f => return Ok(Some(char::from(byte))),
+            _ => {
+                let ch = self.data[start..]
+                    .chars()
+                    .next()
+                    .ok_or(JsonError::Malformed)?;
+                self.offset = start + ch.len_utf8();
+                return Ok(Some(ch));
+            }
+        }
+        let escape = self.raw().ok_or(JsonError::Malformed)?;
+        self.offset += 1;
+        Ok(Some(match escape {
+            b'"' => '"',
+            b'\\' => '\\',
+            b'/' => '/',
+            b'b' => '\u{0008}',
+            b'f' => '\u{000c}',
+            b'n' => '\n',
+            b'r' => '\r',
+            b't' => '\t',
+            b'u' => {
+                let (ch, end) = escaped_char(self.data.as_bytes(), self.offset)?;
+                self.offset = end;
+                ch
+            }
+            _ => return Err(JsonError::Malformed),
+        }))
+    }
+
+    fn read_tag<T, const N: usize>(&mut self, mut choices: [(&str, T); N]) -> Result<T, JsonError> {
+        if !self.eat(b'"') {
+            return Err(JsonError::InvalidValue);
+        }
+        let mut remaining = N;
+        while let Some(ch) = self.string_char()? {
+            for i in (0..remaining).rev() {
+                if let Some(rest) = choices[i].0.strip_prefix(ch) {
+                    choices[i].0 = rest;
+                } else {
+                    remaining -= 1;
+                    choices.swap(i, remaining);
+                }
+            }
+            if remaining == 0 {
+                return Err(JsonError::InvalidValue);
+            }
+        }
+        choices
+            .into_iter()
+            .take(remaining)
+            .find(|(name, _)| name.is_empty())
+            .map(|(_, tag)| tag)
+            .ok_or(JsonError::InvalidValue)
     }
 
     fn read_string(&mut self, room: StringRoom) -> Result<String, JsonError> {
         let numeric_prefix = matches!(room, StringRoom::Decimal);
         let limit = match room {
             StringRoom::Bytes(bytes) => Some(bytes),
-            StringRoom::Decimal | StringRoom::Tag => None,
+            StringRoom::Decimal => None,
         };
         if !self.eat(b'"') {
             return Err(JsonError::InvalidValue);
@@ -485,33 +660,10 @@ impl<'a> Cursor<'a> {
                 }
             }
             result.push_str(&self.data[start..self.offset]);
-            match self.raw() {
-                Some(b'"') => {
-                    self.offset += 1;
-                    return Ok(result);
-                }
-                Some(b'\\') => self.offset += 1,
-                _ => return Err(JsonError::Malformed),
-            }
-            let escape = self.raw().ok_or(JsonError::Malformed)?;
-            self.offset += 1;
-            let ch = match escape {
-                b'"' => '"',
-                b'\\' => '\\',
-                b'/' => '/',
-                b'b' => '\u{0008}',
-                b'f' => '\u{000c}',
-                b'n' => '\n',
-                b'r' => '\r',
-                b't' => '\t',
-                b'u' => {
-                    let (ch, end) = escaped_char(self.data.as_bytes(), self.offset)?;
-                    self.offset = end;
-                    ch
-                }
-                _ => return Err(JsonError::Malformed),
+            let Some(ch) = self.string_char()? else {
+                return Ok(result);
             };
-            if limit.is_some_and(|limit| ch.len_utf8() > limit - result.len()) {
+            if limit.is_some_and(|limit| !fits_output(result.len(), ch.len_utf8(), limit)) {
                 return Err(JsonError::ResourceLimit);
             }
             result.push(ch);
@@ -537,6 +689,80 @@ mod tests {
             Value::from_tagged_json(br#"["feelite/v1",["unknown"]]"#).err(),
             Some(JsonError::InvalidValue)
         );
+    }
+
+    #[test]
+    fn invalid_key_stops_at_impossible_character() {
+        for (format, node) in [
+            (Format::Standard, br#"{"!unused":null}"#.as_slice()),
+            (Format::Standard, br#"{"a\u00b5unused":null}"#),
+            (Format::Standard, br#"{"\u212bunused":null}"#),
+            (Format::Standard, br#"{"e\u0301unused":null}"#),
+            (Format::Standard, br#"{"\uac00\u11a8unused":null}"#),
+            (
+                Format::Standard,
+                br#"{"a\ud81b\udd63\ud81b\udd68unused":null}"#,
+            ),
+            (Format::Standard, br#"{"\u00e9\u0334\u0323unused":null}"#),
+            (Format::Standard, br#"{"q\u0315\u0300unused":null}"#),
+            (Format::Standard, br#"{"\u00e4\u0323unused":null}"#),
+            (Format::Standard, br#"{"\u00e9\u031b\u0323unused":null}"#),
+            (
+                Format::Tagged,
+                br#"["context",[["\u1100\u1161unused",["null"]]]]"#,
+            ),
+            (
+                Format::Tagged,
+                br#"["context",[["\u0031unused",["null"]]]]"#,
+            ),
+            (Format::Tagged, br#"["context",[["a!unused",["null"]]]]"#),
+        ] {
+            let mut cursor = decoder(node).unwrap();
+            assert!(matches!(
+                cursor.value(format),
+                Err(JsonError::InvalidContextKey)
+            ));
+            assert!(cursor.data[cursor.offset..].starts_with("unused"));
+        }
+    }
+
+    #[test]
+    fn context_keys_keep_blocked_combinations() {
+        for key in [
+            "a\u{09c7}\u{0334}\u{09be}",
+            "a\u{16d63}\u{0334}\u{16d68}",
+            "\u{00e1}\u{0301}",
+            "\u{00e9}\u{0334}\u{0316}\u{0315}",
+            "\u{00e9}\u{0334}q\u{0323}",
+            "e\u{0305}\u{0301}",
+            "q\u{0323}\u{0301}",
+            "\u{00e9}\u{031b}\u{0324}\u{0323}",
+        ] {
+            let plain = format!(r#"{{"{key}":null}}"#);
+            let tagged = format!(r#"["feelite/v1",["context",[["{key}",["null"]]]]]"#);
+            for value in [
+                Value::from_json(plain.as_bytes()).unwrap(),
+                Value::from_tagged_json(tagged.as_bytes()).unwrap(),
+            ] {
+                assert!(matches!(value.get(key), Some(Value::Null)));
+            }
+        }
+    }
+
+    #[test]
+    fn invalid_tag_stops_at_impossible_prefix() {
+        for node in [br#"["nux-unused"]"#.as_slice(), br#"["\u006ex-unused"]"#] {
+            let mut cursor = decoder(node).unwrap();
+            assert!(matches!(
+                cursor.value(Format::Tagged),
+                Err(JsonError::InvalidValue)
+            ));
+            assert!(cursor.data[cursor.offset..].contains("unused"));
+        }
+        assert!(matches!(
+            Value::from_tagged_json(br#"["\u0066eelite\/v1",["\u006eull"]]"#),
+            Ok(Value::Null)
+        ));
     }
 
     #[test]
@@ -718,7 +944,7 @@ mod tests {
                 .value
                 .as_number()
                 .unwrap()
-                .to_decimal_text(41)
+                .to_decimal_text()
                 .unwrap(),
             "2"
         );
@@ -728,7 +954,7 @@ mod tests {
                 .value
                 .as_number()
                 .unwrap()
-                .to_decimal_text(41)
+                .to_decimal_text()
                 .unwrap(),
             "0"
         );

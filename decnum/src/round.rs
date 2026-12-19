@@ -39,3 +39,21 @@ verus! {
 pub(crate) fn half_even_increment(above: bool, at_midpoint: bool, odd: bool) -> bool {
     above || at_midpoint && odd
 }
+
+pub(crate) fn automatic_coefficient_fits(words: &[u64], increment: bool) -> bool {
+    const MAX_76_DIGIT_COEFFICIENT: [u64; 4] = [
+        u64::MAX,
+        8_607_968_719_199_866_879,
+        532_749_306_367_912_313,
+        1_593_091_911_132_452_277,
+    ];
+    let used = crate::payload::integer_words(words);
+    if used != 4 {
+        return used < 4;
+    }
+    match crate::payload::compare_equal_width(&words[..4], &MAX_76_DIGIT_COEFFICIENT) {
+        core::cmp::Ordering::Less => true,
+        core::cmp::Ordering::Equal => !increment,
+        core::cmp::Ordering::Greater => false,
+    }
+}

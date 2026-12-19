@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #![forbid(unsafe_code)]
+#![cfg_attr(verus_keep_ghost, feature(proc_macro_hygiene))]
 
 mod comparison;
 mod compile_options;
@@ -7,7 +8,6 @@ mod diagnostic;
 mod environment;
 mod eval;
 mod evaluation_context;
-mod evaluation_options;
 mod host_callbacks;
 mod host_shapes;
 mod iteration;
@@ -40,14 +40,13 @@ pub use compile_options::CompileOptions;
 pub use diagnostic::{Diagnostic, Span};
 pub use environment::{BindingError, DivisionMode, Environment, PreparedInput};
 pub use evaluation_context::{CancellationSignal, ContextKey, EvaluationContext, EvaluationStop};
-pub use evaluation_options::EvaluationOptions;
 pub use host_callbacks::{
     HostCallReport, HostCallback, HostFunction, HostIssue, HostRegistrationError,
 };
 pub use host_shapes::{Declaration, Shape};
 pub use json_interchange::JsonError;
 pub use number::{Number, NumberFormatError};
-pub use outcome::{EvaluationOutcome, PreparedEvaluationError, RuntimeFailure};
+pub use outcome::{EvaluationOutcome, RuntimeFailure, ValueEvaluationError};
 pub use program::{Program, SourceRef, compile, compile_with_options};
 pub use value::{Collection, Entry, FunctionValue, Value, ValueBuildError, ValueKind};
 

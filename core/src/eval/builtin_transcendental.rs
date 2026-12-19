@@ -58,7 +58,7 @@ pub(super) fn evaluate(
         }
         Operation::Exp => exp(span, name, operand, scale)?,
     };
-    Ok(Value::Number(Number::from_exact(number)))
+    numeric::store(span, name, number).map(Value::Number)
 }
 
 fn sqrt(
@@ -89,8 +89,6 @@ fn exp(
 const OVERFLOW: (&str, &str) = ("NUMBER_OVERFLOW", crate::number::NUMERIC_RANGE_MESSAGE);
 
 #[cfg(test)]
-// an intermediate outside the public magnitude can be consumed exactly, but its
-// final unconsumed value is NUMBER_OVERFLOW.
 #[test]
 fn power_sqrt_preserves_intermediates_and_final_publication()
 -> Result<(), Box<dyn std::error::Error>> {
@@ -103,26 +101,23 @@ fn power_sqrt_preserves_intermediates_and_final_publication()
     )?;
     let x = compile("2.00**126")?.evaluate_value()?;
     let input = env.prepare_input([("x", x)])?;
-    let sqrt = "sqrt(x*x*floor(100,-1))";
+    let sqrt = "sqrt(x*x+x)";
 
-    for suffix in ["/10 = x", "/100 = x/10", "*0 = 0", " = x*floor(10,-1)"] {
-        let source = format!("{sqrt}{suffix}");
+    for source in [
+        format!("floor({sqrt}) = x"),
+        format!("decimal({sqrt}-x,1) = 0.5"),
+        format!("{sqrt} * 0 = 0"),
+        format!("{sqrt} > x"),
+    ] {
         let actual = env.compile(&source)?.evaluate_prepared_value(&input)?;
-        assert!(
-            matches!(actual, Value::Boolean(true)),
-            "{source}: {actual:?}"
-        );
+        assert_eq!(actual.as_bool(), Some(true), "{source}");
     }
     let terminal = env.compile(sqrt)?.evaluate_prepared(&input)?;
     let EvaluationOutcome::NullWithError(diagnostic) = terminal else {
-        panic!("{sqrt}: expected final magnitude error, got {terminal:?}");
+        panic!("{sqrt}: expected final precision error, got {terminal:?}");
     };
     assert_eq!(diagnostic.code, "NUMBER_OVERFLOW");
     assert_eq!(diagnostic.operation.as_ref(), "sqrt");
-    assert_eq!(
-        diagnostic.message.as_ref(),
-        "the numeric value is outside the supported range"
-    );
     assert_eq!(
         diagnostic.span,
         Span {
@@ -136,33 +131,34 @@ fn power_sqrt_preserves_intermediates_and_final_publication()
     let square = env.compile("sqrt(x*x)")?.evaluate_prepared_value(&input)?;
     let root = square.as_number().expect("valid retained square");
     assert_eq!(
-        root.to_decimal_text(300)?,
+        root.to_decimal_text()?,
         "85070591730234615865843651857942052864"
     );
 
-    let x = compile("2.00**124")?.evaluate_value()?;
-    let input = env.prepare_input([("x", x)])?;
-    let exact = env.compile("sqrt(x*x*floor(100,-1)) = x*10")?;
-    assert_eq!(exact.evaluate_prepared_value(&input)?.as_bool(), Some(true));
-    let exact = env.compile("string(sqrt(x*x*floor(100,-1)))")?;
-    assert!(matches!(
-        exact.evaluate_prepared_value(&input),
-        Err(crate::PreparedEvaluationError::Diagnostic(diagnostic)) if diagnostic.code == "NUMBER_OVERFLOW"
-    ));
-
-    let x = Value::new_number("34028236692093846346337460743176821146")?;
-    let input = env.prepare_input([("x", x)])?;
-    let wide_string = env.compile("string(sqrt(x*x*floor(100,-1)))")?;
-    assert!(matches!(
-        wide_string.evaluate_prepared_value(&input),
-        Err(crate::PreparedEvaluationError::Diagnostic(diagnostic)) if diagnostic.code == "NUMBER_OVERFLOW"
-    ));
+    for x in [
+        compile("2.00**124")?.evaluate_value()?,
+        Value::new_number("34028236692093846346337460743176821146")?,
+    ] {
+        let input = env.prepare_input([("x", x)])?;
+        for source in [
+            "sqrt(x*x*floor(100,-1)) = x*10",
+            "string(sqrt(x*x*floor(100,-1)))",
+        ] {
+            let program = env.compile(source)?;
+            assert!(matches!(
+                program.evaluate_prepared_value(&input),
+                Err(crate::ValueEvaluationError::Diagnostic(d))
+                    if d.code == "NUMBER_OVERFLOW" && d.operation.as_ref() == "*"
+                        && &source[d.span.start..d.span.end] == "x*x*floor(100,-1)"
+            ));
+        }
+    }
 
     let input = env.prepare_input([(
         "x",
         Value::new_number("99999999999999999999999999999999999999")?,
     )])?;
-    let program = env.compile("string(sqrt(x*x*floor(100,-1))/10)")?;
+    let program = env.compile("string(sqrt(x*x*0.01)*10)")?;
     crate::internal_numeric_tests::evaluation_outcomes::assert_value(
         &program,
         Some(&input),
@@ -184,7 +180,7 @@ fn sqrt_boundary_cancellation_precedes_the_domain_error() {
     let (runtime, signal) = EvaluationContext::cancellable();
     signal.cancel();
     assert!(matches!(
-        program.evaluate_with_options(None, &runtime, Default::default()),
+        program.evaluate_with_context(None, &runtime),
         Err(RuntimeFailure::Stopped(crate::EvaluationStop::Cancelled))
     ));
 }
@@ -206,7 +202,7 @@ fn numeric_kernels_preserve_fixed_values() {
         let result = crate::compile(source).unwrap().evaluate();
         assert!(
             matches!(result, Ok(EvaluationOutcome::Value(ref value))
-            if value.as_number().unwrap().to_decimal_text(41).unwrap() == expected),
+            if value.as_number().unwrap().to_decimal_text().unwrap() == expected),
             "{source}: {result:?}"
         );
     }
@@ -215,20 +211,14 @@ fn numeric_kernels_preserve_fixed_values() {
 #[cfg(test)]
 #[test]
 fn log_of_extreme_intermediates_preserves_integer_part() -> Result<(), Box<dyn std::error::Error>> {
-    use std::fmt::Write as _;
-
-    for (seed, steps, operand, expected) in [
-        ("10", 62, "a62*(a62*0.1)", "21237598959199934508"),
-        ("0.1", 63, "a63", "-21237598959199934510"),
+    let tiny = format!("0.{}1", "0".repeat(37));
+    for (operand, expected) in [
+        ("ceiling(1,-75)".to_string(), "173"),
+        (format!("{tiny}*{tiny}"), "-175"),
     ] {
-        let mut source = format!("{{a0:{seed}");
-        for i in 1..=steps {
-            let prior = i - 1;
-            write!(source, ",a{i}:a{prior}*a{prior}")?;
-        }
-        write!(source, ",answer:decimal(log({operand}),0)}}.answer")?;
+        let source = format!("decimal(log({operand}),0)");
         let actual = crate::compile(&source)?.evaluate_value()?;
-        assert_eq!(actual.as_number().unwrap().to_decimal_text(41)?, expected);
+        assert_eq!(actual.as_number().unwrap().to_decimal_text()?, expected);
     }
     Ok(())
 }

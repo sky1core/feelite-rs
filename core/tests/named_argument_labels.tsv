@@ -1,0 +1,34 @@
+a-space-colon	h(a : 1, b:2)	[1,2]
+a-block-adjacent	h(a/**/: 1, b: 2)	[1,2]
+a-lines	h(\n  a\n  : 1,\n  b: 2\n)	[1,2]
+a-line-comment	h( a // label before comment\n : 1, // next\n b: 2 )	[1,2]
+a-comment-before	h( /* before */ b:2, /* after comma */ a :1)	[1,2]
+b-spaces	substring(string: "abc", start   position: 2)	"bc"
+b-block	substring(string: "abc", start /* split */ position: 2)	"bc"
+b-tab	substring(start\tposition: 2, string: "abc", length: 1)	"b"
+b-line	substring(string: "abc", start // split\n position : 3)	"c"
+c-label-visible	{a: 5, r: h(a: a, b: a)}.r	[5,5]
+c-two-visible	{a: 7, b: 9, r: h(b: a, a: b)}.r	[9,7]
+c-label-not-variable	{a: 8, r: h(a: 1, b: a)}.r	[1,8]
+d-context-list	h(a: {b: 1}, b: [1])	[{"b":1},[1]]
+d-list-context	h(b: {a: [2]}, a: [1, 3])	[[1,3],{"a":[2]}]
+d-conditional	h(a: if false then 9 else 1, b: 2)	[1,2]
+d-nested-call	h(a: h(b: 2, a: 1), b: [{a: 3}])	[[1,2],[{"a":3}]]
+e-positional-context	h({a: 1}, 2)	[{"a":1},2]
+e-quoted	h("a": 1)	compile+SYNTAX_ERROR
+e-number	h(1: 2)	compile+SYNTAX_ERROR
+e-visible-path	{a: {b: 0}, r: h(a.b: 1)}.r	compile+SYNTAX_ERROR
+e-keyword	h(if: 1)	compile+SYNTAX_ERROR
+f-empty-value	h(a:)	compile+SYNTAX_ERROR
+f-empty-before-comma	h(a: , b: 1)	compile+SYNTAX_ERROR
+f-empty-label	h(: 1)	compile+SYNTAX_ERROR
+f-double-colon	h(a:: 1)	compile+SYNTAX_ERROR
+f-colon-in-value	{b: 0, r: h(a: b: 1)}.r	compile+SYNTAX_ERROR
+g-host-uppercase	h(A: 1)	compile+SUBSET_UNSUPPORTED@2..3
+g-builtin-uppercase	substring(String: "a", start position: 1)	compile+SUBSET_UNSUPPORTED@10..16
+g-newitem-lowercase	list replace(list: [1], position: 1, newitem: 2)	compile+SUBSET_UNSUPPORTED@37..44
+g-utf8-before-unknown	{s:"한글", r: h(A: 1)}.r	compile+SUBSET_UNSUPPORTED@18..19
+h-host-two-words	h(a b: 1)	compile+SUBSET_UNSUPPORTED@2..3
+h-builtin-shortened	substring(string: "a", start: 1)	compile+SUBSET_UNSUPPORTED@23..28
+h-builtin-two-words	substring(string: "abc", start point: 2)	compile+SUBSET_UNSUPPORTED@25..30
+h-host-comment	h(a /* 한글 */ bee: 1)	compile+SUBSET_UNSUPPORTED@2..3

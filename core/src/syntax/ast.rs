@@ -2,8 +2,11 @@
 use super::names::Builtin;
 use crate::{Number, Span, logic_truth::LogicalOp};
 use std::sync::Arc;
+#[cfg(verus_keep_ghost)]
+use vstd::prelude::*;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub(crate) enum Op {
     Plus,
     Minus,
@@ -125,9 +128,25 @@ pub(crate) struct Callee {
     pub(crate) kind: CalleeKind,
 }
 
+/// Call arguments in written order.
+pub(crate) struct Arguments {
+    pub(crate) exprs: Box<[Expr]>,
+    pub(crate) named: Option<Box<NamedArguments>>,
+}
+
+/// Where a named call places its arguments.
+pub(crate) struct NamedArguments {
+    /// The parameter position of each written argument.
+    pub(crate) positions: Box<[usize]>,
+    /// The number of parameters; one not written is bound to null.
+    pub(crate) parameters: usize,
+    /// The selected form of a builtin. A function has one form.
+    pub(crate) form: usize,
+}
+
 pub(crate) enum ExprKind {
-    Conversion(Conversion, Vec<Expr>),
-    Builtin(Builtin, Arc<str>, Vec<Expr>),
+    Conversion(Conversion, Arguments),
+    Builtin(Builtin, Arc<str>, Arguments),
     Number(Number),
     Null,
     Text(Arc<str>),
@@ -137,7 +156,7 @@ pub(crate) enum ExprKind {
     If(Box<Expr>, Box<Expr>, Box<Expr>),
     Iteration(IterationKind, IterationBinding, Box<Expr>),
     Function(usize, Box<Expr>),
-    Call(Callee, Vec<Expr>, Arc<str>),
+    Call(Callee, Arguments, Arc<str>),
     List(Vec<Expr>),
     Context(Vec<ContextEntry>),
     Member(Box<Expr>, Arc<str>),

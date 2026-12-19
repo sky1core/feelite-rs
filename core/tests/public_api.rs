@@ -26,24 +26,21 @@ fn uses_the_same_product_api_for_prepared_and_plain_expressions()
         compile("1/0")?.evaluate()?,
         EvaluationOutcome::NullWithError(d) if d.code == "DIVISION_BY_ZERO"
     ));
-    for (source, count) in [("not([true])", 0), ("[-null,not([true])]", 1)] {
+    assert!(matches!(
+        compile("-null")?.evaluate()?,
+        EvaluationOutcome::Value(Value::Null)
+    ));
+    for source in ["not([true])", "[-null,not([true])]"] {
         let EvaluationOutcome::Invalid { warnings, error } = compile(source)?.evaluate()? else {
             panic!("expected FEEL subset rejection for {source}");
         };
         assert_eq!(error.code, "SUBSET_UNSUPPORTED");
-        assert_eq!(warnings.len(), count);
-        if count == 1 {
-            assert_eq!(warnings[0].code, "NEGATING_NULL");
-        }
+        assert!(warnings.is_empty());
     }
     let (context, cancel) = EvaluationContext::cancellable();
     cancel.cancel();
     assert!(matches!(
-        program.evaluate_with_options(
-            Some(&input),
-            &context,
-            feelite::EvaluationOptions::default()
-        ),
+        program.evaluate_with_context(Some(&input), &context),
         Err(RuntimeFailure::Stopped(EvaluationStop::Cancelled))
     ));
     Ok(())
@@ -99,16 +96,16 @@ fn host_constructor_accepts_empty_and_populated_name_slices() {
 
     let ping = HostFunction::new("ping", &[], |_, args| {
         assert!(args.is_empty());
-        Ok(HostCallReport {
+        Ok(HostCallReport::Success {
             value: Value::Boolean(true),
-            issues: vec![],
+            warnings: vec![],
         })
     });
     let echo = HostFunction::new("echo", &["value"], |_, args| {
         assert_eq!(args.len(), 1);
-        Ok(HostCallReport {
+        Ok(HostCallReport::Success {
             value: args[0].clone(),
-            issues: vec![],
+            warnings: vec![],
         })
     });
     let environment = Environment::new(std::iter::empty::<&str>())
@@ -139,7 +136,7 @@ fn evaluation_stop_remains_a_typed_error() {
         (&expired, EvaluationStop::DeadlineExceeded),
     ] {
         assert!(matches!(
-            program.evaluate_with_options(None, context, Default::default()),
+            program.evaluate_with_context(None, context),
             Err(RuntimeFailure::Stopped(actual)) if actual == expected
         ));
     }
@@ -154,7 +151,7 @@ fn overwide_power_padding_does_not_escape_into_storage() {
     ] {
         let value = feelite::compile(source).unwrap().evaluate_value().unwrap();
         let number = value.as_number().unwrap();
-        assert_eq!(number.to_decimal_text(80).unwrap(), expected, "{source}");
+        assert_eq!(number.to_decimal_text().unwrap(), expected, "{source}");
     }
 }
 
@@ -176,7 +173,7 @@ fn immutable_program_and_prepared_input_can_be_shared_between_threads() {
                     .unwrap()
                     .as_number()
                     .unwrap()
-                    .to_decimal_text(128)
+                    .to_decimal_text()
                     .unwrap(),
                 "5"
             );

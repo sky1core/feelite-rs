@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use crate::{
-    EvaluationContext, Shape, Value,
+    EvaluationContext, Value,
     limits::{MAX_HOST_BYTES, MAX_HOST_FIELDS},
     syntax,
 };
@@ -13,9 +13,8 @@ pub type HostCallback = dyn Fn(&EvaluationContext, &[Value]) -> Result<HostCallR
 
 pub struct HostFunction {
     pub name: String,
-    pub parameters: Vec<(String, Shape)>,
-    pub result: Shape,
-    pub invoke: Option<Arc<HostCallback>>,
+    pub parameters: Vec<String>,
+    pub invoke: Arc<HostCallback>,
 }
 
 impl HostFunction {
@@ -30,41 +29,46 @@ impl HostFunction {
             name: name.into(),
             parameters: parameter_names
                 .iter()
-                .map(|&name| (name.to_owned(), Shape::any()))
+                .map(|&name| name.to_owned())
                 .collect(),
-            result: Shape::any(),
-            invoke: Some(Arc::new(invoke)),
+            invoke: Arc::new(invoke),
         }
     }
 }
 
 #[derive(Clone)]
-pub struct HostCallReport {
-    pub value: Value,
-    pub issues: Vec<HostIssue>,
+pub enum HostCallReport {
+    Success {
+        value: Value,
+        warnings: Vec<HostIssue>,
+    },
+    Failure {
+        warnings: Vec<HostIssue>,
+        error: HostIssue,
+    },
 }
 
 impl fmt::Debug for HostCallReport {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("HostCallReport")
-            .field("value", &self.value)
-            .field("issue_count", &self.issues.len())
-            .finish()
+        match self {
+            Self::Success { value, warnings } => f
+                .debug_struct("HostCallReport::Success")
+                .field("value", value)
+                .field("warning_count", &warnings.len())
+                .finish(),
+            Self::Failure { warnings, .. } => f
+                .debug_struct("HostCallReport::Failure")
+                .field("warning_count", &warnings.len())
+                .finish_non_exhaustive(),
+        }
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum HostIssue {
-    Warning {
-        code: String,
-        message: String,
-        cause: String,
-    },
-    Error {
-        code: String,
-        message: String,
-        cause: String,
-    },
+pub struct HostIssue {
+    pub code: String,
+    pub message: String,
+    pub cause: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -73,8 +77,6 @@ pub enum HostRegistrationError {
     InvalidParameterName,
     ReservedFunctionName,
     ReservedParameterName,
-    InvalidParameterType,
-    InvalidResultType,
     DuplicateParameter,
     InvalidOrCollidingFunction,
     ResourceLimit,
@@ -82,8 +84,18 @@ pub enum HostRegistrationError {
 
 pub(crate) struct ValidHostFunction {
     pub(crate) name: Arc<str>,
-    pub(crate) arity: usize,
+    /// Each parameter name with its declared position, ordered by name.
+    pub(crate) parameters: Box<[(Box<str>, usize)]>,
     pub(crate) callback: Arc<HostCallback>,
+}
+
+impl ValidHostFunction {
+    pub(crate) fn parameter(&self, name: &str) -> Option<usize> {
+        self.parameters
+            .binary_search_by(|(parameter, _)| parameter.as_ref().cmp(name))
+            .ok()
+            .map(|index| self.parameters[index].1)
+    }
 }
 
 fn check_registration_size(total: &mut usize, add: usize) -> Result<(), HostRegistrationError> {
@@ -112,18 +124,21 @@ pub(crate) fn register(
         if !syntax::valid_raw_identifier(&f.name) {
             return Err(HostRegistrationError::InvalidFunctionName);
         }
-        let name: Arc<str> = f.name.into();
-        if declarations.binary_search(&name).is_ok() || !seen.insert(Arc::clone(&name)) {
+        if declarations
+            .binary_search_by(|decl| decl.as_ref().cmp(&f.name))
+            .is_ok()
+        {
             return Err(HostRegistrationError::InvalidOrCollidingFunction);
         }
-        let callback = f
-            .invoke
-            .ok_or(HostRegistrationError::InvalidOrCollidingFunction)?;
+        let name: Arc<str> = f.name.into();
+        if !seen.insert(Arc::clone(&name)) {
+            return Err(HostRegistrationError::InvalidOrCollidingFunction);
+        }
         if f.parameters.len() > MAX_HOST_FIELDS {
             return Err(HostRegistrationError::ResourceLimit);
         }
         let mut parameter_keys = BTreeSet::default();
-        for (name, shape) in &f.parameters {
+        for name in &f.parameters {
             check_registration_size(&mut total, 1usize.saturating_add(name.len()))?;
             if syntax::reserved_definition(name) {
                 return Err(HostRegistrationError::ReservedParameterName);
@@ -131,20 +146,21 @@ pub(crate) fn register(
             if !syntax::valid_raw_identifier(name) {
                 return Err(HostRegistrationError::InvalidParameterName);
             }
-            if *shape != Shape::any() {
-                return Err(HostRegistrationError::InvalidParameterType);
-            }
             if !parameter_keys.insert(name.as_str()) {
                 return Err(HostRegistrationError::DuplicateParameter);
             }
         }
-        if f.result != Shape::any() {
-            return Err(HostRegistrationError::InvalidResultType);
-        }
+        let mut parameters: Box<[(Box<str>, usize)]> = f
+            .parameters
+            .into_iter()
+            .enumerate()
+            .map(|(position, name)| (name.into_boxed_str(), position))
+            .collect();
+        parameters.sort_unstable();
         out.push(ValidHostFunction {
             name,
-            arity: f.parameters.len(),
-            callback,
+            parameters,
+            callback: f.invoke,
         });
     }
     out.sort_unstable_by(|a, b| a.name.cmp(&b.name));
@@ -161,8 +177,6 @@ impl fmt::Display for crate::HostRegistrationError {
             Self::InvalidParameterName => f.write_str("invalid FEEL host parameter name"),
             Self::ReservedFunctionName => f.write_str("reserved FEEL host function name"),
             Self::ReservedParameterName => f.write_str("reserved FEEL host parameter name"),
-            Self::InvalidParameterType => f.write_str("invalid FEEL host parameter type"),
-            Self::InvalidResultType => f.write_str("invalid FEEL host result type"),
             Self::DuplicateParameter => f.write_str("duplicate FEEL host parameter"),
             Self::InvalidOrCollidingFunction => {
                 f.write_str("invalid or colliding FEEL host function")

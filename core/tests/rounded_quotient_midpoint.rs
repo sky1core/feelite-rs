@@ -22,7 +22,7 @@ fn division_and_mean_round_after_discarding_multiple_decimal_chunks() {
             let Value::Number(number) = result else {
                 panic!("{source}: expected a number");
             };
-            assert_eq!(number.to_decimal_text(41).unwrap(), expected, "{source}");
+            assert_eq!(number.to_decimal_text().unwrap(), expected, "{source}");
         }
     }
 }

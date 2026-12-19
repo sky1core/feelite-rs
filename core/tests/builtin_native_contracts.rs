@@ -5,7 +5,7 @@ fn fixture_value(value: &Value) -> String {
     match value {
         Value::Null => "null".to_owned(),
         Value::Boolean(value) => format!("b:{value}"),
-        Value::Number(value) => format!("n:{}", value.to_decimal_text(65_536).unwrap()),
+        Value::Number(value) => format!("n:{}", value.to_decimal_text().unwrap()),
         Value::String(value) => format!("s:{value}"),
         Value::List(value) => format!(
             "[{}]",

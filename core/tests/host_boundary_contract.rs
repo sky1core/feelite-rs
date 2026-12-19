@@ -1,78 +1,86 @@
 // SPDX-License-Identifier: Apache-2.0
+#[path = "support/throughput.rs"]
+mod throughput;
+use throughput::wide_lookup;
 
 use feelite::{
-    Environment, EvaluationContext, EvaluationOptions, HostCallReport, HostFunction,
-    RuntimeFailure, Shape, Value,
+    Environment, EvaluationContext, HostCallReport, HostFunction, RuntimeFailure, Value,
+    ValueBuildError,
 };
 use std::sync::Arc;
 
 // The callback return must fit the logical item limit before another expression can consume it.
 #[test]
-fn large_host_return_is_rejected_at_the_invocation() {
-    let value = Value::new_list(vec![Value::Boolean(true); 1_000]).unwrap();
+fn host_return_uses_the_fixed_item_limit() {
+    assert!(matches!(
+        Value::new_list(vec![Value::Boolean(true); 120_000]),
+        Err(ValueBuildError::ResourceLimit)
+    ));
+    let value = Value::new_list(vec![Value::Boolean(true); 70_000]).unwrap();
     let env = Environment::new(std::iter::empty::<&str>())
         .unwrap()
         .with_host_functions(vec![HostFunction {
             name: "hostlist".into(),
             parameters: vec![],
-            result: Shape::any(),
-            invoke: Some(Arc::new(move |_, _| {
-                Ok(HostCallReport {
+            invoke: Arc::new(move |_, _| {
+                Ok(HostCallReport::Success {
                     value: value.clone(),
-                    issues: vec![],
+                    warnings: vec![],
                 })
-            })),
+            }),
         }])
         .unwrap();
     let program = env.compile("count(hostlist())").unwrap();
-    let Err(RuntimeFailure::Diagnostic(error)) = program.evaluate_with_options(
-        None,
-        &EvaluationContext::new(),
-        EvaluationOptions {
-            max_items: 8,
-            ..EvaluationOptions::default()
-        },
-    ) else {
-        panic!("oversized host return must fail");
-    };
-    assert_eq!(error.code, "RESOURCE_LIMIT");
-    assert_eq!(error.operation.as_ref(), "hostlist");
+    assert_eq!(
+        program.evaluate_value().unwrap().to_json().unwrap(),
+        b"70000"
+    );
+    assert!(
+        matches!(env.compile("concatenate(hostlist(),hostlist())").unwrap().evaluate(),Err(RuntimeFailure::Diagnostic(d)) if d.code=="RESOURCE_LIMIT" && d.operation.as_ref()=="concatenate")
+    );
 }
 
 #[test]
-fn host_return_is_checked_against_lowered_byte_and_string_options() {
-    let text = Value::new_string("a".repeat(256).as_bytes()).unwrap();
-    let value = Value::new_list(vec![text]).unwrap();
-    let callback = HostFunction::new("hostlist", &[], move |_, _| {
-        Ok(HostCallReport {
-            value: value.clone(),
-            issues: vec![],
-        })
-    });
+fn host_return_checks_fixed_byte_and_string_limits() {
+    let text = Value::new_string(&vec![b'a'; 50_000]).unwrap();
+    assert!(matches!(
+        Value::new_list(vec![text.clone(); 32]),
+        Err(ValueBuildError::ResourceLimit)
+    ));
+    let value = Value::new_list(vec![text; 16]).unwrap();
     let env = Environment::new(std::iter::empty::<&str>())
         .unwrap()
-        .with_host_functions(vec![callback])
+        .with_host_functions(vec![
+            HostFunction::new("hostlist", &[], move |_, _| {
+                Ok(HostCallReport::Success {
+                    value: value.clone(),
+                    warnings: vec![],
+                })
+            }),
+            HostFunction::new("oversize", &[], |_, _| {
+                Ok(HostCallReport::Success {
+                    value: Value::String("a".repeat(80_000).into()),
+                    warnings: vec![],
+                })
+            }),
+        ])
         .unwrap();
-    let program = env.compile("count(hostlist())").unwrap();
-    assert_eq!(program.evaluate_value().unwrap().to_json().unwrap(), b"1");
-    for options in [
-        EvaluationOptions {
-            max_value_bytes: 128,
-            ..EvaluationOptions::default()
-        },
-        EvaluationOptions {
-            max_string_bytes: 128,
-            ..EvaluationOptions::default()
-        },
-    ] {
-        let Err(RuntimeFailure::Diagnostic(error)) =
-            program.evaluate_with_options(None, &EvaluationContext::new(), options)
-        else {
-            panic!("oversized host return must fail: {options:?}");
-        };
-        assert_eq!(error.code, "RESOURCE_LIMIT");
-        assert_eq!(error.operation.as_ref(), "hostlist");
-    }
+    assert_eq!(
+        env.compile("count(hostlist())")
+            .unwrap()
+            .evaluate_value()
+            .unwrap()
+            .to_json()
+            .unwrap(),
+        b"16"
+    );
+    let oversized = env.compile("string length(oversize())").unwrap();
+    assert!(
+        matches!(oversized.evaluate(),Err(RuntimeFailure::Diagnostic(error)) if error.code=="RESOURCE_LIMIT" && error.operation.as_ref()=="oversize")
+    );
+    assert!(
+        matches!(oversized.evaluate_value(),Err(feelite::ValueEvaluationError::Runtime(RuntimeFailure::Diagnostic(error))) if error.code=="RESOURCE_LIMIT" && error.operation.as_ref()=="oversize")
+    );
 }
 
 #[test]
@@ -83,9 +91,9 @@ fn repeated_host_calls_receive_small_and_large_arguments() {
     let observed = invocations.clone();
     let sink = HostFunction::new("sink", &["v"], move |_, _| {
         observed.fetch_add(1, Ordering::Relaxed);
-        Ok(HostCallReport {
+        Ok(HostCallReport::Success {
             value: Value::Boolean(true),
-            issues: vec![],
+            warnings: vec![],
         })
     });
     let env = Environment::new(["repeats", "xs"])
@@ -104,9 +112,7 @@ fn repeated_host_calls_receive_small_and_large_arguments() {
             ])
             .unwrap();
         let before = invocations.load(Ordering::Relaxed);
-        let output = p
-            .evaluate_with_options(Some(&input), &context, EvaluationOptions::default())
-            .unwrap();
+        let output = p.evaluate_with_context(Some(&input), &context).unwrap();
         assert_eq!(invocations.load(Ordering::Relaxed) - before, 2);
         assert!(matches!(
             output,
@@ -128,9 +134,9 @@ fn first_host_argument_error_prevents_dispatch() {
     let observed = calls.clone();
     let sink = HostFunction::new("sink", &["first", "second"], move |_, _| {
         observed.fetch_add(1, Ordering::Relaxed);
-        Ok(HostCallReport {
+        Ok(HostCallReport::Success {
             value: Value::Boolean(true),
-            issues: vec![],
+            warnings: vec![],
         })
     });
     let env = Environment::new(["xs"])
@@ -176,9 +182,9 @@ fn host_argument_validation_preserves_the_whole_argument_list_contract() {
     let parameters: Vec<_> = names.iter().map(String::as_str).collect();
     let sink = HostFunction::new("sink", &parameters, move |_, args| {
         observed.fetch_add(1, Ordering::Relaxed);
-        Ok(HostCallReport {
+        Ok(HostCallReport::Success {
             value: args[args.len() - 1].clone(),
-            issues: vec![],
+            warnings: vec![],
         })
     });
     let env = Environment::new(std::iter::empty::<&str>())
@@ -218,9 +224,9 @@ fn stopped_host_arguments_have_no_host_effect() {
         let payload = args[0].get("payload").unwrap().as_list().unwrap();
         assert_eq!(payload.len(), 64);
         seen.fetch_add(1, Ordering::Relaxed);
-        Ok(HostCallReport {
+        Ok(HostCallReport::Success {
             value: Value::Boolean(true),
-            issues: vec![],
+            warnings: vec![],
         })
     });
     let env = Environment::new(["x"])
@@ -245,8 +251,7 @@ fn stopped_host_arguments_have_no_host_effect() {
         (cancelled, EvaluationStop::Cancelled),
         (expired, EvaluationStop::DeadlineExceeded),
     ] {
-        let result =
-            program.evaluate_with_options(Some(&input), &context, EvaluationOptions::default());
+        let result = program.evaluate_with_context(Some(&input), &context);
         assert!(
             matches!(result, Err(RuntimeFailure::Stopped(actual)) if actual == expected),
             "{result:?}"
@@ -256,7 +261,7 @@ fn stopped_host_arguments_have_no_host_effect() {
 
     let context = EvaluationContext::new();
     assert!(matches!(
-        program.evaluate_with_options(Some(&input), &context, EvaluationOptions::default()),
+        program.evaluate_with_context(Some(&input), &context),
         Ok(EvaluationOutcome::Value(Value::Boolean(true)))
     ));
     assert_eq!(calls.load(Ordering::Relaxed), 1);
@@ -272,9 +277,9 @@ fn refused_argument_evaluation_has_no_host_effect() {
     let sink = HostFunction::new("sink", &["v"], move |_, args| {
         assert_eq!(args[0].as_list().unwrap().len(), 32);
         observed.fetch_add(1, Ordering::Relaxed);
-        Ok(HostCallReport {
+        Ok(HostCallReport::Success {
             value: Value::Boolean(true),
-            issues: vec![],
+            warnings: vec![],
         })
     });
     let env = Environment::new([] as [&str; 0])
@@ -282,14 +287,10 @@ fn refused_argument_evaluation_has_no_host_effect() {
         .with_host_functions(vec![sink])
         .unwrap();
     let source = env.compile("sink(for i in 1..32 return i)").unwrap();
-    let refusal = source.evaluate_with_options(
-        None,
-        &EvaluationContext::new(),
-        EvaluationOptions {
-            max_steps: 4,
-            ..Default::default()
-        },
-    );
+    let refusal = env
+        .compile("sink(for i in 1..100000 return true)")
+        .unwrap()
+        .evaluate();
     assert!(matches!(refusal, Err(RuntimeFailure::Diagnostic(d)) if d.code == "RESOURCE_LIMIT"));
     assert_eq!(calls.load(Ordering::Relaxed), 0);
     assert!(matches!(source.evaluate_value(), Ok(Value::Boolean(true))));
@@ -303,9 +304,9 @@ fn cancellation_during_a_host_callback_stops_at_the_return_boundary() {
     let (context, signal) = EvaluationContext::cancellable();
     let callback = HostFunction::new("stopnow", &[], move |_, _| {
         signal.cancel();
-        Ok(HostCallReport {
+        Ok(HostCallReport::Success {
             value: Value::Boolean(true),
-            issues: vec![],
+            warnings: vec![],
         })
     });
     let env = Environment::new([] as [&str; 0])
@@ -314,7 +315,7 @@ fn cancellation_during_a_host_callback_stops_at_the_return_boundary() {
         .unwrap();
     let program = env.compile("stopnow()").unwrap();
     assert!(matches!(
-        program.evaluate_with_options(None, &context, EvaluationOptions::default()),
+        program.evaluate_with_context(None, &context),
         Err(RuntimeFailure::Stopped(EvaluationStop::Cancelled))
     ));
 }
@@ -325,10 +326,10 @@ fn host_preserves_warning_text_and_can_refuse_an_entire_report() {
 
     let warning = |name, count, bytes: usize| {
         HostFunction::new(name, &[], move |_, _| {
-            Ok(HostCallReport {
+            Ok(HostCallReport::Success {
                 value: Value::Boolean(true),
-                issues: (0..count)
-                    .map(|_| HostIssue::Warning {
+                warnings: (0..count)
+                    .map(|_| HostIssue {
                         code: "HOST_WARNING".into(),
                         message: "x".repeat(bytes),
                         cause: String::new(),
@@ -357,13 +358,22 @@ fn host_preserves_warning_text_and_can_refuse_an_entire_report() {
             && warnings.iter().all(|warning| warning.code == "HOST_WARNING" && warning.message.len() == bytes))
         );
     }
-    let program = env.compile("manywarn()").unwrap();
-    let options = EvaluationOptions {
-        max_operation_units: 8,
-        ..Default::default()
-    };
+    let (rows, key) = wide_lookup(7500);
+    let env = Environment::new(["rows", "key"])
+        .unwrap()
+        .with_host_functions(vec![warning("manywarn", 16, 60_000)])
+        .unwrap();
+    let input = env
+        .prepare_input([
+            ("rows", rows),
+            ("key", Value::new_string(key.as_bytes()).unwrap()),
+        ])
+        .unwrap();
+    let program = env
+        .compile("if get value(rows,key) then (for i in 1..80 return manywarn()) else []")
+        .unwrap();
     assert!(matches!(
-        program.evaluate_with_options(None, &EvaluationContext::new(), options),
+        program.evaluate_prepared(&input),
         Err(RuntimeFailure::Diagnostic(error))
             if error.code == "RESOURCE_LIMIT" && error.operation.as_ref() == "manywarn"
     ));
@@ -377,9 +387,9 @@ fn a_deep_host_return_is_not_wrapped_in_an_extra_collection() {
         Value::new_list(vec![child]).unwrap()
     });
     let callback = HostFunction::new("deep", &[], move |_, _| {
-        Ok(HostCallReport {
+        Ok(HostCallReport::Success {
             value: value.clone(),
-            issues: Vec::new(),
+            warnings: Vec::new(),
         })
     });
     let environment = Environment::new([] as [&str; 0])
@@ -408,9 +418,9 @@ fn source_context_preserves_the_key_and_evaluated_child() {
     let count = received.clone();
     let callback = HostFunction::new("child", &[], move |_, _| {
         count.fetch_add(1, Ordering::Relaxed);
-        Ok(HostCallReport {
+        Ok(HostCallReport::Success {
             value: Value::new_string(b"abc").unwrap(),
-            issues: vec![],
+            warnings: vec![],
         })
     });
     let env = Environment::new::<&str>([])

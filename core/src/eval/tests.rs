@@ -6,7 +6,11 @@ pub(super) fn builtin_args(values: &[Value]) -> BuiltinArguments<'_> {
     let kinds = values.iter().fold(Kinds::EMPTY, |kinds, value| {
         kinds.union(Kinds::of(value.kind()))
     });
-    BuiltinArguments { values, kinds }
+    BuiltinArguments {
+        values,
+        kinds,
+        form: None,
+    }
 }
 
 pub(super) trait FailureDiagnostic {
@@ -16,12 +20,8 @@ pub(super) trait FailureDiagnostic {
 impl FailureDiagnostic for EvaluationFailure {
     fn into_diagnostic(self) -> Diagnostic {
         match self {
-            Self::Runtime(error) => error.into_diagnostic(Span {
-                start: 0,
-                end: 0,
-                line: 1,
-                column: 1,
-            }),
+            Self::Runtime(RuntimeFailure::Diagnostic(diagnostic)) => diagnostic,
+            Self::Runtime(other) => panic!("expected a diagnostic, got {other:?}"),
             Self::SemanticStop(diagnostic)
             | Self::SubsetStop(diagnostic)
             | Self::Failure(diagnostic) => diagnostic,
@@ -33,7 +33,11 @@ impl FailureDiagnostic for EvaluationFailure {
 fn collection_results_preserve_values_with_and_without_source_calls() {
     for (source, expected, depth) in [
         ("reverse([null,[null]])", "[[null],null]", 3),
-        ("[null,[null]][true]", "[null,[null]]", 3),
+        (
+            "[null,[null]][not(item instance of number)]",
+            "[null,[null]]",
+            3,
+        ),
         ("[null,[null]]", "[null,[null]]", 3),
         ("{a:[null], b:null}", r#"{"a":[null],"b":null}"#, 3),
         ("[{a:[null]}].a", "[[null]]", 3),
@@ -188,7 +192,7 @@ fn evaluation_cancellation_is_not_a_resource_diagnostic() {
             }
         };
         assert!(matches!(
-            program.evaluate_with_options(None, &context, Default::default()),
+            program.evaluate_with_context(None, &context),
             Err(RuntimeFailure::Stopped(stop)) if stop == expected
         ));
     }
@@ -198,7 +202,7 @@ fn evaluation_cancellation_is_not_a_resource_diagnostic() {
 // the output limit.
 #[test]
 fn normalized_power_preserves_fixed_output_boundary() {
-    use crate::{Environment, EvaluationOptions};
+    use crate::Environment;
     let value = crate::compile("round half up(2.00**100, 8)")
         .unwrap()
         .evaluate_value()
@@ -206,23 +210,12 @@ fn normalized_power_preserves_fixed_output_boundary() {
     let env = Environment::new(["x"]).unwrap();
     let input = env.prepare_input([("x", value)]).unwrap();
     let program = env.compile("string(x)").unwrap();
-    let context = EvaluationContext::default();
-    let run = |max_string_bytes| {
-        program.evaluate_with_options(
-            Some(&input),
-            &context,
-            EvaluationOptions {
-                max_string_bytes,
-                ..Default::default()
-            },
-        )
-    };
     let wanted = (1u128 << 100).to_string();
     assert!(
-        matches!(run(1024), Ok(EvaluationOutcome::Value(Value::String(s))) if s.as_ref() == wanted)
+        matches!(program.evaluate_prepared(&input), Ok(EvaluationOutcome::Value(Value::String(s))) if s.as_ref() == wanted)
     );
     assert!(matches!(
-        run(1),
+        env.compile("string(for i in 1..2400 return x)").unwrap().evaluate_prepared(&input),
         Err(RuntimeFailure::Diagnostic(d)) if d.code == "RESOURCE_LIMIT"
     ));
 }
@@ -231,7 +224,7 @@ fn normalized_power_preserves_fixed_output_boundary() {
 // truncation.
 #[test]
 fn public_scalar_string_preserves_actual_publication_input() {
-    use crate::{Environment, EvaluationOptions};
+    use crate::Environment;
 
     let environment = Environment::new(["x"]).unwrap();
     let context = EvaluationContext::default();
@@ -253,26 +246,11 @@ fn public_scalar_string_preserves_actual_publication_input() {
             let input = environment
                 .prepare_input([("x", Value::new_number(input_text).unwrap())])
                 .unwrap();
-            let run = |limit| {
-                program.evaluate_with_options(
-                    Some(&input),
-                    &context,
-                    EvaluationOptions {
-                        max_string_bytes: limit,
-                        ..Default::default()
-                    },
-                )
-            };
-            let result = run(1024);
+            let result = program.evaluate_with_context(Some(&input), &context);
             let Ok(EvaluationOutcome::Value(Value::String(result))) = result else {
                 panic!("plain decimal did not publish: {source}: {input_text}");
             };
             assert_eq!(result.as_bytes(), expected.as_bytes());
-            if expected.len() > 16 {
-                // Output that exceeds the cap yields no text.
-                assert!(matches!(run(8), Err(RuntimeFailure::Diagnostic(d))
-                    if d.code == "RESOURCE_LIMIT"));
-            }
         }
     }
 }
@@ -285,9 +263,9 @@ fn public_scalar_string_keeps_original_bytes_with_warnings() {
     let environment = Environment::new(std::iter::empty::<&str>())
         .unwrap()
         .with_host_functions(vec![HostFunction::new("mark", &[], move |_, _| {
-            Ok(HostCallReport {
+            Ok(HostCallReport::Success {
                 value: number.clone(),
-                issues: vec![HostIssue::Warning {
+                warnings: vec![HostIssue {
                     code: "MARK_WARNING".into(),
                     message: "test warning".into(),
                     cause: String::new(),
@@ -298,7 +276,7 @@ fn public_scalar_string_keeps_original_bytes_with_warnings() {
     let context = EvaluationContext::default();
     let source = "string(mark())";
     let program = environment.compile(source).unwrap();
-    let result = program.evaluate_with_options(None, &context, Default::default());
+    let result = program.evaluate_with_context(None, &context);
     let Ok(EvaluationOutcome::WithWarnings {
         value: Value::String(returned),
         warnings,
@@ -314,7 +292,7 @@ fn public_scalar_string_keeps_original_bytes_with_warnings() {
 
 #[test]
 fn public_negative_numbers_keep_arithmetic_sign_outside_formatter_coefficients() {
-    use crate::{Environment, EvaluationContext, EvaluationOptions};
+    use crate::{Environment, EvaluationContext};
 
     let cases = [
         "-99999999999999999999.999999999999999999",
@@ -332,11 +310,7 @@ fn public_negative_numbers_keep_arithmetic_sign_outside_formatter_coefficients()
         };
         assert!(number.exact_operand().negative(), "{label}");
         let prepared = env.prepare_input([("x", value)]).unwrap();
-        let outcome = stringify.evaluate_with_options(
-            Some(&prepared),
-            &context,
-            EvaluationOptions::default(),
-        );
+        let outcome = stringify.evaluate_with_context(Some(&prepared), &context);
         let Ok(EvaluationOutcome::Value(Value::String(string))) = outcome else {
             panic!("string conversion failed for {label}: {outcome:?}");
         };
@@ -370,18 +344,18 @@ fn public_negative_numbers_keep_arithmetic_sign_outside_formatter_coefficients()
 fn wide_arithmetic_normalizes_stored_coefficients_before_the_next_operation() {
     let l = "1.00000000000000000000000000";
     let chained = format!("({l} * {l}) * {l}");
-    let large = "100000000000000000000000000";
+    let large = "10000000000000000000000000";
     let tiny = format!("0.{}1", "0".repeat(37));
     let scale = format!("(({large} * {large}) * {large})");
-    let second = format!("({large} * 10000000000000000)");
+    let second = format!("({large} * 100000000000000)");
     let cases = [
         (chained.clone(), "1"),
         (format!("product([{l}, {l}, {l}])"), "1"),
         (format!("sum([{chained}, 0])"), "1"),
-        (format!("({scale} + 0) * {tiny} * {tiny} * 0.01"), "1"),
-        (format!("(0 - {scale}) * {tiny} * {tiny} * 0.01"), "-1"),
+        (format!("({scale} + 0) * {tiny} * {tiny} * 10"), "1"),
+        (format!("(0 - {scale}) * {tiny} * {tiny} * 10"), "-1"),
         (
-            format!("({scale} + {second}) * {tiny} * {tiny} * 0.01"),
+            format!("({scale} + {second}) * {tiny} * {tiny} * 10"),
             "1.000000000000000000000000000000000001",
         ),
     ];
@@ -391,7 +365,7 @@ fn wide_arithmetic_normalizes_stored_coefficients_before_the_next_operation() {
             .evaluate_value()
             .unwrap_or_else(|error| panic!("{source}: {error:?}"));
         let number = value.as_number().unwrap();
-        let display = number.to_decimal_text(78).unwrap();
+        let display = number.to_decimal_text().unwrap();
         let normalized = if display.contains('.') {
             display.trim_end_matches('0').trim_end_matches('.')
         } else {
@@ -403,14 +377,14 @@ fn wide_arithmetic_normalizes_stored_coefficients_before_the_next_operation() {
 
 #[test]
 fn wide_arithmetic_caps_the_normalized_result_not_the_aligned_operands() {
-    let p = "4294967296 * 4294967296 * 4294967296 * 4294967296";
-    let max = format!("((({p}) - 1) * (({p}) + 1))");
-    let power19 = "10000000000000000000";
-    let dec_radix = format!("({power19} * {power19} * {power19} * {power19} * 10)");
+    let p = "(10**37 * 10)";
+    let max = format!("(({p} - 1) * ({p} + 1))");
+    let dec_radix = "(10**37 * 10**37 * 10)";
     for source in [
         format!("(2 * {dec_radix}) - ({dec_radix} - 1) = {dec_radix} + 1"),
         format!("({dec_radix} - 1) - (2 * {dec_radix}) = -({dec_radix} + 1)"),
-        format!("div(({max} - 1) + 6, 10) = (div({max} - 5, 10) + 1)"),
+        format!("({dec_radix} - 0.1) + 0.1 = {dec_radix}"),
+        format!("div(({max} - 1) - 8, 10) = div({max} - 19, 10) + 1"),
     ] {
         let answer = crate::compile(&source).unwrap().evaluate_value();
         assert!(
@@ -418,14 +392,25 @@ fn wide_arithmetic_caps_the_normalized_result_not_the_aligned_operands() {
             "{source}: {answer:?}"
         );
     }
-    for source in [
-        format!("(2 * {dec_radix}) + ({dec_radix} - 1) > 0"),
-        format!("(({max} - 1) + 5) > 0"),
+    for (overflow, operation) in [
+        (format!("(9 * {dec_radix}) + {dec_radix}"), "+"),
+        (format!("(-9 * {dec_radix}) - {dec_radix}"), "-"),
+        (format!("(({max} - 1) + 5)"), "+"),
     ] {
-        let answer = crate::compile(&source).unwrap().evaluate_value();
-        assert!(
-            matches!(&answer, Err(d) if d.code == "NUMBER_OVERFLOW"),
-            "{source}: {answer:?}"
+        let source = format!("{overflow} > 0");
+        let crate::ValueEvaluationError::Diagnostic(error) = crate::compile(&source)
+            .unwrap()
+            .evaluate_value()
+            .unwrap_err()
+        else {
+            panic!("expected a semantic error")
+        };
+        assert_eq!(error.code, "NUMBER_OVERFLOW", "{source}");
+        assert_eq!(error.operation.as_ref(), operation, "{source}");
+        assert_eq!(
+            (error.span.start, error.span.end),
+            (0, overflow.len()),
+            "{source}"
         );
     }
 }
@@ -434,16 +419,14 @@ fn wide_arithmetic_caps_the_normalized_result_not_the_aligned_operands() {
 // gets the ordinary diagnostic.
 #[test]
 fn fixed_list_position_keeps_fractional_and_range_outcomes_separate() {
-    use crate::{Environment, EvaluationOptions};
+    use crate::Environment;
     let env = Environment::new(["x"]).unwrap();
     let program = env.compile("remove([1,2,3], x)").unwrap();
     let ctx = EvaluationContext::default();
     let run = |text| {
         let number = Value::new_number(text).unwrap();
         let input = env.prepare_input([("x", number)]).unwrap();
-        program
-            .evaluate_with_options(Some(&input), &ctx, EvaluationOptions::default())
-            .unwrap()
+        program.evaluate_with_context(Some(&input), &ctx).unwrap()
     };
     for text in ["2.00", "-2.00"] {
         let EvaluationOutcome::Value(list) = run(text) else {
@@ -465,9 +448,7 @@ fn fixed_list_position_keeps_fractional_and_range_outcomes_separate() {
             "{source}"
         );
         let input = env.prepare_input([("x", value)]).unwrap();
-        let outcome = program
-            .evaluate_with_options(Some(&input), &ctx, EvaluationOptions::default())
-            .unwrap();
+        let outcome = program.evaluate_with_context(Some(&input), &ctx).unwrap();
         if fractional {
             assert!(
                 matches!(outcome, EvaluationOutcome::Invalid{error,..} if error.code=="SUBSET_UNSUPPORTED")
@@ -496,11 +477,10 @@ fn fixed_list_position_keeps_fractional_and_range_outcomes_separate() {
 // An absent integer index returns null. A fractional index is unsupported.
 #[test]
 fn fixed_positional_index_keeps_fraction_and_bounds() {
-    use crate::{Environment, EvaluationOptions};
+    use crate::Environment;
 
     let env = Environment::new(["x"]).unwrap();
     let program = env.compile("[10,20,30][x]").unwrap();
-    let options = EvaluationOptions::default();
     let ctx = EvaluationContext::default();
     let one = "1.00000000000000000000";
     for (text, expected) in [("2.00", Some("20")), ("-2.00", Some("20")), ("1.50", None)] {
@@ -518,9 +498,7 @@ fn fixed_positional_index_keeps_fraction_and_bounds() {
             "{text}"
         );
         let input = env.prepare_input([("x", built)]).unwrap();
-        let outcome = program
-            .evaluate_with_options(Some(&input), &ctx, options)
-            .unwrap();
+        let outcome = program.evaluate_with_context(Some(&input), &ctx).unwrap();
         match expected {
             Some(text) => {
                 let EvaluationOutcome::Value(v) = outcome else {
@@ -543,9 +521,7 @@ fn fixed_positional_index_keeps_fraction_and_bounds() {
         let input = env
             .prepare_input([("x", Value::new_number(text).unwrap())])
             .unwrap();
-        let outcome = program
-            .evaluate_with_options(Some(&input), &ctx, options)
-            .unwrap();
+        let outcome = program.evaluate_with_context(Some(&input), &ctx).unwrap();
         assert!(
             matches!(outcome, EvaluationOutcome::Value(Value::Null)),
             "{text}: {outcome:?}"
@@ -617,8 +593,8 @@ fn comparison_orders_different_coefficient_widths_exactly() {
 
 #[test]
 fn four_word_intermediate_values_reach_integer_consumers() {
-    let g = "(115*(10**37)*(10**37)*10)";
-    let x = format!("(stddev([0.0000000000000000001,{g},2*{g}])-1)");
+    let g = "(4*(10**37)*(10**37)*10)";
+    let x = format!("(stddev([0,{g},2*{g}])-1)");
     for (name, want) in [("odd", true), ("even", false)] {
         let got = crate::compile(&format!("{name}({x})"))
             .unwrap()
@@ -635,7 +611,7 @@ fn four_word_intermediate_values_reach_integer_consumers() {
     ] {
         let got = crate::compile(&expr).unwrap().evaluate_value();
         assert!(
-            matches!(&got, Err(d) if d.code == "INVALID_ARGUMENT"),
+            matches!(&got, Err(crate::ValueEvaluationError::Diagnostic(d)) if d.code == "INVALID_ARGUMENT"),
             "{expr}: {got:?}"
         );
     }
@@ -643,7 +619,7 @@ fn four_word_intermediate_values_reach_integer_consumers() {
 
 #[test]
 fn numeric_comparison_orders_final_and_intermediate_coefficients_exactly() {
-    let source = "{a:2**126 * 2**126 * 8,b:a - 1,r:[a > b,b < a,a >= b,b <= a,a != b,a = b + 1,-a < -b,b in [a,b],list contains([a,b], b)]}.r";
+    let source = "{a:2**126 * 2**126,b:a - 1,r:[a > b,b < a,a >= b,b <= a,a != b,a = b + 1,-a < -b,b in [a,b],list contains([a,b], b)]}.r";
     let value = crate::compile(source).unwrap().evaluate_value().unwrap();
     let Value::List(items) = value else {
         panic!("expected boolean comparison results");
@@ -656,7 +632,7 @@ fn numeric_comparison_orders_final_and_intermediate_coefficients_exactly() {
             .all(|item| item.as_bool() == Some(true))
     );
 
-    let source = "{a:2**126 * 2**126 * 8,b:a - 1,f:function(x,y) x > y,r:f(a,b)}.r";
+    let source = "{a:2**126 * 2**126,b:a - 1,f:function(x,y) x > y,r:f(a,b)}.r";
     let value = crate::compile(source).unwrap().evaluate_value().unwrap();
     assert_eq!(value.as_bool(), Some(true));
 }
@@ -669,14 +645,10 @@ fn nested_function_is_rejected_before_string_or_wire_rendering() {
         Value::new_list(vec![Value::source_function()]).unwrap(),
     ])
     .unwrap();
-    let value = super::builtin_collection::concatenate(
-        EvaluationLimits::DEFAULT.value_limits().collection_size(),
-        span,
-        "concatenate",
-        std::slice::from_ref(&nested),
-    )
-    .unwrap_or_else(|failure| panic!("{}", failure.into_diagnostic()));
-    let failure = super::conversion::render_string(std::slice::from_ref(&value), span, 1024)
+    let value =
+        super::builtin_collection::concatenate(span, "concatenate", std::slice::from_ref(&nested))
+            .unwrap_or_else(|failure| panic!("{}", failure.into_diagnostic()));
+    let failure = super::conversion::render_string(std::slice::from_ref(&value), span)
         .expect_err("nested functions cannot be rendered");
     assert_eq!(failure.into_diagnostic().code, "TYPE_MISMATCH");
     assert_eq!(value.to_json(), Err(crate::JsonError::UnsupportedType));

@@ -13,6 +13,6 @@ fn number_formatting_uses_canonical_decimal_text() {
             exponent,
             negative,
         );
-        assert_eq!(number.to_decimal_text(256).unwrap(), expected);
+        assert_eq!(number.to_decimal_text().unwrap(), expected);
     }
 }

@@ -4,6 +4,7 @@ use crate::{
     Uint256,
     decimal_factors::{DecimalFactor, remove_factors},
     decimal_limb::scale_words,
+    radix_carry::LimbOp,
 };
 use std::cmp::Ordering;
 
@@ -244,8 +245,8 @@ pub(crate) fn mul_active(a: &[u64], b: &[u64], out: &mut [u64]) {
     }
 }
 
-fn combine(a: Scratch, b: Scratch, subtract: bool) -> Scratch {
-    let (value, propagated) = crate::radix_carry::combine(a, b, subtract);
+fn combine(a: Scratch, b: Scratch, op: LimbOp) -> Scratch {
+    let (value, propagated) = crate::radix_carry::combine(a, b, op);
     debug_assert!(!propagated);
     value
 }
@@ -298,12 +299,12 @@ fn nonzero_sum(
     let a = align(a, (ae - exp) as u32);
     let b = align(b, (be - exp) as u32);
     if an == bn {
-        normalize(combine(a, b, false), exp, an)
+        normalize(combine(a, b, LimbOp::Add), exp, an)
     } else {
         match crate::payload::compare_equal_width(&a, &b) {
             Ordering::Equal => Ok(FixedExactDecimal::from_parts(Uint256([0; 4]), 0, false)),
-            Ordering::Greater => normalize(combine(a, b, true), exp, an),
-            Ordering::Less => normalize(combine(b, a, true), exp, bn),
+            Ordering::Greater => normalize(combine(a, b, LimbOp::Subtract), exp, an),
+            Ordering::Less => normalize(combine(b, a, LimbOp::Subtract), exp, bn),
         }
     }
 }

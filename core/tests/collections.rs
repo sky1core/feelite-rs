@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #[path = "support/rounded_slash.rs"]
 mod rounded_slash;
-use feelite::{
-    EvaluationContext, EvaluationOptions, EvaluationOutcome, EvaluationStop, RuntimeFailure, Value,
-};
+use feelite::{EvaluationContext, EvaluationOutcome, EvaluationStop, RuntimeFailure, Value};
 use rounded_slash::compile_rounded as compile;
 fn render(value: &Value, tagged: bool) -> String {
     match value {
@@ -11,7 +9,7 @@ fn render(value: &Value, tagged: bool) -> String {
         Value::Function(_) => panic!("unexpected source function"),
         Value::String(s) => format!("s:{s:?}"),
         Value::Number(n) => {
-            let text = n.to_decimal_text(128).unwrap();
+            let text = n.to_decimal_text().unwrap();
             if tagged { format!("n:{text}") } else { text }
         }
         Value::Boolean(b) => {
@@ -39,10 +37,14 @@ fn render(value: &Value, tagged: bool) -> String {
 // Sort requires a function-valued argument (DMN Table 81).
 #[test]
 fn rejects_collection_semantics_outside_the_slice_explicitly() {
-    let singleton = compile("-[2]").unwrap().evaluate_value().unwrap();
-    assert_eq!(render(&singleton, false), "-2");
+    let outcome = compile("-[2]").unwrap().evaluate().unwrap();
+    assert!(
+        matches!(&outcome, EvaluationOutcome::NullWithError(error)
+            if error.code == "TYPE_MISMATCH" && error.operation.as_ref() == "-"),
+        "{outcome:?}"
+    );
 
-    let result = compile("sort([1])").and_then(|program| program.evaluate_value());
+    let result = compile("sort([1])");
     assert!(matches!(result, Err(e) if e.code == "SUBSET_UNSUPPORTED"));
 }
 
@@ -86,12 +88,14 @@ fn limits_expanded_shared_return_values() {
         program.evaluate(),
         Ok(EvaluationOutcome::Value(Value::List(_)))
     ));
-    let options = feelite::EvaluationOptions {
-        max_items: 128,
-        ..Default::default()
-    };
+    let mut large = src.strip_suffix("}.a9").unwrap().to_owned();
+    for i in 10..=16 {
+        let prev = i - 1;
+        write!(large, ",a{i}:[a{prev},a{prev}]").unwrap();
+    }
+    large.push_str("}.a16");
     assert!(matches!(
-        program.evaluate_with_options(None, &feelite::EvaluationContext::new(), options),
+        compile(&large).unwrap().evaluate(),
         Err(feelite::RuntimeFailure::Diagnostic(d)) if d.code == "RESOURCE_LIMIT"
     ));
 }
@@ -131,7 +135,9 @@ fn limits_values_nested_by_lexical_aliases() {
     }
     src.push_str("}.a768");
     let result = compile(&src).unwrap().evaluate_value();
-    assert!(matches!(result, Err(e) if e.code == "RESOURCE_LIMIT"));
+    assert!(
+        matches!(result, Err(feelite::ValueEvaluationError::Runtime(feelite::RuntimeFailure::Diagnostic(e))) if e.code == "RESOURCE_LIMIT")
+    );
 }
 
 // Range values are unsupported at compile time. Ill-formed expressions and compile limits have separate diagnostics.
@@ -214,7 +220,7 @@ fn rejects_alternate_open_ranges_without_reclassifying_list_terminators() {
         );
     }
 
-    for (src, start, end) in [("]", 0, 1), ("[2 + ]", 5, 6), ("[2,]", 3, 4)] {
+    for (src, start, end) in [("]", 0, 1), ("[2 + ]", 5, 6), ("sum(2,])", 6, 7)] {
         let error = compile(src)
             .err()
             .expect("expected an operand-bracket error");
@@ -233,10 +239,13 @@ fn rejects_alternate_open_ranges_without_reclassifying_list_terminators() {
             "{src}: {error:?}"
         );
     }
-    assert_eq!(
-        render(&compile("[]").unwrap().evaluate_value().unwrap(), false),
-        "[]"
-    );
+    for (src, list) in [("[]", "[]"), ("[2,]", "[n:2]")] {
+        assert_eq!(
+            render(&compile(src).unwrap().evaluate_value().unwrap(), false),
+            list,
+            "{src}"
+        );
+    }
 }
 
 // The compiler rejects the postfix descendant operator and unbound names.
@@ -302,7 +311,9 @@ fn assert_semantic_stop(source: &str, covered_span: &str, code: &str, op: &str, 
         (start, start + covered_span.len(), line, column),
         "{source}",
     );
-    assert!(matches!(program.evaluate_value(), Err(value_issue) if value_issue == issue));
+    assert!(
+        matches!(program.evaluate_value(), Err(feelite::ValueEvaluationError::Diagnostic(value_issue)) if value_issue == issue)
+    );
 }
 
 #[test]
@@ -385,7 +396,7 @@ fn observed_runtime_stop_does_not_turn_nonsemantic_failures_into_null() {
     let Ok(EvaluationOutcome::Value(Value::Number(value))) = num.evaluate() else {
         panic!("ordinary numeric result was not observed");
     };
-    assert_eq!(value.to_decimal_text(128).unwrap(), "-2.5");
+    assert_eq!(value.to_decimal_text().unwrap(), "-2.5");
 
     let subset = compile("[0**0, 2]").unwrap();
     let Ok(EvaluationOutcome::Invalid { error, warnings }) = subset.evaluate() else {
@@ -394,7 +405,9 @@ fn observed_runtime_stop_does_not_turn_nonsemantic_failures_into_null() {
     assert!(warnings.is_empty());
     assert_eq!(error.code, "SUBSET_UNSUPPORTED");
     assert_eq!(&*error.operation, "**");
-    assert!(matches!(subset.evaluate_value(), Err(projected) if projected == error));
+    assert!(
+        matches!(subset.evaluate_value(), Err(feelite::ValueEvaluationError::Diagnostic(projected)) if projected == error)
+    );
     assert!(matches!(compile("-[3..8]"), Err(e) if e.code == "SUBSET_UNSUPPORTED"));
 
     let fail = feelite::HostFunction::new("fail", &[], |_, _| {
@@ -411,7 +424,7 @@ fn observed_runtime_stop_does_not_turn_nonsemantic_failures_into_null() {
     ));
     assert!(matches!(
         runtime.evaluate_value(),
-        Err(projected) if projected.code == "HOST_FAILURE"
+        Err(feelite::ValueEvaluationError::Runtime(feelite::RuntimeFailure::HostError(e))) if e.to_string() == "callback refused" && e.downcast_ref::<std::io::Error>().is_some()
     ));
 
     let factor = "99999999999999999999999999999999999999";
@@ -428,7 +441,7 @@ fn observed_runtime_stop_does_not_turn_nonsemantic_failures_into_null() {
 // Undeclared names are compile refusals; an absent binding is an ordinary strict error.
 #[test]
 fn observed_declared_missing_host_value_preserves_the_runtime_diagnostic() {
-    use feelite::{Environment, PreparedEvaluationError};
+    use feelite::{Environment, ValueEvaluationError};
 
     assert!(matches!(compile("0 + x"), Err(e) if e.code == "SUBSET_UNSUPPORTED"));
     let environment = Environment::new(["x"]).unwrap();
@@ -454,12 +467,14 @@ fn observed_declared_missing_host_value_preserves_the_runtime_diagnostic() {
         ),
         (4, 5, 1, 5),
     );
-    assert!(matches!(program.evaluate_value(), Err(e) if e == issue));
+    assert!(
+        matches!(program.evaluate_value(), Err(feelite::ValueEvaluationError::Diagnostic(e)) if e == issue)
+    );
 
     let empty = environment.prepare_input([]).unwrap();
     assert!(matches!(
         program.evaluate_prepared_value(&empty),
-        Err(PreparedEvaluationError::Diagnostic(e)) if e == issue
+        Err(ValueEvaluationError::Diagnostic(e)) if e == issue
     ));
     let zero = environment
         .prepare_input([("x", Value::from(0_i64))])
@@ -467,7 +482,7 @@ fn observed_declared_missing_host_value_preserves_the_runtime_diagnostic() {
     let Value::Number(number) = program.evaluate_prepared_value(&zero).unwrap() else {
         panic!("present zero must not be mistaken for a missing value");
     };
-    assert_eq!(number.to_decimal_text(128).unwrap(), "0");
+    assert_eq!(number.to_decimal_text().unwrap(), "0");
 
     for (source, code, op, start, end) in [
         ("x + 1", "UNKNOWN_NAME", "x", 0, 1),
@@ -506,7 +521,7 @@ fn structural_comparison_propagates_typed_cancellation() {
 
     let (context, signal) = EvaluationContext::cancellable();
     signal.cancel();
-    let result = program.evaluate_with_options(None, &context, EvaluationOptions::default());
+    let result = program.evaluate_with_context(None, &context);
     assert!(
         matches!(
             result,
@@ -523,7 +538,7 @@ fn union_checks_cancellation_even_with_empty_inputs() {
     let (context, signal) = EvaluationContext::cancellable();
     signal.cancel();
     assert!(matches!(
-        program.evaluate_with_options(None, &context, Default::default()),
+        program.evaluate_with_context(None, &context),
         Err(RuntimeFailure::Stopped(EvaluationStop::Cancelled))
     ));
 }

@@ -6,9 +6,43 @@ use crate::{
     decimal_factors::{DecimalFactor, remove_factors},
 };
 
+#[cfg(verus_keep_ghost)]
+use vstd::{arithmetic::power::pow, prelude::*};
+#[cfg(verus_keep_ghost)]
+mod factor_proof;
+
+#[cfg_attr(verus_keep_ghost, verus_spec(out =>
+    ensures out.1 <= 255, out.2 <= 255,
+        crate::magnitude(value) == crate::magnitude(out.0)
+            * pow(2, out.1 as nat) * pow(5, out.2 as nat),
+        (crate::magnitude(value) > 0 ==> crate::magnitude(out.0) > 0
+            && crate::magnitude(out.0) % 2 != 0
+            && crate::magnitude(out.0) % 5 != 0),
+        (crate::magnitude(value) == 0 ==> crate::magnitude(out.0) == 0
+            && out.1 == 255 && out.2 == 255),
+))]
 fn split_factors(value: Uint256) -> (Uint256, u32, u32) {
     let (odd, twos) = remove_factors(value, DecimalFactor::Two, 255);
     let (residual, fives) = remove_factors(odd, DecimalFactor::Five, 255);
+    #[cfg(verus_keep_ghost)]
+    proof! {
+        crate::prefix_range(value.0, 4);
+        crate::prefix_range(odd.0, 4);
+        if crate::magnitude(value) > 0 && twos == 255 {
+            crate::decimal_factors::proof_math::factor_cap_complete(
+                crate::magnitude(value), crate::magnitude(odd), 2,
+            );
+        }
+        if crate::magnitude(odd) > 0 && fives == 255 {
+            crate::decimal_factors::proof_math::factor_cap_complete(
+                crate::magnitude(odd), crate::magnitude(residual), 5,
+            );
+        }
+        factor_proof::compose_factors(
+            crate::magnitude(value), crate::magnitude(odd), crate::magnitude(residual),
+            twos as nat, fives as nat,
+        );
+    }
     (residual, twos, fives)
 }
 

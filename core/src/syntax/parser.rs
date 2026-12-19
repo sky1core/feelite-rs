@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 mod entry;
 
-use super::{ast::*, names::*, token::*};
-use crate::{Diagnostic, Span, logic_truth::LogicalOp};
+use super::{ast::*, forms::NamedForms, names::*, token::*};
+use crate::{
+    Diagnostic, Span,
+    logic_truth::LogicalOp,
+    number::literal::{self, TextStyle},
+};
 use std::sync::Arc;
 
-const AST_LIMIT_MESSAGE: &str = "syntax tree exceeds the configured depth bound";
+const MAX_AST_DEPTH: u32 = 128;
+const AST_LIMIT_MESSAGE: &str = "syntax tree exceeds the depth bound";
+const UNKNOWN_PARAMETER: &str = "the function has no parameter with this name";
 
 impl ReferenceName {
     fn reference(self, span: Span, called: bool) -> Result<ReferenceAction, Diagnostic> {
@@ -32,7 +38,14 @@ impl ReferenceName {
 #[derive(Clone, Copy)]
 struct LocalBinding {
     slot: usize,
-    function: bool,
+    /// The index of a source function's formals in `Parser::functions`.
+    function: Option<usize>,
+}
+
+/// The name tokens that an argument writes before its colon.
+struct Label {
+    start: usize,
+    parts: usize,
 }
 
 // Slots remain source ordered; only this small name index is key ordered.
@@ -94,7 +107,7 @@ fn excluded_between(span: Span) -> Diagnostic {
 }
 
 fn is_identifier_token(token: TokenKind<'_>) -> bool {
-    matches!(token, TokenKind::Word(name) if !keyword(name) && name.chars().next().is_some_and(name_starter))
+    matches!(token, TokenKind::Word(name) if !keyword(name))
 }
 
 fn primary_exclusion(token: Token<'_>) -> Option<Diagnostic> {
@@ -116,9 +129,6 @@ enum ExpressionStop {
     Group {
         open: Span,
         membership: Option<Span>,
-    },
-    Argument {
-        first: bool,
     },
     Iterator,
     Nested,
@@ -145,7 +155,7 @@ enum ReferenceAction {
     Finished(Expr),
     Conversion { span: Span, conversion: Conversion },
     Builtin { name: Builtin, full: Span },
-    Invocation(Callee),
+    Invocation(Callee, Option<usize>),
 }
 
 enum FunctionRestriction {
@@ -175,6 +185,7 @@ struct Parser<'a> {
     tokens: CompileTokens<'a>,
     cursor: usize,
     scopes: Vec<LocalScope<'a>>,
+    functions: Vec<LocalScope<'a>>,
     top_context: Option<usize>,
     leading_groups: bool,
     expression_stop: Option<(usize, ExpressionStop)>,
@@ -184,7 +195,6 @@ struct Parser<'a> {
     declarations: &'a [Arc<str>],
     shapes: &'a [crate::Shape],
     callbacks: &'a [crate::host_callbacks::ValidHostFunction],
-    max_depth: usize,
     filter_items: FilterItems,
 }
 
@@ -233,12 +243,7 @@ impl<'a> Parser<'a> {
         token
     }
 
-    fn owner_stop(
-        &self,
-        owner: ExpressionStop,
-        token: Token<'_>,
-        name: Span,
-    ) -> Option<Diagnostic> {
+    fn owner_stop(&self, owner: ExpressionStop, token: Token<'_>) -> Option<Diagnostic> {
         match (owner, token.kind) {
             (
                 ExpressionStop::Range(open) | ExpressionStop::Group { open, .. },
@@ -254,13 +259,6 @@ impl<'a> Parser<'a> {
                 op,
                 "this subset does not support comma alternatives in membership",
             )),
-            (ExpressionStop::Argument { first: true }, TokenKind::Colon) => Some(unsupported(
-                name,
-                "named call arguments are outside the FEEL subset",
-            )),
-            (ExpressionStop::Argument { first: false }, TokenKind::Colon) => {
-                Some(self.unexpected_token(token))
-            }
             (ExpressionStop::Iterator, TokenKind::Comma) => Some(unsupported(
                 token.span,
                 "multiple iterator bindings are outside the FEEL subset",
@@ -315,7 +313,7 @@ impl<'a> Parser<'a> {
             name,
             LocalBinding {
                 slot: 0,
-                function: false,
+                function: None,
             },
         )]));
         Ok(IterationHeader { source, end })
@@ -325,11 +323,8 @@ impl<'a> Parser<'a> {
         let binder = self.bump();
         let (name, span, _) =
             self.definition_name(binder, |kind| matches!(kind, TokenKind::Word("in")))?;
-        if span != binder.span || !ascii_identifier(name) {
-            return Err(unsupported(
-                span,
-                "iterator binder must be an ASCII identifier",
-            ));
+        if span != binder.span || !matches!(binder.kind, TokenKind::Word(_)) {
+            return Err(unsupported(span, "iterator binder must be an identifier"));
         }
         let reserved = || unsupported(binder.span, "a reserved identifier cannot be declared");
         self.expect_word("in")?;
@@ -372,7 +367,6 @@ impl<'a> Parser<'a> {
     }
 
     fn leaf(span: Span, kind: ExprKind) -> Expr {
-        // Compile options always permit a depth of at least one.
         Self::expression_node(span, span, kind, 1)
     }
 
@@ -383,7 +377,7 @@ impl<'a> Parser<'a> {
         kind: ExprKind,
         height: u32,
     ) -> Result<Expr, Diagnostic> {
-        if height > self.max_depth as u32 {
+        if height > MAX_AST_DEPTH {
             return Err(limit(span, AST_LIMIT_MESSAGE));
         }
         Ok(Self::expression_node(span, token, kind, height))
@@ -405,7 +399,8 @@ impl<'a> Parser<'a> {
         arity: usize,
         body: Expr,
     ) -> Result<Expr, Diagnostic> {
-        self.scopes.pop();
+        let formals = self.scopes.pop().expect("function scope");
+        self.functions.push(formals);
 
         let span = start.join(body.span);
         let height = body.height + 1;
@@ -431,10 +426,10 @@ impl<'a> Parser<'a> {
                         "this subset does not support parameter type annotations",
                     ));
                 }
-                if span != formal.span || !ascii_identifier(name) {
+                if span != formal.span || !matches!(formal.kind, TokenKind::Word(_)) {
                     return Err(unsupported(
                         span,
-                        "formal parameter names must be ASCII identifiers",
+                        "formal parameter names must be identifiers",
                     ));
                 }
                 if reserved_definition(name) {
@@ -456,7 +451,7 @@ impl<'a> Parser<'a> {
                     name,
                     LocalBinding {
                         slot: formals.len(),
-                        function: false,
+                        function: None,
                     },
                 );
                 if !matches!(self.current().kind, TokenKind::Comma) {
@@ -464,7 +459,7 @@ impl<'a> Parser<'a> {
                 }
                 self.bump();
                 if matches!(self.current().kind, TokenKind::Close) {
-                    return Err(self.unexpected_token(self.current()));
+                    break;
                 }
             }
         }
@@ -485,7 +480,7 @@ impl<'a> Parser<'a> {
     fn finish_invocation(
         &mut self,
         callee: Callee,
-        args: Vec<Expr>,
+        args: Arguments,
         operation: Arc<str>,
         token: Span,
         close: Span,
@@ -508,7 +503,7 @@ impl<'a> Parser<'a> {
             return false;
         }
         self.bump();
-        true
+        !self.call_args_at_close()
     }
 
     fn close_call_args(&mut self) -> Result<Span, Diagnostic> {
@@ -516,6 +511,150 @@ impl<'a> Parser<'a> {
             return Err(self.unexpected_token(self.current()));
         }
         Ok(self.bump().span)
+    }
+
+    /// An argument that starts with a name followed by a colon is named.
+    fn argument_label(&mut self) -> Option<Label> {
+        if !is_identifier_token(self.current().kind) {
+            return None;
+        }
+        let mut parts = 1;
+        loop {
+            match self.peek(parts).kind {
+                TokenKind::Word(word) if !keyword(word) => parts += 1,
+                TokenKind::Number(_) => parts += 1,
+                TokenKind::Colon => break,
+                _ => return None,
+            }
+        }
+        let label = Label {
+            start: self.cursor,
+            parts,
+        };
+        self.cursor += parts + 1;
+        Some(label)
+    }
+
+    fn label_span(&self, label: &Label) -> Span {
+        self.tokens.read(label.start).span
+    }
+
+    fn label_colon(&self, label: &Label) -> Span {
+        self.tokens.read(label.start + label.parts).span
+    }
+
+    fn label_spells(&self, label: &Label, name: &str) -> bool {
+        let mut words = name.split(' ');
+        (0..label.parts).all(|part| match self.tokens.read(label.start + part).kind {
+            TokenKind::Word(word) => words.next() == Some(word),
+            _ => false,
+        }) && words.next().is_none()
+    }
+
+    fn reject_repeated_label<K: Ord>(
+        &self,
+        written: &mut [(K, usize)],
+        labels: &[Label],
+    ) -> Result<(), Diagnostic> {
+        written.sort_unstable();
+        let repeated = written
+            .windows(2)
+            .filter(|pair| pair[0].0 == pair[1].0)
+            .map(|pair| pair[1].1)
+            .min();
+        match repeated {
+            Some(index) => Err(unsupported(
+                self.label_span(&labels[index]),
+                "a parameter name was written more than once",
+            )),
+            None => Ok(()),
+        }
+    }
+
+    fn function_arguments(
+        &self,
+        labels: &[Label],
+        parameters: usize,
+        position: impl Fn(&str) -> Option<usize>,
+    ) -> Result<NamedArguments, Diagnostic> {
+        let mut written = Vec::with_capacity(labels.len());
+        for (index, label) in labels.iter().enumerate() {
+            let word = match self.tokens.read(label.start).kind {
+                TokenKind::Word(word) if label.parts == 1 => Some(word),
+                _ => None,
+            };
+            let position = word
+                .and_then(&position)
+                .ok_or_else(|| unsupported(self.label_span(label), UNKNOWN_PARAMETER))?;
+            written.push((position, index));
+        }
+        self.reject_repeated_label(&mut written, labels)?;
+        let mut positions = vec![0; labels.len()].into_boxed_slice();
+        for (position, index) in written {
+            positions[index] = position;
+        }
+        Ok(NamedArguments {
+            positions,
+            parameters,
+            form: 0,
+        })
+    }
+
+    fn builtin_arguments(
+        &self,
+        labels: &[Label],
+        forms: NamedForms,
+    ) -> Result<NamedArguments, Diagnostic> {
+        let first = self.label_span(&labels[0]);
+        if forms.count() == 0 {
+            return Err(unsupported(first, "this function has no named parameters"));
+        }
+        let mut written = Vec::with_capacity(labels.len());
+        for (index, label) in labels.iter().enumerate() {
+            let name = (0..forms.count())
+                .flat_map(|form| forms.names(form))
+                .copied()
+                .find(|name| self.label_spells(label, name))
+                .ok_or_else(|| unsupported(self.label_span(label), UNKNOWN_PARAMETER))?;
+            written.push((name, index));
+        }
+        self.reject_repeated_label(&mut written, labels)?;
+
+        // The form whose parameters are exactly the written names, or else
+        // the only form that has all of them.
+        let mut selected = None;
+        let mut containing = 0;
+        for form in 0..forms.count() {
+            let names = forms.names(form);
+            if !written.iter().all(|(name, _)| names.contains(name)) {
+                continue;
+            }
+            if names.len() == written.len() {
+                (selected, containing) = (Some(form), 1);
+                break;
+            }
+            selected = Some(form);
+            containing += 1;
+        }
+        let Some(form) = selected.filter(|_| containing == 1) else {
+            return Err(unsupported(
+                first,
+                "these parameter names do not select one form of this function",
+            ));
+        };
+        let names = forms.names(form);
+        let mut positions = vec![0; labels.len()].into_boxed_slice();
+        for (name, index) in written {
+            positions[index] = names
+                .iter()
+                .position(|candidate| *candidate == name)
+                .expect("the selected form has every written name");
+        }
+        Ok(NamedArguments {
+            positions,
+            parameters: names.len(),
+            form,
+        })
     }
 
     fn start_builtin_call(&self, callee: Span) -> Arc<str> {
@@ -527,7 +666,7 @@ impl<'a> Parser<'a> {
         name: Builtin,
         callee: Span,
         operation: Arc<str>,
-        args: Vec<Expr>,
+        args: Arguments,
         close: Span,
         height: u32,
     ) -> Result<Expr, Diagnostic> {
@@ -545,7 +684,7 @@ impl<'a> Parser<'a> {
             match token.kind {
                 TokenKind::Word(word)
                     if !keyword(word) || matches!(word, "null" | "true" | "false") => {}
-                TokenKind::Number(_) | TokenKind::DigitLeadingName(_) => {}
+                TokenKind::Number(_) | TokenKind::NameFragment => {}
                 TokenKind::Open => return last,
                 _ => return None,
             }
@@ -558,7 +697,6 @@ impl<'a> Parser<'a> {
         &mut self,
         name: &'a str,
         span: Span,
-        frame_index: usize,
     ) -> Result<ReferenceAction, Diagnostic> {
         let entry = reference_name(name);
         if let Some(ReferenceName::Excluded(rule @ BareReferenceRestriction::HiddenSpecial)) = entry
@@ -566,31 +704,9 @@ impl<'a> Parser<'a> {
             return Err(rule.diagnostic(span));
         }
         let boundary = self.current();
-        let owner = self.expression_stop.and_then(|(index, owner)| {
-            (index == frame_index || !matches!(owner, ExpressionStop::Argument { .. }))
-                .then_some(owner)
-        });
-        if let Some(owner) = owner {
-            let mut end = boundary;
-            let argument_name = matches!(owner, ExpressionStop::Argument { .. })
-                && is_identifier_token(TokenKind::Word(name));
-            if argument_name {
-                let continues = |kind| {
-                    matches!(kind, TokenKind::Word(w) if !keyword(w))
-                        || matches!(kind, TokenKind::DigitLeadingName(_) | TokenKind::Number(_))
-                };
-                if continues(boundary.kind) {
-                    for offset in 1.. {
-                        end = self.peek(offset);
-                        if !continues(end.kind) {
-                            break;
-                        }
-                    }
-                }
-            }
-            if let Some(error) = self.owner_stop(owner, end, span) {
-                return Err(error);
-            }
+        let owner = self.expression_stop.map(|(_, owner)| owner);
+        if let Some(error) = owner.and_then(|owner| self.owner_stop(owner, boundary)) {
+            return Err(error);
         }
 
         if matches!(
@@ -616,7 +732,7 @@ impl<'a> Parser<'a> {
             }) = multiword_name(self.tokens.tail(self.cursor - 1))
         {
             let suffix = self.peek(words - 1);
-            if let Some(error) = owner.and_then(|owner| self.owner_stop(owner, suffix, span)) {
+            if let Some(error) = owner.and_then(|owner| self.owner_stop(owner, suffix)) {
                 return Err(error);
             }
             self.reject_reference_suffix(suffix)?;
@@ -673,24 +789,27 @@ impl<'a> Parser<'a> {
             }
         }
         if let Some((up, binding)) = local {
-            if binding.function && !called {
+            if binding.function.is_some() && !called {
                 return Err(BareReferenceRestriction::RequiresCall.diagnostic(span));
             }
-            if !binding.function && called {
+            if binding.function.is_none() && called {
                 return Err(unsupported(
                     span,
                     "callees must be bare builtin, host or prior-entry function names",
                 ));
             }
 
-            return Ok(if binding.function {
-                ReferenceAction::Invocation(Callee {
-                    span,
-                    kind: CalleeKind::Local {
-                        up,
-                        slot: binding.slot,
+            return Ok(if binding.function.is_some() {
+                ReferenceAction::Invocation(
+                    Callee {
+                        span,
+                        kind: CalleeKind::Local {
+                            up,
+                            slot: binding.slot,
+                        },
                     },
-                })
+                    binding.function,
+                )
             } else {
                 ReferenceAction::Finished(Self::leaf(span, ExprKind::Local(up, binding.slot)))
             });
@@ -716,10 +835,13 @@ impl<'a> Parser<'a> {
             if !called {
                 return Err(BareReferenceRestriction::RequiresCall.diagnostic(span));
             }
-            return Ok(ReferenceAction::Invocation(Callee {
-                span,
-                kind: CalleeKind::Host(slot),
-            }));
+            return Ok(ReferenceAction::Invocation(
+                Callee {
+                    span,
+                    kind: CalleeKind::Host(slot),
+                },
+                None,
+            ));
         }
         let (rejected, message) = self
             .bare_name_call_suffix()
@@ -732,10 +854,14 @@ impl<'a> Parser<'a> {
     fn atom(&mut self) -> Result<Expr, Diagnostic> {
         let token = self.bump();
         match token.kind {
-            TokenKind::Number(index) => Ok(Self::leaf(
-                token.span,
-                ExprKind::Number(self.tokens.number(index)),
-            )),
+            TokenKind::Number(raw) => {
+                let digits = literal::digits(raw, TextStyle::Bare)
+                    .map_err(|failure| failure.diagnostic(token.span, raw))?;
+                Ok(Self::leaf(
+                    token.span,
+                    ExprKind::Number(digits.into_number()),
+                ))
+            }
             TokenKind::Text(index) => {
                 let text = self.tokens.take_decoded_text(index);
                 Ok(Self::leaf(token.span, ExprKind::Text(text.into())))
@@ -843,12 +969,6 @@ impl<'a> Parser<'a> {
         if keyword(key) {
             return Err(self.unexpected_token(name));
         }
-        if !ascii_identifier(key) {
-            return Err(syntax(
-                name.span,
-                "a member selector accepts one ASCII identifier",
-            ));
-        }
         if let Some(current) = shape {
             use crate::host_shapes::ShapeMemberError;
             shape = current.member(key).map_err(|error| match error {
@@ -875,10 +995,7 @@ impl<'a> Parser<'a> {
             return Err(FunctionRestriction::ReturnedDeclaration.diagnostic(name.span));
         }
         if matches!(self.current().kind, TokenKind::Word(word) if !keyword(word) || matches!(word, "true" | "false" | "null"))
-            || matches!(
-                self.current().kind,
-                TokenKind::Number(_) | TokenKind::DigitLeadingName(_)
-            )
+            || matches!(self.current().kind, TokenKind::Number(_))
         {
             let token = self.current();
             return Err(self.unexpected_token(token));
@@ -938,10 +1055,8 @@ impl<'a> Parser<'a> {
         }
         let source_type = source_type.ok_or_else(|| excluded(span))?;
 
-        if matches!(
-            suffix.kind,
-            TokenKind::Number(_) | TokenKind::DigitLeadingName(_)
-        ) || matches!(suffix.kind, TokenKind::Word(word) if !keyword(word) || matches!(word,"true" | "false" | "null"))
+        if matches!(suffix.kind, TokenKind::Number(_))
+            || matches!(suffix.kind, TokenKind::Word(word) if !keyword(word) || matches!(word,"true" | "false" | "null"))
         {
             return Err(excluded(span));
         }
@@ -1003,12 +1118,17 @@ impl<'a> Parser<'a> {
         }
         let span = receiver.span.join(self.bump().span);
 
+        if !uses_item && Self::boolean_form(&selector) {
+            return Err(unsupported(
+                selector.span,
+                "a filter condition must use item",
+            ));
+        }
         let height = receiver.height.max(selector.height) + 1;
-        let is_predicate = uses_item || Self::boolean_form(&selector);
         let node = self.finish_node(
             span,
             open,
-            ExprKind::Filter(receiver, Box::new(selector), is_predicate),
+            ExprKind::Filter(receiver, Box::new(selector), uses_item),
             height,
         )?;
         Ok(node)
@@ -1031,10 +1151,7 @@ impl<'a> Parser<'a> {
             return Ok(false);
         }
         self.bump();
-        if matches!(self.current().kind, TokenKind::CloseList) {
-            return Err(excluded_range(self.current().span));
-        }
-        Ok(true)
+        Ok(!matches!(self.current().kind, TokenKind::CloseList))
     }
 
     fn context_key(&mut self) -> Result<(&'a str, Span), Diagnostic> {
@@ -1050,11 +1167,11 @@ impl<'a> Parser<'a> {
         let (raw, name_span, _) =
             self.definition_name(key, |kind| matches!(kind, TokenKind::Colon))?;
         self.bump();
-        if name_span != key.span || !ascii_identifier(raw) {
+        if name_span != key.span || !matches!(key.kind, TokenKind::Word(_)) {
             return Err(Diagnostic::new(
                 name_span,
                 "SUBSET_UNSUPPORTED",
-                "context entry names must be ASCII identifiers",
+                "context entry names must be identifiers",
             ));
         }
         if reserved_definition(raw) {
@@ -1073,8 +1190,10 @@ impl<'a> Parser<'a> {
         ends: impl Fn(TokenKind<'_>) -> bool,
     ) -> Result<(&'a str, Span, Token<'a>), Diagnostic> {
         let raw = match first.kind {
-            TokenKind::Word(raw) | TokenKind::DigitLeadingName(raw) => raw,
-            TokenKind::Number(_) => &self.source[first.span.start..first.span.end],
+            TokenKind::Word(raw) => raw,
+            TokenKind::Number(_) | TokenKind::NameFragment => {
+                &self.source[first.span.start..first.span.end]
+            }
             _ => return Err(self.unexpected_token(first)),
         };
         let mut span = first.span;
@@ -1092,9 +1211,7 @@ impl<'a> Parser<'a> {
             next = self.current();
         }
         if !ends(next.kind) {
-            if matches!(first.kind, TokenKind::Word(raw) if !keyword(raw)
-                && raw.chars().next().is_some_and(name_starter))
-            {
+            if is_identifier_token(first.kind) {
                 return Err(self.unexpected_token(next));
             }
             return Err(self.unexpected_token(first));
@@ -1119,13 +1236,13 @@ pub(crate) fn parse_declared<'a>(
     declarations: &'a [Arc<str>],
     shapes: &'a [crate::Shape],
     callbacks: &'a [crate::host_callbacks::ValidHostFunction],
-    max_depth: usize,
 ) -> Result<Expr, Diagnostic> {
     let mut parser = Parser {
         source,
         tokens,
         cursor: 0,
         scopes: Vec::new(),
+        functions: Vec::new(),
         top_context: None,
         leading_groups: true,
         expression_stop: None,
@@ -1135,7 +1252,6 @@ pub(crate) fn parse_declared<'a>(
         declarations,
         shapes,
         callbacks,
-        max_depth,
         filter_items: FilterItems::Outside,
     };
     let root = parser.expression()?;
@@ -1218,6 +1334,7 @@ mod comparison_bindings_kani {
             tokens,
             cursor: 0,
             scopes: Vec::new(),
+            functions: Vec::new(),
             top_context: None,
             leading_groups: true,
             expression_stop: None,
@@ -1227,18 +1344,16 @@ mod comparison_bindings_kani {
             declarations,
             shapes,
             callbacks: &[],
-            max_depth: 2,
             filter_items: FilterItems::Outside,
         }
     }
 
-    fn operand(parser: &mut Parser<'_>, index: usize) -> Expr {
+    fn operand(parser: &mut Parser<'_>) -> Expr {
         let token = parser.bump();
         let TokenKind::Word(name) = token.kind else {
             panic!("expected an identifier")
         };
-        let Ok(ReferenceAction::Finished(expr)) = parser.prepare_reference(name, token.span, index)
-        else {
+        let Ok(ReferenceAction::Finished(expr)) = parser.prepare_reference(name, token.span) else {
             panic!("expected a host variable");
         };
         expr
@@ -1251,7 +1366,7 @@ mod comparison_bindings_kani {
         let declarations = [Arc::from("x"), Arc::from("y")];
         let shapes = [crate::Shape::any(), crate::Shape::any()];
         let mut parser = comparison_parser(source, op, end, &declarations, &shapes);
-        let x = operand(&mut parser, 0);
+        let x = operand(&mut parser);
         assert_eq!(parser.cursor, 1);
         let Ok(TailAction::Infix(infix @ Infix::Operator(actual), 3)) = parser.tail_action(1)
         else {
@@ -1260,7 +1375,7 @@ mod comparison_bindings_kani {
         assert!(actual == op);
         let token = parser.bump();
         assert!(token.span == operator);
-        let y = operand(&mut parser, 1);
+        let y = operand(&mut parser);
         assert_eq!(parser.cursor, 3);
         assert!(matches!(parser.current().kind, TokenKind::Eof));
         assert!(matches!(parser.tail_action(4), Ok(TailAction::Stop)));

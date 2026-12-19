@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-use feelite::{
-    EvaluationContext, EvaluationOptions, EvaluationOutcome, PreparedInput, Program, Value,
-};
+use feelite::{EvaluationContext, EvaluationOutcome, PreparedInput, Program, Value};
 
 pub fn assert_outcome(
     program: &Program,
@@ -9,11 +7,7 @@ pub fn assert_outcome(
     check: impl FnOnce(&EvaluationOutcome),
 ) {
     let outcome = program
-        .evaluate_with_options(
-            input,
-            &EvaluationContext::new(),
-            EvaluationOptions::default(),
-        )
+        .evaluate_with_context(input, &EvaluationContext::new())
         .unwrap();
     check(&outcome);
 }

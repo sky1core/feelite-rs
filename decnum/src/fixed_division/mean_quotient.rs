@@ -19,13 +19,6 @@ fn round_up_words(remainder: u64, divisor: NonZeroU64, odd: bool) -> bool {
     crate::round::half_even_increment(remainder > complement, remainder == complement, odd)
 }
 
-#[inline]
-fn finite_remainder_words(remainder: u64, divisor: NonZeroU64) -> bool {
-    crate::decimal_factors::reduce_denominator(remainder, divisor).residual == 1
-}
-
-const STREAM_LIMIT: usize = 117;
-
 /// Divide the magnitude in place and remove leading zero words.
 pub(crate) fn divide_and_trim(words: &mut Vec<u64>, divisor: NonZeroU64) -> u64 {
     let remainder = div_word_in_place(words, divisor.get());
@@ -74,56 +67,43 @@ pub fn calculate(
     if quotient.is_empty() {
         return finish(quotient, 0, false);
     }
-    let shift = i128::from(exponent) - i128::from(target);
-    let appends = if divisor == NonZeroU64::MIN {
-        0
-    } else {
-        shift.clamp(0, STREAM_LIMIT as i128) as usize
-    };
-    quotient
-        .reserve_exact(appends.div_ceil(19) + usize::from(divisor != NonZeroU64::MIN || shift < 0));
     let mut remainder = divide_and_trim(&mut quotient, divisor);
-
-    let (increment, output_exponent) = if shift >= 0 {
-        if remainder == 0 {
-            return finish(quotient, exponent, negative);
+    let (increment, inexact) = if exponent >= target {
+        if remainder != 0 && exponent > target {
+            quotient.reserve_exact(5usize.saturating_sub(quotient.len()));
         }
-        // A repeating fraction with a word denominator cannot have twenty
-        // consecutive zeros or nines. At this limit a result has too many
-        // significant digits even after removing zeros created by rounding.
-        if shift > STREAM_LIMIT as i128 && !finite_remainder_words(remainder, divisor) {
-            return Err(FixedExactError::Unrepresentable);
-        }
-        for place in 0..shift {
+        let mut place = exponent;
+        while remainder != 0 && place > target && quotient.len() <= 4 {
             let (digit, rest) = decimal_digit_words(remainder, u128::from(divisor.get()));
-            remainder = rest;
             append_stream_digit(&mut quotient, digit);
-
-            if remainder == 0 {
-                // The finite quotient can stop only between target and exponent.
-                let at = (i128::from(exponent) - (place + 1)) as i64;
-                return finish(quotient, at, negative);
-            }
+            remainder = rest;
+            place -= 1;
+        }
+        if remainder == 0 {
+            return finish(quotient, place, negative);
         }
         let odd = quotient.first().is_some_and(|word| word & 1 != 0);
         let up = round_up_words(remainder, divisor, odd);
 
-        (up, target)
+        (up, true)
     } else {
-        let dropped = crate::decimal_discard::discard(&mut quotient, (-shift) as u128);
+        let places = i128::from(target) - i128::from(exponent);
+        let dropped = crate::decimal_discard::discard(&mut quotient, places as u128);
         quotient.truncate(dropped.used);
         let midpoint = dropped.midpoint(remainder != 0);
         let odd = quotient.first().is_some_and(|word| word & 1 != 0);
         let up = crate::round::half_even_increment(midpoint.is_gt(), midpoint.is_eq(), odd);
 
-        (up, target)
+        (up, dropped.nonzero() || remainder != 0)
     };
 
+    if inexact && !crate::round::automatic_coefficient_fits(&quotient, increment) {
+        return Err(FixedExactError::Unrepresentable);
+    }
     if increment && crate::radix_carry::add_one(&mut quotient) {
         quotient.push(1);
     }
-
-    finish(quotient, output_exponent, negative)
+    finish(quotient, target, negative)
 }
 
 #[cfg(test)]
@@ -359,13 +339,7 @@ mod tests {
     }
 
     #[test]
-    fn factor_reduction_and_midpoint_rounding_are_mathematical() {
-        for (r, d, finite) in [(0, 3, true), (6, 15, true), (1, 3, false), (1, 125, true)] {
-            assert_eq!(
-                finite_remainder_words(r, NonZeroU64::new(d).unwrap()),
-                finite
-            );
-        }
+    fn word_midpoints_round_to_even() {
         let ten = NonZeroU64::new(10).unwrap();
         assert!(!round_up_words(4, ten, true));
         assert!(!round_up_words(5, ten, false));

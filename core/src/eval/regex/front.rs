@@ -4,7 +4,6 @@
 use super::unicode_tables::{fold_range, property, shorthand};
 
 type Range = (u32, u32);
-const MAX_SOURCE: usize = 16_384;
 const MAX_DEPTH: usize = 64;
 const MAX_GROUPS: usize = 128;
 const MAX_REPEAT: usize = 1 << 20;
@@ -17,7 +16,7 @@ pub(super) enum RegexError {
     InvalidPattern(&'static str),
     EmptyMatch(&'static str),
     InvalidReplacement(&'static str),
-    SubsetRestriction(&'static str),
+    PatternLimit(&'static str),
     StackLimit,
     OutputLimit,
 }
@@ -26,7 +25,6 @@ pub(super) enum RegexError {
 pub(super) struct Pattern {
     pub(super) root: Expr,
     pub(super) groups: usize,
-    pub(super) default_dot: bool,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -86,21 +84,7 @@ impl Flags {
     }
 }
 
-pub(super) struct SourceText<'a>(&'a str);
-
-impl<'a> SourceText<'a> {
-    pub(super) fn new(text: &'a str) -> Result<Self, RegexError> {
-        if text.len() > MAX_SOURCE {
-            return Err(RegexError::SubsetRestriction(
-                "regular expression pattern source exceeds the supported size",
-            ));
-        }
-        Ok(Self(text))
-    }
-}
-
-pub(super) fn parse(source: SourceText<'_>, flags: Flags) -> Result<Pattern, RegexError> {
-    let SourceText(source) = source;
+pub(super) fn parse(source: &str, flags: Flags) -> Result<Pattern, RegexError> {
     let mut chars = Vec::with_capacity(source.len());
     let mut class_depth = 0usize;
     let mut escaped = false;
@@ -126,7 +110,6 @@ pub(super) fn parse(source: SourceText<'_>, flags: Flags) -> Result<Pattern, Reg
         flags,
         groups: 0,
         closed_groups: [false; MAX_GROUPS + 1],
-        default_dot: false,
     };
     let root = parser.alternation(1)?;
     if parser.current().is_some() {
@@ -135,7 +118,6 @@ pub(super) fn parse(source: SourceText<'_>, flags: Flags) -> Result<Pattern, Reg
     Ok(Pattern {
         root,
         groups: parser.groups,
-        default_dot: parser.default_dot,
     })
 }
 
@@ -145,7 +127,6 @@ struct Parser {
     flags: Flags,
     groups: usize,
     closed_groups: [bool; MAX_GROUPS + 1],
-    default_dot: bool,
 }
 
 enum ClassItem {
@@ -181,7 +162,7 @@ impl Parser {
 
     fn alternation(&mut self, depth: usize) -> Result<Expr, RegexError> {
         if depth > MAX_DEPTH {
-            return Err(RegexError::SubsetRestriction(
+            return Err(RegexError::PatternLimit(
                 "regular expression nesting exceeds the supported depth",
             ));
         }
@@ -232,7 +213,7 @@ impl Parser {
                     return Err(syntax("XPath 2.0 has no group extensions"));
                 }
                 if self.groups == MAX_GROUPS {
-                    return Err(RegexError::SubsetRestriction(
+                    return Err(RegexError::PatternLimit(
                         "regular expression capture count exceeds the supported maximum",
                     ));
                 }
@@ -261,12 +242,9 @@ impl Parser {
                 let ranges = self.item_ranges(item);
                 Ok(Expr::Class(ranges))
             }
-            '.' => {
-                self.default_dot |= !self.flags.dotall;
-                Ok(Expr::Dot {
-                    all: self.flags.dotall,
-                })
-            }
+            '.' => Ok(Expr::Dot {
+                all: self.flags.dotall,
+            }),
             '^' | '$' => Ok(Expr::Anchor {
                 start: ch == '^',
                 multiline: self.flags.multiline,
@@ -355,7 +333,7 @@ impl Parser {
         while let Some(ch) = self.current().filter(char::is_ascii_digit) {
             number = number * 10 + usize::from(ch as u8 - b'0');
             if number > MAX_REPEAT {
-                return Err(RegexError::SubsetRestriction(
+                return Err(RegexError::PatternLimit(
                     "regular expression repetition exceeds the supported maximum",
                 ));
             }
@@ -370,7 +348,7 @@ impl Parser {
 
     fn character_class(&mut self, depth: usize) -> Result<Vec<Range>, RegexError> {
         if depth > MAX_DEPTH {
-            return Err(RegexError::SubsetRestriction(
+            return Err(RegexError::PatternLimit(
                 "regular expression nesting exceeds the supported depth",
             ));
         }
@@ -429,7 +407,7 @@ impl Parser {
                 self.item_ranges(item)
             };
             if ranges.len() > MAX_INTERVALS - members.len() {
-                return Err(RegexError::SubsetRestriction(
+                return Err(RegexError::PatternLimit(
                     "regular expression class exceeds the supported interval count",
                 ));
             }
@@ -569,7 +547,7 @@ fn difference(included: &[Range], excluded: &[Range]) -> Result<Vec<Range>, Rege
 
 fn push_interval(result: &mut Vec<Range>, interval: Range) -> Result<(), RegexError> {
     if result.len() == MAX_INTERVALS {
-        return Err(RegexError::SubsetRestriction(
+        return Err(RegexError::PatternLimit(
             "regular expression class exceeds the supported interval count",
         ));
     }

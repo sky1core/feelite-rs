@@ -6,7 +6,7 @@ fn filter_ranges_and_quantifiers_publish_values() {
     for (source, expected) in [
         ("[1,2][-1]", b"2".as_slice()),
         ("[1,2][0]", b"null"),
-        ("[1,2][true]", b"[1,2]"),
+        ("[1,2][item > 0]", b"[1,2]"),
         ("for i in 1..2 return i", b"[1,2]"),
         ("for i in -2..-2 return i", b"[-2]"),
         ("some i in [null,true] satisfies i", b"true"),
@@ -32,13 +32,9 @@ fn public_filter_and_range_diagnose_unsupported_inputs() {
 }
 
 #[test]
-fn public_matches_reports_fixed_regex_subset_limit() {
-    // Fixed repetition bound is a regex subset restriction.
-    let error = compile(r#"matches("a", "a{1048577}")"#)
-        .unwrap()
-        .evaluate()
-        .unwrap();
+fn public_matches_reports_fixed_regex_resource_limit() {
+    let error = compile(r#"matches("a", "a{1048577}")"#).unwrap().evaluate();
     assert!(
-        matches!(error, EvaluationOutcome::Invalid { error: d, .. } if d.code == "SUBSET_UNSUPPORTED" && d.operation.as_ref() == "matches")
+        matches!(error,Err(feelite::RuntimeFailure::Diagnostic(d)) if d.code=="RESOURCE_LIMIT" && d.operation.as_ref()=="matches")
     );
 }

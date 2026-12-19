@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use feelite::{
-    EvaluationContext, EvaluationOptions, EvaluationOutcome, EvaluationStop, RuntimeFailure, Value,
-    compile,
+    EvaluationContext, EvaluationOutcome, EvaluationStop, RuntimeFailure, Value, compile,
 };
 use std::collections::BTreeMap;
 
@@ -10,7 +9,7 @@ fn integer(value: &Value) -> i64 {
     value
         .as_number()
         .unwrap()
-        .to_decimal_text(128)
+        .to_decimal_text()
         .unwrap()
         .parse()
         .unwrap()
@@ -112,13 +111,13 @@ fn equal_numeric_representations_have_equal_numeric_results() {
 }
 
 #[test]
-fn string_extrema_ties_keep_the_first_item_in_input_order() {
-    for (list, expected) in [
-        (r#"["a", "a\u0000", "a\u0000\u0000"]"#, "a"),
-        (r#"["a\u0000\u0000", "a\u0000", "a"]"#, "a\0\0"),
-        (r#"["a\u0000", "a", "a\u0000\u0000"]"#, "a\0"),
+fn string_extrema_order_prefixes_independently_of_input_order() {
+    for list in [
+        r#"["a", "a\u0000", "a\u0000\u0000"]"#,
+        r#"["a\u0000\u0000", "a\u0000", "a"]"#,
+        r#"["a\u0000", "a", "a\u0000\u0000"]"#,
     ] {
-        for name in ["min", "max"] {
+        for (name, expected) in [("min", "a"), ("max", "a\0\0")] {
             let expression = format!("{name}({list})");
             let value = compile(&expression).unwrap().evaluate_value().unwrap();
             let Value::String(actual) = value else {
@@ -135,7 +134,7 @@ fn cancellation_prevents_a_value_and_does_not_change_the_program() {
     let (context, cancel) = EvaluationContext::cancellable();
     cancel.cancel();
     assert!(matches!(
-        program.evaluate_with_options(None, &context, EvaluationOptions::default()),
+        program.evaluate_with_context(None, &context),
         Err(RuntimeFailure::Stopped(EvaluationStop::Cancelled)),
     ));
     let EvaluationOutcome::Value(value) = program.evaluate().unwrap() else {

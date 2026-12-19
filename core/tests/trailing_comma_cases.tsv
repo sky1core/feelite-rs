@@ -1,0 +1,87 @@
+list-1	[1,]	[1]	[1]
+list-2	[1, 2,]	[1, 2]	[1,2]
+list-3	[1, 2, 3,]	[1, 2, 3]	[1,2,3]
+list-space	[1, 2,  ]	[1, 2  ]	[1,2]
+list-lf	[1, 2,\n]	[1, 2\n]	[1,2]
+list-block	[1, 2, /* ), ], } */ ]	[1, 2 /* ), ], } */ ]	[1,2]
+list-line	[1, 2, // ), ], }\n]	[1, 2 // ), ], }\n]	[1,2]
+context-1	{a: 1,}	{a: 1}	{"a":1}
+context-2	{a: 1, b: 2,}	{a: 1, b: 2}	{"a":1,"b":2}
+context-3	{a: 1, b: 2, c: 3,}	{a: 1, b: 2, c: 3}	{"a":1,"b":2,"c":3}
+context-space	{a: 1, b: 2,  }	{a: 1, b: 2  }	{"a":1,"b":2}
+context-lf	{a: 1, b: 2,\n}	{a: 1, b: 2\n}	{"a":1,"b":2}
+context-block	{a: 1, b: 2, /* ), ], } */ }	{a: 1, b: 2 /* ), ], } */ }	{"a":1,"b":2}
+context-line	{a: 1, b: 2, // ), ], }\n}	{a: 1, b: 2 // ), ], }\n}	{"a":1,"b":2}
+positional-1	sum(1,)	sum(1)	1
+positional-2	sum(1, 2,)	sum(1, 2)	3
+positional-3	sum(1, 2, 3,)	sum(1, 2, 3)	6
+positional-space	sum(1, 2,  )	sum(1, 2  )	3
+positional-lf	sum(1, 2,\n)	sum(1, 2\n)	3
+positional-block	sum(1, 2, /* ), ], } */ )	sum(1, 2 /* ), ], } */ )	3
+positional-line	sum(1, 2, // ), ], }\n)	sum(1, 2 // ), ], }\n)	3
+named-1	abs(n: -1,)	abs(n: -1)	1
+named-2	modulo(divisor: 3, dividend: 8,)	modulo(divisor: 3, dividend: 8)	2
+named-3	substring(length: 2, string: "foobar", start position: 3,)	substring(length: 2, string: "foobar", start position: 3)	"ob"
+named-space	modulo(divisor: 3, dividend: 8,  )	modulo(divisor: 3, dividend: 8  )	2
+named-lf	modulo(divisor: 3, dividend: 8,\n)	modulo(divisor: 3, dividend: 8\n)	2
+named-block	modulo(divisor: 3, dividend: 8, /* ), ], } */ )	modulo(divisor: 3, dividend: 8 /* ), ], } */ )	2
+named-line	modulo(divisor: 3, dividend: 8, // ), ], }\n)	modulo(divisor: 3, dividend: 8 // ), ], }\n)	2
+formal-1	{f: function(a,) a, r: f(1)}.r	{f: function(a) a, r: f(1)}.r	1
+formal-2	{f: function(a, b,) a, r: f(1, 2)}.r	{f: function(a, b) a, r: f(1, 2)}.r	1
+formal-3	{f: function(a, b, c,) a, r: f(1, 2, 3)}.r	{f: function(a, b, c) a, r: f(1, 2, 3)}.r	1
+formal-space	{f: function(a, b,  ) a, r: f(1, 2)}.r	{f: function(a, b  ) a, r: f(1, 2)}.r	1
+formal-lf	{f: function(a, b,\n) a, r: f(1, 2)}.r	{f: function(a, b\n) a, r: f(1, 2)}.r	1
+formal-block	{f: function(a, b, /* ), ], } */ ) a, r: f(1, 2)}.r	{f: function(a, b /* ), ], } */ ) a, r: f(1, 2)}.r	1
+formal-line	{f: function(a, b, // ), ], }\n) a, r: f(1, 2)}.r	{f: function(a, b // ), ], }\n) a, r: f(1, 2)}.r	1
+nested-three	[{a: sum(1,2,),},]	[{a: sum(1,2)}]	[{"a":3}]
+nested-named	[{a: modulo(divisor: 3, dividend: 8,),},]	[{a: modulo(divisor: 3, dividend: 8)}]	[{"a":2}]
+nested-formal	{f: function(a,b,) [a,b,], r: f(1,2,),}.r	{f: function(a,b) [a,b], r: f(1,2)}.r	[1,2]
+nested-trivia	[ {a: sum(1, /* inside */),}, ]	[ {a: sum(1 /* inside */)} ]	[{"a":1}]
+dead-branch-new	if false then [1,] else 0	if false then [1] else 0	0
+postfix-filter	[1,][1]	[1][1]	1
+host-positional	h(1, 2,)	h(1, 2)	[1,2]
+host-named	h(a: 1, b: 2,)	h(a: 1, b: 2)	[1,2]
+host-named-reordered-lf	h(b: 2, a: 1,\n)	h(b: 2, a: 1\n)	[1,2]
+host-named-omitted	h(a: 1,)	h(a: 1)	[1,null]
+order-list	[t(1), t(2),]	[t(1), t(2)]	[1,2]
+order-context	{a: t(1), b: t(2),}	{a: t(1), b: t(2)}	{"a":1,"b":2}
+order-positional	h(t(1), t(2),)	h(t(1), t(2))	[1,2]
+order-named	h(b: t(1), a: t(2),)	h(b: t(1), a: t(2))	[2,1]
+error-positional	h(1 + "x", t(2),)	h(1 + "x", t(2))	null+TYPE_MISMATCH
+named-unknown	h(c: 1,)	h(c: 1)	compile+SUBSET_UNSUPPORTED
+named-mixed	h(1, b: 2,)	h(1, b: 2)	compile+SYNTAX_ERROR
+formal-duplicate	{f: function(a, a,) a}	{f: function(a, a) a}	compile+SYNTAX_ERROR
+conversion-positional	string(1,)	string(1)	"1"
+conversion-named	string(from: 1,)	string(from: 1)	"1"
+user-named	{f: function(a, b) a, r: f(b: 2, a: 1,)}.r	{f: function(a, b) a, r: f(b: 2, a: 1)}.r	1
+iteration-source	for x in [1, 2,] return x	for x in [1, 2] return x	[1,2]
+quantified-source	some x in [1,] satisfies x = 1	some x in [1] satisfies x = 1	true
+named-duplicate	h(a: 1, a: 2,)	h(a: 1, a: 2)	compile+SUBSET_UNSUPPORTED
+empty-list	[,]		compile+SYNTAX_ERROR
+empty-context	{,}		compile+SYNTAX_ERROR
+empty-builtin-call	sum(,)		compile+SYNTAX_ERROR
+empty-host-call	h(,)		compile+SYNTAX_ERROR
+empty-formals	{f: function(,) 1}		compile+SYNTAX_ERROR
+leading-list	[,1]		compile+SYNTAX_ERROR
+double-list-middle	[1,,2]		compile+SYNTAX_ERROR
+double-list-tail	[1,,]		compile+SYNTAX_ERROR
+double-context-tail	{a:1,,}		compile+SYNTAX_ERROR
+double-positional-tail	sum(1,,)		compile+SYNTAX_ERROR
+double-named-tail	h(a:1,,)		compile+SYNTAX_ERROR
+double-formal-tail	{f:function(a,,) a, r:f(1)}.r		compile+SYNTAX_ERROR
+double-trivia	[1, /* between */ ,]		compile+SYNTAX_ERROR
+outside-filter	[1, 2][1,]		compile-refusal
+outside-group	(1,)		compile-refusal
+outside-membership	1 in (1, 2,)		compile+SUBSET_UNSUPPORTED
+outside-for	for x in [1], return x		compile-refusal
+outside-some	some x in [1], satisfies x		compile-refusal
+outside-every	every x in [1], satisfies x		compile-refusal
+outside-top	1,		compile+SYNTAX_ERROR
+outside-after-list	[2],]		compile+SYNTAX_ERROR
+outside-type	1 instance of context<a:number,>		compile-refusal
+range-after-list-close	[1, ]2..3]]		compile+SYNTAX_ERROR
+range-after-list-close-open	[1, ]..3]]		compile+SYNTAX_ERROR
+range-in-dead-branch	if true then 0 else [1, ]2..3]]		compile+SYNTAX_ERROR
+range-in-call	sum(1, ]2..3])		compile+SUBSET_UNSUPPORTED
+range-in-context	{a: 1, b: ]2..3]}		compile+SUBSET_UNSUPPORTED
+range-parenthesized	[1, (2..3)]		compile+SUBSET_UNSUPPORTED

@@ -4,7 +4,7 @@ use feelite::{EvaluationOutcome, Value, compile};
 
 fn decimal(source: &str) -> String {
     match compile(source).unwrap().evaluate().unwrap() {
-        EvaluationOutcome::Value(Value::Number(number)) => number.to_decimal_text(78).unwrap(),
+        EvaluationOutcome::Value(Value::Number(number)) => number.to_decimal_text().unwrap(),
         other => panic!("{source}: {other:?}"),
     }
 }
@@ -95,7 +95,7 @@ fn scalar_functions_preserve_rounding_and_exact_values() {
     ] {
         let value = env.compile(source).unwrap().evaluate_value().unwrap();
         assert_eq!(
-            value.as_number().unwrap().to_decimal_text(64).unwrap(),
+            value.as_number().unwrap().to_decimal_text().unwrap(),
             expected,
             "{source}"
         );
@@ -115,7 +115,7 @@ fn divround_uses_the_environment_quantum_for_finite_ties() {
             .unwrap();
         let value = env.compile(source).unwrap().evaluate_value().unwrap();
         assert_eq!(
-            value.as_number().unwrap().to_decimal_text(64).unwrap(),
+            value.as_number().unwrap().to_decimal_text().unwrap(),
             expected,
             "{source}"
         );
@@ -135,7 +135,10 @@ fn scalar_quantize_handles_zero_without_changing_the_scale_domain() {
     ] {
         let source = format!("floor(0,{scale})");
         assert_eq!(
-            compile(&source).unwrap().evaluate_value().unwrap_err().code,
+            match compile(&source).unwrap().evaluate_value() {
+                Err(feelite::ValueEvaluationError::Diagnostic(d)) => d.code,
+                other => panic!("expected a semantic error, got {other:?}"),
+            },
             expected,
             "{source}"
         );
@@ -149,11 +152,17 @@ fn scalar_quantize_handles_zero_without_changing_the_scale_domain() {
 // Exact division requires a terminating quotient.
 #[test]
 fn scalar_function_domains_preserve_diagnostic_code_and_operation() {
-    assert!(matches!(
-        compile("floor(null)").unwrap().evaluate_value(),
-        Ok(Value::Null)
-    ));
     for (source, name, code) in [
+        ("floor(null)", "floor", "INVALID_ARGUMENT"),
+        ("ceiling(null)", "ceiling", "INVALID_ARGUMENT"),
+        ("round up(null)", "round up", "INVALID_ARGUMENT"),
+        ("round down(null)", "round down", "INVALID_ARGUMENT"),
+        ("round half up(null)", "round half up", "INVALID_ARGUMENT"),
+        (
+            "round half down(null)",
+            "round half down",
+            "INVALID_ARGUMENT",
+        ),
         ("decimal(null,1)", "decimal", "INVALID_ARGUMENT"),
         ("floor(1,0.5)", "floor", "SUBSET_UNSUPPORTED"),
         ("floor(1,6177)", "floor", "INVALID_ARGUMENT"),
@@ -163,7 +172,11 @@ fn scalar_function_domains_preserve_diagnostic_code_and_operation() {
         ("abs(false)", "abs", "TYPE_MISMATCH"),
         ("abs([5])", "abs", "SUBSET_UNSUPPORTED"),
     ] {
-        let error = compile(source).unwrap().evaluate_value().unwrap_err();
+        let feelite::ValueEvaluationError::Diagnostic(error) =
+            compile(source).unwrap().evaluate_value().unwrap_err()
+        else {
+            panic!("expected a semantic error")
+        };
         assert_eq!(
             (error.code.as_ref(), error.operation.as_ref()),
             (code, name),

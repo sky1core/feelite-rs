@@ -8,6 +8,8 @@ pub(crate) mod big_decimal;
 mod decimal_discard;
 mod decimal_factors;
 mod div_word;
+#[cfg(verus_keep_ghost)]
+mod div_word_value;
 pub mod fixed_compare;
 pub mod fixed_decimal_coefficient;
 pub mod fixed_division;
@@ -157,12 +159,12 @@ impl Uint256 {
     }
 
     pub fn add_with_status(self, rhs: Self) -> (Self, bool) {
-        let (low, carry) = radix_carry::combine(self.0, rhs.0, false);
+        let (low, carry) = radix_carry::combine(self.0, rhs.0, radix_carry::LimbOp::Add);
         (Self(low), !carry)
     }
 
     pub fn wrapping_sub(self, rhs: Self) -> Self {
-        Self(radix_carry::combine(self.0, rhs.0, true).0)
+        Self(radix_carry::combine(self.0, rhs.0, radix_carry::LimbOp::Subtract).0)
     }
 }
 

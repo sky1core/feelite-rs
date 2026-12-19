@@ -30,7 +30,7 @@ fn repeated_boolean_list_scans_fit_the_default_work_limit() {
 fn render(value: &Value) -> String {
     match value {
         Value::Null => "null".to_owned(),
-        Value::Number(number) => format!("n:{}", number.to_decimal_text(1024).unwrap()),
+        Value::Number(number) => format!("n:{}", number.to_decimal_text().unwrap()),
         Value::Boolean(boolean) => format!("b:{boolean}"),
         Value::List(values) => format!(
             "[{}]",
@@ -90,7 +90,7 @@ fn quantified_iteration_stops_before_visiting_later_rows() {
     ] {
         let outcome = compile(source)
             .unwrap()
-            .evaluate_with_options(None, &context, Default::default())
+            .evaluate_with_context(None, &context)
             .unwrap();
         assert!(
             matches!(outcome, EvaluationOutcome::Value(Value::Boolean(actual)) if actual==expected)
@@ -104,12 +104,20 @@ fn quantified_iteration_stops_before_visiting_later_rows() {
 fn wide_range_preserves_all_nine_rows() {
     let text = "x".repeat(80);
     let program = compile(&format!(
-        r#"for x in 100000000000000000000..100000000000000000008 return "{text}""#
+        r#"for x in 999999999999999991..999999999999999999 return "{text}""#
     ))
     .unwrap();
     let value = program.evaluate_value().unwrap();
     let rows = value.as_list().unwrap();
     assert_eq!(rows.len(), 9);
+    let result = compile(&format!(
+        r#"for x in 100000000000000000000..100000000000000000008 return "{text}""#
+    ))
+    .unwrap()
+    .evaluate();
+    assert!(
+        matches!(result,Ok(feelite::EvaluationOutcome::Invalid{error,..}) if error.code=="SUBSET_UNSUPPORTED")
+    );
     assert!(rows.iter().all(|v| v.as_str() == Some(text.as_str())));
 }
 
@@ -161,52 +169,52 @@ fn nonnumeric_iteration_endpoints_report_a_type_error() {
 // expression only counts its items.
 #[test]
 fn generated_iteration_list_cannot_hide_its_limits() {
-    use feelite::{EvaluationContext, EvaluationOptions, RuntimeFailure};
-
-    for (source, normal_json, options) in [
+    use feelite::{Environment, RuntimeFailure};
+    let env = Environment::new(["text", "items"]).unwrap();
+    let input = env
+        .prepare_input([
+            ("text", Value::new_string(&vec![b'x'; 65536]).unwrap()),
+            (
+                "items",
+                Value::new_list(vec![Value::Boolean(true); 10]).unwrap(),
+            ),
+        ])
+        .unwrap();
+    for (source, normal_json, too_large) in [
         (
             "count(for x in 1..17 return true)",
             b"17".as_slice(),
-            EvaluationOptions {
-                max_items: 4,
-                ..Default::default()
-            },
+            "count(for x in 1..9091 return items)",
         ),
         (
             r#"count(for x in [true,false] return "123456789")"#,
             b"2".as_slice(),
-            EvaluationOptions {
-                max_value_bytes: 12,
-                ..Default::default()
-            },
+            "count(for x in 1..17 return text)",
         ),
         (
             r#"for x in [true,false] return "123456789""#,
             br#"["123456789","123456789"]"#.as_slice(),
-            EvaluationOptions {
-                max_value_bytes: 12,
-                ..Default::default()
-            },
+            "for x in 1..17 return text",
         ),
         (
             r#"{xs:[true,false],r:for x in xs return "123456789"}.r"#,
             br#"["123456789","123456789"]"#.as_slice(),
-            EvaluationOptions {
-                max_value_bytes: 12,
-                ..Default::default()
-            },
+            "{xs:for x in 1..17 return x,r:for x in xs return text}.r",
         ),
     ] {
-        let program = compile(source).unwrap();
         assert_eq!(
-            program.evaluate_value().unwrap().to_json().unwrap(),
+            compile(source)
+                .unwrap()
+                .evaluate_value()
+                .unwrap()
+                .to_json()
+                .unwrap(),
             normal_json
         );
-        let result = program.evaluate_with_options(None, &EvaluationContext::new(), options);
+        let result = env.compile(too_large).unwrap().evaluate_prepared(&input);
         assert!(
-            matches!(&result, Err(RuntimeFailure::Diagnostic(d))
-            if d.code == "RESOURCE_LIMIT" && d.operation.as_ref() == "for"),
-            "{result:?}"
+            matches!(&result,Err(RuntimeFailure::Diagnostic(d)) if d.code=="RESOURCE_LIMIT" && d.operation.as_ref()=="for"),
+            "{too_large}: {result:?}"
         );
     }
 }

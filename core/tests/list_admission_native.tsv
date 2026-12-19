@@ -73,21 +73,21 @@ index_of_day_time_durations	index of([duration("P1D"),duration("PT24H")],duratio
 distinct_values_year_month_durations	count(distinct values([duration("P1Y"),duration("P12M")]))	compile	SUBSET_UNSUPPORTED		unsupported form: distinct values year month durations		23	31	1	24
 list_contains_matching_function_bodies	list contains([function(x) x],function(x) x)	compile	SUBSET_UNSUPPORTED		unsupported form: list contains matching function bodies		15	23	1	16
 list_contains_different_function_bodies	list contains([function(x) x],function(x) 1)	compile	SUBSET_UNSUPPORTED		unsupported form: list contains different function bodies		15	23	1	16
-count_named_list	count(list:[1,2])	compile	SUBSET_UNSUPPORTED		unsupported form: count named list		6	10	1	7
+count_named_list	count(list:[1,2])	default	n:2
 count_scalar	count(1)	invalid	SUBSET_UNSUPPORTED	count	unsupported form: count scalar		0	8	1	1
-list_contains_named_arguments	list contains(element:2,list:[1,2])	compile	SUBSET_UNSUPPORTED		unsupported form: list contains named arguments		14	21	1	15
+list_contains_named_arguments	list contains(element:2,list:[1,2])	default	b:true
 sublist_positive_fractional_start_and_length	sublist([4,5,6],1.9,2.9)	invalid	SUBSET_UNSUPPORTED	sublist	unsupported form: sublist positive fractional start and length		0	24	1	1
 sublist_negative_fractional_start_and_length	sublist([4,5,6],-2.9,1.9)	invalid	SUBSET_UNSUPPORTED	sublist	unsupported form: sublist negative fractional start and length		0	25	1	1
-sublist_named_arguments	sublist(length:2,start position:1,list:[4,5,6])	compile	SUBSET_UNSUPPORTED		unsupported form: sublist named arguments		8	14	1	9
+sublist_named_arguments	sublist(length:2,start position:1,list:[4,5,6])	default	[n:4,n:5]
 append_named_arguments	append(item:[2,3],list:[1])	compile	SUBSET_UNSUPPORTED		unsupported form: append named arguments		7	11	1	8
 concatenate_named_list	concatenate(list:[[1,2],[3]])	compile	SUBSET_UNSUPPORTED		unsupported form: concatenate named list		12	16	1	13
-insert_before_named_arguments	insert before(newItem:null,position:-2,list:[1,2])	compile	SUBSET_UNSUPPORTED		unsupported form: insert before named arguments		14	21	1	15
-list_replace_named_arguments	list replace(list:[1,2],newItem:3,position:1)	compile	SUBSET_UNSUPPORTED		unsupported form: list replace named arguments		13	17	1	14
+insert_before_named_arguments	insert before(newItem:null,position:-2,list:[1,2])	default	[null,n:1,n:2]
+list_replace_named_arguments	list replace(list:[1,2],newItem:3,position:1)	default	[n:3,n:2]
 list_replace_inline_true_predicate	list replace([1,2],function(item,newItem) true,null)	compile	SUBSET_UNSUPPORTED		unsupported form: list replace inline true predicate		19	27	1	20
 list_replace_inline_false_predicate	list replace([1,2],function(item,newItem) false,9)	compile	SUBSET_UNSUPPORTED		unsupported form: list replace inline false predicate		19	27	1	20
 union_named_list	union(list:[[1],[1,2]])	compile	SUBSET_UNSUPPORTED		unsupported form: union named list		6	10	1	7
-all_named_argument	all(b:[true,false])	compile	SUBSET_UNSUPPORTED		unsupported form: all named argument		4	5	1	5
-any_named_argument	any(b:[true,false])	compile	SUBSET_UNSUPPORTED		unsupported form: any named argument		4	5	1	5
+all_named_argument	all(b:[true,false])	compile	SUBSET_UNSUPPORTED		unknown parameter name: all		4	5	1	5
+any_named_argument	any(b:[true,false])	compile	SUBSET_UNSUPPORTED		unknown parameter name: any		4	5	1	5
 count_null	count(null)	ordinary	INVALID_ARGUMENT	count	argument domain: count null	DMN 1.6 Tables 75, 76, 81, 82	0	11	1	1
 list_contains_null_receiver	list contains(null,1)	ordinary	INVALID_ARGUMENT	list contains	argument domain: list contains null receiver	DMN 1.6 Tables 75, 76, 81, 82	0	21	1	1
 sublist_empty_receiver	sublist([],1)	ordinary	INVALID_ARGUMENT	sublist	argument domain: sublist empty receiver	DMN 1.6 Tables 75, 76, 81, 82	0	13	1	1
@@ -112,12 +112,12 @@ all_number_in_list	all([false,1])	ordinary	TYPE_MISMATCH	all	argument type: all 
 all_no_arguments	all()	ordinary	INVALID_ARGUMENT	all	argument domain: all no arguments	DMN 1.6 Tables 75, 76, 81, 82	0	5	1	1
 any_number_in_list	any([true,1])	ordinary	TYPE_MISMATCH	any	argument type: any number in list		0	13	1	1
 any_no_arguments	any()	ordinary	INVALID_ARGUMENT	any	argument domain: any no arguments	DMN 1.6 Tables 75, 76, 81, 82	0	5	1	1
-equality_number_and_singleton	1=[1]	value	b:true							
+equality_number_and_singleton	1=[1]	ordinary	TYPE_MISMATCH	=	Equality compares lists without unwrapping singleton lists.		0	5	1	1
 equality_number_and_nested_singleton	1=[[1]]	ordinary	TYPE_MISMATCH	=	argument type: equality number and nested singleton		0	7	1	1
-equality_singleton_and_nested_singleton	[1]=[[1]]	value	b:true							
+equality_singleton_and_nested_singleton	[1]=[[1]]	ordinary	TYPE_MISMATCH	=	Equality compares lists without unwrapping singleton lists.		0	9	1	1
 equality_null_and_null_singleton	null=[null]	value	b:false							
-equality_nested_singleton_and_singleton	[[1]]=[1]	value	b:true							
-equality_false_and_false_singleton	false=[false]	value	b:true							
+equality_nested_singleton_and_singleton	[[1]]=[1]	ordinary	TYPE_MISMATCH	=	Equality compares lists without unwrapping singleton lists.		0	9	1	1
+equality_false_and_false_singleton	false=[false]	ordinary	TYPE_MISMATCH	=	Equality compares lists without unwrapping singleton lists.		0	13	1	1
 count_list_then_null	count([1],null)	ordinary	INVALID_ARITY	count	argument count: count list then null		0	15	1	1
 sublist_start_before_list_with_length	sublist([1,2,3],-4,1)	ordinary	INVALID_ARGUMENT	sublist	argument domain: sublist start before list with length	DMN 1.6 Tables 75, 76, 81, 82	0	21	1	1
 insert_before_position_after_pair	insert before([1,2],3,9)	ordinary	INVALID_ARGUMENT	insert before	argument domain: insert before position after pair	DMN 1.6 Tables 75, 76, 81, 82	0	24	1	1

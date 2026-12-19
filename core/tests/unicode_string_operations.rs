@@ -3,8 +3,8 @@
 mod evaluation_outcomes;
 
 use feelite::{
-    Environment, EvaluationContext, EvaluationOptions, EvaluationOutcome, EvaluationStop,
-    RuntimeFailure, Value, compile,
+    Environment, EvaluationContext, EvaluationOutcome, EvaluationStop, RuntimeFailure, Value,
+    compile,
 };
 
 // String length counts Unicode code points.
@@ -20,15 +20,13 @@ fn utf8_codepoint_count_and_cancellation() {
         let value = Value::new_string(text.as_bytes()).unwrap();
         let input = env.prepare_input([("x", value)]).unwrap();
         let context = EvaluationContext::new();
-        let run = |context| {
-            program.evaluate_with_options(Some(&input), context, EvaluationOptions::default())
-        };
+        let run = |context| program.evaluate_with_context(Some(&input), context);
         let Ok(EvaluationOutcome::Value(value)) = run(&context) else {
             panic!("missing scalar count for {scalar:?}");
         };
         assert_eq!(
-            value.as_number().unwrap().to_decimal_text(32).unwrap(),
-            scalar_count.to_string()
+            value.to_json().unwrap(),
+            scalar_count.to_string().as_bytes()
         );
         assert!(matches!(
             run(&stopped),
@@ -68,38 +66,34 @@ fn utf8_substring_counts_codepoints() {
     });
 }
 
-// Joining strings inserts a separator between elements.
 #[test]
 fn join_preserves_repeated_separators() {
     let env = Environment::new(["xs", "sep"]).unwrap();
     let program = env.compile("string join(xs, sep)").unwrap();
-    let separator = "é".repeat(300);
     let words = ["a", "b", "c", "d"];
-    let items = words
-        .into_iter()
-        .flat_map(|word| [Value::Null, Value::new_string(word.as_bytes()).unwrap()])
-        .collect();
-    let input = env
-        .prepare_input([
-            ("xs", Value::new_list(items).unwrap()),
-            ("sep", Value::new_string(separator.as_bytes()).unwrap()),
-        ])
-        .unwrap();
-    let expected = words.join(&separator);
-    evaluation_outcomes::assert_value(&program, Some(&input), |value| {
-        assert_eq!(value.as_str(), Some(expected.as_str()));
-    });
-    // Each operand fits, but the repeated separators exceed the output limit.
-    let refused = program.evaluate_with_options(
-        Some(&input),
-        &EvaluationContext::new(),
-        EvaluationOptions {
-            max_string_bytes: 1_000,
-            ..Default::default()
-        },
-    );
-    assert!(matches!(refused, Err(RuntimeFailure::Diagnostic(d))
-        if d.code == "RESOURCE_LIMIT" && d.operation.as_ref() == "string join"));
+    for (count, fits) in [(300, true), (11_000, false)] {
+        let separator = "é".repeat(count);
+        let items = words
+            .into_iter()
+            .flat_map(|word| [Value::Null, Value::new_string(word.as_bytes()).unwrap()])
+            .collect();
+        let input = env
+            .prepare_input([
+                ("xs", Value::new_list(items).unwrap()),
+                ("sep", Value::new_string(separator.as_bytes()).unwrap()),
+            ])
+            .unwrap();
+        if fits {
+            let expected = words.join(&separator);
+            evaluation_outcomes::assert_value(&program, Some(&input), |value| {
+                assert_eq!(value.as_str(), Some(expected.as_str()));
+            });
+        } else {
+            assert!(matches!(program.evaluate_prepared(&input),
+                Err(RuntimeFailure::Diagnostic(d))
+                    if d.code == "RESOURCE_LIMIT" && d.operation.as_ref() == "string join"));
+        }
+    }
 }
 
 // Substring positions and lengths are integer code-point counts with bounds.

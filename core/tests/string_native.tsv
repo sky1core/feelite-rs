@@ -7,12 +7,12 @@ contains_emoji	contains("🐎ab","🐎")	default	b:true
 starts_with_emoji_and_ascii	starts with("🐎ab","🐎a")	default	b:true
 ends_with_ascii_after_emoji	ends with("🐎ab","ab")	default	b:true
 string_null	string(null)	default	null
-substring_null_length_on_single_character	substring("a",1,null)	default	s:a
+substring_null_length_on_single_character	substring("a",1,null)	ordinary	INVALID_ARGUMENT	substring	explicit null length	DMN 1.6 Tables 75, 76, 81, 82	0	21	1	1
 substring_integral_decimal_length	substring("a",1,1.0)	default	s:a
 substring_base_character_in_decomposed_text	substring("a🐎é",3,1)	default	s:e
 substring_combining_mark_at_end	substring("a🐎é",4,1)	default	s:́
 substring_one_regional_indicator	substring("🇺🇸",2,1)	default	s:🇸
-string_length_flag_and_joined_emoji	string length("🇺🇸👨‍👨‍👧‍👦")	default	n:9
+string_length_flag_and_joined_emoji	string length("🇺🇸👨\u200d👨\u200d👧\u200d👦")	default	n:9
 string_length_decomposed_accent	string length("é")	default	n:2
 contains_does_not_normalize	contains("é","é")	default	b:false
 starts_with_empty_prefix	starts with("a","")	default	b:true
@@ -29,7 +29,7 @@ substring_three_characters_from_third_position	substring("foobar",3,3)	default	s
 substring_one_character_from_negative_position	substring("foobar",-2,1)	default	s:a
 substring_suffix_after_emoji	substring("🐎ab",2)	default	s:ab
 substring_emoji_at_negative_position	substring("🐎ab",-3,1)	default	s:🐎
-substring_null_length_on_multiple_characters	substring("abc",1,null)	default	s:abc
+substring_null_length_on_multiple_characters	substring("abc",1,null)	ordinary	INVALID_ARGUMENT	substring	explicit null length	DMN 1.6 Tables 75, 76, 81, 82	0	23	1	1
 substring_combining_mark_in_middle	substring("éx",2,1)	default	s:́
 string_length_emoji_and_ascii	string length("🐎ab")	default	n:3
 string_length_empty	string length("")	default	n:0

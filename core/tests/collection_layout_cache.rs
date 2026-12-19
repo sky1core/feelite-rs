@@ -2,7 +2,7 @@
 #[path = "support/evaluation_outcomes.rs"]
 mod evaluation_outcomes;
 
-use feelite::{Environment, EvaluationContext, EvaluationOptions, EvaluationOutcome, Value};
+use feelite::{Environment, EvaluationContext, EvaluationOutcome, Value};
 
 #[test]
 fn nested_reverse_checks_logical_size_without_rescanning_descendants() {
@@ -13,7 +13,7 @@ fn nested_reverse_checks_logical_size_without_rescanning_descendants() {
         let outer = Value::new_list(vec![inner]).unwrap();
         let input = env.prepare_input([("x", outer)]).unwrap();
         evaluation_outcomes::assert_value(&program, Some(&input), |value| {
-            assert_eq!(value.as_number().unwrap().to_decimal_text(8).unwrap(), "1");
+            assert_eq!(value.as_number().unwrap().to_decimal_text().unwrap(), "1");
         });
     }
 }
@@ -114,7 +114,7 @@ fn context_lookup_preserves_results_for_short_and_long_keys() {
         .unwrap();
     evaluation_outcomes::assert_outcome(&program, Some(&input), |outcome| {
         assert!(matches!(outcome, EvaluationOutcome::Value(Value::Number(n))
-            if n.to_decimal_text(8).unwrap() == "7"));
+            if n.to_decimal_text().unwrap() == "7"));
     });
 
     let small_key = "a";
@@ -133,7 +133,7 @@ fn context_lookup_preserves_results_for_short_and_long_keys() {
         .unwrap();
     evaluation_outcomes::assert_outcome(&program, Some(&small_input), |outcome| {
         assert!(matches!(outcome, EvaluationOutcome::Value(Value::Number(n))
-            if n.to_decimal_text(8).unwrap() == "7"));
+            if n.to_decimal_text().unwrap() == "7"));
     });
 }
 
@@ -143,12 +143,12 @@ fn constructed_entry_layout_preserves_kind_and_projection() {
     let run = |source| {
         feelite::compile(source)
             .unwrap()
-            .evaluate_with_options(None, &context, EvaluationOptions::default())
+            .evaluate_with_context(None, &context)
             .unwrap()
     };
     assert!(matches!(
         run("context(get entries({alpha: 2})).alpha"),
-        EvaluationOutcome::Value(Value::Number(n)) if n.to_decimal_text(8).unwrap() == "2"
+        EvaluationOutcome::Value(Value::Number(n)) if n.to_decimal_text().unwrap() == "2"
     ));
     let EvaluationOutcome::Value(result) = run("get entries({alpha: 2}).key") else {
         panic!("entry records must remain context leaves in a member projection");
@@ -183,21 +183,23 @@ fn value_byte_limit_counts_nested_and_repeated_occurrences() {
     let input = env
         .prepare_input([("x", Value::new_string("a".repeat(1000).as_bytes()).unwrap())])
         .unwrap();
-    let options = EvaluationOptions {
-        max_value_bytes: 1500,
-        ..EvaluationOptions::default()
-    };
     let context = EvaluationContext::new();
     let once = env.compile("{z:x}").unwrap();
     assert!(matches!(
-        once.evaluate_with_options(Some(&input), &context, options),
+        once.evaluate_with_context(Some(&input), &context),
         Ok(EvaluationOutcome::Value(_))
     ));
+    assert!(
+        env.compile("for i in 1..800 return {z:x}")
+            .unwrap()
+            .evaluate_prepared_value(&input)
+            .is_ok()
+    );
     let twice = env.compile("[{z:x},{z:x}]").unwrap();
     let value = twice.evaluate_prepared_value(&input).unwrap();
     assert_eq!(value.as_list().unwrap().len(), 2);
     assert!(matches!(
-        twice.evaluate_with_options(Some(&input), &context, options),
+        env.compile("for i in 1..1500 return {z:x}").unwrap().evaluate_with_context(Some(&input), &context),
         Err(RuntimeFailure::Diagnostic(d)) if d.code == "RESOURCE_LIMIT"
     ));
 }

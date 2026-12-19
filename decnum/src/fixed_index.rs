@@ -115,44 +115,13 @@ pub enum IntegerEndpointError {
     Magnitude,
 }
 
-pub fn bounded_integer_endpoint(input: FixedExactDecimal) -> Result<i128, IntegerEndpointError> {
-    const LIMIT: u128 = 10u128.pow(38);
-    let FixedExactDecimal {
-        mut coefficient,
-        exponent,
-        negative,
-    } = input;
-    if coefficient.is_zero() {
-        return Ok(0);
+pub fn bounded_integer_endpoint(input: FixedExactDecimal) -> Result<i64, IntegerEndpointError> {
+    const LIMIT: i64 = 1_000_000_000_000_000_000;
+    match fixed_i64(input) {
+        FixedI64::Integer(n) if -LIMIT < n && n < LIMIT => Ok(n),
+        FixedI64::Fractional => Err(IntegerEndpointError::Fractional),
+        FixedI64::Integer(_) | FixedI64::Range => Err(IntegerEndpointError::Magnitude),
     }
-    if exponent < 0 {
-        coefficient = strip_fraction(
-            coefficient,
-            if exponent < 0 {
-                0_u64.wrapping_sub(exponent as u64)
-            } else {
-                exponent as u64
-            },
-        )
-        .ok_or(IntegerEndpointError::Fractional)?;
-    }
-
-    let [lo, hi, extra0, extra1] = coefficient.0;
-    let compact = (u128::from(hi) << 64) | u128::from(lo);
-    if extra0 | extra1 != 0 || compact >= LIMIT || exponent >= 38 {
-        return Err(IntegerEndpointError::Magnitude);
-    }
-    let value = if exponent > 0 {
-        compact
-            .checked_mul(10u128.pow(exponent as u32))
-            .filter(|&value| value < LIMIT)
-            .ok_or(IntegerEndpointError::Magnitude)?
-    } else {
-        compact
-    };
-    // 10^38 is below i128::MAX; either signed endpoint is natively exact.
-    let value = value as i128;
-    Ok(if negative { -value } else { value })
 }
 
 fn strip_fraction(mut magnitude: Uint256, drop: u64) -> Option<Uint256> {
@@ -175,8 +144,6 @@ mod tests {
         }
     }
 
-    // Endpoints of magnitude 10^38 exceed the allowed range.
-    // The values 10^MIN and −12.001 are fractional.
     #[test]
     fn bounded_iteration_endpoints_preserve_integer_value_and_distinguish_refusals() {
         use IntegerEndpointError::*;
@@ -184,9 +151,12 @@ mod tests {
         let padded = fixed(&[12_000], -3, true);
         assert_eq!(bounded_integer_endpoint(padded), Ok(-12));
 
-        let implicit = fixed(&[5], 37, false);
-        assert_eq!(bounded_integer_endpoint(implicit), Ok(5 * 10i128.pow(37)));
+        let implicit = fixed(&[5], 17, false);
+        assert_eq!(bounded_integer_endpoint(implicit), Ok(5 * 10i64.pow(17)));
         let cases = [
+            (fixed(&[1], 18, false), Magnitude),
+            (fixed(&[1], 18, true), Magnitude),
+            (fixed(&[5], 37, false), Magnitude),
             (fixed(&[1], 38, false), Magnitude),
             (fixed(&[1], i64::MIN, false), Fractional),
             (fixed(&[12_001], -3, true), Fractional),

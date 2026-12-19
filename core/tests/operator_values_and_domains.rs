@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-use feelite::{EvaluationOutcome, compile};
+use feelite::{EvaluationOutcome, Value, compile};
 
 #[test]
 fn operators_preserve_text_numeric_and_member_values() {
@@ -80,8 +80,12 @@ fn structural_equality_resumes_outer_siblings_after_inner_frame() {
 }
 
 #[test]
-fn coincides_compares_distinct_points_by_value() {
+fn point_relations_compare_every_code_point() {
     for (source, expected) in [
+        (r#"before("a","a\u0000")"#, "true"),
+        (r#"after("a\u0000","a")"#, "true"),
+        (r#"before("a\u0000","a")"#, "false"),
+        (r#"after("a","a\u0000")"#, "false"),
         ("coincides(1,2)", "false"),
         ("coincides(2,2.00)", "true"),
         (r#"coincides("a\u0000","a")"#, "false"),
@@ -108,10 +112,14 @@ fn point_relations_reject_null_in_either_operand() {
     }
 }
 
-// Only singleton lists can be unwrapped for comparison.
 #[test]
-fn comparison_conversion_requires_a_single_element() {
-    for (source, operation) in [("[1,2] = 1", "="), ("1 = [1,2]", "="), ("[1,2] < 3", "<")] {
+fn comparison_rejects_list_operands_paired_with_numbers() {
+    for (source, operation) in [
+        ("[1,2] = 1", "="),
+        ("1 = [1,2]", "="),
+        ("[1,2] < 3", "<"),
+        ("[1] = 1", "="),
+    ] {
         let outcome = compile(source).unwrap().evaluate().unwrap();
         assert!(
             matches!(&outcome, EvaluationOutcome::NullWithError(error)
@@ -119,6 +127,78 @@ fn comparison_conversion_requires_a_single_element() {
             "{source}: {outcome:?}"
         );
     }
-    let value = compile("[1] = 1").unwrap().evaluate_value().unwrap();
-    assert_eq!(value.to_json().unwrap(), b"true");
+}
+
+#[test]
+fn operators_use_singleton_lists_as_lists() {
+    for (source, operation) in [
+        ("[10]+10", "+"),
+        ("10+[10]", "+"),
+        ("[10]+[10]", "+"),
+        ("[10]-10", "-"),
+        ("[10]*10", "*"),
+        ("[10]/[10]", "/"),
+        ("[10]**2", "**"),
+        ("-[5]", "-"),
+        ("-[null]", "-"),
+        (r#""a"+["b"]"#, "+"),
+        ("[5]<6", "<"),
+        ("[5]<=6", "<="),
+        ("6>[5]", ">"),
+        ("6>=[5]", ">="),
+        ("[100]=100", "="),
+        ("[1]!=1", "!="),
+        ("[[1]]=[1]", "="),
+        ("[[1,2]]=[1]", "="),
+        ("null*[10]", "*"),
+    ] {
+        let outcome = compile(source).unwrap().evaluate().unwrap();
+        assert!(
+            matches!(&outcome, EvaluationOutcome::NullWithError(error)
+                if error.code == "TYPE_MISMATCH" && error.operation.as_ref() == operation),
+            "{source}: {outcome:?}"
+        );
+    }
+    for source in ["null < [5]", "[5] < null"] {
+        let outcome = compile(source).unwrap().evaluate().unwrap();
+        assert!(
+            matches!(&outcome, EvaluationOutcome::Value(Value::Null)),
+            "{source}: {outcome:?}"
+        );
+    }
+    for (source, expected) in [
+        ("[1]=null", "false"),
+        ("[1]=[1]", "true"),
+        ("[1.0]=[1]", "true"),
+        ("[[1,2]]=[1,2]", "false"),
+    ] {
+        let actual = compile(source).unwrap().evaluate_value().unwrap();
+        assert_eq!(actual.to_json().unwrap(), expected.as_bytes(), "{source}");
+    }
+}
+
+#[test]
+fn context_equality_compares_values_in_key_order() {
+    for source in [
+        r#"{a:1,b:1}={a:"x",b:2}"#,
+        r#"{b:1,a:1}={a:"x",b:2}"#,
+        r#"{a:1,b:1}={b:2,a:"x"}"#,
+        r#"[{b:1,a:1}]!=[{b:2,a:"x"}]"#,
+    ] {
+        let outcome = compile(source).unwrap().evaluate().unwrap();
+        assert!(
+            matches!(&outcome, EvaluationOutcome::NullWithError(error) if error.code == "TYPE_MISMATCH"),
+            "{source}: {outcome:?}"
+        );
+    }
+    for (source, expected) in [
+        (r#"{z:1,a:1}={z:"x",a:2}"#, "false"),
+        (r#"{a:1,z:1}={a:2,z:"x"}"#, "false"),
+        (r#"{a:1,b:1}={a:"x",c:2}"#, "false"),
+        (r#"{a:1,b:1}={a:"x"}"#, "false"),
+        ("{a:1,b:2}={b:2,a:1}", "true"),
+    ] {
+        let actual = compile(source).unwrap().evaluate_value().unwrap();
+        assert_eq!(actual.to_json().unwrap(), expected.as_bytes(), "{source}");
+    }
 }

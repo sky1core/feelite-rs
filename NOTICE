@@ -16,3 +16,11 @@ replacement parser and VM are Rust implementations.
 Selected GDA decimal test data retain the attribution of Mike Cowlishaw
 (1981–2010) and IBM Corporation (1981–2008), subject to the ICU permission
 notice in LICENSES/GDA-ICU.txt.
+
+Cargo resolves these dependencies separately from the project sources.
+Cargo.lock records the versions and checksums. The packages contain their
+own license texts.
+
+    unicode-ident          (MIT OR Apache-2.0) AND Unicode-3.0
+    unicode-normalization  MIT OR Apache-2.0
+    tinyvec                Zlib OR Apache-2.0 OR MIT

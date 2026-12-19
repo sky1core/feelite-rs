@@ -6,7 +6,7 @@ use feelite::{EvaluationOutcome, compile};
 fn power_rejects_integer_exponents_that_do_not_fit_the_index_projection() {
     for source in [
         "2 ** 18446744073709551616",
-        "2 ** ((10000000000000000000000000000000000001 * 10000000000000000000000000000000000003) * 1000000)",
+        "2 ** ((10000000000000000000000000000000000001 * 10000000000000000000000000000000000003) * 10)",
     ] {
         let result = compile(source).unwrap().evaluate().unwrap();
         assert!(
@@ -39,21 +39,12 @@ fn range_rejects_exact_large_endpoints_before_iteration() {
 fn wide_mean_treats_exactly_equal_spellings_alike() {
     use feelite::{Environment, RuntimeFailure, Value};
     for (places, left, right, expected) in [
-        (65_596usize, "600", "600.0", b"300".as_slice()),
-        (65_595usize, "8000", "8000.0", b"4000".as_slice()),
+        (76usize, "600", "600.0", b"300".as_slice()),
+        (75usize, "8000", "8000.0", b"4000".as_slice()),
     ] {
-        let mut pre = String::from("{a0:0.1");
-        let most_significant = places.ilog2() as usize;
-        for i in 1..=most_significant {
-            let prior = i - 1;
-            pre.push_str(&format!(",a{i}:a{prior}*a{prior}"));
-        }
-        let tiny = (0..=most_significant)
-            .filter(|i| places & (1 << i) != 0)
-            .map(|i| format!("a{i}"))
-            .collect::<Vec<_>>()
-            .join("*");
-        let source = format!("{pre},t:{tiny},result:mean([t,sample])}}.result");
+        let q = format!("0.{}1", "0".repeat(37));
+        let unit = format!("0.{}1", "0".repeat(places - 39));
+        let source = format!("mean([{q}*{unit},sample])");
         let environment = Environment::new(["sample"]).unwrap();
         let program = environment.compile(&source).unwrap();
         let evaluate = |spelling: &str| {

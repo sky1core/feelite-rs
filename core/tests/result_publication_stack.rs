@@ -67,7 +67,7 @@ fn prepared_result_returns_and_drops_on_a_two_mib_stack() {
                         node.get("a").unwrap()
                     };
                 }
-                assert_eq!(node.as_number().unwrap().to_decimal_text(8).unwrap(), "7");
+                assert_eq!(node.as_number().unwrap().to_decimal_text().unwrap(), "7");
                 drop(result);
             })
             .unwrap()

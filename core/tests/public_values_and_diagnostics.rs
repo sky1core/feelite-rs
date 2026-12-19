@@ -60,8 +60,8 @@ fn zero_to_the_zero_is_an_unsupported_power_domain() {
 
 #[test]
 fn integer_ranges_advance_exactly_at_both_magnitude_edges() {
-    const LOW: &str = "99999999999999999999999999999999999998";
-    const HIGH: &str = "99999999999999999999999999999999999999";
+    const LOW: &str = "999999999999999998";
+    const HIGH: &str = "999999999999999999";
     for (start, end) in [
         (LOW.to_owned(), HIGH.to_owned()),
         (format!("-{HIGH}"), format!("-{LOW}")),
@@ -74,8 +74,8 @@ fn integer_ranges_advance_exactly_at_both_magnitude_edges() {
         let [Value::Number(first), Value::Number(second)] = rows.as_slice() else {
             panic!("range {start}..{end} did not advance exactly once");
         };
-        assert_eq!(first.to_decimal_text(128).unwrap(), start);
-        assert_eq!(second.to_decimal_text(128).unwrap(), end);
+        assert_eq!(first.to_decimal_text().unwrap(), start);
+        assert_eq!(second.to_decimal_text().unwrap(), end);
     }
 }
 
@@ -90,7 +90,7 @@ fn numeric_output_preserves_all_digits() {
                 .unwrap()
                 .as_number()
                 .unwrap()
-                .to_decimal_text(128)
+                .to_decimal_text()
                 .unwrap(),
             decimal
         );
@@ -122,7 +122,6 @@ fn exact_division_rejects_a_nonterminating_quotient_and_preserves_source_attribu
         b"1/3",
         CompileOptions {
             source_id: b"division check",
-            ..Default::default()
         },
     )
     .unwrap();
@@ -140,7 +139,7 @@ fn exact_division_rejects_a_nonterminating_quotient_and_preserves_source_attribu
             .unwrap()
             .as_number()
             .unwrap()
-            .to_decimal_text(41)
+            .to_decimal_text()
             .unwrap(),
         "0.125"
     );
@@ -174,37 +173,28 @@ fn wide_sqrt_errors_keep_the_boundary_that_detected_them() {
     const WIDE_A: &str = "sqrt((10**37)*(10**37)*(10**37))";
     const WIDE_B: &str = "sqrt((2.00**126)*(2.00**126)*10)";
     const CAUSE: &str = "DMN-1.6/numeric-semantics";
-    for (scale, source, formats) in [
-        (19, WIDE_A, true),
-        (38, WIDE_A, false),
-        (19, WIDE_B, true),
-        (38, WIDE_B, true),
-    ] {
+    let storable = "sqrt(2*10**37*10**37)";
+    for scale in [19, 38] {
         let env = Environment::from_declarations_with_division([], DivisionMode::DivRound, scale)
             .unwrap();
         for (expression, operation, start, end) in [
-            (source.to_owned(), "sqrt", 0, source.len()),
-            if formats {
-                (format!("string({source})"), "string", 0, source.len() + 8)
-            } else {
-                (format!("string({source})"), "sqrt", 7, source.len() + 7)
-            },
+            (WIDE_A.to_owned(), "*", 5, WIDE_A.len() - 1),
+            (WIDE_B.to_owned(), "*", 5, WIDE_B.len() - 1),
+            (format!("string({WIDE_A})"), "*", 12, WIDE_A.len() + 6),
+            (format!("string({WIDE_B})"), "*", 12, WIDE_B.len() + 6),
+            (storable.to_owned(), "sqrt", 0, storable.len()),
+            (
+                format!("string({storable})"),
+                "string",
+                0,
+                storable.len() + 8,
+            ),
         ] {
             let program = env.compile(&expression).unwrap();
-            // A number outside the domain has no renderable output,
-            // even when the string limit is very small.
-            for options in [
-                feelite::EvaluationOptions::default(),
-                feelite::EvaluationOptions {
-                    max_string_bytes: 1,
-                    ..Default::default()
-                },
+            for result in [
+                program.evaluate(),
+                program.evaluate_with_context(None, &feelite::EvaluationContext::new()),
             ] {
-                let result = program.evaluate_with_options(
-                    None,
-                    &feelite::EvaluationContext::new(),
-                    options,
-                );
                 let Ok(EvaluationOutcome::NullWithError(report)) = result else {
                     panic!("{expression} scale {scale}: {result:?}");
                 };
@@ -226,7 +216,7 @@ fn numeric_outputs_from_non_numeric_inputs_are_exact() {
     ] {
         let value = compile(source).unwrap().evaluate_value().unwrap();
         assert_eq!(
-            value.as_number().unwrap().to_decimal_text(8).unwrap(),
+            value.as_number().unwrap().to_decimal_text().unwrap(),
             expected
         );
     }

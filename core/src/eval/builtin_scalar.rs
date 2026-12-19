@@ -16,10 +16,16 @@ const MIN_QUANTIZE_SCALE: i64 = -6111;
 const MAX_QUANTIZE_SCALE: i64 = 6176;
 
 #[derive(Clone, Copy)]
+enum ParityTest {
+    Odd,
+    Even,
+}
+
+#[derive(Clone, Copy)]
 enum ScalarOperation {
     Round(RoundingMode),
     Abs,
-    Parity,
+    Parity(ParityTest),
     Modulo,
     Divide,
     DivideRounded,
@@ -37,7 +43,8 @@ fn operation(builtin: ScalarBuiltin) -> ScalarOperation {
         B::Floor => Round(RoundingMode::Floor),
         B::Ceiling => Round(RoundingMode::Ceil),
         B::Abs => Abs,
-        B::Odd | B::Even => Parity,
+        B::Odd => Parity(ParityTest::Odd),
+        B::Even => Parity(ParityTest::Even),
         B::Modulo => Modulo,
         B::Div => Divide,
         B::Divround => DivideRounded,
@@ -68,19 +75,17 @@ pub(super) fn evaluate(
     let arity = match operation {
         Round(RoundingMode::HalfEven) | Divide | DivideRounded | Modulo => Two,
         Round(_) => OneOrTwo,
-        Abs | Parity => One,
+        Abs | Parity(_) => One,
     };
     check_numeric_arguments(span, name, arity, values)?;
     match (operation, values) {
         (Round(mode), [Value::Number(a)]) | (Round(mode), [Value::Number(a), Value::Number(_)]) => {
             let target = quantize_target(span, name, values.len() == 2, integer_scale)?;
 
-            Ok(Value::Number(round(mode, a, target)))
+            round(span, name, mode, a, target).map(Value::Number)
         }
         (Abs, [Value::Number(a)]) => Ok(Value::Number(a.absolute())),
-        (Parity, [Value::Number(a)]) => {
-            parity(span, builtin == ScalarBuiltin::Odd, name, a).map(Value::Boolean)
-        }
+        (Parity(test), [Value::Number(a)]) => parity(span, test, name, a).map(Value::Boolean),
         (Modulo, [Value::Number(a), Value::Number(b)]) => {
             modulo(span, name, a, b).map(Value::Number)
         }
@@ -92,7 +97,6 @@ pub(super) fn evaluate(
             };
             fixed_division(span, name, [a, b], kind).map(Value::Number)
         }
-        (Round(mode), _) if mode != RoundingMode::HalfEven => Ok(Value::Null),
         _ => Err(issue(
             span,
             name,
@@ -124,7 +128,13 @@ fn quantize_target(
         })
 }
 
-fn round(mode: RoundingMode, input: &Number, target: i64) -> Number {
+fn round(
+    span: Span,
+    name: &str,
+    mode: RoundingMode,
+    input: &Number,
+    target: i64,
+) -> EvaluationResult<Number> {
     let raw_input = input.exact_operand();
     let (coefficient, exponent) = quantize_fixed(
         raw_input.coefficient,
@@ -134,17 +144,18 @@ fn round(mode: RoundingMode, input: &Number, target: i64) -> Number {
         raw_input.negative,
     );
     let stored = FixedExactDecimal::from_parts(coefficient, exponent, raw_input.negative);
-    Number::from_exact(stored.without_padding())
+    super::numeric::store(span, name, stored.without_padding())
 }
 
-fn parity(span: Span, odd: bool, name: &str, input: &Number) -> EvaluationResult<bool> {
+fn parity(span: Span, test: ParityTest, name: &str, input: &Number) -> EvaluationResult<bool> {
     use feelite_decnum::fixed_index::{IntegerParity, integer_parity};
 
-    let parity = integer_parity(input.exact_operand());
-    match parity {
-        IntegerParity::Odd => Ok(odd),
-        IntegerParity::Even => Ok(!odd),
-        IntegerParity::Fractional => Err(issue(
+    match (integer_parity(input.exact_operand()), test) {
+        (IntegerParity::Odd, ParityTest::Odd) | (IntegerParity::Even, ParityTest::Even) => Ok(true),
+        (IntegerParity::Even, ParityTest::Odd) | (IntegerParity::Odd, ParityTest::Even) => {
+            Ok(false)
+        }
+        (IntegerParity::Fractional, _) => Err(issue(
             span,
             name,
             "INVALID_ARGUMENT",
@@ -159,7 +170,7 @@ fn modulo(span: Span, name: &str, a: &Number, b: &Number) -> EvaluationResult<Nu
         FixedModuloError::DivisionByZero => modulo_zero_divisor(span, name),
         FixedModuloError::CoefficientOverflow => super::numeric::range_overflow(span, name),
     })?;
-    Ok(Number::from_exact(number))
+    super::numeric::store(span, name, number)
 }
 
 fn modulo_zero_divisor(span: Span, name: &str) -> EvaluationFailure {
@@ -196,7 +207,7 @@ pub(super) fn fixed_division(
                 issue(span, operation, "INVALID_NUMBER", INVALID_DECIMAL_MESSAGE)
             }
         })?;
-    Ok(Number::from_exact(result))
+    super::numeric::store(span, operation, result)
 }
 
 #[cfg(test)]
@@ -226,7 +237,7 @@ mod tests {
         ] {
             let value = compile(expression).unwrap().evaluate_value().unwrap();
             assert_eq!(
-                value.as_number().unwrap().to_decimal_text(41).unwrap(),
+                value.as_number().unwrap().to_decimal_text().unwrap(),
                 expected
             );
         }
@@ -260,7 +271,7 @@ mod tests {
                 None,
                 |value| {
                     assert_eq!(
-                        value.as_number().unwrap().to_decimal_text(78).unwrap(),
+                        value.as_number().unwrap().to_decimal_text().unwrap(),
                         expected,
                         "{source}"
                     );
@@ -274,8 +285,15 @@ mod tests {
         // Both coefficients represent three; the second occupies four limbs.
         for text in ["3".to_owned(), format!("3.{}", "0".repeat(74))] {
             let value = crate::plain_decimal_expectations::internal_decimal(&text);
-            let result = round(RoundingMode::AwayFromZero, value.as_number().unwrap(), 0);
-            assert_eq!(result.to_decimal_text(78).unwrap(), "3");
+            let result = round(
+                SITE,
+                "round up",
+                RoundingMode::AwayFromZero,
+                value.as_number().unwrap(),
+                0,
+            )
+            .unwrap_or_else(|error| panic!("{}", error.into_diagnostic()));
+            assert_eq!(result.to_decimal_text().unwrap(), "3");
         }
     }
 
@@ -287,11 +305,14 @@ mod tests {
                 "1".repeat(kept - 1)
             ));
             let result = round(
+                SITE,
+                "decimal",
                 RoundingMode::HalfEven,
                 value.as_number().unwrap(),
                 quantize_target(SITE, "decimal", true, Some(kept as i64))
                     .unwrap_or_else(|error| panic!("{}", error.into_diagnostic())),
-            );
+            )
+            .unwrap_or_else(|error| panic!("{}", error.into_diagnostic()));
             assert_eq!(
                 crate::plain_decimal_expectations::raw_numeric_text(&result),
                 format!("0.{}", "1".repeat(kept))
@@ -327,7 +348,7 @@ mod tests {
                     "{source}: {result:?}"
                 ),
                 None => assert!(
-                    matches!(&result, Err(d) if d.code == "INVALID_ARGUMENT"),
+                    matches!(&result, Err(crate::ValueEvaluationError::Diagnostic(d)) if d.code == "INVALID_ARGUMENT"),
                     "{source}: {result:?}"
                 ),
             }
@@ -337,7 +358,7 @@ mod tests {
     fn fixed_parity_accepts_integer_cohorts() {
         for text in ["3.00", "0", "11111111111111111111111111111111111111"] {
             let value = n(text);
-            assert!(parity(SITE, true, "odd", value.as_number().unwrap()).is_ok());
+            assert!(parity(SITE, ParityTest::Odd, "odd", value.as_number().unwrap()).is_ok());
         }
     }
 }

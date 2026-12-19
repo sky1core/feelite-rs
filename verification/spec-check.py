@@ -77,20 +77,46 @@ def transcendental_interval(operation, value):
         return Fraction(ctx.next_minus(result)), Fraction(ctx.next_plus(result))
 
 
-def valid_public_number(candidate):
+def valid_decimal_domain(candidate, digits):
     value = Fraction(candidate)
-    # Public magnitude and digit limits are independent of output spelling.
-    if abs(value) >= PUBLIC_MAGNITUDE_LIMIT:
+    # Magnitude and digit limits are independent of output spelling.
+    if abs(value) >= 10**digits:
         return False
-    ticks = value * 10**38
+    ticks = value * 10**digits
     if ticks.denominator != 1:
         return False
-    # Nonzero integer ticks imply magnitude >= 10^-38. The normalized
+    # Nonzero integer ticks imply magnitude >= 10^-digits. The normalized
     # coefficient, not the unstripped scaled integer, counts significant digits.
     magnitude = abs(ticks.numerator)
     while magnitude and magnitude % 10 == 0:
         magnitude //= 10
-    return magnitude < 10**38
+    return magnitude < 10**digits
+
+
+def valid_public_number(candidate):
+    return valid_decimal_domain(candidate, 38)
+
+
+def valid_automatic_candidate(candidate, scale, on_grid):
+    # The cutoff is about the mathematical result, not trailing zeroes in
+    # the rounded output. Exact multiples of the automatic quantum are exempt.
+    return (valid_decimal_domain(candidate, 76)
+            and (on_grid or abs(candidate) < 10**(76-scale)))
+
+
+def automatic_rounding(value, scale):
+    value = Fraction(value)
+    candidate = Fraction(rounded(value, scale))
+    if not valid_automatic_candidate(candidate, scale, (value * 10**scale).denominator == 1):
+        return SEMANTIC_ERROR, "NUMBER_OVERFLOW"
+    return "VALUE", candidate
+
+
+def add_automatic(source, value, scale, mode="exact", consumer=None):
+    kind, expected = automatic_rounding(value, scale)
+    if kind == "VALUE":
+        kind, expected = exact_numeric_result(expected if consumer is None else consumer(expected))
+    add(source, expected, mode=mode, scale=scale, kind=kind)
 
 
 def valid_general_grid_value(candidate, unit):
@@ -119,6 +145,15 @@ def exceeds_operation_magnitude(interval, scale):
     raise AssertionError(f"uncertified overflow classification at scale {scale}: {interval}")
 
 
+def general_expectation(kind, expected, public, nonpublic):
+    if not public:
+        require(nonpublic, "empty GENERAL candidate set")
+        return SEMANTIC_ERROR, "NUMBER_OVERFLOW"
+    if nonpublic:
+        return "VALUE_OR_OVERFLOW", (kind, expected)
+    return kind, expected
+
+
 def transcendental_expectation(operation, interval, scale):
     lower, upper = interval
     unit = Fraction(1, 10**scale)
@@ -127,34 +162,29 @@ def transcendental_expectation(operation, interval, scale):
     if lower == upper:
         return exact_numeric_result(rounded(lower, scale))
 
-    def public_coverage(radius):
-        start = math.ceil((lower - radius) / unit)
-        stop = math.floor((upper + radius) / unit)
-        covered = lower
-        found = False
-        for ticks in range(start, stop + 1):
-            candidate = ticks * unit
-            if not valid_general_grid_value(candidate, unit):
-                continue
-            if candidate - radius > covered:
-                return True, False
-            found = True
-            covered = candidate + radius
-            if covered >= upper:
-                return True, True
-        return found, False
-
-    expected = (lower, upper, unit)
-    any_within_one, all_within_one = public_coverage(unit)
-    if all_within_one:
-        return "TRANSCENDENTAL", expected
-    if not any_within_one:
-        any_within_two, all_within_two = public_coverage(2 * unit)
-        if all_within_two:
-            return "VALUE_OR_OVERFLOW", ("TRANSCENDENTAL", expected)
-        if not any_within_two:
-            return SEMANTIC_ERROR, "NUMBER_OVERFLOW"
-    raise AssertionError(f"uncertified GENERAL publication classification: {interval} at quantum {unit}")
+    # Each tick covers a closed interval of possible true values. Each
+    # publication class must cover the whole enclosure or none of it.
+    radius = 2 * unit
+    covered = {}
+    start = math.ceil((lower - radius) / unit)
+    stop = math.floor((upper + radius) / unit)
+    for ticks in range(start, stop + 1):
+        candidate = ticks * unit
+        left = max(lower, candidate - radius)
+        right = min(upper, candidate + radius)
+        if ticks > 0:
+            left = max(left, 0)
+        if ticks < 0:
+            right = min(right, 0)
+        if left > right:
+            continue
+        public = valid_public_number(candidate)
+        if left > covered.get(public, lower):
+            raise AssertionError(f"uncertified GENERAL publication classification: {interval} at quantum {unit}")
+        covered[public] = right
+    if any(end < upper for end in covered.values()):
+        raise AssertionError(f"uncertified GENERAL publication classification: {interval} at quantum {unit}")
+    return general_expectation("TRANSCENDENTAL", (lower, upper, unit), True in covered, False in covered)
 
 
 def add_transcendental(operation, source, interval, scale):
@@ -180,24 +210,23 @@ def add_power(source, value, scale=19):
 
 
 def sqrt_expectation(radicand, scale):
-    """Use exact square roots when possible; tolerate only genuinely inexact roots."""
+    """Apply exact rounding only when the square root is a terminating decimal."""
     value = Fraction(radicand)
     low = math.isqrt(value.numerator)
     high = math.isqrt(value.denominator)
     if low * low == value.numerator and high * high == value.denominator:
-        # An exact root already on the requested grid must be preserved.
-        # Exact roots between grid points are rounded once, with no ULP slack.
-        return exact_numeric_result(rounded(Fraction(low, high), scale))
+        rest = high
+        for factor in (2, 5):
+            while rest % factor == 0:
+                rest //= factor
+        if rest == 1:
+            kind, expected = automatic_rounding(Fraction(low, high), scale)
+            return exact_numeric_result(expected) if kind == "VALUE" else (kind, expected)
     unit = Fraction(1, 10**scale)
     expected = (value, unit)
-    scaled = value / (unit * unit)
-    nearest_below = math.isqrt(scaled.numerator // scaled.denominator)
-    candidates = [ticks * unit for ticks in range(nearest_below - 2, nearest_below + 3)]
-    if any(within_sqrt_bound(candidate, expected, 1) for candidate in candidates):
-        return "GENERAL", expected
-    if any(within_sqrt_bound(candidate, expected) for candidate in candidates):
-        return "VALUE_OR_OVERFLOW", ("GENERAL", expected)
-    return SEMANTIC_ERROR, "NUMBER_OVERFLOW"
+    candidates, overflow = nonterminating_root_candidates(value, scale)
+    publication = {valid_public_number(candidate) for candidate in candidates}
+    return general_expectation("GENERAL", expected, True in publication, overflow or False in publication)
 
 
 def add_sqrt_expectation(source, radicand, scale):
@@ -212,63 +241,50 @@ def rational_atanh_interval(divisor, terms):
 
 
 def internal_exp_argument(index, places):
+    require(74 <= places <= 76 and 0 < index < 10**76)
     integer, fraction = divmod(index, 10**places)
     digits = f"{fraction:0{places}d}"
-    head, middle, tail = digits[:36], digits[36:74], digits[74:]
-    small = "0." + "0"*36 + "1"
-    # Each literal fits the public input domain. Exact arithmetic forms
-    # the wider, fixed-coefficient argument before the exponential call.
-    parts = [f"{integer}.{head}"]
-    if middle:
-        if len(middle) != 38:
-            raise AssertionError("unexpected exp probe precision")
-        parts.append(f"{int(middle)}*({small}*{small})")
-    if tail:
-        tail_unit = "0." + "0"*(len(tail)-1) + "1"
-        parts.append(f"{int(tail)}*({small}*{small}*{tail_unit})")
-    return "(" + " + ".join(parts) + ")"
+    head = f"{integer}.{digits[:-38]}"
+    tail = "0." + digits[-38:]
+    unit = literal(Fraction(1, 10**(places-38)))
+    require(all(valid_public_number(Fraction(s)) for s in (head, tail, unit)))
+    require(Fraction(head) + Fraction(tail)*Fraction(unit) == Fraction(index, 10**places))
+    return f"({head} + {tail}*{unit})"
+
+
+def adjacent_inputs(lower, upper, places):
+    tick = 10**places
+    below = math.floor(lower*tick)
+    require(Fraction(below, tick) < lower <= upper < Fraction(below+1, tick))
+    return below, below+1
 
 
 def generate_direct_exp_overflow_edges():
-    # An input near ln(10^38) is at least 10. If it had more than
-    # 75 fractional digits, its decimal coefficient would exceed 2^256.
-    # Find the two adjacent input ticks using independent rational bounds.
     log2 = rational_atanh_interval(3, 120)
     log_5_over_4 = rational_atanh_interval(9, 60)
-    tick = 10**75
-
-    log_limit_lo = 38 * (6*log2[0] + 2*log_5_over_4[0])
-    log_limit_hi = 38 * (6*log2[1] + 2*log_5_over_4[1])
-    above = math.floor(log_limit_hi*tick) + 1
-    require(Fraction(above, tick) > log_limit_hi)
+    lo = 38 * (6*log2[0] + 2*log_5_over_4[0])
+    hi = 38 * (6*log2[1] + 2*log_5_over_4[1])
+    places = 74
+    magnitude = adjacent_inputs(lo, hi, places)
     for scale in range(39):
-        # The low row is at least three quanta below the upper bound:
-        # every GENERAL neighbor is in range, not only the even-round result.
-        u = Fraction(3, 10**(38+scale))
-        below = math.floor((log_limit_lo - u/(1-u))*tick)
-        add(f"exp({internal_exp_argument(below, 75)})*0", 0, scale=scale)
-        # Pre-rounding overflow applies even when the result is consumed.
-        add(f"exp({internal_exp_argument(above, 75)})*0", "NUMBER_OVERFLOW", scale=scale, kind=SEMANTIC_ERROR)
-
-        # Try a representable argument in the interior of the rounding-only
-        # overflow interval (ln(10**38 - unit/2), ln(10**38)). The strict
-        # inequality -ln(1-u)>u proves our selected input is above its bottom.
         u = Fraction(1, 2 * 10**(38+scale))
-        index = math.floor((log_limit_lo - u/2)*tick)
-        if Fraction(index, tick) <= log_limit_hi - u:
-            # At the finest scale the rounding-only interval has no input
-            # tick on this widest 256-bit lattice.
-            require(scale == 38 and Fraction(above-1, tick) < log_limit_lo - u/(1-u))
-            continue
-        require(index < above and index <= (1 << 256) - 1)
-        integer, fraction = divmod(index, tick)
-        exp_interval = transcendental_interval("exp", f"{integer}.{fraction:075d}")
-        require(exp_interval[1] < PUBLIC_MAGNITUDE_LIMIT)
-        argument = internal_exp_argument(index, 75)
-        kind, expected = transcendental_expectation("exp", exp_interval, scale)
-        require((kind, expected) == (SEMANTIC_ERROR, "NUMBER_OVERFLOW"))
-        add(f"exp({argument})", expected, scale=scale, kind=kind)
-        add(f"exp({argument})*0", expected, scale=scale, kind=kind)
+        first_terms = u + u*u/2
+        tail_bound = u**3 / (3*(1-u))
+        rounding = adjacent_inputs(lo-first_terms-tail_bound, hi-first_terms, places)
+        require((magnitude == rounding) == (scale >= 36))
+        safe = math.floor((lo - 6*u/(1-6*u))*10**places)
+        for index in sorted({safe, *rounding, *magnitude}):
+            argument = internal_exp_argument(index, places)
+            interval = transcendental_interval("exp", literal(Fraction(index, 10**places)))
+            overflow = exceeds_operation_magnitude(interval, scale)
+            require(overflow == (index >= rounding[1]))
+            require((interval[0] >= PUBLIC_MAGNITUDE_LIMIT) == (index >= magnitude[1]))
+            require(index >= magnitude[1] or interval[1] < PUBLIC_MAGNITUDE_LIMIT)
+            add_transcendental("exp", f"exp({argument})", interval, scale)
+            if overflow:
+                add(f"exp({argument})*0", "NUMBER_OVERFLOW", scale=scale, kind=SEMANTIC_ERROR)
+            else:
+                add(f"exp({argument})*0", 0, scale=scale)
 
 
 def generate_power_overflow_edges():
@@ -276,9 +292,10 @@ def generate_power_overflow_edges():
     # must reject it. The outer *0 tests the operation rather than publication.
     factor = 10**19
     upper = f"({factor}*{factor})"
-    for scale in (0, 1, 19, 38):
+    for scale in (0, 1, 19, 37, 38):
         unit = Fraction(1, 10**scale)
-        for tenths in (0, 4, 5, 6):
+        offsets = (0, 4, 5, 6) if scale < 38 else (0, 10, 20, 30)
+        for tenths in offsets:
             magnitude = PUBLIC_MAGNITUDE_LIMIT - tenths * unit / 10
             # Literals are public; form sub-quantum offsets in exact arithmetic.
             offset = f"({literal(Fraction(tenths, 10))}*{literal(unit)})"
@@ -289,35 +306,36 @@ def generate_power_overflow_edges():
                 kind, expected = power_operation_expectation(sign * magnitude, scale)
                 add(f"(({base})**1)*0", 0 if kind == "VALUE" else expected, scale=scale, kind=kind)
 
+    tiny = literal(Fraction(1, 10**38))
+    for sign in (1, -1):
+        for offset in (-1, 0, 1):
+            base = sign * (Fraction(1, 10**38) + Fraction(offset, 10**76))
+            expression = f"({sign}*({tiny}+({offset})*{tiny}*{tiny}))**(-1)"
+            for scale in (0, 19, 38):
+                add_power(expression, 1/base, scale)
+                kind, expected = power_operation_expectation(1/base, scale)
+                add(f"({expression})*0", 0 if kind == "VALUE" else expected, scale=scale, kind=kind)
+    a = literal(Fraction(1, 10**19))
+    for c in ("0.2", "0.25", "0.3"):
+        expression = f"({a}+{c}*{a}*{tiny})**(-2)"
+        value = (Fraction(a) + Fraction(c) / 10**57)**-2
+        require(value < PUBLIC_MAGNITUDE_LIMIT)
+        add_power(expression, value, 0)
+        kind, expected = power_operation_expectation(value, 0)
+        add(f"({expression})*0", 0 if kind == "VALUE" else expected, scale=0, kind=kind)
+
 
 def generate_direct_exp_zero_edges():
     # Half-even changes from one quantum to zero at
     # t = ln(2) + scale * ln(10) for exp(-t).
     half_log2 = rational_atanh_interval(3, 120)
     half_log_5_over_4 = rational_atanh_interval(9, 60)
-    max_coefficient = (1 << 256) - 1
     for scale in range(39):
         lo = (2+6*scale)*half_log2[0] + 2*scale*half_log_5_over_4[0]
         hi = (2+6*scale)*half_log2[1] + 2*scale*half_log_5_over_4[1]
-        # Any input within a quarter of the cutoff exceeds half the
-        # cutoff; its available decimal exponent is therefore bounded.
-        require(lo > Fraction(1, 2))
-        q = 0
-        while lo*10**q <= 2*max_coefficient:
-            q += 1
-        places = q-1
-        # The conservative cutoff lattice may contain ticks whose
-        # coefficient is too large. Use its nearest fitting coarser lattice.
-        while math.floor(hi*10**places)+1 > max_coefficient:
-            places -= 1
-        tick = 10**places
-        below = math.floor(lo*tick)
-        require(below == math.floor(hi*tick))
-        require(Fraction(below, tick) < lo <= hi < Fraction(below+1, tick))
-        require(below+1 <= max_coefficient and 74 <= places <= 77)
-        for index in (below, below+1):
-            digits = str(index).zfill(places+1)
-            power = f"-{digits[:-places]}.{digits[-places:]}"
+        places = 76 - len(str(math.floor(hi))) if hi >= 1 else 76
+        for index in adjacent_inputs(lo, hi, places):
+            power = literal(Fraction(-index, 10**places))
             add_transcendental("exp", f"exp(-{internal_exp_argument(index, places)})",
                                transcendental_interval("exp", power), scale)
 
@@ -406,26 +424,94 @@ def generate_public_range_edges():
 
 
 def generate_exact_storage_edges():
-    # 63 exact squarings of 0.1 reach the minimum stored exponent.
-    # One more decimal place needs exponent MIN-1. At the other end
-    # three factors of 10^(2^62) would need at least 2^62+1 padding
-    # digits at exponent MAX, exceeding the 256-bit coefficient.
-    # Comparing against zero or multiplying by it after evaluation
-    # distinguishes operation failure from ordinary output range checks.
-    terms = ["t0:0.1", "b0:10"]
-    for i in range(1, 64):
-        terms.append(f"t{i}:t{i-1}*t{i-1}")
-        if i < 63:
-            terms.append(f"b{i}:b{i-1}*b{i-1}")
-    prefix = ",".join(terms)
+    prefix = f"q:{literal(Fraction(1, 10**38))},t:q*q,h:10**37*10**37*10"
     for expression in (
-        "t63*0.1=0", "b62*b62*b62=0", "(t63/10)*0", "div(t63,10)*0",
-        "product([t63,0.1])*0", "product([b62,b62,b62])*0",
+        "t*0.1=0", "h*10=0", "(t/10)*0", "div(t,10)*0",
+        "(h/0.1)*0", "div(-h,0.1)*0", "divround(h,0.1)*0",
+        "product([t,0.1])*0", "product([h,10])*0", "1+t>0",
+        "sum([1,t])*0", "modulo(-t,2)*0",
     ):
         add(f"{{{prefix},result:{expression}}}.result", "NUMBER_OVERFLOW",
             kind=SEMANTIC_ERROR)
-    add(f"{{{prefix},result:t63*0}}.result", 0)
-    add(f"{{{prefix},result:divround(t63,10)}}.result", 0)
+    for expression, expected in (
+        ("(h/0.2)*0", 0), ("div(-h,0.2)*0", 0), ("divround(h,0.2)*0", 0),
+        ("t*0", 0), ("divround(t,10)", 0), ("t>0", True), ("h*9>0", True),
+        ("1+t*10>1", True), ("sum([1,t,-t])", 1), ("product([t,t,h,h])", Fraction(1,100)),
+        ("sum([9*h,9*h,-9*h,-9*h,1])", 1),
+    ):
+        add(f"{{{prefix},result:{expression}}}.result", expected)
+
+    width = "p:10**37*10,w:(p-1)*(p+1)"
+    for expression in ("(w/2)*0", "div(-w,2)*0"):
+        add(f"{{{width},result:{expression}}}.result", "NUMBER_OVERFLOW", kind=SEMANTIC_ERROR)
+    for scale in (0, 38):
+        add_automatic(f"{{{width},result:divround(w,2)*0}}.result", Fraction(10**76-1, 2),
+                      scale, consumer=lambda x: x * 0)
+    add_automatic(f"{{{prefix},result:divround(h,3)*0}}.result", Fraction(10**75, 3), 19,
+                  consumer=lambda x: x * 0)
+    for divisor in (230, 231, 232):
+        add_automatic(f"{{{prefix},result:divround(10**30*10**31,{divisor})*0}}.result",
+                      Fraction(10**61, divisor), 19,
+                      consumer=lambda x: x * 0)
+
+
+def nonterminating_root_candidates(radicand, scale):
+    """Enumerate exact rational witnesses to the GENERAL two-quantum window.
+
+    The overflow flag records candidates outside the automatic rounding
+    limit before the public range check.
+    """
+    unit = Fraction(1, 10**scale)
+    square = Fraction(radicand) / (unit * unit)
+    below = math.isqrt(square.numerator // square.denominator)
+    accepted = []
+    overflow = False
+    for ticks in range(max(0, below - 2), below + 3):
+        if not max(0, ticks - 2)**2 <= square <= (ticks + 2)**2:
+            continue
+        value = ticks * unit
+        if valid_automatic_candidate(value, scale, on_grid=False):
+            accepted.append(value)
+        elif abs(value) >= 10**(76-scale):
+            overflow = True
+    return accepted, overflow
+
+
+def generate_automatic_bound_edges():
+    # Every input and expected successful consumer remains in range.
+    # Multiplying a producer by zero distinguishes producer refusal from
+    # an out-of-range public value without creating a second range boundary.
+    for scale in (19, 38):
+        unit = Fraction(1, 10**scale)
+        boundary = 10**(76-scale)
+        power = 76-scale
+        first = power // 2
+        prefix = f"b:{10**first}*{10**(power-first)},q:{literal(unit)}"
+        for name, item in (("mean", "[b,b,b-q]"), ("median", "[b,b-q]")):
+            truth = boundary - unit / (3 if name == "mean" else 2)
+            add_automatic(f"{{{prefix},r:{name}({item})*0}}.r", truth, scale, consumer=lambda x: x * 0)
+        add_automatic(f"{{{prefix},r:mean([b,b])-b}}.r", boundary, scale, consumer=lambda x: x - boundary)
+        add_automatic(f"{{{prefix},r:mean([b-q,b-2*q])-b}}.r",
+                      boundary - 3 * unit / 2, scale, consumer=lambda x: x - boundary)
+
+    # n/d is within half a quantum BELOW an integer but is not on-grid.
+    # Both division entry points must refuse at the producer, before *0.
+    t = 10**45
+    numerator = t - 1300003
+    denominator = 1 - Fraction(3, t)
+    prefix = "t:1000000000000000000000000000000*1000000000000000,a:t-1300003,b:1-div(3,t)"
+    for source, mode in (("divround(a,b)", "exact"), ("a/b", "round")):
+        add_automatic(f"{{{prefix},r:({source})*0}}.r", numerator / denominator, 38, mode,
+                      consumer=lambda x: x * 0)
+
+    # Sum of symmetric outer samples and one small center. The sample
+    # variance is T**2 + 1/3: no allowed candidate can survive the cap.
+    t = 2 * 10**39
+    allowed, overflow = nonterminating_root_candidates(Fraction(t*t) + Fraction(1, 3), 38)
+    require(not allowed and overflow)
+    prefix = "t:20000000000000000000*100000000000000000000"
+    add(f"{{{prefix},r:stddev([t,1,-t])*0}}.r", "NUMBER_OVERFLOW", scale=38, kind=SEMANTIC_ERROR)
+    add_automatic(f"{{{prefix},r:stddev([t,0,-t])-t}}.r", t, 38, consumer=lambda x: x - t)
 
 
 def generate():
@@ -450,9 +536,9 @@ def generate():
         for numerator in range(-37, 38):
             for denominator in [2, 3, 4, 7, 8, 11]:
                 # Rounding happens before, not during, public publication.
-                kind, result = exact_numeric_result(rounded(Fraction(numerator, denominator), scale))
-                add(f"({numerator})/{denominator}", result, "round", scale, kind)
-                add(f"divround({numerator},{denominator})", result, "exact", scale, kind)
+                value = Fraction(numerator, denominator)
+                add_automatic(f"({numerator})/{denominator}", value, scale, mode="round")
+                add_automatic(f"divround({numerator},{denominator})", value, scale)
     for base in range(-11, 12):
         for exponent in range(0, 28):
             if base == 0 and exponent == 0:
@@ -478,6 +564,8 @@ def generate():
         for scale in [0, 5, 19]:
             add_sqrt_expectation(f"sqrt({n})", n, scale)
     add_sqrt_expectation("sqrt(7)", 7, 38)
+    add_sqrt_expectation("sqrt(18)", 18, 38)
+    add_sqrt_expectation("stddev([0,0,0,0,0,0,0,0,1])", Fraction(1, 9), 1)
     for scale in [0, 1, 2, 19, 38]:
         # Exact roots on and between grid points, including half-even ties.
         add_sqrt_expectation("sqrt(0.0625)", Fraction(1, 16), scale)
@@ -495,8 +583,11 @@ def generate():
             maximum = max(counts.values())
             ordered = sorted(values)
             median = Fraction(ordered[length//2]) if length%2 else Fraction(ordered[length//2-1]+ordered[length//2], 2)
-            for name, expected in [("sum", sum(values)), ("count", len(values)), ("min", min(values)), ("max", max(values)), ("mean", rounded(Fraction(sum(values), length),19)), ("median", finite(median)), ("mode", sorted(x for x, count in counts.items() if count == maximum))]:
-                add(f"{name}({text})", expected)
+            for name, expected in [("sum", sum(values)), ("count", len(values)), ("min", min(values)), ("max", max(values)), ("mean", Fraction(sum(values), length)), ("median", median), ("mode", sorted(x for x, count in counts.items() if count == maximum))]:
+                if name == "mean" or (name == "median" and length % 2 == 0):
+                    add_automatic(f"{name}({text})", expected, 19)
+                else:
+                    add(f"{name}({text})", finite(expected) if name == "median" else expected)
             if length <= 10:
                 add(f"product({text})", math.prod(values))
             if length > 1:
@@ -525,10 +616,9 @@ def generate():
     add("div(1,3)", "INVALID_NUMBER", kind=SEMANTIC_ERROR)
     add("1/3", "INVALID_NUMBER", kind=SEMANTIC_ERROR)
     add("div(3,6)", Fraction(1, 2))
-    add("1/3", rounded(Fraction(1, 3), 19), mode="round")
+    add_automatic("1/3", Fraction(1, 3), 19, mode="round")
 
     # Numeric literals and conversion text have written-width and byte limits.
-    # The adjacent sign is part of both the literal and conversion text.
     for text, byte_count, value, valid in [
         ("-1." + "0"*38, 41, -1, True),
         ("1." + "0"*39, 41, 1, False),  # written fraction alone is too long
@@ -547,13 +637,39 @@ def generate():
     # too large.
     add("for x in 1..100001 return x", "RESOURCE_LIMIT", kind="ERR")
     add("null", None)
-    # Negating null emits a warning, and a list cannot be coerced to a boolean.
-    # Evaluation preserves these diagnostics separately from values.
-    warning = ("NEGATING_NULL",)
-    add("-null", (None, warning, None), kind="WITH_WARNINGS")
-    add("[-null,1/0]", (None, warning, "DIVISION_BY_ZERO"), kind="WITH_WARNINGS")
+    add("-null", None)
+    add("[-null,1/0]", "DIVISION_BY_ZERO", kind=SEMANTIC_ERROR)
     add("not([true])", ("SUBSET_UNSUPPORTED", ()), kind="INVALID")
-    add("[-null,not([true])]", ("SUBSET_UNSUPPORTED", warning), kind="INVALID")
+    add("[-null,not([true])]", ("SUBSET_UNSUPPORTED", ()), kind="INVALID")
+    for source in ["floor(null)", "ceiling(null)", "round up(null)", "round down(null)",
+                   'substring("abc",1,null)', "sublist([1,2],1,null)"]:
+        add(source, "INVALID_ARGUMENT", kind=SEMANTIC_ERROR)
+    digits = "10." + "0"*38
+    for source in [f"-{digits}", f"- {digits}", f"-({digits})", f"0 -{digits}"]:
+        add(source, -10)
+    add(f'number("-{digits}")', "INVALID_VALUE", kind=SEMANTIC_ERROR)
+    for endpoint in [-10**18, 10**18]:
+        add(f"for i in {endpoint}..{endpoint} return i", ("SUBSET_UNSUPPORTED", ()), kind="INVALID")
+        first = endpoint + (1 if endpoint < 0 else -2)
+        add(f"for i in {first}..{first+1} return i", [first, first+1])
+    add("{가:1,각:2}.각", 2)
+    add("{é:1,e\u0301:2}.e\u0301", "SUBSET_UNSUPPORTED", kind="COMPILE")
+    add("{가:1,가나:2}.가", 1)
+    for name in ["𐀀", "prénom", "имя", "数量", "จำนวน", "ᏣᎳᎩ", "a·b", "x\u0301\u0301", "aノb", "x١"]:
+        add(f"for {name} in 1..2 return {name}", [1, 2])
+    for name in ["\u1100\u1161", "e\u0301", "K", "xª", "xµ", "xº", "x⁔", "x\U00013441", "x\U00013442", "x\U00016fe4"]:
+        add(f"{{{name}:1}}", "SUBSET_UNSUPPORTED", kind="COMPILE")
+    add("{a:1,а:2,Ａ:3}.а", 2)
+    add("for 힣 in 1..2 return 힣", [1, 2])
+    add("\ufeff{한글:2}.한글", 2)
+    add(r'"가격\u200b\u202e"', "가격\u200b\u202e")
+    for source in ["·a", "’a", "\ufeff\ufeff1", "1\u200b+2", "1/*\u200b*/", "1//\u202e",
+                   '"a\u2028b"', '"\u0000"', '"x\u061cy"']:
+        add(source, "SUBSET_UNSUPPORTED", kind="COMPILE")
+    for name in ["1가", "·a", "’a", "9"*39, "0."+"0"*39]:
+        add(f"{{{name}:1}}", "SUBSET_UNSUPPORTED", kind="COMPILE")
+    for source in ["1가", "1·a", "1١", "1\u0301", "{"+"9"*39+"e2:1}"]:
+        add(source, "SYNTAX_ERROR", kind="COMPILE")
     add_power("10**38", PUBLIC_MAGNITUDE_LIMIT)
     # (3/2)^38 has exactly 38 fractional places and 45 significant digits.
     # The rounded result exceeds the public significant-digit limit.
@@ -564,11 +680,17 @@ def generate():
     generate_power_overflow_edges()
     generate_public_range_edges()
     generate_exact_storage_edges()
+    generate_automatic_bound_edges()
     # Exact operands formed from valid finite literals may exceed the public
     # range. The final result must fit the public range.
     e19 = 10**19
     square = f"({e19}*{e19})"
-    add_sqrt_expectation(f"sqrt({square}*{square})", 10**76, 0)
+    add(f"sqrt({square}*{square})", "NUMBER_OVERFLOW", kind=SEMANTIC_ERROR, scale=0)
+    maximum = PUBLIC_MAGNITUDE_LIMIT - 1
+    add_sqrt_expectation(f"sqrt({maximum}*{maximum})", maximum**2, 0)
+    add_sqrt_expectation(f"sqrt({maximum}*({maximum}+2))", PUBLIC_MAGNITUDE_LIMIT**2-1, 0)
+    add(f"sqrt({square}*{square})*0", "NUMBER_OVERFLOW", kind=SEMANTIC_ERROR, scale=0)
+    add("(1.5**38)*0", 0, scale=38)
     overprecise_power = Fraction(10**38+1, 10)
     add_power(f"({10**37}+0.1)**1", overprecise_power, scale=1)
     # Precisely the same intermediate survives when an exact consumer removes it.
@@ -589,6 +711,7 @@ def generate():
         ("-"+"9"*38, -(10**38-1)),
     ):
         add(source, value)
+    add(r'["a","a\u0000"][item > "a"]', ["a\0"])
     add("string(100.000)", "100")
     add("string(-0)", "0")
     add("string(decimal(25,4))", "25")
@@ -683,7 +806,7 @@ def parse_json_reply(actual):
                object_pairs_hook=unique_json_object)
 
 
-def within_sqrt_bound(actual, expected, quanta=2):
+def within_sqrt_bound(actual, expected):
     """Test GENERAL error and publication bounds with exact rational arithmetic."""
     if type(actual) not in (int, Decimal, Fraction):
         return False
@@ -691,8 +814,8 @@ def within_sqrt_bound(actual, expected, quanta=2):
     candidate = Fraction(actual)
     if candidate < 0 or not valid_general_grid_value(candidate, unit):
         return False
-    lower = max(Fraction(0), candidate - quanta * unit)
-    upper = candidate + quanta * unit
+    lower = max(Fraction(0), candidate - 2 * unit)
+    upper = candidate + 2 * unit
     return lower * lower <= radicand <= upper * upper
 
 
@@ -703,7 +826,7 @@ def within_transcendental_bound(actual, expected):
     candidate = Fraction(actual)
     # The independently enclosed value must lie wholly within GENERAL error.
     # No single rounded result is preferred over another permitted candidate.
-    if (lower > 0 and candidate < 0) or (upper < 0 and candidate > 0):
+    if (upper > 0 and candidate < 0) or (lower < 0 and candidate > 0):
         return False
     return (valid_general_grid_value(candidate, unit)
             and candidate - 2 * unit <= lower <= upper <= candidate + 2 * unit)
@@ -771,6 +894,23 @@ def number_output_mismatch(row_number, source, standard, tagged, host, feel):
 
 
 def check_expectation_helpers():
+    for scale in (0, 4, 19, 38):
+        q = Fraction(1, 10**scale)
+        b = 10**(76-scale)
+        for sign in (-1, 1):
+            require(automatic_rounding(sign * (b-q/2), scale) == (SEMANTIC_ERROR, "NUMBER_OVERFLOW"))
+            require(automatic_rounding(sign * (b-3*q/2), scale) == ("VALUE", sign * (b-2*q)))
+            if scale:  # At s=0, 10**76 already violates the storage range.
+                require(automatic_rounding(sign * b, scale) == ("VALUE", sign * b))
+        require(automatic_rounding(q/3, scale) == ("VALUE", 0))
+    b, q = 10**38, Fraction(1, 10**38)
+    accepted, overflow = nonterminating_root_candidates(Fraction(b*b) + Fraction(1, 3), 38)
+    require(accepted == [b-q] and overflow)
+    require(b not in accepted)
+    require(not valid_automatic_candidate(b, 38, on_grid=False))
+    require(valid_automatic_candidate(b, 38, on_grid=True))
+    require(not valid_decimal_domain(Fraction(1)+q*q, 76))
+
     # These deliberately wrong answers must fail the checker itself.
     require(not matches_reply("VALUE", True, "VALUE", "1"))
     require(not matches_reply("VALUE", 1, "VALUE", "true"))
@@ -916,27 +1056,26 @@ def check_expectation_helpers():
     kind, expected = transcendental_expectation("exp", interval, 0)
     require(not matches_reply(kind, expected, "VALUE", all_nines))
     require(matches_reply(kind, expected, SEMANTIC_ERROR, "NUMBER_OVERFLOW"))
-    # 1 is within two quanta of 1+1.5u but not of 1+3u, so this enclosure
-    # decides neither a GENERAL value nor overflow.
     u = Fraction(1, 10**38)
-    try:
-        transcendental_expectation("log", (1 + u, 1 + 3 * u), 38)
-    except AssertionError:
-        pass
-    else:
-        require(False)
-
-    for interval in ((1 + u / 2, 1 + 3 * u / 2), (1 + 3 * u / 2, 1 + 5 * u / 2)):
-        try:
-            transcendental_expectation("log", interval, 38)
-        except AssertionError:
-            pass
-        else:
-            require(False, f"accepted a mixed GENERAL publication interval: {interval}")
+    for sign in (1, -1):
+        for a, b in ((1, 3), (Fraction(3, 2), Fraction(5, 2)), (2, 3), (-2, -1)):
+            interval = tuple(sorted((sign * (1 + a * u), sign * (1 + b * u))))
+            try:
+                transcendental_expectation("log", interval, 38)
+            except AssertionError:
+                pass
+            else:
+                require(False, f"accepted a mixed GENERAL publication interval: {interval}")
     require(transcendental_expectation("log", (Fraction(0), Fraction(4)), 0)[0] == "TRANSCENDENTAL")
 
     for (kind, expected), required_kind, candidate in [
         (sqrt_expectation(2, 0), "GENERAL", "1"),
+        (sqrt_expectation(18, 38), "VALUE_OR_OVERFLOW", "4.2426406871192851464050661726290942357"),
+        (sqrt_expectation(PUBLIC_MAGNITUDE_LIMIT**2-1, 0), "VALUE_OR_OVERFLOW", all_nines),
+        (transcendental_expectation("log", (1 + u / 2, 1 + 3 * u / 2), 38),
+         "VALUE_OR_OVERFLOW", "1"),
+        (transcendental_expectation("log", (-1 - u, -1 - u / 2), 38),
+         "VALUE_OR_OVERFLOW", "-1"),
         (sqrt_expectation(2, 38), SEMANTIC_ERROR, "1"),
         (sqrt_expectation(7, 38), "VALUE_OR_OVERFLOW", "2.6457513110645905905016157536392604257"),
         (transcendental_expectation("exp", transcendental_interval("exp", "1"), 0),
@@ -962,7 +1101,13 @@ def check_expectation_helpers():
     require(matches_reply(kind, expected, "VALUE", "0"))
     require(matches_reply(kind, expected, "VALUE", "1"))
     require(not matches_reply(kind, expected, "VALUE", "-1"))
+    kind, expected = sqrt_expectation(Fraction(1, 9), 1)
+    require(kind == "GENERAL")
+    for digit in range(1, 7):
+        require(matches_reply(kind, expected, "VALUE", f"0.{digit}") == (2 <= digit <= 5))
     tenth = Fraction(1, 10)
+    require(not within_transcendental_bound(-1, (Fraction(0), tenth, Fraction(1))))
+    require(not within_transcendental_bound(1, (-tenth, Fraction(0), Fraction(1))))
     require(matches_reply("TRANSCENDENTAL", (tenth, 2 * tenth, Fraction(1)), "VALUE", "0"))
     require(matches_reply("TRANSCENDENTAL", (tenth, 2 * tenth, Fraction(1)), "VALUE", "2"))
     require(not matches_reply("TRANSCENDENTAL", (tenth, 2 * tenth, Fraction(1)), "VALUE", "-1"))

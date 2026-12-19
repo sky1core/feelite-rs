@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
+#[path = "support/throughput.rs"]
+mod throughput;
 use feelite::{
-    Entry, Environment, EvaluationContext, EvaluationOptions, EvaluationOutcome, EvaluationStop,
-    PreparedInput, Program, RuntimeFailure, Value, compile,
+    Entry, Environment, EvaluationContext, EvaluationOutcome, EvaluationStop, RuntimeFailure,
+    Value, compile,
 };
+use throughput::wide_lookup;
 
 fn entry(name: &str, value: Value) -> Entry {
     Entry {
@@ -81,16 +84,23 @@ fn get_entries_turns_context_keys_into_strings_and_keeps_values() {
         output.to_json().unwrap(),
         br#"[{"key":"long_context_key","value":true}]"#
     );
-    let result = p.evaluate_with_options(
-        None,
-        &EvaluationContext::new(),
-        EvaluationOptions {
-            max_string_bytes: 8,
-            ..Default::default()
-        },
+    let name = "x".repeat(65536);
+    let rows = context(vec![entry(&name, Value::Boolean(true))]);
+    let env = Environment::new(["rows"]).unwrap();
+    let input = env.prepare_input([("rows", rows)]).unwrap();
+    let output = env
+        .compile("get entries(rows)")
+        .unwrap()
+        .evaluate_prepared_value(&input)
+        .unwrap();
+    assert_eq!(
+        output.as_list().unwrap()[0].get("key").unwrap().as_str(),
+        Some(name.as_str())
     );
-    assert!(matches!(result, Err(RuntimeFailure::Diagnostic(error))
-        if error.code == "RESOURCE_LIMIT" && error.operation.as_ref() == "get entries"));
+    assert!(matches!(
+        Value::new_context(vec![entry(&(name + "x"), Value::Null)]),
+        Err(feelite::ValueBuildError::ResourceLimit)
+    ));
 }
 
 #[test]
@@ -322,18 +332,18 @@ fn context_put_preserves_rows_and_checks_result_size() {
         value(evaluate(source)).to_json().unwrap(),
         br#"{"o":{"original":false},"p":{"original":true},"q":{"original":false,"inserted":true}}"#
     );
+    let chunk = Value::new_string(&vec![b'x'; 60_000]).unwrap();
+    let original = context(vec![
+        entry("original", Value::Boolean(false)),
+        entry("retained", Value::new_list(vec![chunk; 10]).unwrap()),
+    ]);
+    let env = Environment::new(["rows"]).unwrap();
+    let input = env.prepare_input([("rows", original)]).unwrap();
     for source in [
-        r#"context put({original:false},"inserted",true)"#,
-        r#"context put({original:false},"original","12345678")"#,
+        r#"context put(rows,"inserted",rows.retained)"#,
+        r#"context put(rows,"original",rows.retained)"#,
     ] {
-        let result = compile(source).unwrap().evaluate_with_options(
-            None,
-            &EvaluationContext::new(),
-            EvaluationOptions {
-                max_value_bytes: 12,
-                ..Default::default()
-            },
-        );
+        let result = env.compile(source).unwrap().evaluate_prepared(&input);
         assert!(matches!(result, Err(RuntimeFailure::Diagnostic(error))
             if error.code == "RESOURCE_LIMIT" && error.operation.as_ref() == "context put"));
     }
@@ -377,7 +387,7 @@ fn context_put_distinguishes_invalid_child_and_cancellation() {
     signal.cancel();
     let p = compile(r#"context put({a:{}},["a","b"],null)"#).unwrap();
     assert!(matches!(
-        p.evaluate_with_options(None, &runtime, EvaluationOptions::default()),
+        p.evaluate_with_context(None, &runtime),
         Err(RuntimeFailure::Stopped(EvaluationStop::Cancelled))
     ));
 }
@@ -407,21 +417,6 @@ fn context_put_rejects_invalid_selectors_and_children() {
         assert_unsupported(run(source), "context put");
     }
     assert_invalid_argument(run(r#"context put(c,["k0000","x"],0)"#), "context put");
-}
-
-fn with_throughput(
-    program: &Program,
-    input: &PreparedInput,
-    max_operation_units: i64,
-) -> Result<EvaluationOutcome, RuntimeFailure> {
-    program.evaluate_with_options(
-        Some(input),
-        &EvaluationContext::new(),
-        EvaluationOptions {
-            max_operation_units,
-            ..Default::default()
-        },
-    )
 }
 
 // A throughput refusal publishes no partial value.
@@ -455,9 +450,6 @@ fn lookup_returns_the_exact_last_value_after_shared_prefixes_and_many_rows() {
         let input = env
             .prepare_input([("rows", rows.clone()), ("key", Value::String(key.into()))])
             .unwrap();
-        if expected == b"101" {
-            assert_throughput_refusal(with_throughput(&program, &input, 1), "get value");
-        }
         assert_eq!(
             value(program.evaluate_prepared(&input).unwrap())
                 .to_json()
@@ -474,11 +466,18 @@ fn lookup_returns_the_exact_last_value_after_shared_prefixes_and_many_rows() {
     let input = env
         .prepare_input([("rows", rows), ("key", Value::String("row64".into()))])
         .unwrap();
-    assert_throughput_refusal(with_throughput(&program, &input, 1), "get value");
     assert_eq!(
         value(program.evaluate_prepared(&input).unwrap()).as_bool(),
         Some(true)
     );
+    let (wide, key) = wide_lookup(18_000);
+    let input = env
+        .prepare_input([
+            ("rows", wide),
+            ("key", Value::new_string(key.as_bytes()).unwrap()),
+        ])
+        .unwrap();
+    assert_throughput_refusal(program.evaluate_prepared(&input), "get value");
 }
 
 #[test]
@@ -493,7 +492,26 @@ fn ordered_context_merge_refuses_when_the_input_exceeds_throughput() {
     let input = env
         .prepare_input([("xs", Value::new_list(vec![first, second]).unwrap())])
         .unwrap();
-    assert_throughput_refusal(with_throughput(&merge, &input, 1), "context merge");
+    assert_eq!(
+        merge
+            .evaluate_prepared_value(&input)
+            .unwrap()
+            .get(&b)
+            .unwrap()
+            .as_bool(),
+        Some(true)
+    );
+    let row = context(vec![entry(
+        "key",
+        Value::new_string(&vec![b'x'; 60_000]).unwrap(),
+    )]);
+    let input = env
+        .prepare_input([("xs", Value::new_list(vec![row; 9]).unwrap())])
+        .unwrap();
+    let repeated = env
+        .compile("for i in 1..1200 return context merge(xs) instance of string")
+        .unwrap();
+    assert_throughput_refusal(repeated.evaluate_prepared(&input), "context merge");
 }
 
 #[test]
@@ -556,7 +574,7 @@ fn cancelled_context_put_does_not_report_the_invalid_child() {
     let program = compile(r#"context put({a:null},["a","b"],null)"#).unwrap();
     signal.cancel();
     assert!(matches!(
-        program.evaluate_with_options(None, &runtime, EvaluationOptions::default()),
+        program.evaluate_with_context(None, &runtime),
         Err(RuntimeFailure::Stopped(EvaluationStop::Cancelled))
     ));
 }
@@ -612,17 +630,28 @@ fn get_entries_checks_generated_items_and_bytes() {
         program.evaluate_value().unwrap().to_json().unwrap(),
         br#"[{"key":"aa","value":true}]"#
     );
-    for options in [
-        EvaluationOptions {
-            max_items: 2,
-            ..Default::default()
-        },
-        EvaluationOptions {
-            max_value_bytes: 6,
-            ..Default::default()
-        },
-    ] {
-        let result = program.evaluate_with_options(None, &EvaluationContext::new(), options);
+    let env = Environment::new(["xs"]).unwrap();
+    let item_rows = context(
+        (0..33334)
+            .map(|i| entry(&format!("k{i}"), Value::Null))
+            .collect(),
+    );
+    let byte_rows = context(
+        (0..16)
+            .map(|i| {
+                entry(
+                    &format!("k{i:02}"),
+                    Value::new_string(&vec![b'a'; 65532]).unwrap(),
+                )
+            })
+            .collect(),
+    );
+    for rows in [item_rows, byte_rows] {
+        let input = env.prepare_input([("xs", rows)]).unwrap();
+        let result = env
+            .compile("get entries(xs)")
+            .unwrap()
+            .evaluate_prepared(&input);
         assert!(
             matches!(&result, Err(RuntimeFailure::Diagnostic(d))
             if d.code == "RESOURCE_LIMIT" && d.operation.as_ref() == "get entries"),

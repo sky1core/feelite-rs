@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 use feelite::{
-    CompileOptions, Diagnostic, Environment, EvaluationOutcome, PreparedEvaluationError, Value,
+    CompileOptions, Diagnostic, Environment, EvaluationOutcome, Value, ValueEvaluationError,
 };
 
 fn input(env: &Environment, flag: &str, x: &str) -> feelite::PreparedInput {
@@ -25,16 +25,14 @@ fn run(
     program
         .evaluate_prepared_value(&input)
         .map_err(|err| match err {
-            PreparedEvaluationError::Diagnostic(d) => ("evaluate", Box::new(d)),
-            PreparedEvaluationError::EnvironmentMismatch => {
-                panic!("same environment must accept prepared values")
-            }
+            ValueEvaluationError::Diagnostic(d) => ("evaluate", Box::new(d)),
+            ValueEvaluationError::Runtime(failure) => panic!("runtime failure: {failure:?}"),
         })
 }
 
 fn result(value: Value) -> String {
     match value {
-        Value::Number(n) => n.to_decimal_text(128).unwrap(),
+        Value::Number(n) => n.to_decimal_text().unwrap(),
         _ => panic!("non-numeric outcome in these arithmetic controls"),
     }
 }
@@ -102,25 +100,23 @@ fn conditional_precedence_depth_and_delimiters() {
     ] {
         assert_eq!(result(run(&env, "true", "41", source).unwrap()), "42");
     }
-    let depth_limit = CompileOptions {
-        max_depth: 16,
-        ..Default::default()
-    };
+    let depth_limit = CompileOptions::default();
     let forms: [fn(usize) -> String; 2] = [
         |n| format!("{}1{}", "if true then ".repeat(n), " else 0".repeat(n)),
         |n| format!("{}1", "if false then 0 else ".repeat(n)),
     ];
     for conditional in forms {
-        let fits = conditional(8);
+        let fits = conditional(72);
         let program = env
             .compile_with_options(fits.as_bytes(), depth_limit)
             .unwrap();
         assert_eq!(result(program.evaluate_value().unwrap()), "1");
+        assert!(matches!(env.compile(&conditional(180)), Err(d) if d.code=="COMPILE_LIMIT"));
         let deep = conditional(32);
         let program = env.compile(&deep).unwrap();
         assert_eq!(result(program.evaluate_value().unwrap()), "1");
     }
-    // Conditional nesting far over the configured depth has no Program.
+    // Conditional nesting over the fixed depth has no Program.
     let too_deep = forms[0](130);
     assert!(matches!(
         env.compile_with_options(too_deep.as_bytes(), depth_limit),
@@ -167,18 +163,11 @@ fn observed_prepared_keeps_nonsemantic_failures_distinct() {
     ));
 
     // Sharing does not discount repeated list occurrences. 300 × (400 + one list root) far
-    // exceeds the configured item cap.
+    // exceeds the fixed item cap.
     let values = vec!["true"; 400].join(",");
     let references = vec!["a"; 300].join(",");
     let source = format!("if flag then {{a:[{values}],b:[{references}]}}.b else x");
-    let limited = env.compile(&source).unwrap().evaluate_with_options(
-        Some(&own),
-        &feelite::EvaluationContext::new(),
-        feelite::EvaluationOptions {
-            max_items: 2_000,
-            ..Default::default()
-        },
-    );
+    let limited = env.compile(&source).unwrap().evaluate_prepared(&own);
     assert!(
         matches!(limited, Err(feelite::RuntimeFailure::Diagnostic(d)) if d.code == "RESOURCE_LIMIT")
     );

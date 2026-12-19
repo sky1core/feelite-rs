@@ -114,18 +114,6 @@ impl Nat {
         q.trim();
         (q, r as u32)
     }
-    fn minus_one(&self) -> Self {
-        let mut n = self.clone();
-        n.sub(&Self::word(1));
-        n
-    }
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum Tail {
-    None,
-    Zeroes,
-    Nines,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -134,10 +122,9 @@ struct Packet {
     exponent: i128,
     midpoint: Ordering,
     inexact: bool,
-    tail: Tail,
 }
 
-fn packet(q: Nat, e: i128, r: Nat, d: &Nat, tail: Tail) -> Packet {
+fn packet(q: Nat, e: i128, r: Nat, d: &Nat) -> Packet {
     let mut twice = r.clone();
     twice.mul_small(2);
     Packet {
@@ -145,7 +132,6 @@ fn packet(q: Nat, e: i128, r: Nat, d: &Nat, tail: Tail) -> Packet {
         exponent: e,
         midpoint: twice.ord(d),
         inexact: !r.zero(),
-        tail,
     }
 }
 
@@ -159,72 +145,25 @@ fn mathematical_f(n: &Nat, d: &Nat, delta: i128, quantum: i128) -> Option<Packet
             exponent: quantum,
             midpoint: Ordering::Less,
             inexact: true,
-            tail: Tail::None,
         });
     }
     if shift < 0 {
         let denominator = d.times10((-shift) as usize);
         let (q, r) = n.div_rem(&denominator);
-        return Some(packet(q, quantum, r, &denominator, Tail::None));
+        return Some(packet(q, quantum, r, &denominator));
     }
-    let steps = shift as u128;
-    let checked = (steps.min(240)) as usize;
-    let mut rows = Vec::new();
     let mut numerator = n.clone();
-    for j in 0..=checked {
+    for places in 0..=shift {
         let (q, r) = numerator.div_rem(d);
-        let stop = r.zero() || j == checked;
-        rows.push((q, r));
-        if stop {
-            break;
+        if !q.fits() {
+            return None;
+        }
+        if r.zero() || places == shift {
+            return Some(packet(q, delta - places, r, d));
         }
         numerator.mul_small(10);
     }
-    let stop = rows.len() - 1;
-    let width_stop = rows.iter().position(|(q, _)| !q.fits()).unwrap_or(stop);
-    let (p_stop, r) = &rows[stop];
-    let complete = r.zero() || stop as u128 == steps;
-    assert!(
-        complete || !p_stop.fits(),
-        "oracle did not reach the width boundary"
-    );
-    if rows[width_stop].0.fits() {
-        return Some(packet(
-            rows[width_stop].0.clone(),
-            delta - width_stop as i128,
-            r.clone(),
-            d,
-            Tail::None,
-        ));
-    }
-    let retained = width_stop - 1;
-    let m = Nat::word(1).times10(stop - retained);
-    let (_, s) = p_stop.div_rem(&m);
-    // A fixed-width mixed/other suffix cannot become all zeroes
-    // or all nines by appending digits, even if the actual stop is
-    // past the 240 positions we evaluated. Reject only on that
-    // concrete finite witness, never merely because we stopped.
-    if !complete {
-        assert!(
-            !s.zero() && s != m.minus_one(),
-            "oracle needs a longer distinguishing prefix"
-        );
-        return None;
-    }
-    let tail = if s.zero() {
-        Tail::Zeroes
-    } else if stop as u128 == steps && s == m.minus_one() {
-        Tail::Nines
-    } else {
-        return None;
-    };
-    Some(packet(
-        rows[retained].0.clone(),
-        delta - retained as i128,
-        r.clone(),
-        d,
-        tail,
-    ))
+    unreachable!()
 }
 
 fn actual(n: [u64; 4], d: [u64; 4], delta: i128, quantum: i128) -> Option<Packet> {
@@ -239,11 +178,6 @@ fn actual(n: [u64; 4], d: [u64; 4], delta: i128, quantum: i128) -> Option<Packet
             exponent: q.exponent,
             midpoint: q.midpoint,
             inexact: q.inexact,
-            tail: match q.tail {
-                None => Tail::None,
-                Some(RetainedTail::Zeroes) => Tail::Zeroes,
-                Some(RetainedTail::Nines) => Tail::Nines,
-            },
         }),
         Err(CompactDivisionError::Unrepresentable) => None,
         Err(e) => {
@@ -252,14 +186,14 @@ fn actual(n: [u64; 4], d: [u64; 4], delta: i128, quantum: i128) -> Option<Packet
     }
 }
 
-fn check_quotient(n: [u64; 4], d: [u64; 4], delta: i128, quantum: i128) -> Option<Tail> {
+fn check_quotient(n: [u64; 4], d: [u64; 4], delta: i128, quantum: i128) -> bool {
     let expected = mathematical_f(&Nat::from_words(n), &Nat::from_words(d), delta, quantum);
     assert_eq!(
         actual(n, d, delta, quantum),
         expected,
         "Quotient: n={n:?} d={d:?} delta={delta} quantum={quantum}"
     );
-    expected.map(|p| p.tail)
+    expected.is_some()
 }
 
 #[test]
@@ -301,17 +235,11 @@ fn quotient_small_operands_at_every_quantum() {
 fn quotient_carry_and_tail_boundaries() {
     let m = [u64::MAX; 4];
     let near = |offset| [u64::MAX - offset, u64::MAX, u64::MAX, u64::MAX];
-    assert_eq!(
-        check_quotient(near(7), [11, 0, 0, 0], 2, 0),
-        Some(Tail::Nines)
-    );
-    assert_eq!(
-        check_quotient(near(9), [11, 0, 0, 0], 2, 0),
-        Some(Tail::Zeroes)
-    );
-    assert_eq!(check_quotient(m, [2, 0, 0, 0], 1, 0), None);
+    assert!(!check_quotient(near(7), [11, 0, 0, 0], 2, 0));
+    assert!(!check_quotient(near(9), [11, 0, 0, 0], 2, 0));
+    assert!(!check_quotient(m, [2, 0, 0, 0], 1, 0));
     let wide_d = [1, 0, 0, 1 << 63];
-    let mut counts = [0u64; 4];
+    let mut counts = [0u64; 2];
     for offset in 0..24 {
         for d in [
             [2, 0, 0, 0],
@@ -324,17 +252,11 @@ fn quotient_carry_and_tail_boundaries() {
             for shift in [
                 -128, -78, -77, -39, -38, -20, -19, -1, 0, 1, 2, 3, 4, 19, 20, 38, 39, 77, 78,
             ] {
-                let lane = match check_quotient(near(offset), d, shift, 0) {
-                    Some(Tail::None) => 0,
-                    Some(Tail::Zeroes) => 1,
-                    Some(Tail::Nines) => 2,
-                    None => 3,
-                };
-                counts[lane] += 1;
+                count_result(&mut counts, check_quotient(near(offset), d, shift, 0));
             }
         }
     }
-    println!("Quotient wide boundary matrix plain/zeroes/nines/reject: {counts:?}");
+    println!("Quotient wide boundary matrix fit/reject: {counts:?}");
 }
 
 fn stripped(mut n: Nat, mut e: i128) -> (Nat, i128) {
@@ -499,19 +421,14 @@ fn quotient_at_extreme_exponent_differences() {
                     exponent: quantum,
                     midpoint: Less,
                     inexact: true,
-                    tail: Tail::None,
                 });
                 assert_eq!(actual([u64::MAX; 4], n(1), delta, quantum), expected);
             } else {
-                // 1/2 terminates at the first digit, before any width
-                // stop. 1/3 has an infinite string of threes; the
-                // first omitted digit cannot be represented as a tail.
                 let expected = Some(Packet {
                     coefficient: n(5),
                     exponent: delta - 1,
                     midpoint: Less,
                     inexact: false,
-                    tail: Tail::None,
                 });
                 assert_eq!(actual(n(1), n(2), delta, quantum), expected);
                 assert_eq!(actual(n(1), n(3), delta, quantum), None);
@@ -721,14 +638,8 @@ impl ReplayRng {
     }
 }
 
-fn count_result(counts: &mut [u64; 4], result: Option<Tail>) {
-    let lane = match result {
-        Some(Tail::None) => 0,
-        Some(Tail::Zeroes) => 1,
-        Some(Tail::Nines) => 2,
-        None => 3,
-    };
-    counts[lane] += 1;
+fn count_result(counts: &mut [u64; 2], fits: bool) {
+    counts[usize::from(!fits)] += 1;
 }
 
 fn inverse_radix_shift(mut residue: Nat, d: &Nat, steps: usize) -> Nat {
@@ -819,13 +730,13 @@ fn constructed_tail(
 fn quotient_constructed_tails() {
     let mut rng = ReplayRng(0xdf37_9dfd_792c_5dc1);
     let mut chosen_inputs = std::collections::HashSet::new();
-    for (target, expected) in [
-        (TailTarget::InexactZeroes, Some(Tail::Zeroes)),
-        (TailTarget::Nines, Some(Tail::Nines)),
-        (TailTarget::NineThenOther, None),
-        (TailTarget::ZeroThenNine, None),
+    for target in [
+        TailTarget::InexactZeroes,
+        TailTarget::Nines,
+        TailTarget::NineThenOther,
+        TailTarget::ZeroThenNine,
     ] {
-        let mut counts = [0; 4];
+        let mut counts = [0; 2];
         let mut tested_quantum = [false; 39];
         for i in 0..2000 {
             let width = 1 + i % 4;
@@ -839,30 +750,24 @@ fn quotient_constructed_tails() {
             let quantum = -38 + (i % 39) as i128;
             let delta = quantum + steps as i128;
             let out = check_quotient(n, d, delta, quantum);
-            assert_eq!(out, expected);
+            assert!(!out, "{target:?} at {quantum}");
             tested_quantum[i % 39] = true;
             count_result(&mut counts, out);
         }
         assert!(tested_quantum.into_iter().all(|x| x));
         println!(
-            "Quotient constructed {target:?}: plain/zeroes/nines/reject={counts:?}; widths=[500;4], quantum=39/39"
+            "Quotient constructed {target:?}: fit/reject={counts:?}; widths=[500;4], quantum=39/39"
         );
     }
 
-    let mut exact_counts = [0; 4];
+    let mut exact_counts = [0; 2];
     for quantum in -38i128..=0 {
         let offset = 2 * (rng.next() % 1024);
         let odd = [u64::MAX - offset, u64::MAX, u64::MAX, u64::MAX];
-        assert_eq!(
-            check_quotient(odd, [10, 0, 0, 0], quantum + 2, quantum),
-            Some(Tail::None)
-        );
-        assert_eq!(
-            check_quotient(odd, [2, 0, 0, 0], quantum + 1, quantum),
-            None
-        );
+        assert!(check_quotient(odd, [10, 0, 0, 0], quantum + 2, quantum));
+        assert!(!check_quotient(odd, [2, 0, 0, 0], quantum + 1, quantum));
         exact_counts[0] += 1;
-        exact_counts[3] += 1;
+        exact_counts[1] += 1;
     }
     println!("Quotient exact stop before width / at width rejection: {exact_counts:?}");
 }
@@ -871,7 +776,7 @@ fn quotient_constructed_tails() {
 #[ignore = "opt-in exact arithmetic checks"]
 fn quotient_wide_random_operands() {
     let mut rng = ReplayRng(0x8229_e308_149d_24ca);
-    let mut counts = [0u64; 4];
+    let mut counts = [0u64; 2];
     let mut widths = [[0u64; 4]; 4];
     let mut shifts = [0u64; 411];
     let mut quantum_values = [0u64; 39];
@@ -889,7 +794,7 @@ fn quotient_wide_random_operands() {
         shifts[shift_index] += 1;
         quantum_values[quantum_index] += 1;
     }
-    let mut endpoint_counts = [0; 4];
+    let mut endpoint_counts = [0; 2];
     for q in -38i128..=0 {
         for delta in [-i128::from(u64::MAX), i128::from(u64::MAX)] {
             for i in 0..16 {
@@ -903,10 +808,8 @@ fn quotient_wide_random_operands() {
     assert!(widths.iter().flatten().all(|n| *n == 6250));
     assert!(shifts.iter().all(|n| matches!(n, 243 | 244)));
     assert!(quantum_values.iter().all(|&n| n > 0));
-    println!(
-        "Quotient random grid 100000: plain/zeroes/nines/reject={counts:?}; all widths={widths:?}"
-    );
-    println!("Quotient delta endpoint matrix 1248: plain/zeroes/nines/reject={endpoint_counts:?}");
+    println!("Quotient random grid 100000: fit/reject={counts:?}; all widths={widths:?}");
+    println!("Quotient delta endpoint matrix 1248: fit/reject={endpoint_counts:?}");
 }
 
 #[test]
@@ -925,7 +828,7 @@ fn quotient_width_boundary_grid() {
     const SHIFTS: [i128; 15] = [
         -79, -78, -20, -19, -1, 0, 1, 2, 19, 20, 38, 77, 78, 154, 155,
     ];
-    let mut counts = [0; 4];
+    let mut counts = [0; 2];
     let mut negative_shortcut_checks = 0;
     for offset in 0..128 {
         let n = [u64::MAX - offset, u64::MAX, u64::MAX, u64::MAX];
@@ -938,7 +841,7 @@ fn quotient_width_boundary_grid() {
                     if shift == -79 {
                         let denominator = rhs.times10(79);
                         let (q, r) = lhs.div_rem(&denominator);
-                        let full = packet(q, quantum, r, &denominator, Tail::None);
+                        let full = packet(q, quantum, r, &denominator);
                         assert_eq!(
                             mathematical_f(&lhs, &rhs, delta, quantum),
                             Some(full),
@@ -953,8 +856,8 @@ fn quotient_width_boundary_grid() {
     }
     assert_eq!(counts.iter().sum::<u64>(), 46_080);
     assert_eq!(negative_shortcut_checks, 3_072);
-    assert!(counts[1..].iter().all(|&count| count != 0));
+    assert!(counts.iter().all(|&count| count != 0));
     println!(
-        "Quotient width grid plain/zeroes/nines/reject={counts:?}, full negative shortcut comparisons={negative_shortcut_checks}"
+        "Quotient width grid fit/reject={counts:?}, full negative shortcut comparisons={negative_shortcut_checks}"
     );
 }

@@ -3,7 +3,7 @@
 use super::*;
 
 fn parsed(text: &str, flags: &str) -> Result<Pattern, RegexError> {
-    parse(SourceText::new(text)?, Flags::from_bytes(flags.as_bytes())?)
+    parse(text, Flags::from_bytes(flags.as_bytes())?)
 }
 
 fn includes(ranges: &[Range], cp: u32) -> bool {
@@ -166,33 +166,28 @@ fn invalid_grammar_is_rejected_without_accepting_host_regex_extensions() {
     }
 }
 
-// Fixed caps bound pattern length, nesting, captures, repeats and class size.
 #[test]
 fn native_preparation_and_grammar_caps_bound_costly_patterns() {
     assert!(parsed(&"a".repeat(1024), "").is_ok());
-    assert!(matches!(
-        parsed(&"a".repeat(MAX_SOURCE * 2), ""),
-        Err(RegexError::SubsetRestriction(_))
-    ));
     let group_depth = |count| format!("{}a{}", "(".repeat(count), ")".repeat(count));
     assert!(parsed(&group_depth(16), "").is_ok());
     assert!(matches!(
         parsed(&group_depth(MAX_DEPTH * 2), ""),
-        Err(RegexError::SubsetRestriction(_))
+        Err(RegexError::PatternLimit(_))
     ));
     assert!(parsed(&"()".repeat(32), "").is_ok());
     assert!(matches!(
         parsed(&"()".repeat(MAX_GROUPS * 2), ""),
-        Err(RegexError::SubsetRestriction(_))
+        Err(RegexError::PatternLimit(_))
     ));
     assert!(parsed("a{1024}", "").is_ok());
     assert!(matches!(
         parsed(&format!("a{{{}}}", MAX_REPEAT * 2), ""),
-        Err(RegexError::SubsetRestriction(_))
+        Err(RegexError::PatternLimit(_))
     ));
     assert!(matches!(
         parsed(&format!("[{}]", r"\p{L}".repeat(64)), ""),
-        Err(RegexError::SubsetRestriction(_))
+        Err(RegexError::PatternLimit(_))
     ));
 }
 
@@ -210,7 +205,7 @@ fn sequences_match_empty_optional_and_concatenated_patterns() {
         let pattern = parsed(source, "").unwrap();
         let vm = Vm::new(&pattern);
         let input: Vec<char> = input.chars().collect();
-        let mut search = vm.search(&input, 0, false);
+        let mut search = vm.search(&input, 0);
         loop {
             if let Progress::Complete(matched) = search.advance().unwrap() {
                 assert_eq!(matched, expected, "{source:?} / {input:?}");

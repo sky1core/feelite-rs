@@ -6,6 +6,7 @@ pub(crate) mod decimal_text;
 pub(crate) mod literal;
 mod render_segments;
 pub(crate) use render_segments::DigitDomain;
+pub use render_segments::DigitDomain as NumberFormatError;
 
 #[derive(Clone)]
 pub struct Number {
@@ -97,15 +98,8 @@ impl Number {
 }
 
 impl Number {
-    /// Renders the exact value in plain decimal notation within `max_bytes`
-    /// and the public decimal limits. Trailing zero padding is not guaranteed.
-    pub fn to_decimal_text(&self, max_bytes: usize) -> Result<String, NumberFormatError> {
-        let rendered = decimal_text::render_number(self)?;
-        // Apply the caller cap to the observed prefix, not to scratch storage.
-        if !render_segments::fits_output(0, rendered.as_bytes().len(), max_bytes) {
-            return Err(NumberFormatError::OutputTooLarge);
-        }
-        Ok(rendered.as_str().to_owned())
+    pub fn to_decimal_text(&self) -> Result<String, NumberFormatError> {
+        Ok(decimal_text::render_number(self)?.as_str().to_owned())
     }
 
     pub(crate) fn negated(&self) -> Self {
@@ -143,28 +137,9 @@ impl DigitDomain {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum NumberFormatError {
-    OutputTooLarge,
-    Overflow,
-    FractionalPrecision,
-    Precision,
-}
-
-impl From<DigitDomain> for NumberFormatError {
-    fn from(error: DigitDomain) -> Self {
-        match error {
-            DigitDomain::Overflow => Self::Overflow,
-            DigitDomain::FractionalPrecision => Self::FractionalPrecision,
-            DigitDomain::Precision => Self::Precision,
-        }
-    }
-}
-
 impl fmt::Display for NumberFormatError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Self::OutputTooLarge => "FEEL number exceeds the text output limit",
             Self::Overflow => NUMERIC_RANGE_MESSAGE,
             Self::FractionalPrecision => "FEEL number exceeds supported fractional precision",
             Self::Precision => "FEEL number exceeds supported significant precision",

@@ -24,8 +24,27 @@ fn checked_divisor(coefficient: Uint256) -> Result<NonzeroDivisor, CompactDivisi
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_spec(out =>
+    ensures out.1 <= 255,
+        crate::magnitude(out.0.coefficient()) > 0,
+        crate::magnitude(value.coefficient()) == crate::magnitude(out.0.coefficient())
+            * vstd::arithmetic::power::pow(crate::decimal_factors::factor_value(factor), out.1 as nat),
+        crate::magnitude(out.0.coefficient()) % crate::decimal_factors::factor_value(factor) != 0,
+))]
 fn factor_valuation(value: NonzeroDivisor, factor: DecimalFactor) -> (NonzeroDivisor, u32) {
+    #[cfg(verus_keep_ghost)]
+    proof! { use_type_invariant(&value); }
     let (reduced, count) = remove_factors(value.0, factor, 255);
+    #[cfg(verus_keep_ghost)]
+    proof! {
+        if count == 255 {
+            crate::prefix_range(value.0.0, 4);
+            crate::decimal_factors::proof_math::factor_cap_complete(
+                crate::magnitude(value.0), crate::magnitude(reduced),
+                crate::decimal_factors::factor_value(factor),
+            );
+        }
+    }
     // Exact division of a nonzero integer by a positive factor stays nonzero.
     (NonzeroDivisor(reduced), count)
 }
@@ -69,102 +88,11 @@ fn decimal_step(remainder: Uint256, divisor: Uint256) -> (u64, Uint256) {
     (digit, acc)
 }
 
-#[cfg_attr(verus_keep_ghost, verus_verify)]
-#[derive(Clone, Copy)]
-enum RetainedTail {
-    Zeroes,
-    Nines,
-}
-
-#[cfg(verus_keep_ghost)]
-verus! {
-    use crate::big_decimal::power10;
-
-    // A compressed tail token stands for all positions after the last stored
-    // digit; it does not establish the producer's loop invariant by itself.
-    closed spec fn represents_digits(saved: RetainedTail, places: nat, tail: int) -> bool {
-        places > 0 && if saved is Zeroes { tail == 0 } else { tail + 1 == power10(places) }
-    }
-
-    proof fn retained_tail_arithmetic(saved: RetainedTail, places: nat, tail: int, bump: int)
-        requires represents_digits(saved, places, tail), 0 <= bump <= 1,
-        ensures
-            tail / power10((places - 1) as nat) == if saved is Zeroes { 0int } else { 9int },
-            ((tail + bump) % power10(places) == 0) == ((saved is Nines) == (bump == 1)),
-            0 <= tail < power10(places),
-            (tail + bump) % power10(places) == tail + bump
-                - if tail + bump == power10(places) { power10(places) } else { 0int },
-    {
-        use crate::big_decimal::{power_monotone, power_step, power_zero};
-        use vstd::arithmetic::div_mod::lemma_fundamental_div_mod_converse;
-        reveal(represents_digits);
-        let lower_places = (places - 1) as nat;
-        let unit = power10(lower_places);
-        let modulus = power10(places);
-        power_zero();
-        power_monotone(0, lower_places);
-        power_step(lower_places);
-        if saved is Zeroes {
-            lemma_fundamental_div_mod_converse(tail, unit, 0, 0);
-            lemma_fundamental_div_mod_converse(tail + bump, modulus, 0, bump);
-        } else {
-            lemma_fundamental_div_mod_converse(tail, unit, 9, unit - 1);
-            if bump == 1 {
-                lemma_fundamental_div_mod_converse(tail + bump, modulus, 1, 0);
-            } else {
-                lemma_fundamental_div_mod_converse(tail + bump, modulus, 0, tail);
-            }
-        }
-    }
-}
-
-impl RetainedTail {
-    #[cfg_attr(verus_keep_ghost, verus_spec(out =>
-        ensures forall|places: nat, tail: int|
-            #[trigger] represents_digits(self, places, tail)
-                ==> out as int == tail / power10((places - 1) as nat),
-    ))]
-    fn digit(self) -> u64 {
-        #[cfg(verus_keep_ghost)]
-        proof! {
-            assert forall|places: nat, tail: int| #[trigger] represents_digits(self, places, tail) implies
-                (if self is Zeroes { 0int } else { 9int }) == tail / power10((places - 1) as nat) by {
-                retained_tail_arithmetic(self, places, tail, 0);
-            }
-        }
-        match self {
-            Self::Zeroes => 0,
-            Self::Nines => 9,
-        }
-    }
-
-    #[cfg_attr(verus_keep_ghost, verus_spec(out =>
-        ensures forall|places: nat, tail: int|
-            #[trigger] represents_digits(self, places, tail)
-                ==> out == ((tail + if increment { 1int } else { 0int }) % power10(places) == 0),
-    ))]
-    fn accepts_increment(self, increment: bool) -> bool {
-        #[cfg(verus_keep_ghost)]
-        proof! {
-            assert forall|places: nat, tail: int| #[trigger] represents_digits(self, places, tail) implies
-                ((self is Nines) == increment) ==
-                    ((tail + if increment { 1int } else { 0int }) % power10(places) == 0) by {
-                retained_tail_arithmetic(self, places, tail, if increment { 1int } else { 0int });
-            }
-        }
-        matches!(
-            (self, increment),
-            (Self::Zeroes, false) | (Self::Nines, true)
-        )
-    }
-}
-
 struct QuantumQuotient {
     coefficient: Uint256,
     exponent: i128,
     midpoint: Ordering,
     inexact: bool,
-    tail: Option<RetainedTail>,
 }
 
 fn quantum_quotient(
@@ -184,49 +112,22 @@ fn quantum_quotient(
             exponent: quantum,
             midpoint: dropped.midpoint(!r.is_zero()),
             inexact: dropped.nonzero() || !r.is_zero(),
-            tail: None,
         });
     }
-    let mut remaining = shift;
     let mut place = delta;
-    let mut tail = None;
-
-    while remaining != 0 && !r.is_zero() {
+    while place > quantum && !r.is_zero() {
         let (digit, next) = decimal_step(r, divisor);
-
-        match tail {
-            Some(saved) if digit == RetainedTail::digit(saved) => {}
-            Some(_) => {
-                return Err(CompactDivisionError::Unrepresentable);
-            }
-            None => {
-                let (scaled, fits) = q.mul10();
-                let appended = if fits {
-                    let (value, fits) = scaled.add_with_status(Uint256([digit, 0, 0, 0]));
-                    fits.then_some(value)
-                } else {
-                    None
-                };
-                if let Some(value) = appended {
-                    q = value;
-                    place -= 1;
-                } else {
-                    tail = Some(match digit {
-                        0 => RetainedTail::Zeroes,
-                        9 => RetainedTail::Nines,
-                        _ => {
-                            return Err(CompactDivisionError::Unrepresentable);
-                        }
-                    });
-                }
-            }
+        let (scaled, fits) = q.mul10();
+        if !fits {
+            return Err(CompactDivisionError::Unrepresentable);
         }
+        let (appended, fits) = scaled.add_with_status(Uint256([digit, 0, 0, 0]));
+        if !fits {
+            return Err(CompactDivisionError::Unrepresentable);
+        }
+        q = appended;
         r = next;
-        remaining -= 1;
-    }
-
-    if matches!(tail, Some(RetainedTail::Nines)) && remaining != 0 {
-        return Err(CompactDivisionError::Unrepresentable);
+        place -= 1;
     }
 
     let complement = divisor.wrapping_sub(r);
@@ -236,7 +137,6 @@ fn quantum_quotient(
         exponent: place,
         midpoint,
         inexact: !r.is_zero(),
-        tail,
     })
 }
 
@@ -268,29 +168,21 @@ fn finish_rounded_quantum(
         && match mode {
             QuantumRounding::TowardZero => false,
             QuantumRounding::AwayFromZero => true,
-            QuantumRounding::HalfEven => {
-                let odd = match value.tail {
-                    Some(RetainedTail::Zeroes) => false,
-                    Some(RetainedTail::Nines) => true,
-                    None => value.coefficient.0[0] & 1 != 0,
-                };
-                crate::round::half_even_increment(
-                    matches!(value.midpoint, Ordering::Greater),
-                    matches!(value.midpoint, Ordering::Equal),
-                    odd,
-                )
-            }
+            QuantumRounding::HalfEven => crate::round::half_even_increment(
+                matches!(value.midpoint, Ordering::Greater),
+                matches!(value.midpoint, Ordering::Equal),
+                q.0[0] & 1 != 0,
+            ),
         };
-    match value.tail {
-        Some(tail) if !tail.accepts_increment(increment) => {
-            return Err(CompactDivisionError::Unrepresentable);
-        }
-        _ => {}
+    if value.inexact
+        && matches!(mode, QuantumRounding::HalfEven)
+        && !crate::round::automatic_coefficient_fits(&q.0, increment)
+    {
+        return Err(CompactDivisionError::Unrepresentable);
     }
     if increment && crate::radix_carry::add_one(&mut q.0) {
         return Err(CompactDivisionError::Unrepresentable);
     }
-
     result(q, exponent, negative)
 }
 
@@ -368,7 +260,7 @@ mod tests {
     use crate::DecimalScale;
 
     #[test]
-    fn full_width_and_long_stream_divisions_preserve_the_result() {
+    fn exact_full_width_and_inexact_carry_at_automatic_bound() {
         let numerator = 10u128.pow(38) - 1;
         let words = [numerator as u64, (numerator >> 64) as u64, 0, 0];
         let exact = divide_fixed(
@@ -395,12 +287,9 @@ mod tests {
             false,
         );
         let mode = CompactDivisionKind::HalfEven(crate::DecimalScale::new(38).unwrap());
-        let rounded = divide_fixed(number([1, 0, 0, 0], 115, false), divisor, mode).unwrap();
-        // The 76-place coefficient represents 10^(76-38), so the
-        // same integer in the shared canonical storage is (1,38).
         assert_eq!(
-            (rounded.coefficient.0, rounded.exponent),
-            ([1, 0, 0, 0], 38)
+            divide_fixed(number([1, 0, 0, 0], 115, false), divisor, mode).err(),
+            Some(CompactDivisionError::Unrepresentable)
         );
     }
 
@@ -527,18 +416,18 @@ mod tests {
             0,
             false,
         );
+        let mode = HalfEven(DecimalScale::new(38).unwrap());
         assert_eq!(
-            divide(&high, &divisor, HalfEven(DecimalScale::new(38).unwrap())),
-            Ok((
-                [
-                    0x0000000000000023,
-                    0xaa987b6e6fd2a000,
-                    0x49ef0eb713f39ebe,
-                    0xdd15fe86affad912
-                ],
-                -38,
-                false
-            ))
+            divide(&high, &divisor, mode),
+            Err(CompactDivisionError::Unrepresentable)
+        );
+        let below = FixedExactDecimal {
+            exponent: 37,
+            ..high
+        };
+        assert_eq!(
+            divide(&below, &divisor, mode),
+            Ok(([1, 0, 0, 0], 37, false))
         );
         // At exponent 40 the rounded tick is 10^78 + 345: 260 bits,
         // ending in 5. No exact removal of decimal padding can rescue it.
@@ -608,70 +497,26 @@ mod tests {
             Err(CompactDivisionError::ZeroDivisor)
         );
     }
-    // apply the width bound to the
-    // mathematical rounded result after stripping exact decimal padding.
     #[test]
-    fn rounded_width_is_checked_after_terminal_zero_or_carry_normalization() {
+    fn overwide_digits_are_rejected_even_when_rounding_creates_zeroes() {
         use CompactDivisionError::Unrepresentable;
         use CompactDivisionKind::{Ceil, Floor, HalfEven};
         let num = number([1, 0, 0, 0], 60, false);
-        let divisor = number([21, 0, 0, 0], 0, false);
-        let expected = [
-            0x30c30c30c30c30c3,
-            0x2caa226559d2030c,
-            0x90ebbddd46740273,
-            0x69476d032f3a7fbf,
-        ];
-        // 10^79 / 21 has raw floor 259 bits, a trailing zero, and
-        // remainder 10. This rounds down to a 255-bit normalized value.
-        assert_eq!(
-            divide(&num, &divisor, HalfEven(DecimalScale::new(19).unwrap())),
-            Ok((expected, -18, false))
-        );
-        let floor_num = number([1, 0, 0, 0], 79, false);
-        let negative_floor_num = number([1, 0, 0, 0], 79, true);
-        assert_eq!(
-            divide(&floor_num, &divisor, Floor),
-            Ok((expected, 1, false))
-        );
-        // A ceil tick (or the magnitude of negative floor) is the
-        // same overwide integer plus one, changing its last digit to 1.
-        assert_eq!(divide(&floor_num, &divisor, Ceil), Err(Unrepresentable));
-        assert_eq!(
-            divide(&negative_floor_num, &divisor, Ceil),
-            Ok((expected, 1, true))
-        );
-        assert_eq!(
-            divide(&negative_floor_num, &divisor, Floor),
-            Err(Unrepresentable)
-        );
-        // 10^80 / 118 has an overwide floor ending in 9; remainder 78
-        // rounds it upward, creating the trailing zero without materialization.
         let carry = number([1, 0, 0, 0], 61, false);
         let carry_integer = number([1, 0, 0, 0], 80, false);
-        let divisor118 = number([118, 0, 0, 0], 0, false);
-        let rounded = [
-            0x97dd49c34115b1e6,
-            0xc4a3ef1c817a16c7,
-            0xec3710cf37f58230,
-            0xbb5c66e2f497d654,
-        ];
-        assert_eq!(
-            divide(
-                &carry,
-                &divisor118,
-                HalfEven(DecimalScale::new(19).unwrap())
-            ),
-            Ok((rounded, -18, false))
-        );
-        assert_eq!(
-            divide(&carry_integer, &divisor118, Ceil),
-            Ok((rounded, 1, false))
-        );
-        assert_eq!(
-            divide(&carry_integer, &divisor118, Floor),
-            Err(Unrepresentable)
-        );
+        for (input, divisor) in [(num, 21), (carry, 118)] {
+            let divisor = number([divisor, 0, 0, 0], 0, false);
+            assert_eq!(
+                divide(&input, &divisor, HalfEven(DecimalScale::new(19).unwrap())),
+                Err(Unrepresentable)
+            );
+            for negative in [false, true] {
+                let integer = number([1, 0, 0, 0], input.exponent + 19, negative);
+                for mode in [Floor, Ceil] {
+                    assert_eq!(divide(&integer, &divisor, mode), Err(Unrepresentable));
+                }
+            }
+        }
         // Independent divmod + half-even gives widths 258, 259, 259
         // and final decimal digits 6, 1, 7 respectively. None can be stripped.
         for (input, divisor) in [(&num, 23), (&carry, 117), (&carry, 119)] {

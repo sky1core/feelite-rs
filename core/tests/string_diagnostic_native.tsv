@@ -31,9 +31,9 @@ string_builtin_as_context_key	{string:1}	compile	SUBSET_UNSUPPORTED		unsupported
 contains_builtin_as_context_key	{contains:1}	compile	SUBSET_UNSUPPORTED		unsupported form: contains builtin as context key		1	9	1	2
 upper_case_as_context_value	{x:upper case}.x	compile	SUBSET_UNSUPPORTED		unsupported form: upper case as context value		3	13	1	4
 substring_fractional_start_and_length	substring("a🐎b",2.9,1.9)	invalid	SUBSET_UNSUPPORTED	substring	unsupported form: substring fractional start and length		0	27	1	1
-substring_named_arguments	substring(length:1,string:"a🐎b",start position:-2)	compile	SUBSET_UNSUPPORTED		unsupported form: substring named arguments		10	16	1	11
-contains_named_arguments	contains(match:"b",string:"abc")	compile	SUBSET_UNSUPPORTED		unsupported form: contains named arguments		9	14	1	10
-string_join_named_arguments	string join(delimiter:"🐎",list:["a","b"])	compile	SUBSET_UNSUPPORTED		unsupported form: string join named arguments		12	21	1	13
+substring_named_arguments	substring(length:1,string:"a🐎b",start position:-2)	default	s:🐎
+contains_named_arguments	contains(match:"b",string:"abc")	default	b:true
+string_join_named_arguments	string join(delimiter:"🐎",list:["a","b"])	default	s:a🐎b
 substring_null_receiver_start_one	substring(null,1)	ordinary	INVALID_ARGUMENT	substring	argument domain: substring null receiver start one	DMN 1.6 Tables 75, 76, 81, 82	0	17	1	1
 substring_null_start	substring("a",null)	ordinary	INVALID_ARGUMENT	substring	argument domain: substring null start	DMN 1.6 Tables 75, 76, 81, 82	0	19	1	1
 substring_empty_receiver	substring("",1)	ordinary	INVALID_ARGUMENT	substring	argument domain: substring empty receiver	DMN 1.6 Tables 75, 76, 81, 82	0	15	1	1

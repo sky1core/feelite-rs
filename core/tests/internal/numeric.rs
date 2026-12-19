@@ -8,11 +8,14 @@ use rounded_slash::compile_rounded as compile;
 // expression depth.
 #[test]
 fn refuses_out_of_slice_and_excess_nesting() {
-    let filtered = compile("1// trivia\n[2]")
+    let feelite::ValueEvaluationError::Diagnostic(filtered) = compile("1// trivia\n[2]")
         .unwrap()
         .evaluate_value()
         .err()
-        .unwrap();
+        .unwrap()
+    else {
+        panic!("expected a semantic error")
+    };
     assert_eq!(
         (
             filtered.code.as_ref(),
@@ -34,9 +37,8 @@ fn refuses_out_of_slice_and_excess_nesting() {
     }
 }
 
-// The intermediate operation result fails the normalized 256-bit storage bound before publication.
 #[test]
-fn reports_256_bit_intermediate_overflow_even_if_value_would_fit() {
+fn reports_intermediate_overflow_before_a_third_fraction_can_be_published() {
     let fraction = ".99999999999999999999999999999999999999";
     let square = format!("{fraction}*{fraction}");
     let admits_internal_square = format!("div(({square}),({square}))");
@@ -47,20 +49,19 @@ fn reports_256_bit_intermediate_overflow_even_if_value_would_fit() {
     plain_numeric_assert::equal_exact(&actual, "1", &admits_internal_square);
     let cube = format!("{square}*{fraction}");
     let result = compile(&cube).unwrap().evaluate_value();
-    assert!(matches!(result, Err(e) if e.code == "NUMBER_OVERFLOW" && e.operation.as_ref() == "*"));
+    assert!(
+        matches!(result, Err(feelite::ValueEvaluationError::Diagnostic(e)) if e.code == "NUMBER_OVERFLOW" && e.operation.as_ref() == "*")
+    );
 }
 
 #[test]
 fn negative_scale_oversized_denominator_rounds_without_coefficient_overflow() {
-    let a = format!("{}.{}", "9".repeat(9), "9".repeat(29));
+    let a = format!("{}.{}", "9".repeat(10), "9".repeat(28));
     let b = format!("{}.{}", "9".repeat(8), "9".repeat(30));
     let divisor = format!("12{}3", "0".repeat(35));
-    let source = format!("({a} * {b} * 9) / {divisor}");
+    let source = format!("({a} * {b}) / {divisor}");
     let Value::Number(result) = compile(&source).unwrap().evaluate_value().unwrap() else {
         panic!("expected a numeric result");
     };
-    assert_eq!(
-        result.to_decimal_text(128).unwrap(),
-        "0.0000000000000000001"
-    );
+    assert_eq!(result.to_decimal_text().unwrap(), "0.0000000000000000001");
 }

@@ -81,7 +81,7 @@ fn known_numeric_domains_keep_their_diagnostics() {
             let program = env.compile(source).unwrap();
             let result = program.evaluate_prepared(&input).unwrap();
             assert!(
-                matches!(result, EvaluationOutcome::Value(v) if v.as_number().unwrap().to_decimal_text(41).unwrap() == "0"),
+                matches!(result, EvaluationOutcome::Value(v) if v.as_number().unwrap().to_decimal_text().unwrap() == "0"),
                 "{mode:?} {source}"
             );
         }
@@ -93,7 +93,7 @@ fn power_evaluation_preserves_exact_result() {
     let program = feelite::compile("2**19").unwrap();
     let outcome = program.evaluate().unwrap();
     assert!(matches!(outcome, feelite::EvaluationOutcome::Value(v)
-        if v.as_number().unwrap().to_decimal_text(38).unwrap() == "524288"));
+        if v.as_number().unwrap().to_decimal_text().unwrap() == "524288"));
 }
 
 #[test]
@@ -112,7 +112,7 @@ fn fixed_arithmetic_preserves_exact_public_values() {
         let Value::Number(n) = result else {
             panic!("{source}")
         };
-        assert_eq!(n.to_decimal_text(256).unwrap(), expected, "{source}");
+        assert_eq!(n.to_decimal_text().unwrap(), expected, "{source}");
     }
 }
 
@@ -175,27 +175,33 @@ fn fixed_division_preserves_full_width_result() {
     let numerator = "99999999999999999999999999999999999999";
     for source in [
         format!("{numerator} / 1"),
-        format!("[{numerator}] / 1"),
         format!("div({numerator}, 1)"),
         format!("divround({numerator}, 1)"),
     ] {
         let program = compile(&source).unwrap();
         let outcome = program.evaluate().unwrap();
         assert!(matches!(outcome, EvaluationOutcome::Value(v)
-            if v.as_number().unwrap().to_decimal_text(41).unwrap() == numerator));
+            if v.as_number().unwrap().to_decimal_text().unwrap() == numerator));
     }
+    let outcome = compile(&format!("[{numerator}] / 1"))
+        .unwrap()
+        .evaluate()
+        .unwrap();
+    assert!(
+        matches!(&outcome, EvaluationOutcome::NullWithError(error)
+            if error.code == "TYPE_MISMATCH" && error.operation.as_ref() == "/"),
+        "{outcome:?}"
+    );
 }
 
 #[test]
 fn transcendental_dispatch_accepts_wide_internal_decimal_padding() {
-    // 10^77 fits the internal four-word coefficient but cannot enter as
-    // a literal. Its padding must only be normalized after authorization.
     for (expression, expected) in [("sqrt(x) * 0", "0"), ("log(x) > 0", "true")] {
         let source =
-            format!("{{b:10000000000000000000000000000000000000,x:b*b*1000,r:{expression}}}.r");
+            format!("{{b:10000000000000000000000000000000000000,x:b*b*10,r:{expression}}}.r");
         let actual = compile(&source).unwrap().evaluate_value().unwrap();
         let value = if let Value::Number(number) = actual {
-            number.to_decimal_text(41).unwrap()
+            number.to_decimal_text().unwrap()
         } else if let Value::Boolean(value) = actual {
             value.to_string()
         } else {
@@ -203,10 +209,9 @@ fn transcendental_dispatch_accepts_wide_internal_decimal_padding() {
         };
         assert_eq!(value, expected, "{source}");
     }
-    // Positive exp(-10^77) is below exp(-1000), hence below 10^-434.
-    let source = "{b:10000000000000000000000000000000000000,x:b*b*1000,r:exp(-x)}.r";
+    let source = "{b:10000000000000000000000000000000000000,x:b*b*10,r:exp(-x)}.r";
     let value = compile(source).unwrap().evaluate_value().unwrap();
-    let text = value.as_number().unwrap().to_decimal_text(41).unwrap();
+    let text = value.as_number().unwrap().to_decimal_text().unwrap();
     assert!(!text.starts_with('-'), "{source}: {text}");
     general_decimal::assert_general(
         &text,
@@ -227,7 +232,7 @@ fn repeated_small_roots_and_early_exponentials_produce_all_rows() {
     ] {
         let value = compile(source).unwrap().evaluate_value().unwrap();
         assert_eq!(
-            value.as_number().unwrap().to_decimal_text(41).unwrap(),
+            value.as_number().unwrap().to_decimal_text().unwrap(),
             "1000"
         );
     }
@@ -242,7 +247,7 @@ fn repeated_zero_arithmetic_produces_all_rows() {
             .evaluate_value()
             .unwrap_or_else(|error| panic!("{source}: {error}"));
         assert_eq!(
-            value.as_number().unwrap().to_decimal_text(41).unwrap(),
+            value.as_number().unwrap().to_decimal_text().unwrap(),
             "1000",
             "{source}"
         );
@@ -264,7 +269,7 @@ fn exp_of_extreme_negative_values_obeys_the_general_bound() {
         ),
     ] {
         let actual = compile(source).unwrap().evaluate_value().unwrap();
-        let text = actual.as_number().unwrap().to_decimal_text(41).unwrap();
+        let text = actual.as_number().unwrap().to_decimal_text().unwrap();
         assert!(!text.starts_with('-'), "{source}: {text}");
         general_decimal::assert_general(&text, reference, 19, source);
     }
@@ -284,7 +289,7 @@ fn repeated_shallow_reads_of_large_collections_produce_all_rows() {
     ] {
         let actual = feelite::compile(&source).unwrap().evaluate();
         if !matches!(&actual, Ok(EvaluationOutcome::Value(value))
-            if value.as_number().and_then(|number| number.to_decimal_text(41).ok()).as_deref() == Some("5000"))
+            if value.as_number().and_then(|number| number.to_decimal_text().ok()).as_deref() == Some("5000"))
         {
             failures.push(format!("{source}: {actual:?}"));
         }
@@ -294,7 +299,7 @@ fn repeated_shallow_reads_of_large_collections_produce_all_rows() {
 
 #[test]
 fn builtin_dispatch_preserves_values_and_argument_errors() {
-    use feelite::{Declaration, Environment, EvaluationContext, EvaluationOptions, Shape};
+    use feelite::{Declaration, Environment, EvaluationContext, Shape};
     let env = Environment::from_declarations([
         Declaration::new("s", Shape::any()),
         Declaration::new("x", Shape::any()),
@@ -328,8 +333,7 @@ fn builtin_dispatch_preserves_values_and_argument_errors() {
             ("max(s,1)", "INVALID_ARGUMENT"),
         ] {
             let program = env.compile(source).unwrap();
-            let actual =
-                program.evaluate_with_options(Some(&input), &runtime, EvaluationOptions::default());
+            let actual = program.evaluate_with_context(Some(&input), &runtime);
             assert!(
                 matches!(actual, Ok(EvaluationOutcome::NullWithError(d)) if d.code == code),
                 "{source} with operand size {size}",
@@ -338,7 +342,7 @@ fn builtin_dispatch_preserves_values_and_argument_errors() {
         let result = env
             .compile("sublist(x,1,1)")
             .unwrap()
-            .evaluate_with_options(Some(&input), &runtime, EvaluationOptions::default())
+            .evaluate_with_context(Some(&input), &runtime)
             .unwrap();
         assert!(matches!(result, EvaluationOutcome::Value(value)
             if matches!(value.as_list(), Some([Value::Null]))));
@@ -348,7 +352,7 @@ fn builtin_dispatch_preserves_values_and_argument_errors() {
             let program = env.compile(source).unwrap();
             let actual = if source == "count(x)" {
                 let EvaluationOutcome::Value(value) = program
-                    .evaluate_with_options(Some(&input), &runtime, EvaluationOptions::default())
+                    .evaluate_with_context(Some(&input), &runtime)
                     .unwrap()
                 else {
                     panic!("count must return a number");
@@ -358,7 +362,7 @@ fn builtin_dispatch_preserves_values_and_argument_errors() {
                 program.evaluate_prepared_value(&input).unwrap()
             };
             assert_eq!(
-                actual.as_number().unwrap().to_decimal_text(41).unwrap(),
+                actual.as_number().unwrap().to_decimal_text().unwrap(),
                 size.to_string()
             );
         }
@@ -379,11 +383,10 @@ fn builtin_dispatch_preserves_values_and_argument_errors() {
             ("sublist(x,2,1)", b"[1]"),
             (r#"get value(s,"missing")"#, b"null"),
         ] {
-            let actual = env.compile(source).unwrap().evaluate_with_options(
-                Some(&input),
-                &runtime,
-                EvaluationOptions::default(),
-            );
+            let actual = env
+                .compile(source)
+                .unwrap()
+                .evaluate_with_context(Some(&input), &runtime);
             assert!(
                 matches!(&actual, Ok(EvaluationOutcome::Value(value))
                 if value.to_json().unwrap() == expected),
@@ -513,11 +516,10 @@ fn regex_source_and_flag_domains_preserve_diagnostics() {
         let program = env.compile(r#"matches("a",p,f)"#).unwrap();
         let ordinary = program.evaluate_prepared(&input).unwrap();
         if pattern.len() > 16_384 {
-            {
-                let outcome = ordinary;
-                assert!(matches!(outcome, EvaluationOutcome::Invalid { error, .. }
-                    if error.code == "SUBSET_UNSUPPORTED"));
-            }
+            assert!(matches!(
+                ordinary,
+                EvaluationOutcome::Value(Value::Boolean(false))
+            ));
         } else if flags == "z" {
             {
                 let outcome = ordinary;
@@ -603,7 +605,7 @@ fn exact_zero_arithmetic_keeps_values_and_errors() {
 // Preserve the exact representable sample root.
 #[test]
 fn stddev_of_exact_scaled_samples_preserves_the_root() {
-    use feelite::{Environment, EvaluationContext, EvaluationOptions, Value};
+    use feelite::{Environment, EvaluationContext, Value};
 
     let environment = Environment::new(["xs"]).unwrap();
     let program = environment.compile("stddev(xs)").unwrap();
@@ -617,35 +619,18 @@ fn stddev_of_exact_scaled_samples_preserves_the_root() {
             .prepare_input([("xs", Value::new_list(rows).unwrap())])
             .unwrap();
         let result = program
-            .evaluate_with_options(Some(&input), &context, EvaluationOptions::default())
+            .evaluate_with_context(Some(&input), &context)
             .unwrap();
         assert!(matches!(result, EvaluationOutcome::Value(v)
-            if v.as_number().unwrap().to_decimal_text(41).unwrap() == unit.to_string()));
+            if v.as_number().unwrap().to_decimal_text().unwrap() == unit.to_string()));
     }
 }
 
 // Exact floor modulo at the full internal exponent gap.
 #[test]
 fn modulo_preserves_exact_remainder_at_full_exponent_distance() {
-    let mut rows = vec!["p0:10".to_string(), "n0:0.1".to_string()];
-    for i in 1..=63 {
-        let previous = i - 1;
-        if i <= 62 {
-            rows.push(format!("p{i}:p{previous}*p{previous}"));
-        }
-        rows.push(format!("n{i}:n{previous}*n{previous}"));
-    }
-    let product = (0..=62)
-        .rev()
-        .map(|i| format!("p{i}"))
-        .collect::<Vec<_>>()
-        .join("*");
-    rows.push(format!("h:{product}"));
-    // The positive exponent is 2^63−1 and the negative one −2^63.
-    // Since 10^k mod 3 is 1, the remainder equals n63 exactly.
-    // Divide before publication to keep the witness in the public range.
-    rows.push("r:modulo(h,3*n63)/n63".to_string());
-    let source = format!("{{{}}}.r", rows.join(","));
+    let q = format!("0.{}1", "0".repeat(37));
+    let source = format!("{{q:{q},tiny:q*q,h:ceiling(1,-75),r:modulo(h,3*tiny)/tiny}}.r");
     let value = compile(&source).unwrap().evaluate_value().unwrap();
     assert_eq!(value.to_json().unwrap(), b"1");
 }
@@ -724,6 +709,9 @@ fn integer_slot_precedence_does_not_change_other_diagnostics() {
         (r#"floor(1,"a")"#, "TYPE_MISMATCH"),
         ("decimal(null,1)", "INVALID_ARGUMENT"),
         ("floor(1,6177)", "INVALID_ARGUMENT"),
+        ("floor(null,6177)", "INVALID_ARGUMENT"),
+        ("sublist([1,2],1.0,null)", "INVALID_ARGUMENT"),
+        (r#"substring("abc",2.0,null)"#, "INVALID_ARGUMENT"),
     ] {
         let actual = compile(source).unwrap().evaluate().unwrap();
         assert!(
@@ -731,19 +719,15 @@ fn integer_slot_precedence_does_not_change_other_diagnostics() {
             "{source}: {actual:?}"
         );
     }
-    // Retain null propagation for filter targets and non-fractional scales.
-    for source in ["null[1.5]", "floor(null,6177)"] {
-        let actual = compile(source).unwrap().evaluate().unwrap();
-        assert!(
-            matches!(actual, EvaluationOutcome::Value(Value::Null)),
-            "{source}: {actual:?}"
-        );
-    }
+    assert!(matches!(
+        compile("null[1.5]").unwrap().evaluate(),
+        Ok(EvaluationOutcome::Value(Value::Null))
+    ));
     for (source, expected) in [
         ("floor(12.75,1.0)", b"12.7".as_slice()),
-        ("sublist([1,2],1.0,null)", b"[1,2]"),
+        ("sublist([1,2],1.0)", b"[1,2]"),
         ("sublist([1,2],1.0,1.0)", b"[1]"),
-        (r#"substring("abc",2.0,null)"#, br#""bc""#),
+        (r#"substring("abc",2.0)"#, br#""bc""#),
         (r#"substring("abc",2.0,1.0)"#, br#""b""#),
         ("list replace([1,2],2.0,3)", b"[1,3]"),
     ] {

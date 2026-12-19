@@ -252,37 +252,48 @@ pub fn sample_ratio(
         && remainder == 0
         && discarded == 0
         && !sticky;
-    if let Some(grid) = grid {
-        let up = if grid.extra_root_places != 0 {
-            let dropped = discard(root, grid.extra_root_places as u128);
-            let midpoint = dropped.midpoint(!exact);
-            crate::round::half_even_increment(midpoint.is_gt(), midpoint.is_eq(), root[0] & 1 != 0)
-        } else if exact {
-            false
-        } else {
-            trial[..root_len].copy_from_slice(root);
-            trial[root_len] = 0;
-            let midpoint = match compare(integer_remainder, trial) {
-                Ordering::Equal => {
-                    let compare = (400 * u128::from(remainder) + 4 * u128::from(discarded))
-                        .cmp(&(100 * u128::from(denominator.get())));
-                    if compare == Ordering::Equal && sticky {
-                        Ordering::Greater
-                    } else {
-                        compare
-                    }
-                }
-                order => order,
-            };
-            crate::round::half_even_increment(midpoint.is_gt(), midpoint.is_eq(), root[0] & 1 != 0)
-        };
-        if grid.general_candidates && !exact {
-            return general_root_publication(root, up, target);
-        } else if up {
-            crate::radix_carry::add_one(root);
+    let Some(grid) = grid else {
+        if !exact {
+            return Err(FixedSqrtError::CoefficientOverflow);
         }
-    } else if !exact {
+        return store_scaled_root(root, stored_exponent).ok_or(FixedSqrtError::CoefficientOverflow);
+    };
+    let (up, on_grid) = if grid.extra_root_places != 0 {
+        let dropped = discard(root, grid.extra_root_places as u128);
+        let midpoint = dropped.midpoint(!exact);
+        let up =
+            crate::round::half_even_increment(midpoint.is_gt(), midpoint.is_eq(), root[0] & 1 != 0);
+        (up, exact && !dropped.nonzero())
+    } else if exact {
+        (false, true)
+    } else {
+        trial[..root_len].copy_from_slice(root);
+        trial[root_len] = 0;
+        let midpoint = match compare(integer_remainder, trial) {
+            Ordering::Equal => {
+                let compare = (400 * u128::from(remainder) + 4 * u128::from(discarded))
+                    .cmp(&(100 * u128::from(denominator.get())));
+                if compare == Ordering::Equal && sticky {
+                    Ordering::Greater
+                } else {
+                    compare
+                }
+            }
+            order => order,
+        };
+        (
+            crate::round::half_even_increment(midpoint.is_gt(), midpoint.is_eq(), root[0] & 1 != 0),
+            false,
+        )
+    };
+    if !on_grid && !crate::round::automatic_coefficient_fits(root, up) {
         return Err(FixedSqrtError::CoefficientOverflow);
+    }
+    if grid.general_candidates && !exact {
+        return general_root_publication(root, up, target);
+    }
+    if up {
+        crate::radix_carry::add_one(root);
     }
     store_scaled_root(root, stored_exponent).ok_or(FixedSqrtError::CoefficientOverflow)
 }
@@ -565,7 +576,7 @@ mod tests {
     }
 
     #[test]
-    fn wide_scaled_nonsquare_rounds_to_a_small_stored_coefficient() {
+    fn inexact_wide_root_cannot_use_padding_to_fit() {
         // sqrt(10^240 + 1)/2 exceeds 5*10^119 by less than 10^-120:
         // scale 38 cannot distinguish them.
         let input = [
@@ -588,12 +599,8 @@ mod tests {
             NonZeroU64::new(4).unwrap(),
             0,
             DecimalScale::new(38).unwrap(),
-        )
-        .unwrap();
-        assert_eq!(
-            crate::test_support::decimal_parts(&value),
-            ([5, 0, 0, 0], 119, false)
         );
+        assert_eq!(value.err(), Some(FixedSqrtError::CoefficientOverflow));
     }
 
     #[test]

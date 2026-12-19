@@ -12,7 +12,7 @@ fn assert_number(source: &str, expected: &str) {
     let Value::Number(actual) = actual else {
         panic!("{source}: not a number: {actual:?}");
     };
-    assert_eq!(actual.to_decimal_text(4096).unwrap(), expected, "{source}");
+    assert_eq!(actual.to_decimal_text().unwrap(), expected, "{source}");
 }
 
 #[test]
@@ -41,7 +41,7 @@ fn tiny_aggregate_results_reach_the_consumer_before_publication() {
     for expression in [format!("product([{T},0.1])"), format!("sum([{T}*0.1])")] {
         let source = format!("({expression})*100");
         let actual = compile(&source).unwrap().evaluate_value().unwrap();
-        let text = actual.as_number().unwrap().to_decimal_text(4096).unwrap();
+        let text = actual.as_number().unwrap().to_decimal_text().unwrap();
         assert_eq!(
             text.trim_end_matches('0'),
             format!("0.{}1", "0".repeat(36)),
@@ -53,7 +53,9 @@ fn tiny_aggregate_results_reach_the_consumer_before_publication() {
             panic!("{expression}: expected exact range error, got {outcome:?}");
         };
         assert_eq!(diagnostic.code, "NUMBER_OVERFLOW", "{expression}");
-        assert_eq!(program.evaluate_value().unwrap_err(), diagnostic);
+        assert!(
+            matches!(program.evaluate_value(), Err(feelite::ValueEvaluationError::Diagnostic(observed)) if observed == diagnostic)
+        );
     }
 }
 
@@ -98,20 +100,19 @@ fn stored_decimal_zero_padding_does_not_overflow_exact_aggregate() {
 
     // The raw operand is valid internally but cannot be published or supplied
     // as a host value before the aggregate consumes it.
-    let raw = compile(x).unwrap().evaluate_value().unwrap_err();
+    let feelite::ValueEvaluationError::Diagnostic(raw) =
+        compile(x).unwrap().evaluate_value().unwrap_err()
+    else {
+        panic!("expected a semantic error")
+    };
     assert_eq!(raw.code, "NUMBER_OVERFLOW");
 }
 
 #[test]
 fn extreme_tiny_products_and_singleton_mean_have_no_fabricated_zero_alignment() {
-    let mut entries = vec!["a0:div(1,ceiling(1,-4096))".to_owned()];
-    for index in 1..=51 {
-        let previous = index - 1;
-        entries.push(format!("a{index}:a{previous}*a{previous}"));
-    }
-    let declarations = entries.join(",");
-    for expression in ["mean([a51])", "(10*a51)*0.1*0", "(a51/0.1)*0.1*0"] {
-        assert_number(&format!("{{{declarations},out:{expression}}}.out"), "0");
+    let q = format!("0.{}1", "0".repeat(37));
+    for expression in ["mean([tiny])", "(10*tiny)*0.1*0", "(tiny/0.1)*0.1*0"] {
+        assert_number(&format!("{{q:{q},tiny:q*q,out:{expression}}}.out"), "0");
     }
     assert_number(
         "mean([1000000000000000000000000000000])",

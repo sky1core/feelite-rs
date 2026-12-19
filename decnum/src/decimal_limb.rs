@@ -57,12 +57,25 @@ impl Uint256 {
         words[0]
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_spec(out =>
+        requires divisor > 0,
+        ensures out.1 < divisor,
+            crate::magnitude(self) == crate::magnitude(out.0) * divisor as int + out.1 as int,
+    ))]
     pub fn div_word(self, divisor: u64) -> (Self, u64) {
+        #[cfg(verus_keep_ghost)]
+        proof! { crate::payload::fixed_magnitude_bridge(self.0); }
         let mut low = self.0;
         let remainder = crate::div_word::div_word_in_place(&mut low, divisor);
+        #[cfg(verus_keep_ghost)]
+        proof! { crate::payload::fixed_magnitude_bridge(low); }
         (Self(low), remainder)
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_spec(out =>
+        ensures out.1 < 10,
+            crate::magnitude(self) == crate::magnitude(out.0) * 10 + out.1 as int,
+    ))]
     pub fn div10(self) -> (Self, u64) {
         self.div_word(10)
     }

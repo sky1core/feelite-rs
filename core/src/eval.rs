@@ -8,7 +8,7 @@ mod builtin_list;
 mod builtin_scalar;
 mod builtin_string;
 mod builtin_transcendental;
-pub(crate) mod configured_limits;
+mod casing_context;
 mod conversion;
 mod failure;
 mod regex;
@@ -22,29 +22,32 @@ use numeric::NUMERIC_CAUSE;
 use numeric::{Arithmetic, arithmetic};
 mod publication;
 mod state;
-pub(crate) use state::EvaluationLimits;
+use state::Evaluation;
 use state::Frame;
 use state::SourceFunction;
-use state::{Evaluation, ValueLimits};
 #[cfg(test)]
 mod tests;
 
 use crate::{
     Collection, Diagnostic, Entry, EvaluationContext, EvaluationOutcome, Number, RuntimeFailure,
     Span, Value,
-    host_callbacks::HostIssue,
+    host_callbacks::{HostCallReport, HostIssue},
     syntax::{Builtin, Conversion, Expr, ExprKind, Op},
     value::ValueLayout,
 };
 use crate::{
-    comparison::convert_singleton_pair,
     iteration::{Cursor, Quantifier, iteration_output},
     logic_truth::{LogicalOp, Truth},
     syntax::{ContextEntry as SyntaxEntry, IterationKind, SourceType},
 };
 use feelite_decnum::rounded_power::PowerPrecision;
-use feelite_decnum::wide::Wide;
 use std::sync::Arc;
+
+fn in_char_ranges(ranges: &[(u32, u32)], c: char) -> bool {
+    let c = u32::from(c);
+    let i = ranges.partition_point(|&(_, hi)| hi < c);
+    ranges.get(i).is_some_and(|&(lo, _)| lo <= c)
+}
 
 fn truth(value: &Value) -> Truth {
     match value {
@@ -97,14 +100,6 @@ fn lexical_frame(frames: &[Frame], up: usize) -> Option<usize> {
     Some(index)
 }
 
-fn eval_text(max_bytes: usize, span: Span, text: &Arc<str>) -> EvaluationResult<Value> {
-    if text.len() > max_bytes {
-        return Err(Diagnostic::new(span, "RESOURCE_LIMIT", "string bytes").into());
-    }
-    // The program owns this immutable text; only the reference is cloned.
-    Ok(Value::String(Arc::clone(text)))
-}
-
 fn eval_local(
     state: &Evaluation<'_, '_>,
     span: Span,
@@ -150,6 +145,8 @@ fn eval_host(
 struct BuiltinArguments<'a> {
     values: &'a [Value],
     kinds: crate::value::Kinds,
+    /// The form that a named call selected.
+    form: Option<usize>,
 }
 
 fn data_units(items: usize, bytes: usize) -> usize {
@@ -195,13 +192,12 @@ fn content_units<'a>(values: impl IntoIterator<Item = &'a Value>) -> usize {
 }
 
 fn lookup_bytes(rows: usize, key: &str) -> usize {
-    rows.saturating_add(1).saturating_mul(key.len())
+    rows.saturating_mul(key.len())
 }
 
 enum ReadScope {
     Contents,
     Rows(Rows),
-    RepeatedContents,
 }
 
 enum Rows {
@@ -221,12 +217,11 @@ fn list_rows(values: &[Value]) -> usize {
 
 impl ReadScope {
     fn units(self, args: &[Value], values: &[Value]) -> usize {
-        let ((items, bytes), reads) = match self {
-            Self::Contents => (contents(args), 1),
-            Self::RepeatedContents => (contents(args), list_rows(args)),
-            Self::Rows(rows) => (rows.scope(values), 1),
+        let (items, bytes) = match self {
+            Self::Contents => contents(args),
+            Self::Rows(rows) => rows.scope(values),
         };
-        data_units(items, bytes).saturating_mul(reads)
+        data_units(items, bytes)
     }
 }
 
@@ -291,17 +286,13 @@ fn eval_builtin_values(
         | RegularBuiltin::Transcendental(_)
         | RegularBuiltin::Aggregate(_)
         | RegularBuiltin::Collection(C::Context(Context::Put))
-        | RegularBuiltin::Collection(C::List(List::Count))
-        | RegularBuiltin::Collection(C::Regex(crate::syntax::RegexBuiltin::Replace)) => None,
+        | RegularBuiltin::Collection(C::List(List::Count)) => None,
         RegularBuiltin::Collection(C::List(List::Sublist)) => Some(ReadScope::Rows(Rows::Selected)),
         RegularBuiltin::Collection(C::List(
             List::Append | List::InsertBefore | List::Remove | List::Replace | List::Reverse,
         )) => Some(ReadScope::Rows(Rows::FirstList)),
         RegularBuiltin::Collection(C::BulkList(Bulk::Concatenate)) => {
             Some(ReadScope::Rows(Rows::Lists))
-        }
-        RegularBuiltin::Collection(C::BulkList(Bulk::Distinct | Bulk::Union)) => {
-            Some(ReadScope::RepeatedContents)
         }
         RegularBuiltin::Collection(C::Context(Context::GetValue)) => {
             Some(ReadScope::Rows(Rows::Key))
@@ -310,7 +301,8 @@ fn eval_builtin_values(
             Some(ReadScope::Rows(Rows::Context))
         }
         RegularBuiltin::Collection(
-            C::List(List::Flatten)
+            C::BulkList(Bulk::Distinct | Bulk::Union)
+            | C::List(List::Flatten)
             | C::String(_)
             | C::Context(Context::FromEntries | Context::Merge)
             | C::Regex(_)
@@ -321,7 +313,6 @@ fn eval_builtin_values(
     if let Some(read) = read {
         account_data(state, span, operation, read.units(args.values, values))?;
     }
-    let limits = state.value_limits();
     let scale = state.automatic_scale;
     match builtin {
         RegularBuiltin::Scalar(scalar) => {
@@ -333,26 +324,23 @@ fn eval_builtin_values(
         RegularBuiltin::Collection(C::Regex(regex)) => {
             regex::MatchBoundary::evaluate(state, regex, operation, span, values)
         }
-        RegularBuiltin::Collection(C::BulkList(bulk)) => {
-            let size = limits.collection_size();
-            match bulk {
-                Bulk::Concatenate => builtin_collection::concatenate(size, span, operation, values),
-                Bulk::Distinct | Bulk::Union => {
-                    builtin_collection::distinct_rows(size, span, operation, values)
-                }
+        RegularBuiltin::Collection(C::BulkList(bulk)) => match bulk {
+            Bulk::Concatenate => builtin_collection::concatenate(span, operation, values),
+            Bulk::Distinct | Bulk::Union => {
+                builtin_collection::distinct_rows(span, operation, values)
             }
-        }
+        },
         RegularBuiltin::Collection(C::CollectionRelation(relation)) => {
-            builtin_collection::relation(limits, relation, operation, span, values)
+            builtin_collection::relation(relation, operation, span, values)
         }
         RegularBuiltin::Collection(C::Relation(relation)) => {
             builtin_collection::range_relation(relation, operation, span, values)
         }
         RegularBuiltin::Collection(C::List(list)) => {
-            builtin_list::evaluate(limits, list, operation, span, values, integers.first)
+            builtin_list::evaluate(list, operation, span, values, integers.first)
         }
         RegularBuiltin::Collection(C::String(string)) => {
-            builtin_string::evaluate(limits, string, operation, span, values, &integers)
+            builtin_string::evaluate(string, operation, span, values, &integers)
         }
         RegularBuiltin::Collection(C::Context(context)) => {
             builtin_context::evaluate(state, context, operation, span, values)
@@ -360,7 +348,7 @@ fn eval_builtin_values(
         RegularBuiltin::Aggregate(aggregate) => {
             let bound = builtin_aggregate::inputs(aggregate, span, args, operation)?;
             account_data(state, span, operation, content_units(args.values))?;
-            builtin_aggregate::evaluate_at_boundary(state, span, bound, operation)
+            builtin_aggregate::evaluate(bound, state.automatic_scale, span, operation)
         }
     }
 }
@@ -383,7 +371,7 @@ fn finish_conversion(
                     content_units(std::slice::from_ref(value)),
                 )?;
             }
-            conversion::render_string(values, span, state.value_limits().max_string_bytes())
+            conversion::render_string(values, span)
         }
         Conversion::Scalar(conversion) => conversion::scalar(conversion, values, span),
     }
@@ -430,26 +418,10 @@ fn finish_membership(
     })))
 }
 
-fn finish_negate(
-    state: &mut Evaluation<'_, '_>,
-    span: Span,
-    value: Value,
-) -> EvaluationResult<Value> {
-    let input = match &value {
-        Value::List(items) => match items.as_slice() {
-            [item @ (Value::Number(_) | Value::Null)] => item,
-            _ => &value,
-        },
-        _ => &value,
-    };
-    match input {
+fn finish_negate(span: Span, value: Value) -> EvaluationResult<Value> {
+    match value {
         Value::Number(n) => Ok(Value::Number(n.negated())),
-        Value::Null => {
-            let issue =
-                Diagnostic::new(span, "NEGATING_NULL", "sign applied to null").at_operation("-");
-            state.warnings.push(issue);
-            Ok(Value::Null)
-        }
+        Value::Null => Ok(Value::Null),
         _ => Err(type_error(span, "-", "sign change requires numeric input")),
     }
 }
@@ -464,7 +436,8 @@ fn operate_binary(
     let text = op.text();
     let arithmetic_op = match op {
         Op::Eq | Op::Ne => {
-            let (a, b) = builtin_collection_equal::checked_operands(span, text, (&left, &right))?;
+            let (a, b) = (&left, &right);
+            builtin_collection_equal::check_operands(span, text, a, b)?;
             if matches!(
                 (a, b),
                 (Value::String(_), Value::String(_))
@@ -497,22 +470,21 @@ fn operate_binary(
         ))),
         Op::Power => None,
     };
-    let (left, right, compatible) = convert_singleton_pair(&left, &right, |a, b| {
-        matches!(
-            (a, b),
+    let operands = (&left, &right);
+    let compatible = matches!(
+        operands,
+        (
+            Value::Number(_) | Value::Null,
+            Value::Number(_) | Value::Null,
+        )
+    ) || op == Op::Plus
+        && matches!(
+            operands,
             (
-                Value::Number(_) | Value::Null,
-                Value::Number(_) | Value::Null,
+                Value::String(_) | Value::Null,
+                Value::String(_) | Value::Null,
             )
-        ) || op == Op::Plus
-            && matches!(
-                (a, b),
-                (
-                    Value::String(_) | Value::Null,
-                    Value::String(_) | Value::Null,
-                )
-            )
-    });
+        );
     let argument_type = || {
         type_error(
             span,
@@ -553,10 +525,10 @@ fn operate_binary(
             None => Ok(Value::Null),
         };
     };
-    match (compatible, left, right) {
+    match (compatible, &left, &right) {
         (true, Value::String(a), Value::String(b)) if arithmetic_op == Arithmetic::Plus => {
             let len = a.len().saturating_add(b.len());
-            if len > state.value_limits().max_string_bytes() {
+            if len > crate::limits::MAX_VALUE_STRING_BYTES {
                 return Err(
                     Diagnostic::new(span, "RESOURCE_LIMIT", "concatenated string bytes")
                         .at_operation(text)
@@ -629,15 +601,7 @@ impl<'a> Ordered<'a> {
         left: &'a Value,
         right: &'a Value,
     ) -> EvaluationResult<Self> {
-        let (a, b, _) = convert_singleton_pair(left, right, |x, y| {
-            matches!(x, Value::Null)
-                || matches!(y, Value::Null)
-                || matches!(
-                    (x, y),
-                    (Value::Number(_), Value::Number(_)) | (Value::String(_), Value::String(_))
-                )
-        });
-        match (a, b) {
+        match (left, right) {
             (Value::Null, _) | (_, Value::Null) => Ok(Self::Null),
             (Value::Number(a), Value::Number(b)) => Ok(Self::Number(a, b)),
             (Value::String(a), Value::String(b)) => Ok(Self::Text(a, b)),
@@ -650,22 +614,16 @@ impl<'a> Ordered<'a> {
     }
 
     fn compare(self, op: OrderedComparison) -> Value {
-        let (order, exact) = match self {
+        let order = match self {
             Self::Null => return Value::Null,
-            Self::Number(x, y) => {
-                let order = x.compare(y).cmp(&0);
-                (order, order.is_eq())
-            }
-            Self::Text(x, y) => {
-                let order = crate::comparison::compare_strings(x, y);
-                (order, order.is_eq() && x.len() == y.len())
-            }
+            Self::Number(x, y) => x.compare(y).cmp(&0),
+            Self::Text(x, y) => crate::comparison::compare_strings(x, y),
         };
         Value::Boolean(match op {
             OrderedComparison::Less => order.is_lt(),
-            OrderedComparison::LessOrEqual => order.is_lt() || exact,
+            OrderedComparison::LessOrEqual => order.is_le(),
             OrderedComparison::Greater => order.is_gt(),
-            OrderedComparison::GreaterOrEqual => order.is_gt() || exact,
+            OrderedComparison::GreaterOrEqual => order.is_ge(),
         })
     }
 }
@@ -700,7 +658,7 @@ fn iteration_subset(expr: &Expr, operation: &str, reason: &'static str) -> Evalu
     )
 }
 
-fn iteration_endpoint(expr: &Expr, operation: &str, num: Number) -> EvaluationResult<i128> {
+fn iteration_endpoint(expr: &Expr, operation: &str, num: Number) -> EvaluationResult<i64> {
     use feelite_decnum::fixed_index::{IntegerEndpointError, bounded_integer_endpoint};
     bounded_integer_endpoint(num.exact_operand()).map_err(|error| match error {
         IntegerEndpointError::Fractional => iteration_subset(
@@ -711,7 +669,7 @@ fn iteration_endpoint(expr: &Expr, operation: &str, num: Number) -> EvaluationRe
         IntegerEndpointError::Magnitude => iteration_subset(
             expr,
             operation,
-            "iteration endpoints must satisfy absolute value < 10^38",
+            "iteration endpoints must satisfy absolute value < 10^18",
         ),
     })
 }
@@ -789,14 +747,7 @@ fn project_member(
                 };
                 return Err(type_error(span, ".", message));
             }
-            project_list(
-                state,
-                &mut RowReads::default(),
-                state.collection_size(),
-                span,
-                list.as_slice(),
-                key,
-            )
+            project_list(state, &mut RowReads::default(), span, list.as_slice(), key)
         }
         Value::Null => Err(type_error(
             span,
@@ -814,18 +765,15 @@ fn project_member(
 fn project_list(
     state: &mut Evaluation<'_, '_>,
     reads: &mut RowReads,
-    limits: iteration_output::Size,
     span: Span,
     rows: &[Value],
     key: &str,
 ) -> EvaluationResult<Value> {
     reads.visit(state, span, ".", rows.len(), 0)?;
-    let mut output = builtin_collection::ListBuilder::with_capacity(limits, rows.len());
+    let mut output = builtin_collection::ListBuilder::with_capacity(rows.len());
     for row in rows {
         let value = match row {
-            Value::List(children) => {
-                project_list(state, reads, limits, span, children.as_slice(), key)?
-            }
+            Value::List(children) => project_list(state, reads, span, children.as_slice(), key)?,
             Value::Context(entries) => {
                 reads.lookup(state, span, ".", entries.as_slice(), key)?;
                 row.get(key).cloned().unwrap_or(Value::Null)
@@ -843,18 +791,11 @@ pub(crate) fn evaluate_host_aware(
     input: Option<&Arc<crate::PreparedInputData>>,
     environment: Option<&crate::Environment>,
     context: &EvaluationContext,
-    limits: EvaluationLimits,
 ) -> Result<EvaluationOutcome, RuntimeFailure> {
     let scale = environment.map_or(feelite_decnum::DecimalScale::DEFAULT, |env| {
         env.automatic_rounding_scale
     });
-    let mut state = Evaluation::with_context(input.map(|data| &data.slots), scale, limits, context);
-    if let Some(input) = input {
-        context.check().map_err(RuntimeFailure::Stopped)?;
-        if limits.value_limits().check_usage(input.value_size).is_err() {
-            return Err(Diagnostic::new(expr.span, "RESOURCE_LIMIT", "input values").into());
-        }
-    }
+    let mut state = Evaluation::with_context(input.map(|data| &data.slots), scale, context);
     state.division_mode =
         environment.map_or(crate::DivisionMode::default(), |env| env.division_mode);
     state.callbacks = environment.map_or(&[], |env| &env.callbacks);
@@ -926,10 +867,7 @@ mod power_tests;
 // call with the same arguments returns the recorded result.
 #[cfg(kani)]
 mod number_comparison_kani {
-    use super::{
-        Evaluation, EvaluationLimits, Ordered, OrderedComparison, builtin_collection_equal,
-        operate_binary,
-    };
+    use super::{Evaluation, Ordered, OrderedComparison, builtin_collection_equal, operate_binary};
     use crate::syntax::Op;
     use crate::{EvaluationContext, Number, Span, Value};
     use core::sync::atomic::{AtomicBool, AtomicI8, AtomicI64, AtomicU64, Ordering::Relaxed};
@@ -1029,7 +967,6 @@ mod number_comparison_kani {
                 let mut state = Evaluation::with_context(
                     None,
                     DecimalScale::DEFAULT,
-                    EvaluationLimits::DEFAULT,
                     &context,
                 );
                 let span = Span {

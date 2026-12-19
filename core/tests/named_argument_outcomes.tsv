@@ -1,0 +1,216 @@
+full-number-01	number(from: "1.234,5", grouping separator: ".", decimal separator: ",")	number(decimal separator: ",", grouping separator: ".", from: "1.234,5")	number("1.234,5", ".", ",")	1234.5
+full-number-02	number(from: "42.5")	number(from: "42.5")	number("42.5")	42.5
+full-number-03	number(from: 42.5)	number(from: 42.5)	number(42.5)	42.5
+full-string-01	string(from: 42.5)	string(from: 42.5)	string(42.5)	"42.5"
+full-not-01	not(negand: true)	not(negand: true)	not(true)	false
+full-contains-01	contains(string: "alphabet", match: "pha")	contains(match: "pha", string: "alphabet")	contains("alphabet", "pha")	true
+full-starts-with-01	starts with(string: "alphabet", match: "al")	starts with(match: "al", string: "alphabet")	starts with("alphabet", "al")	true
+full-ends-with-01	ends with(string: "alphabet", match: "ph")	ends with(match: "ph", string: "alphabet")	ends with("alphabet", "ph")	false
+full-substring-before-01	substring before(string: "alpha:beta", match: ":")	substring before(match: ":", string: "alpha:beta")	substring before("alpha:beta", ":")	"alpha"
+full-substring-after-01	substring after(string: "alpha:beta", match: ":")	substring after(match: ":", string: "alpha:beta")	substring after("alpha:beta", ":")	"beta"
+full-string-join-01	string join(list: ["ab","cd"], delimiter: ":")	string join(delimiter: ":", list: ["ab","cd"])	string join(["ab","cd"], ":")	"ab:cd"
+full-string-join-02	string join(list: ["ab","cd"])	string join(list: ["ab","cd"])	string join(["ab","cd"])	"abcd"
+full-substring-01	substring(string: "foobar", start position: 3)	substring(start position: 3, string: "foobar")	substring("foobar", 3)	"obar"
+full-substring-02	substring(string: "foobar", start position: 2, length: 3)	substring(length: 3, start position: 2, string: "foobar")	substring("foobar", 2, 3)	"oob"
+full-string-length-01	string length(string: "A한😀")	string length(string: "A한😀")	string length("A한😀")	3
+full-upper-case-01	upper case(string: "Mix123")	upper case(string: "Mix123")	upper case("Mix123")	"MIX123"
+full-lower-case-01	lower case(string: "Mix123")	lower case(string: "Mix123")	lower case("Mix123")	"mix123"
+full-replace-01	replace(input: "abc", pattern: "[a-z]", replacement: "#")	replace(replacement: "#", pattern: "[a-z]", input: "abc")	replace("abc", "[a-z]", "#")	"###"
+full-replace-02	replace(input: "AbA", pattern: "a", replacement: "#", flags: "i")	replace(flags: "i", replacement: "#", pattern: "a", input: "AbA")	replace("AbA", "a", "#", "i")	"#b#"
+full-matches-01	matches(input: "aB", pattern: "b")	matches(pattern: "b", input: "aB")	matches("aB", "b")	false
+full-matches-02	matches(input: "aB", pattern: "b", flags: "i")	matches(flags: "i", pattern: "b", input: "aB")	matches("aB", "b", "i")	true
+full-split-01	split(string: "foo,bar", delimiter: ",")	split(delimiter: ",", string: "foo,bar")	split("foo,bar", ",")	["foo","bar"]
+full-list-contains-01	list contains(list: [1,2,3], element: 2)	list contains(element: 2, list: [1,2,3])	list contains([1,2,3], 2)	true
+full-count-01	count(list: [10,20,30])	count(list: [10,20,30])	count([10,20,30])	3
+full-min-01	min(list: [3,1,2])	min(list: [3,1,2])	min([3,1,2])	1
+full-max-01	max(list: [3,1,2])	max(list: [3,1,2])	max([3,1,2])	3
+full-sum-01	sum(list: [3,1,2])	sum(list: [3,1,2])	sum([3,1,2])	6
+full-distinct-values-01	distinct values(list: [3,1,3,2,1])	distinct values(list: [3,1,3,2,1])	distinct values([3,1,3,2,1])	[3,1,2]
+full-all-01	all(list: [true,false])	all(list: [true,false])	all([true,false])	false
+full-any-01	any(list: [false,true])	any(list: [false,true])	any([false,true])	true
+full-sublist-01	sublist(list: [10,20,30,40], start position: 2)	sublist(start position: 2, list: [10,20,30,40])	sublist([10,20,30,40], 2)	[20,30,40]
+full-sublist-02	sublist(list: [10,20,30,40], start position: 2, length: 2)	sublist(length: 2, start position: 2, list: [10,20,30,40])	sublist([10,20,30,40], 2, 2)	[20,30]
+full-insert-before-01	insert before(list: [1,3], position: 2, newItem: 2)	insert before(newItem: 2, position: 2, list: [1,3])	insert before([1,3], 2, 2)	[1,2,3]
+full-remove-01	remove(list: [1,2,3], position: 2)	remove(position: 2, list: [1,2,3])	remove([1,2,3], 2)	[1,3]
+full-reverse-01	reverse(list: [1,2,3])	reverse(list: [1,2,3])	reverse([1,2,3])	[3,2,1]
+full-index-of-01	index of(list: [1,2,1,3], match: 1)	index of(match: 1, list: [1,2,1,3])	index of([1,2,1,3], 1)	[1,3]
+full-flatten-01	flatten(list: [[1,[2]],3])	flatten(list: [[1,[2]],3])	flatten([[1,[2]],3])	[1,2,3]
+full-list-replace-01	list replace(list: [1,2,3], position: 2, newItem: 9)	list replace(newItem: 9, position: 2, list: [1,2,3])	list replace([1,2,3], 2, 9)	[1,9,3]
+full-mean-01	mean(list: [2,4,6])	mean(list: [2,4,6])	mean([2,4,6])	4
+full-median-01	median(list: [9,1,5,3])	median(list: [9,1,5,3])	median([9,1,5,3])	4
+full-mode-01	mode(list: [2,1,2,1,3])	mode(list: [2,1,2,1,3])	mode([2,1,2,1,3])	[1,2]
+full-product-01	product(list: [2,3,-4])	product(list: [2,3,-4])	product([2,3,-4])	-24
+full-stddev-01	stddev(list: [1,4,7])	stddev(list: [1,4,7])	stddev([1,4,7])	3
+full-decimal-01	decimal(n: 2.5, scale: 0)	decimal(scale: 0, n: 2.5)	decimal(2.5, 0)	2
+full-floor-01	floor(n: -1.2)	floor(n: -1.2)	floor(-1.2)	-2
+full-ceiling-01	ceiling(n: -1.2)	ceiling(n: -1.2)	ceiling(-1.2)	-1
+full-abs-01	abs(n: -4.25)	abs(n: -4.25)	abs(-4.25)	4.25
+full-floor-02	floor(n: -1.21, scale: 1)	floor(scale: 1, n: -1.21)	floor(-1.21, 1)	-1.3
+full-ceiling-02	ceiling(n: -1.21, scale: 1)	ceiling(scale: 1, n: -1.21)	ceiling(-1.21, 1)	-1.2
+full-odd-01	odd(number: 3)	odd(number: 3)	odd(3)	true
+full-even-01	even(number: 3)	even(number: 3)	even(3)	false
+full-round-up-01	round up(n: -5.5)	round up(n: -5.5)	round up(-5.5)	-6
+full-round-up-02	round up(n: -5.55, scale: 1)	round up(scale: 1, n: -5.55)	round up(-5.55, 1)	-5.6
+full-round-down-01	round down(n: -5.5)	round down(n: -5.5)	round down(-5.5)	-5
+full-round-down-02	round down(n: -5.55, scale: 1)	round down(scale: 1, n: -5.55)	round down(-5.55, 1)	-5.5
+full-round-half-up-01	round half up(n: -5.5)	round half up(n: -5.5)	round half up(-5.5)	-6
+full-round-half-up-02	round half up(n: -5.55, scale: 1)	round half up(scale: 1, n: -5.55)	round half up(-5.55, 1)	-5.6
+full-round-half-down-01	round half down(n: -5.5)	round half down(n: -5.5)	round half down(-5.5)	-5
+full-round-half-down-02	round half down(n: -5.55, scale: 1)	round half down(scale: 1, n: -5.55)	round half down(-5.55, 1)	-5.5
+full-modulo-01	modulo(dividend: -7, divisor: 3)	modulo(divisor: 3, dividend: -7)	modulo(-7, 3)	2
+full-sqrt-01	sqrt(number: 81)	sqrt(number: 81)	sqrt(81)	9
+full-log-01	log(number: 1)	log(number: 1)	log(1)	0
+full-exp-01	exp(number: 0)	exp(number: 0)	exp(0)	1
+full-is-01	is(value1: 2, value2: 2.00)	is(value2: 2.00, value1: 2)	is(2, 2.00)	true
+full-before-01	before(point1: 2, point2: 4)	before(point2: 4, point1: 2)	before(2, 4)	true
+full-before-02	before(point1: "b", point2: "a")	before(point2: "a", point1: "b")	before("b", "a")	false
+full-after-01	after(point1: 4, point2: 2)	after(point2: 2, point1: 4)	after(4, 2)	true
+full-after-02	after(point1: "a", point2: "b")	after(point2: "b", point1: "a")	after("a", "b")	false
+full-coincides-01	coincides(point1: 2, point2: 2)	coincides(point2: 2, point1: 2)	coincides(2, 2)	true
+full-coincides-02	coincides(point1: "a", point2: "b")	coincides(point2: "b", point1: "a")	coincides("a", "b")	false
+full-get-value-01	get value(m: {a:1,b:2}, key: "b")	get value(key: "b", m: {a:1,b:2})	get value({a:1,b:2}, "b")	2
+full-get-entries-01	get entries(m: {a:1})	get entries(m: {a:1})	get entries({a:1})	[{"key":"a","value":1}]
+full-context-put-01	context put(context: {a:1}, key: "a", value: 2)	context put(value: 2, key: "a", context: {a:1})	context put({a:1}, "a", 2)	{"a":2}
+full-context-put-02	context put(context: {a:{b:1}}, keys: ["a","b"], value: 2)	context put(value: 2, keys: ["a","b"], context: {a:{b:1}})	context put({a:{b:1}}, ["a","b"], 2)	{"a":{"b":2}}
+full-context-merge-01	context merge(contexts: [{a:1},{a:2,b:3}])	context merge(contexts: [{a:1},{a:2,b:3}])	context merge([{a:1},{a:2,b:3}])	{"a":2,"b":3}
+full-context-01	context(entries: [{key:"a",value:1},{key:"b",value:2}])	context(entries: [{key:"a",value:1},{key:"b",value:2}])	context([{key:"a",value:1},{key:"b",value:2}])	{"a":1,"b":2}
+omit-number-1	number(from: "12.5")	number(from: "12.5")	number("12.5")	12.5
+omit-number-2	number(grouping separator: ",")	number(grouping separator: ",")	number(null, ",", null)	null+diagnostic
+omit-number-3	number(from: "1,000", grouping separator: ",")	number(grouping separator: ",", from: "1,000")	number("1,000", ",", null)	1000
+omit-number-4	number(decimal separator: ".")	number(decimal separator: ".")	number(null, null, ".")	null+diagnostic
+omit-number-5	number(from: "12.5", decimal separator: ".")	number(decimal separator: ".", from: "12.5")	number("12.5", null, ".")	12.5
+omit-number-6	number(grouping separator: ",", decimal separator: ".")	number(decimal separator: ".", grouping separator: ",")	number(null, ",", ".")	null+diagnostic
+omit-substring-1	substring(string: "foobar", start position: 3)	substring(start position: 3, string: "foobar")	substring("foobar", 3)	"obar"
+omit-substring-2	substring(length: 2)	substring(length: 2)	substring(null, null, 2)	null+diagnostic
+omit-substring-3	substring(string: "foobar", length: 2)	substring(length: 2, string: "foobar")	substring("foobar", null, 2)	null+diagnostic
+omit-substring-4	substring(start position: 3, length: 2)	substring(length: 2, start position: 3)	substring(null, 3, 2)	null+diagnostic
+omit-string-join-1	string join(list: ["a","c"])	string join(list: ["a","c"])	string join(["a","c"])	"ac"
+omit-string-join-2	string join(delimiter: "X")	string join(delimiter: "X")	string join(null, "X")	null+diagnostic
+omit-sublist-1	sublist(list: [1,2,3], start position: 2)	sublist(start position: 2, list: [1,2,3])	sublist([1,2,3], 2)	[2,3]
+omit-sublist-2	sublist(length: 1)	sublist(length: 1)	sublist(null, null, 1)	null+diagnostic
+omit-sublist-3	sublist(list: [1,2,3], length: 1)	sublist(length: 1, list: [1,2,3])	sublist([1,2,3], null, 1)	null+diagnostic
+omit-sublist-4	sublist(start position: 2, length: 1)	sublist(length: 1, start position: 2)	sublist(null, 2, 1)	null+diagnostic
+omit-replace-1	replace(input: "abc", pattern: "[a-z]", replacement: "#")	replace(replacement: "#", pattern: "[a-z]", input: "abc")	replace("abc", "[a-z]", "#")	"###"
+omit-replace-2	replace(flags: "i")	replace(flags: "i")	replace(null, null, null, "i")	null+diagnostic
+omit-replace-3	replace(input: "abc", flags: "i")	replace(flags: "i", input: "abc")	replace("abc", null, null, "i")	null+diagnostic
+omit-replace-4	replace(pattern: "[a-z]", flags: "i")	replace(flags: "i", pattern: "[a-z]")	replace(null, "[a-z]", null, "i")	null+diagnostic
+omit-replace-5	replace(input: "abc", pattern: "[a-z]", flags: "i")	replace(flags: "i", pattern: "[a-z]", input: "abc")	replace("abc", "[a-z]", null, "i")	null+diagnostic
+omit-replace-6	replace(replacement: "#", flags: "i")	replace(flags: "i", replacement: "#")	replace(null, null, "#", "i")	null+diagnostic
+omit-replace-7	replace(input: "abc", replacement: "#", flags: "i")	replace(flags: "i", replacement: "#", input: "abc")	replace("abc", null, "#", "i")	null+diagnostic
+omit-replace-8	replace(pattern: "[a-z]", replacement: "#", flags: "i")	replace(flags: "i", replacement: "#", pattern: "[a-z]")	replace(null, "[a-z]", "#", "i")	null+diagnostic
+omit-matches-1	matches(input: "abc", pattern: "[a-z]+")	matches(pattern: "[a-z]+", input: "abc")	matches("abc", "[a-z]+")	true
+omit-matches-2	matches(flags: "i")	matches(flags: "i")	matches(null, null, "i")	null+diagnostic
+omit-matches-3	matches(input: "abc", flags: "i")	matches(flags: "i", input: "abc")	matches("abc", null, "i")	null+diagnostic
+omit-matches-4	matches(pattern: "[a-z]+", flags: "i")	matches(flags: "i", pattern: "[a-z]+")	matches(null, "[a-z]+", "i")	null+diagnostic
+omit-floor-1	floor(n: 5.5)	floor(n: 5.5)	floor(5.5)	5
+omit-floor-2	floor(scale: 0)	floor(scale: 0)	floor(null, 0)	null+INVALID_ARGUMENT
+omit-ceiling-1	ceiling(n: 5.5)	ceiling(n: 5.5)	ceiling(5.5)	6
+omit-ceiling-2	ceiling(scale: 0)	ceiling(scale: 0)	ceiling(null, 0)	null+INVALID_ARGUMENT
+omit-round-up-1	round up(n: 5.5)	round up(n: 5.5)	round up(5.5)	6
+omit-round-up-2	round up(scale: 0)	round up(scale: 0)	round up(null, 0)	null+INVALID_ARGUMENT
+omit-round-down-1	round down(n: 5.5)	round down(n: 5.5)	round down(5.5)	5
+omit-round-down-2	round down(scale: 0)	round down(scale: 0)	round down(null, 0)	null+INVALID_ARGUMENT
+omit-round-half-up-1	round half up(n: 5.5)	round half up(n: 5.5)	round half up(5.5)	6
+omit-round-half-up-2	round half up(scale: 0)	round half up(scale: 0)	round half up(null, 0)	null+INVALID_ARGUMENT
+omit-round-half-down-1	round half down(n: 5.5)	round half down(n: 5.5)	round half down(5.5)	5
+omit-round-half-down-2	round half down(scale: 0)	round half down(scale: 0)	round half down(null, 0)	null+INVALID_ARGUMENT
+omit-context-put-1	context put(key: "a")	context put(key: "a")	context put(null, "a", null)	null+diagnostic
+omit-context-put-2	context put(context: {}, key: "a")	context put(key: "a", context: {})	context put({}, "a", null)	{"a":null}
+omit-context-put-3	context put(key: "a", value: 1)	context put(value: 1, key: "a")	context put(null, "a", 1)	null+diagnostic
+omit-context-put-4	context put(keys: ["a","b"])	context put(keys: ["a","b"])	context put(null, ["a","b"], null)	null+diagnostic
+omit-context-put-5	context put(context: {a:{}}, keys: ["a","b"])	context put(keys: ["a","b"], context: {a:{}})	context put({a:{}}, ["a","b"], null)	{"a":{"b":null}}
+omit-context-put-6	context put(keys: ["a","b"], value: 1)	context put(value: 1, keys: ["a","b"])	context put(null, ["a","b"], 1)	null+diagnostic
+omit-is-1	is(value1: 1)	is(value1: 1)	is(1, null)	false
+omit-is-2	is(value2: 1)	is(value2: 1)	is(null, 1)	false
+omit-decimal-1	decimal(n: 1.5)	decimal(n: 1.5)	decimal(1.5, null)	null+diagnostic
+omit-decimal-2	decimal(scale: 0)	decimal(scale: 0)	decimal(null, 0)	null+diagnostic
+user-01	{f: function(a, b) a - b, r: f(a: 5, b: 1)}.r	{f: function(a, b) a - b, r: f(b: 1, a: 5)}.r	{f: function(a, b) a - b, r: f(5, 1)}.r	4
+user-02	{f: function(a, b) b - a, r: f(a: 3, b: 8)}.r	{f: function(a, b) b - a, r: f(b: 8, a: 3)}.r	{f: function(a, b) b - a, r: f(3, 8)}.r	5
+user-03	{f: function(a, b, c) [a,b,c], r: f(a: 2, b: 5, c: 8)}.r	{f: function(a, b, c) [a,b,c], r: f(c: 8, b: 5, a: 2)}.r	{f: function(a, b, c) [a,b,c], r: f(2, 5, 8)}.r	[2,5,8]
+user-04	{f: function(a, b) [a,b], r: f(a: "right", b: true)}.r	{f: function(a, b) [a,b], r: f(b: true, a: "right")}.r	{f: function(a, b) [a,b], r: f("right", true)}.r	["right",true]
+user-05	{f: function(a) a, r: f(a: "one")}.r	{f: function(a) a, r: f(a: "one")}.r	{f: function(a) a, r: f("one")}.r	"one"
+user-06	{f: function(a, b) a + b, r: f(a: "left", b: "right")}.r	{f: function(a, b) a + b, r: f(b: "right", a: "left")}.r	{f: function(a, b) a + b, r: f("left", "right")}.r	"leftright"
+user-07	{f: function(a, b) [a,b], r: f(b: 1)}.r	{f: function(a, b) [a,b], r: f(b: 1)}.r	{f: function(a, b) [a,b], r: f(null, 1)}.r	[null,1]
+user-08	{f: function(a, b) [a,b], r: f(a: 7)}.r	{f: function(a, b) [a,b], r: f(a: 7)}.r	{f: function(a, b) [a,b], r: f(7, null)}.r	[7,null]
+user-09	{f: function(a, b, c) [a,b,c], r: f(a: 2, c: 8)}.r	{f: function(a, b, c) [a,b,c], r: f(c: 8, a: 2)}.r	{f: function(a, b, c) [a,b,c], r: f(2, null, 8)}.r	[2,null,8]
+user-10	{f: function(a, b, c) [a,b,c], r: f(b: 5)}.r	{f: function(a, b, c) [a,b,c], r: f(b: 5)}.r	{f: function(a, b, c) [a,b,c], r: f(null, 5, null)}.r	[null,5,null]
+user-11	{f: function(a, b, c) [a,b,c], r: f(b: false, c: "end")}.r	{f: function(a, b, c) [a,b,c], r: f(c: "end", b: false)}.r	{f: function(a, b, c) [a,b,c], r: f(null, false, "end")}.r	[null,false,"end"]
+user-12	{f: function(a, b, c) [a,b,c], r: f(a: "start", b: false)}.r	{f: function(a, b, c) [a,b,c], r: f(b: false, a: "start")}.r	{f: function(a, b, c) [a,b,c], r: f("start", false, null)}.r	["start",false,null]
+user-13	{f: function(a, b) {first:a, second:b}, r: f(b: 4)}.r	{f: function(a, b) {first:a, second:b}, r: f(b: 4)}.r	{f: function(a, b) {first:a, second:b}, r: f(null, 4)}.r	{"first":null,"second":4}
+user-14	{f: function(a, b, c, d) [a,b,c,d], r: f(a: 1, c: 3)}.r	{f: function(a, b, c, d) [a,b,c,d], r: f(c: 3, a: 1)}.r	{f: function(a, b, c, d) [a,b,c,d], r: f(1, null, 3, null)}.r	[1,null,3,null]
+user-15			{f: function(a, b) [a,b], r: f()}.r	null+diagnostic
+user-16			{f: function() 7, r: f()}.r	7
+fill-contains-01	contains(string: "alphabet")	contains(string: "alphabet")	contains("alphabet", null)	null+diagnostic
+fill-contains-02	contains(match: "pha")	contains(match: "pha")	contains(null, "pha")	null+diagnostic
+fill-starts-with-01	starts with(string: "alphabet")	starts with(string: "alphabet")	starts with("alphabet", null)	null+diagnostic
+fill-starts-with-02	starts with(match: "al")	starts with(match: "al")	starts with(null, "al")	null+diagnostic
+fill-ends-with-01	ends with(string: "alphabet")	ends with(string: "alphabet")	ends with("alphabet", null)	null+diagnostic
+fill-ends-with-02	ends with(match: "ph")	ends with(match: "ph")	ends with(null, "ph")	null+diagnostic
+fill-substring-before-01	substring before(string: "alpha:beta")	substring before(string: "alpha:beta")	substring before("alpha:beta", null)	null+diagnostic
+fill-substring-before-02	substring before(match: ":")	substring before(match: ":")	substring before(null, ":")	null+diagnostic
+fill-substring-after-01	substring after(string: "alpha:beta")	substring after(string: "alpha:beta")	substring after("alpha:beta", null)	null+diagnostic
+fill-substring-after-02	substring after(match: ":")	substring after(match: ":")	substring after(null, ":")	null+diagnostic
+fill-split-01	split(string: "foo,bar")	split(string: "foo,bar")	split("foo,bar", null)	null+diagnostic
+fill-split-02	split(delimiter: ",")	split(delimiter: ",")	split(null, ",")	null+diagnostic
+fill-list-contains-01	list contains(list: [1,2,3])	list contains(list: [1,2,3])	list contains([1,2,3], null)	false
+fill-list-contains-02	list contains(element: 2)	list contains(element: 2)	list contains(null, 2)	null+diagnostic
+fill-insert-before-01	insert before(list: [1,3])	insert before(list: [1,3])	insert before([1,3], null, null)	null+diagnostic
+fill-insert-before-02	insert before(position: 2)	insert before(position: 2)	insert before(null, 2, null)	null+diagnostic
+fill-insert-before-03	insert before(list: [1,3], position: 2)	insert before(position: 2, list: [1,3])	insert before([1,3], 2, null)	[1,null,3]
+fill-insert-before-04	insert before(newItem: 2)	insert before(newItem: 2)	insert before(null, null, 2)	null+diagnostic
+fill-insert-before-05	insert before(list: [1,3], newItem: 2)	insert before(newItem: 2, list: [1,3])	insert before([1,3], null, 2)	null+diagnostic
+fill-insert-before-06	insert before(position: 2, newItem: 2)	insert before(newItem: 2, position: 2)	insert before(null, 2, 2)	null+diagnostic
+fill-remove-01	remove(list: [1,2,3])	remove(list: [1,2,3])	remove([1,2,3], null)	null+diagnostic
+fill-remove-02	remove(position: 2)	remove(position: 2)	remove(null, 2)	null+diagnostic
+fill-index-of-01	index of(list: [1,2,1,3])	index of(list: [1,2,1,3])	index of([1,2,1,3], null)	[]
+fill-index-of-02	index of(match: 1)	index of(match: 1)	index of(null, 1)	null+diagnostic
+fill-list-replace-01	list replace(list: [1,2,3])	list replace(list: [1,2,3])	list replace([1,2,3], null, null)	null+diagnostic
+fill-list-replace-02	list replace(position: 2)	list replace(position: 2)	list replace(null, 2, null)	null+diagnostic
+fill-list-replace-03	list replace(list: [1,2,3], position: 2)	list replace(position: 2, list: [1,2,3])	list replace([1,2,3], 2, null)	[1,null,3]
+fill-list-replace-04	list replace(newItem: 9)	list replace(newItem: 9)	list replace(null, null, 9)	null+diagnostic
+fill-list-replace-05	list replace(list: [1,2,3], newItem: 9)	list replace(newItem: 9, list: [1,2,3])	list replace([1,2,3], null, 9)	null+diagnostic
+fill-list-replace-06	list replace(position: 2, newItem: 9)	list replace(newItem: 9, position: 2)	list replace(null, 2, 9)	null+diagnostic
+fill-modulo-01	modulo(dividend: -7)	modulo(dividend: -7)	modulo(-7, null)	null+diagnostic
+fill-modulo-02	modulo(divisor: 3)	modulo(divisor: 3)	modulo(null, 3)	null+diagnostic
+fill-before-01	before(point1: 2)	before(point1: 2)	before(2, null)	null+diagnostic
+fill-before-02	before(point2: 4)	before(point2: 4)	before(null, 4)	null+diagnostic
+fill-after-01	after(point1: 4)	after(point1: 4)	after(4, null)	null+diagnostic
+fill-after-02	after(point2: 2)	after(point2: 2)	after(null, 2)	null+diagnostic
+fill-coincides-01	coincides(point1: 2)	coincides(point1: 2)	coincides(2, null)	null+diagnostic
+fill-coincides-02	coincides(point2: 2)	coincides(point2: 2)	coincides(null, 2)	null+diagnostic
+fill-get-value-01	get value(m: {a:1,b:2})	get value(m: {a:1,b:2})	get value({a:1,b:2}, null)	null+diagnostic
+fill-get-value-02	get value(key: "b")	get value(key: "b")	get value(null, "b")	null+diagnostic
+pin-context-key-singleton-list	context put(context: {a:{}}, key: ["a"], value: 1)			invalid+SUBSET_UNSUPPORTED
+pin-context-key-multi-list	context put(value: 1, key: ["a","b"], context: {a:{}})			null+TYPE_MISMATCH
+pin-context-keys-string	context put(context: {a:{}}, keys: "a", value: 1)			invalid+SUBSET_UNSUPPORTED
+pin-context-keys-multi-list	context put(value: 1, keys: ["a","b"], context: {a:{}})			{"a":{"b":1}}
+pin-context-key-string	context put(context: {a:{}}, key: "a", value: 1)			{"a":1}
+pin-context-keys-singleton-list	context put(context: {a:{}}, keys: ["a"], value: 1)			{"a":1}
+pin-min-list-scalar	min(list: 5)			invalid+SUBSET_UNSUPPORTED
+pin-min-list-null	min(list: null)			null+diagnostic
+pin-max-list-scalar	max(list: 5)			invalid+SUBSET_UNSUPPORTED
+pin-max-list-null	max(list: null)			null+diagnostic
+pin-sum-list-scalar	sum(list: 5)			invalid+SUBSET_UNSUPPORTED
+pin-sum-list-null	sum(list: null)			null+diagnostic
+pin-mean-list-scalar	mean(list: 5)			invalid+SUBSET_UNSUPPORTED
+pin-mean-list-null	mean(list: null)			null+diagnostic
+pin-median-list-scalar	median(list: 5)			invalid+SUBSET_UNSUPPORTED
+pin-median-list-null	median(list: null)			null+diagnostic
+pin-mode-list-scalar	mode(list: 5)			invalid+SUBSET_UNSUPPORTED
+pin-mode-list-null	mode(list: null)			null+diagnostic
+pin-product-list-scalar	product(list: 5)			invalid+SUBSET_UNSUPPORTED
+pin-product-list-null	product(list: null)			null+diagnostic
+pin-stddev-list-scalar	stddev(list: 5)			invalid+SUBSET_UNSUPPORTED
+pin-stddev-list-null	stddev(list: null)			null+diagnostic
+pin-all-list-scalar	all(list: true)			invalid+SUBSET_UNSUPPORTED
+pin-all-list-null	all(list: null)			null+diagnostic
+pin-any-list-scalar	any(list: true)			invalid+SUBSET_UNSUPPORTED
+pin-any-list-null	any(list: null)			null+diagnostic
+pin-count-list-scalar	count(list: 5)			invalid+SUBSET_UNSUPPORTED
+pin-count-list-null	count(list: null)			null+diagnostic
+pin-matches-explicit-null-flags	matches(input: "a", pattern: "a", flags: null)			null+diagnostic
+pin-matches-omitted-flags	matches(input: "a", pattern: "a")			true
+pin-count-list-value	count(list: [1,2])			2
+pin-sum-list-value	sum(list: [1,2])			3
+pin-all-list-value	all(list: [true,false])			false
+pin-any-list-value	any(list: [true,false])			true

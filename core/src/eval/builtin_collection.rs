@@ -16,9 +16,18 @@ pub(super) fn require_list<'a>(
     name: &str,
     value: &'a Value,
 ) -> EvaluationResult<&'a [Value]> {
-    value
-        .as_list()
-        .ok_or_else(|| failure(span, name, "a list value is required"))
+    require_list_collection(span, name, value).map(Collection::as_slice)
+}
+
+pub(super) fn require_list_collection<'a>(
+    span: Span,
+    name: &str,
+    value: &'a Value,
+) -> EvaluationResult<&'a Collection<Value>> {
+    match value {
+        Value::List(list) => Ok(list),
+        _ => Err(failure(span, name, "a list value is required")),
+    }
 }
 
 pub(super) struct ListBuilder {
@@ -27,14 +36,14 @@ pub(super) struct ListBuilder {
 }
 
 impl ListBuilder {
-    pub(super) fn new(logical_size: iteration_output::Size) -> Self {
-        Self::with_capacity(logical_size, 0)
+    pub(super) fn new() -> Self {
+        Self::with_capacity(0)
     }
 
-    pub(super) fn with_capacity(logical_size: iteration_output::Size, capacity: usize) -> Self {
+    pub(super) fn with_capacity(capacity: usize) -> Self {
         Self {
             values: Vec::with_capacity(capacity),
-            logical_size,
+            logical_size: iteration_output::Size::new(),
         }
     }
 
@@ -58,29 +67,24 @@ fn list_items(args: &[Value]) -> impl Iterator<Item = &Value> {
     args.iter().filter_map(Value::as_list).flatten()
 }
 
-pub(super) fn concatenate(
-    size: iteration_output::Size,
-    span: Span,
-    name: &str,
-    args: &[Value],
-) -> EvaluationResult<Value> {
+pub(super) fn concatenate(span: Span, name: &str, args: &[Value]) -> EvaluationResult<Value> {
     let mut layout = ValueLayout::empty();
     let mut count = 0usize;
     for value in args {
         if let Value::List(list) = value {
             count = count.saturating_add(list.as_slice().len());
             layout.extend_list(list);
+            layout
+                .check_size()
+                .map_err(|limit| super::collection_size_limit(limit, span, name))?;
         }
     }
-    size.check_complete_list(&layout)
-        .map_err(|limit| super::collection_size_limit(limit, span, name))?;
     let mut rows = Vec::with_capacity(count);
     rows.extend(list_items(args).cloned());
     Ok(Value::List(Collection::with_layout(rows, layout)))
 }
 
 pub(super) fn relation(
-    limits: ValueLimits,
     relation: CR,
     name: &str,
     span: Span,
@@ -95,7 +99,7 @@ pub(super) fn relation(
         }
         CR::IndexOf => {
             let items = require_list(span, name, &args[0])?;
-            index_of(limits.collection_size(), span, name, items, &args[1])
+            index_of(span, name, items, &args[1])
         }
         CR::Is => Ok(Value::Boolean(builtin_collection_equal::identical(
             &args[0], &args[1],
@@ -134,14 +138,8 @@ pub(super) fn range_relation(
     }
 }
 
-fn index_of(
-    size: iteration_output::Size,
-    span: Span,
-    name: &str,
-    items: &[Value],
-    needle: &Value,
-) -> EvaluationResult<Value> {
-    let mut output = ListBuilder::new(size);
+fn index_of(span: Span, name: &str, items: &[Value], needle: &Value) -> EvaluationResult<Value> {
+    let mut output = ListBuilder::new();
     for index in builtin_collection_equal::matching_indices(items, needle) {
         output.push(
             span,
@@ -152,17 +150,10 @@ fn index_of(
     Ok(output.finish())
 }
 
-pub(super) fn distinct_rows(
-    size: iteration_output::Size,
-    span: Span,
-    name: &str,
-    args: &[Value],
-) -> EvaluationResult<Value> {
-    let mut output = ListBuilder::new(size);
-    for value in list_items(args) {
-        if !builtin_collection_equal::contains(&output.values, value) {
-            output.push(span, name, value.clone())?;
-        }
+pub(super) fn distinct_rows(span: Span, name: &str, args: &[Value]) -> EvaluationResult<Value> {
+    let mut output = ListBuilder::new();
+    for value in builtin_collection_equal::distinct(list_items(args)) {
+        output.push(span, name, value.clone())?;
     }
     Ok(output.finish())
 }

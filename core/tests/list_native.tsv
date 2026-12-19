@@ -48,7 +48,7 @@ list_contains_equal_decimal_pair	list contains([[1,2]], [1.0,2.00])	default	b:tr
 sublist_first_two_items	sublist([4,5,6],1,2)	default	[n:4,n:5]
 sublist_negative_start_without_length	sublist([4,5,6],-2)	default	[n:5,n:6]
 sublist_last_item	sublist([4,5,6],-1,1)	default	[n:6]
-sublist_null_length	sublist([1,2],1,null)	default	[n:1,n:2]
+sublist_null_length	sublist([1,2],1,null)	ordinary	INVALID_ARGUMENT	sublist	explicit null length	DMN 1.6 Tables 75, 76, 81, 82	0	21	1	1
 append_two_scalars	append([1],2,3)	default	[n:1,n:2,n:3]
 append_pair_as_item	append([1],[2,3])	default	[n:1,[n:2,n:3]]
 append_null_as_item	append([1],null)	default	[n:1,null]

@@ -25,9 +25,9 @@ fn caller_and_registration_identity_control_invocation() {
     let count = Arc::clone(&calls);
     let cb: Arc<HostCallback> = Arc::new(move |ctx, _| {
         count.fetch_add(1, Ordering::Relaxed);
-        Ok(HostCallReport {
+        Ok(HostCallReport::Success {
             value: Value::Boolean(ctx.value(&callback_key) == Some(&99)),
-            issues: vec![],
+            warnings: vec![],
         })
     });
     let own = environment(Arc::clone(&cb));
@@ -36,7 +36,7 @@ fn caller_and_registration_identity_control_invocation() {
     let context = context.with_value(&key, 99);
     let input = own.prepare_input([]).unwrap();
     assert!(matches!(
-        program.evaluate_with_options(Some(&input), &context, crate::EvaluationOptions::default()),
+        program.evaluate_with_context(Some(&input), &context),
         Ok(EvaluationOutcome::Value(Value::Boolean(true)))
     ));
     let foreign_same = environment(cb);
@@ -45,24 +45,18 @@ fn caller_and_registration_identity_control_invocation() {
     for other in [&foreign_same, &foreign_other, &plain] {
         let input = other.prepare_input([]).unwrap();
         assert!(matches!(
-            program.evaluate_with_options(
-                Some(&input),
-                &context,
-                crate::EvaluationOptions::default()
-            ),
+            program.evaluate_with_context(Some(&input), &context),
             Err(RuntimeFailure::EnvironmentMismatch)
         ));
     }
     assert!(matches!(
-        own.compile("true").unwrap().evaluate_with_options(
-            Some(&foreign_same.prepare_input([]).unwrap()),
-            &context,
-            crate::EvaluationOptions::default()
-        ),
+        own.compile("true")
+            .unwrap()
+            .evaluate_with_context(Some(&foreign_same.prepare_input([]).unwrap()), &context),
         Err(RuntimeFailure::EnvironmentMismatch)
     ));
     assert!(matches!(
-        plain.compile("true").unwrap().evaluate_with_options(
+        plain.compile("true").unwrap().evaluate_with_context(
             Some(
                 &Environment::new(Vec::<&str>::new())
                     .unwrap()
@@ -70,13 +64,12 @@ fn caller_and_registration_identity_control_invocation() {
                     .unwrap()
             ),
             &context,
-            crate::EvaluationOptions::default()
         ),
         Err(RuntimeFailure::EnvironmentMismatch)
     ));
     signal.cancel();
     assert!(matches!(
-        program.evaluate_with_options(None, &context, crate::EvaluationOptions::default()),
+        program.evaluate_with_context(None, &context),
         Err(RuntimeFailure::Stopped(EvaluationStop::Cancelled))
     ));
     assert_eq!(calls.load(Ordering::Relaxed), 1);
@@ -88,34 +81,22 @@ fn caller_and_registration_identity_control_invocation() {
 fn owned_issues_keep_order_and_use_only_call_site_provenance() {
     let owned_code = String::from("custom host warning");
     let host = environment(Arc::new(move |_, _| {
-        Ok(HostCallReport {
-            value: Value::from(4),
-            issues: vec![
-                HostIssue::Warning {
-                    code: owned_code.clone(),
-                    message: "warning body".into(),
-                    cause: "warning cause".into(),
-                },
-                HostIssue::Error {
-                    code: "first host problem".into(),
-                    message: "first error body".into(),
-                    cause: "error cause".into(),
-                },
-                HostIssue::Warning {
-                    code: String::new(),
-                    message: "ignored tail".into(),
-                    cause: String::new(),
-                },
-            ],
+        Ok(HostCallReport::Failure {
+            warnings: vec![HostIssue {
+                code: owned_code.clone(),
+                message: "warning body".into(),
+                cause: "warning cause".into(),
+            }],
+            error: HostIssue {
+                code: "first host problem".into(),
+                message: "first error body".into(),
+                cause: "error cause".into(),
+            },
         })
     }));
     let program = host.compile("1 + mark()").unwrap();
     let seen = program
-        .evaluate_with_options(
-            None,
-            &EvaluationContext::new(),
-            crate::EvaluationOptions::default(),
-        )
+        .evaluate_with_context(None, &EvaluationContext::new())
         .unwrap();
     let EvaluationOutcome::WithWarnings {
         value: Value::Null,
@@ -147,53 +128,37 @@ fn owned_issues_keep_order_and_use_only_call_site_provenance() {
 }
 
 #[test]
-fn host_terminal_issue_excludes_tail_from_publication() {
-    fn observe(with_tail: bool) -> EvaluationOutcome {
-        let host = environment(Arc::new(move |_, _| {
-            let mut issues = vec![
-                HostIssue::Warning {
-                    code: "VISIBLE_WARNING".into(),
+fn host_failure_preserves_each_warning_before_the_error() {
+    let host = environment(Arc::new(|_, _| {
+        Ok(HostCallReport::Failure {
+            warnings: ["FIRST", "SECOND"]
+                .map(|code| HostIssue {
+                    code: code.into(),
                     message: "warning body".into(),
                     cause: String::new(),
-                },
-                HostIssue::Error {
-                    code: "FIRST_HOST_ERROR".into(),
-                    message: "first error body".into(),
-                    cause: String::new(),
-                },
-            ];
-            if with_tail {
-                issues.push(HostIssue::Warning {
-                    code: "UNREACHABLE_WARNING".into(),
-                    message: "x".repeat(1 << 20),
-                    cause: String::new(),
-                });
-            }
-            Ok(HostCallReport {
-                value: Value::Null,
-                issues,
-            })
-        }));
-        let program = host.compile("mark()").unwrap();
-        program.evaluate().unwrap()
-    }
-
-    // The terminal issue must not depend on unreachable text.
-    for with_tail in [false, true] {
-        let outcome = observe(with_tail);
-        let EvaluationOutcome::WithWarnings {
-            value: Value::Null,
-            warnings,
-            error: Some(error),
-        } = outcome
-        else {
-            panic!("the report must terminate at its first error");
-        };
-        assert_eq!(warnings.len(), 1);
-        assert_eq!(warnings[0].code, "VISIBLE_WARNING");
-        assert_eq!(error.code, "FIRST_HOST_ERROR");
-        assert_eq!(&*error.message, "first error body");
-    }
+                })
+                .into(),
+            error: HostIssue {
+                code: "HOST_ERROR".into(),
+                message: "error body".into(),
+                cause: String::new(),
+            },
+        })
+    }));
+    let program = host.compile("mark()").unwrap();
+    let EvaluationOutcome::WithWarnings {
+        value: Value::Null,
+        warnings,
+        error: Some(error),
+    } = program.evaluate().unwrap()
+    else {
+        panic!("expected warnings and the terminal error");
+    };
+    assert_eq!(warnings.len(), 2);
+    assert_eq!(warnings[0].code, "FIRST");
+    assert_eq!(warnings[1].code, "SECOND");
+    assert_eq!(error.code, "HOST_ERROR");
+    assert_eq!(&*error.message, "error body");
 }
 
 // Host effects and diagnostics are preserved. Host failure and cancellation at an admission
@@ -205,123 +170,86 @@ fn callback_failure_and_cancellation_are_distinct_and_ordered() {
         signal.cancel();
         Err(Box::new(std::io::Error::other("cause retained")))
     }));
-    let result = host.compile("mark()").unwrap().evaluate_with_options(
-        None,
-        &ctx,
-        crate::EvaluationOptions::default(),
-    );
+    let result = host
+        .compile("mark()")
+        .unwrap()
+        .evaluate_with_context(None, &ctx);
     assert!(
         matches!(result,Err(RuntimeFailure::HostError(e)) if e.downcast_ref::<std::io::Error>().is_some())
     );
     let (ctx, signal) = EvaluationContext::cancellable();
     let host = environment(Arc::new(move |_, _| {
         signal.cancel();
-        Ok(HostCallReport {
+        Ok(HostCallReport::Success {
             value: Value::source_function(),
-            issues: vec![],
+            warnings: vec![],
         })
     }));
     assert!(matches!(
-        host.compile("mark()").unwrap().evaluate_with_options(
-            None,
-            &ctx,
-            crate::EvaluationOptions::default()
-        ),
+        host.compile("mark()")
+            .unwrap()
+            .evaluate_with_context(None, &ctx),
         Err(RuntimeFailure::Stopped(EvaluationStop::Cancelled))
     ));
 }
 
-// An invalid nested key rejects a host return before report issues are processed. Host data
-// cannot return a function value.
 #[test]
-fn invalid_nested_return_precedes_issues_and_stops_later_callbacks() {
+fn invalid_nested_return_stops_later_callbacks() {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    for key in ["a b", "a+b", "é", ""] {
-        let later_calls = Arc::new(AtomicUsize::new(0));
-        let count = Arc::clone(&later_calls);
-        let env = Environment::new(Vec::<&str>::new())
-            .unwrap()
-            .with_host_functions(vec![
-                HostFunction {
-                    name: "fetch".into(),
-                    parameters: vec![],
-                    result: Shape::any(),
-                    invoke: Some(Arc::new(move |_, _| {
-                        Ok(HostCallReport {
-                            value: Value::new_list(vec![
-                                Value::new_context(vec![Entry {
-                                    name: key.into(),
-                                    value: Value::Null,
-                                }])
-                                .unwrap(),
-                            ])
-                            .unwrap(),
-                            issues: vec![HostIssue::Error {
-                                code: "HOST_TEST".into(),
-                                message: "must not publish".into(),
-                                cause: String::new(),
-                            }],
-                        })
-                    })),
-                },
-                HostFunction {
-                    name: "later".into(),
-                    parameters: vec![],
-                    result: Shape::any(),
-                    invoke: Some(Arc::new(move |_, _| {
-                        count.fetch_add(1, Ordering::Relaxed);
-                        Ok(HostCallReport {
-                            value: Value::Null,
-                            issues: vec![],
-                        })
-                    })),
-                },
-            ])
-            .unwrap();
-        assert!(
-            matches!(
-                env.compile("[fetch(),later()]")
-                    .unwrap()
-                    .evaluate_with_options(
-                        None,
-                        &EvaluationContext::new(),
-                        crate::EvaluationOptions::default()
-                    ),
-                Err(RuntimeFailure::HostInvalidValue(BindingError::InvalidValue))
-            ),
-            "{key:?}"
-        );
-        assert_eq!(later_calls.load(Ordering::Relaxed), 0);
-    }
+    let later_calls = Arc::new(AtomicUsize::new(0));
+    let count = Arc::clone(&later_calls);
+    let env = Environment::new(Vec::<&str>::new())
+        .unwrap()
+        .with_host_functions(vec![
+            HostFunction::new("fetch", &[], |_, _| {
+                let record = Value::new_context(vec![Entry {
+                    name: "f".into(),
+                    value: Value::source_function(),
+                }])
+                .unwrap();
+                Ok(HostCallReport::Success {
+                    value: Value::new_list(vec![record]).unwrap(),
+                    warnings: vec![],
+                })
+            }),
+            HostFunction::new("later", &[], move |_, _| {
+                count.fetch_add(1, Ordering::Relaxed);
+                Ok(HostCallReport::Success {
+                    value: Value::Null,
+                    warnings: vec![],
+                })
+            }),
+        ])
+        .unwrap();
+    assert!(matches!(
+        env.compile("[fetch(),later()]").unwrap().evaluate(),
+        Err(RuntimeFailure::HostInvalidValue(BindingError::InvalidValue))
+    ));
+    assert_eq!(later_calls.load(Ordering::Relaxed), 0);
 }
 
-fn evaluate_host_return(
-    value: Value,
-    source: &str,
-    limits: EvaluationOptions,
-) -> Result<EvaluationOutcome, RuntimeFailure> {
-    evaluate_host_report(value, Vec::new(), source, limits)
+fn evaluate_host_return(value: Value, source: &str) -> Result<EvaluationOutcome, RuntimeFailure> {
+    evaluate_host_report(
+        HostCallReport::Success {
+            value,
+            warnings: Vec::new(),
+        },
+        source,
+    )
 }
 
 fn evaluate_host_report(
-    value: Value,
-    issues: Vec<HostIssue>,
+    report: HostCallReport,
     source: &str,
-    limits: EvaluationOptions,
 ) -> Result<EvaluationOutcome, RuntimeFailure> {
     let env = Environment::new(Vec::<&str>::new())
         .unwrap()
         .with_host_functions(vec![HostFunction::new("fetch", &[], move |_, _| {
-            Ok(HostCallReport {
-                value: value.clone(),
-                issues: issues.clone(),
-            })
+            Ok(report.clone())
         })])
         .unwrap();
-    env.compile(source)
-        .unwrap()
-        .evaluate_with_options(None, &EvaluationContext::new(), limits)
+    env.compile(source).unwrap().evaluate()
 }
 
 #[test]
@@ -331,13 +259,12 @@ fn host_return_preserves_value_independent_of_prior_values() {
         Value::new_list(vec![text.clone(), text]).unwrap()
     };
     for (source, expected) in [("count(fetch())", 2), ("count([true]) + count(fetch())", 3)] {
-        let Ok(EvaluationOutcome::Value(result)) =
-            evaluate_host_return(strings(250), source, Default::default())
+        let Ok(EvaluationOutcome::Value(result)) = evaluate_host_return(strings(250), source)
         else {
             panic!("exact 500-byte host value must fit: {source}")
         };
         assert_eq!(
-            result.as_number().unwrap().to_decimal_text(128).unwrap(),
+            result.as_number().unwrap().to_decimal_text().unwrap(),
             expected.to_string()
         );
     }
@@ -351,13 +278,11 @@ fn host_return_preserves_value_independent_of_prior_values() {
         ("count(fetch())", 1),
         ("count([1,2,3]) + count(fetch())", 4),
     ] {
-        let Ok(EvaluationOutcome::Value(result)) =
-            evaluate_host_return(nested(6), source, Default::default())
-        else {
+        let Ok(EvaluationOutcome::Value(result)) = evaluate_host_return(nested(6), source) else {
             panic!("exact eight-item host value must fit: {source}")
         };
         assert_eq!(
-            result.as_number().unwrap().to_decimal_text(128).unwrap(),
+            result.as_number().unwrap().to_decimal_text().unwrap(),
             expected.to_string()
         );
     }
@@ -366,53 +291,87 @@ fn host_return_preserves_value_independent_of_prior_values() {
 // Invalid nested host values are rejected.
 #[test]
 fn host_return_refuses_invalid_nested_values() {
-    let bad_key = Value::new_context(vec![Entry {
-        name: "a b".into(),
-        value: Value::Null,
-    }])
-    .unwrap();
+    for key in ["가", "é"] {
+        let val = Value::new_context(vec![Entry {
+            name: key.into(),
+            value: Value::Null,
+        }])
+        .unwrap();
+        assert!(matches!(
+            evaluate_host_return(val, &format!("fetch().{key}")),
+            Ok(EvaluationOutcome::Value(Value::Null))
+        ));
+    }
+    for key in ["a b", "a+b", "e\u{301}", "\u{301}e", ""] {
+        assert!(matches!(
+            Value::new_context(vec![Entry {
+                name: key.into(),
+                value: Value::Null
+            }]),
+            Err(ValueBuildError::InvalidValue)
+        ));
+    }
     for source in ["count(fetch())", "count([1,2,3]) + count(fetch())"] {
-        for invalid in [Value::source_function(), bad_key.clone()] {
-            for rows in [
-                vec![invalid.clone(), Value::Null],
-                vec![Value::Null, invalid.clone()],
-            ] {
-                assert!(
-                    matches!(
-                        evaluate_host_return(
-                            Value::new_list(rows).unwrap(),
-                            source,
-                            Default::default()
-                        ),
-                        Err(RuntimeFailure::HostInvalidValue(BindingError::InvalidValue))
-                    ),
-                    "{source}"
-                );
-            }
+        for rows in [
+            vec![Value::source_function(), Value::Null],
+            vec![Value::Null, Value::source_function()],
+        ] {
+            assert!(
+                matches!(
+                    evaluate_host_return(Value::new_list(rows).unwrap(), source,),
+                    Err(RuntimeFailure::HostInvalidValue(BindingError::InvalidValue))
+                ),
+                "{source}"
+            );
         }
     }
 }
 
-// The returned value must fit the limits before report issues are processed.
 #[test]
-fn valid_host_value_preserves_reported_error() {
-    let source = "count([true]) + count(fetch())";
-    let text = Value::new_string(&[b'a'; 250]).unwrap();
-    let fits = Value::new_list(vec![text.clone(), text]).unwrap();
-    let Ok(EvaluationOutcome::NullWithError(reported)) = evaluate_host_report(
-        fits,
-        vec![HostIssue::Error {
+fn host_failure_stops_before_consuming_a_result() {
+    let report = HostCallReport::Failure {
+        warnings: vec![],
+        error: HostIssue {
             code: "HOST_TEST".into(),
-            message: "visible after shape admission".into(),
+            message: "host refused the call".into(),
             cause: String::new(),
-        }],
-        source,
-        Default::default(),
-    ) else {
-        panic!("the report for a fitting value must become visible")
+        },
+    };
+    let Ok(EvaluationOutcome::NullWithError(reported)) =
+        evaluate_host_report(report, "count([true]) + count(fetch())")
+    else {
+        panic!("expected the error from fetch")
     };
     assert_eq!(reported.code, "HOST_TEST");
     assert_eq!(reported.operation.as_ref(), "fetch");
+}
+
+#[test]
+fn host_reports_reject_empty_diagnostic_codes() {
+    let issue = |code: &str| HostIssue {
+        code: code.into(),
+        message: "bad report".into(),
+        cause: String::new(),
+    };
+    for report in [
+        HostCallReport::Success {
+            value: Value::Null,
+            warnings: vec![issue("")],
+        },
+        HostCallReport::Failure {
+            warnings: vec![issue("")],
+            error: issue("FAIL"),
+        },
+        HostCallReport::Failure {
+            warnings: vec![issue("WARN")],
+            error: issue(""),
+        },
+    ] {
+        assert!(matches!(
+            evaluate_host_report(report, "fetch()"),
+            Err(RuntimeFailure::InvalidHostReport(_))
+        ));
+    }
 }
 
 // Public numeric limits apply to all numeric leaves before dispatching the host callback.
@@ -425,24 +384,26 @@ fn public_numeric_host_argument_is_checked_before_the_callback() {
         .unwrap()
         .with_host_functions(vec![HostFunction {
             name: "mark".into(),
-            parameters: vec![("arg".into(), Shape::any())],
-            result: Shape::any(),
-            invoke: Some(Arc::new(move |_, args| {
+            parameters: vec!["arg".into()],
+            invoke: Arc::new(move |_, args| {
                 count.fetch_add(1, Ordering::Relaxed);
-                Ok(HostCallReport {
+                Ok(HostCallReport::Success {
                     value: args[0].clone(),
-                    issues: Vec::new(),
+                    warnings: Vec::new(),
                 })
-            })),
+            }),
         }])
         .unwrap();
 
     let tiny = format!("0.{}1", "0".repeat(37));
-    let bad = environment
+    let feelite::ValueEvaluationError::Diagnostic(bad) = environment
         .compile(&format!("count(mark([{{n: 1+{tiny}}}]))"))
         .unwrap()
         .evaluate_value()
-        .unwrap_err();
+        .unwrap_err()
+    else {
+        panic!("expected a semantic error")
+    };
     assert_eq!(bad.code, "NUMBER_OVERFLOW");
     assert_eq!(calls.load(Ordering::Relaxed), 0);
 
@@ -455,25 +416,25 @@ fn public_numeric_host_argument_is_checked_before_the_callback() {
     assert_eq!(calls.load(Ordering::Relaxed), 1);
 }
 
-// Public numeric limits apply to all nested prepared and returned host values.
 #[test]
-fn public_numeric_host_ingress_rejects_nested_overprecision() {
-    let coefficient = 10_u128.pow(38) + 1;
-    let words = [coefficient as u64, (coefficient >> 64) as u64];
-    let raw = Number::from_fixed(
-        feelite_decnum::Uint256([words[0], words[1], 0, 0]),
-        -38,
-        false,
-    );
-    let nested = Value::new_list(vec![Value::Number(raw)]).unwrap();
-    let input = Environment::new(["x"]).unwrap();
+fn public_numeric_host_ingress_excludes_overprecision_before_binding() {
+    let text = format!("1.{}1", "0".repeat(37));
     assert!(matches!(
-        input.prepare_input([("x", nested.clone())]),
-        Err(BindingError::InvalidValue)
+        Value::new_number(&text),
+        Err(ValueBuildError::InvalidNumber(_))
     ));
-    let out = evaluate_host_return(nested, "count(fetch())", EvaluationOptions::default());
-    assert!(matches!(
-        out,
-        Err(RuntimeFailure::HostInvalidValue(BindingError::InvalidValue))
-    ));
+    assert!(Value::from_json(format!("[{text}]").as_bytes()).is_err());
+    let nested = Value::from_json(b"[1.0000000000000000000000000000000000000]").unwrap();
+    let env = Environment::new(["x"]).unwrap();
+    let input = env.prepare_input([("x", nested.clone())]).unwrap();
+    let observed = env
+        .compile("count(x)")
+        .unwrap()
+        .evaluate_prepared_value(&input)
+        .unwrap();
+    assert_eq!(observed.to_json().unwrap(), b"1");
+    let Ok(EvaluationOutcome::Value(value)) = evaluate_host_return(nested, "count(fetch())") else {
+        panic!("a public nested number must be usable");
+    };
+    assert_eq!(value.to_json().unwrap(), b"1");
 }

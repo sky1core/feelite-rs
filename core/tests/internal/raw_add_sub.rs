@@ -1,9 +1,7 @@
-// SPDX-License-Identifier: Apache-2.0
 use super::plain_numeric_assert;
 
 use feelite::{
-    EvaluationContext, EvaluationOptions, EvaluationOutcome, EvaluationStop, RuntimeFailure, Value,
-    compile,
+    EvaluationContext, EvaluationOutcome, EvaluationStop, RuntimeFailure, Value, compile,
 };
 
 fn number(result: Result<EvaluationOutcome, RuntimeFailure>) -> Value {
@@ -14,13 +12,16 @@ fn number(result: Result<EvaluationOutcome, RuntimeFailure>) -> Value {
     }
 }
 
-// Exact intermediates survive until the normalized coefficient exceeds 256 bits; cancellation is separate.
 #[test]
 fn raw_add_sub_keeps_exact_cap_and_cancellation() {
     let x = format!("0.{}1", "0".repeat(37));
     let near = format!("(2.00**100)+({x}*0.01)");
-    let over = format!("(2.00**100)+({x}*{x}*0.01)");
-    let e = compile(&near).unwrap().evaluate_value().unwrap_err();
+    let over = format!("(2.00**100)+({x}*{x})");
+    let feelite::ValueEvaluationError::Diagnostic(e) =
+        compile(&near).unwrap().evaluate_value().unwrap_err()
+    else {
+        panic!("expected a semantic error")
+    };
     assert_eq!(e.code, "NUMBER_OVERFLOW");
     let compensated = format!("(({near}) - (2.00**100))*100");
     plain_numeric_assert::check(
@@ -36,23 +37,22 @@ fn raw_add_sub_keeps_exact_cap_and_cancellation() {
     assert_eq!(diagnostic.code, "NUMBER_OVERFLOW");
     assert_eq!(diagnostic.operation.as_ref(), "+");
     assert_eq!(diagnostic.cause.as_ref(), "DMN-1.6/numeric-semantics");
-    assert!(matches!(program.evaluate_value(), Err(strict) if strict == diagnostic));
+    assert!(
+        matches!(program.evaluate_value(), Err(feelite::ValueEvaluationError::Diagnostic(strict)) if strict == diagnostic)
+    );
     let (context, cancel) = EvaluationContext::cancellable();
     cancel.cancel();
     assert!(matches!(
         compile(&near)
             .unwrap()
-            .evaluate_with_options(None, &context, EvaluationOptions::default()),
+            .evaluate_with_context(None, &context),
         Err(RuntimeFailure::Stopped(EvaluationStop::Cancelled))
     ));
 }
 
-// 2^255 fits and doubling it produces the unrepresentable normalized coefficient 2^256.
 #[test]
-fn exact_arithmetic_enforces_the_256_bit_intermediate_limit() {
-    // 2^255 fits four u64 words; doubling it does not. These expectations are
-    // integer identities and the 256-bit storage bound.
-    let half = "(2**126 * 2**126 * 8)";
+fn exact_arithmetic_enforces_the_76_digit_intermediate_limit() {
+    let half = "(5 * 10**37 * 10**37 * 10)";
     for source in [
         format!("{half} + (1 - {half})"),
         format!("{half} - ({half} - 1)"),

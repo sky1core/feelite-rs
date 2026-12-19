@@ -4,7 +4,6 @@ use crate::{
     Diagnostic, Span, Value,
     json_wire::{self, Format, VERSION, WireError, Writer},
     number::decimal_text::render_number,
-    value::ValueLimits,
 };
 
 use std::{error::Error, fmt};
@@ -73,9 +72,7 @@ fn encode(value: &Value, format: Format) -> Result<Vec<u8>, JsonError> {
     if layout.contains_function {
         return Err(JsonError::UnsupportedType);
     }
-    ValueLimits::HARD
-        .check(layout)
-        .map_err(|_| JsonError::ResourceLimit)?;
+    layout.check_size().map_err(|_| JsonError::ResourceLimit)?;
     let mut writer = Writer::new();
     if format == Format::Tagged {
         writer.put(b"[");
@@ -172,7 +169,22 @@ fn json_validates_key_names_and_rejects_duplicates() {
         Some(JsonError::DuplicateJsonKey)
     );
     assert_eq!(
-        Value::from_json(br#"{"\u00e9":null,"\u00e9":true}"#).err(),
+        Value::from_json(br#"{"\uac00":null,"\uAC00":true}"#).err(),
+        Some(JsonError::DuplicateJsonKey)
+    );
+    assert!(
+        Value::from_json(br#"{"\u00e9":null}"#)
+            .unwrap()
+            .get("é")
+            .unwrap()
+            .is_null()
+    );
+    assert_eq!(
+        Value::from_json(br#"{"e\u0301":null}"#).err(),
+        Some(JsonError::InvalidContextKey)
+    );
+    assert_eq!(
+        Value::from_json(br#"{"\u0301":null}"#).err(),
         Some(JsonError::InvalidContextKey)
     );
     assert_eq!(
@@ -212,7 +224,7 @@ fn decimal_egress_uses_canonical_numbers_and_escapes() {
     let number = crate::compile(&source).unwrap().evaluate_value().unwrap();
     let decimal = 10u128.pow(37).to_string();
     assert_eq!(
-        number.as_number().unwrap().to_decimal_text(1024).unwrap(),
+        number.as_number().unwrap().to_decimal_text().unwrap(),
         decimal
     );
     let padding = Value::String("\u{0001}".repeat(128).into());
@@ -420,7 +432,7 @@ fn json_ingress_rejects_excess_decimal_digits_before_materialization() {
             let actual = match result {
                 Ok(value) => {
                     if expected.is_none() {
-                        let rendered = value.as_number().unwrap().to_decimal_text(78).unwrap();
+                        let rendered = value.as_number().unwrap().to_decimal_text().unwrap();
                         assert_eq!(rendered, canonical, "{name}/{mode}");
                     }
                     None

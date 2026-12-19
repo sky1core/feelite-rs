@@ -84,10 +84,7 @@ fn supported_functions_in_outer_contexts_compile_and_call() {
         "(({f:function(x) x+1, r:f(1)}).r)",
     ] {
         let value = compile(source).unwrap().evaluate_value().unwrap();
-        assert_eq!(
-            value.as_number().unwrap().to_decimal_text(128).unwrap(),
-            "2"
-        );
+        assert_eq!(value.as_number().unwrap().to_decimal_text().unwrap(), "2");
     }
     assert!(compile("{f:function(x) x+1, r:f(1)}").is_ok());
 }

@@ -31,9 +31,9 @@ fn oversized_host_function_registration_is_rejected() {
     let functions = (0..90_000)
         .map(|i| {
             HostFunction::new(format!("host{i}"), &[], |_, _| {
-                Ok(HostCallReport {
+                Ok(HostCallReport::Success {
                     value: Value::Null,
-                    issues: Vec::new(),
+                    warnings: Vec::new(),
                 })
             })
         })
@@ -44,14 +44,13 @@ fn oversized_host_function_registration_is_rejected() {
     ));
 }
 
-// Prepared-input names have a fixed size limit.
 #[test]
-fn oversized_prepared_input_name_is_rejected() {
+fn undeclared_prepared_input_name_is_checked_without_a_separate_byte_limit() {
     let environment = Environment::new(["x"]).unwrap();
     let name = format!("{}x", " ".repeat(2 << 20));
     assert!(matches!(
         environment.prepare_input([(name.as_str(), Value::Null)]),
-        Err(BindingError::ResourceLimit)
+        Err(BindingError::UndeclaredInput)
     ));
 }
 
@@ -64,7 +63,6 @@ fn oversized_source_label_is_rejected() {
             b"1",
             CompileOptions {
                 source_id: label.as_bytes(),
-                ..Default::default()
             },
         ),
         Err(error) if error.code == "INVALID_OPTIONS"

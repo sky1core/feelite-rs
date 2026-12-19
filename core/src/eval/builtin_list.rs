@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 use super::{
     builtin_binding::IntegerSlots,
-    builtin_collection::{ListBuilder, failure, require_list},
+    builtin_collection::{failure, require_list, require_list_collection},
     *,
 };
 use crate::syntax::{BooleanListBuiltin, ListBuiltin as L};
@@ -39,19 +39,6 @@ fn position(
     } else {
         offset
     })
-}
-
-fn copy_rows<'a>(
-    size: iteration_output::Size,
-    span: Span,
-    name: &str,
-    rows: impl IntoIterator<Item = &'a Value>,
-) -> EvaluationResult<Value> {
-    let mut output = ListBuilder::new(size);
-    for value in rows {
-        output.push(span, name, value.clone())?;
-    }
-    Ok(output.finish())
 }
 
 fn shrink_rows<'a>(rows: impl IntoIterator<Item = &'a Value>) -> Value {
@@ -106,7 +93,6 @@ fn sublist<'a>(
 }
 
 pub(super) fn evaluate(
-    limits: ValueLimits,
     operation: L,
     name: &str,
     span: Span,
@@ -114,7 +100,6 @@ pub(super) fn evaluate(
     integer: Option<i64>,
 ) -> EvaluationResult<Value> {
     let list = || require_list(span, name, &args[0]);
-    let size = limits.collection_size();
     match operation {
         L::Count => {
             let list = list()?;
@@ -122,30 +107,48 @@ pub(super) fn evaluate(
             Ok(count(list))
         }
         L::Sublist => Ok(shrink_rows(args)),
-        L::Append => {
-            let list = list()?;
-            let tail = &args[1..];
-
-            copy_rows(size, span, name, list.iter().chain(tail))
+        L::Append | L::InsertBefore => {
+            let list = require_list_collection(span, name, &args[0])?;
+            let len = list.as_slice().len();
+            let (at, extra) = if operation == L::Append {
+                (len, &args[1..])
+            } else {
+                (
+                    position(span, name, integer, len)?,
+                    std::slice::from_ref(&args[2]),
+                )
+            };
+            list.inserted(at, extra)
+                .map(Value::List)
+                .map_err(|limit| super::collection_size_limit(limit, span, name))
         }
         L::Remove => {
             let list = list()?;
             let at = position(span, name, integer, list.len())?;
             Ok(shrink_rows(list[..at].iter().chain(&list[at + 1..])))
         }
-        L::InsertBefore | L::Replace => {
+        L::Replace => {
             let list = list()?;
             let at = position(span, name, integer, list.len())?;
-            let rest = at + usize::from(operation == L::Replace);
-            copy_rows(
-                size,
-                span,
-                name,
-                list[..at]
-                    .iter()
-                    .chain(std::iter::once(&args[2]))
-                    .chain(&list[rest..]),
-            )
+            let added = args[2].layout();
+            let mut layout =
+                args[0]
+                    .layout()
+                    .begin_edit(Some(list[at].layout().usage), added, 0, 0);
+            layout
+                .check_size()
+                .map_err(|limit| super::collection_size_limit(limit, span, name))?;
+            let mut rows = Vec::with_capacity(list.len());
+            for (i, value) in list.iter().enumerate() {
+                let (row, child) = if i == at {
+                    (&args[2], added)
+                } else {
+                    (value, value.layout())
+                };
+                layout.record_sized_child(child, row.kind(), None);
+                rows.push(row.clone());
+            }
+            Ok(Value::List(Collection::with_layout(rows, layout)))
         }
         L::Reverse => {
             let list = list()?;

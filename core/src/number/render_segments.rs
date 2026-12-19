@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: Apache-2.0
-use feelite_decnum::{Uint256, fixed_decimal_coefficient::coefficient_into_decimal};
 
 #[cfg(verus_keep_ghost)]
 use vstd::prelude::*;
@@ -14,22 +13,16 @@ pub(crate) fn fits_output(written: usize, additional: usize, max_bytes: usize) -
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum DigitDomain {
+pub enum DigitDomain {
     Overflow,
     FractionalPrecision,
     Precision,
 }
 
-const PUBLIC_DECIMAL_PLACES: i64 = 38;
+pub(super) const PUBLIC_DECIMAL_PLACES: i64 = 38;
+pub(super) const STORED_DECIMAL_PLACES: i64 = 2 * PUBLIC_DECIMAL_PLACES;
 
-pub(super) fn scan_public_digits(
-    coefficient: Uint256,
-    exponent: i64,
-    buffer: &mut [u8; MAX_PUBLIC_FORMAT_BYTES],
-) -> Result<(), DigitDomain> {
-    let first = coefficient_into_decimal(coefficient, buffer);
-    let digits = &buffer[first..];
-    let places = PUBLIC_DECIMAL_PLACES;
+pub(super) fn check_digits(digits: &[u8], exponent: i64, places: i64) -> Result<(), DigitDomain> {
     let integer_digits = digits.len() as i128 + i128::from(exponent);
     if integer_digits > i128::from(places) || integer_digits <= -i128::from(places) {
         return Err(DigitDomain::Overflow);

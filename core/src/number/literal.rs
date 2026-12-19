@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 use crate::{Diagnostic, Number, Span};
 use feelite_decnum::Uint256;
+#[cfg(verus_keep_ghost)]
+use vstd::prelude::*;
 
 pub(crate) const DECIMAL_CAUSE: &str = "DMN-1.6/numeric-semantics";
 
@@ -67,9 +69,6 @@ pub(crate) fn check_input_width(raw: &str) -> Result<(), LiteralFailure> {
 
 pub(crate) enum TextStyle<'a> {
     Bare,
-    /// The full source spelling is length-checked, but the unary AST
-    /// owns the sign and its precedence. Store the token magnitude.
-    SourceToken,
     NumberConversion {
         group: Option<&'a str>,
         decimal: Option<&'a str>,
@@ -78,9 +77,8 @@ pub(crate) enum TextStyle<'a> {
 
 pub(crate) fn digits(raw: &str, style: TextStyle<'_>) -> Result<DecimalDigits, LiteralFailure> {
     check_input_width(raw)?;
-    let (group, comma_decimal, store_sign) = match style {
-        TextStyle::Bare => (None, false, true),
-        TextStyle::SourceToken => (None, false, false),
+    let (group, comma_decimal) = match style {
+        TextStyle::Bare => (None, false),
         TextStyle::NumberConversion { group, decimal } => {
             let group = match group {
                 None => None,
@@ -108,7 +106,7 @@ pub(crate) fn digits(raw: &str, style: TextStyle<'_>) -> Result<DecimalDigits, L
                     "nonnull grouping and decimal separators cannot be identical",
                 ));
             }
-            (group, decimal == Some(b','), true)
+            (group, decimal == Some(b','))
         }
     };
     let mut digits = [0; DECIMAL_DIGITS];
@@ -126,7 +124,7 @@ pub(crate) fn digits(raw: &str, style: TextStyle<'_>) -> Result<DecimalDigits, L
             continue;
         }
         match byte {
-            b'-' if first => negative = store_sign,
+            b'-' if first => negative = true,
             b'.' | b',' if !point && (byte == b'.' || comma_decimal) => point = true,
             b'0'..=b'9' => {
                 if point {
@@ -169,6 +167,7 @@ const DECIMAL_DIGITS: usize = 38;
 
 /// Bounded decimal spelling, with syntax and logical range already checked.
 #[derive(Clone, Copy)]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub(crate) struct DecimalDigits {
     digits: [u8; DECIMAL_DIGITS],
     kept: usize,

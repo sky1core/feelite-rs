@@ -1,43 +1,46 @@
 // SPDX-License-Identifier: Apache-2.0
-use super::ast::Op;
-use crate::{
-    Diagnostic, Number, Span,
-    number::literal::{self, DecimalDigits, TextStyle},
-};
+use super::{ast::Op, names};
+use crate::{Diagnostic, Span, number::literal};
+#[cfg(verus_keep_ghost)]
+use vstd::prelude::*;
 
-pub(super) fn space(ch: char) -> bool {
-    ch.is_whitespace() || matches!(ch, '\u{180e}' | '\u{200b}' | '\u{feff}')
+fn printable_ascii(b: u8) -> bool {
+    (b' '..=b'~').contains(&b)
 }
 
-pub(super) fn name_part(ch: char) -> bool {
-    matches!(ch,
-        '?' | '_' | 'A'..='Z' | 'a'..='z' | '0'..='9'
-        | '\u{b7}' | '\u{c0}'..='\u{d6}' | '\u{d8}'..='\u{f6}' | '\u{f8}'..='\u{36f}'
-        | '\u{370}'..='\u{37d}' | '\u{37f}'..='\u{1fff}' | '\u{200c}'..='\u{200d}'
-        | '\u{203f}'..='\u{2040}' | '\u{2070}'..='\u{218f}' | '\u{2c00}'..='\u{2fef}'
-        | '\u{3001}'..='\u{d7ff}' | '\u{f900}'..='\u{fdcf}' | '\u{fdf0}'..='\u{fffd}'
-        | '\u{10000}'..='\u{effff}')
+fn forbidden_in_source_text(ch: char) -> bool {
+    if ch.is_ascii() {
+        return !printable_ascii(ch as u8) && !matches!(ch, '\t' | '\n' | '\r');
+    }
+    names::excluded_non_ascii(ch)
 }
 
-pub(super) fn name_starter(ch: char) -> bool {
-    name_part(ch)
-        && !matches!(ch, '0'..='9' | '\u{b7}' | '\u{300}'..='\u{36f}' | '\u{203f}'..='\u{2040}')
+fn exponent_width(s: &str) -> Option<usize> {
+    let tail = s.strip_prefix(['e', 'E'])?;
+    let unsigned = tail.strip_prefix(['+', '-']).unwrap_or(tail);
+    let digits = unsigned.bytes().take_while(u8::is_ascii_digit).count();
+    if digits == 0 {
+        None
+    } else {
+        Some(s.len() - unsigned.len() + digits)
+    }
 }
 
 // A successful scan owns the complete token stream, including EOF.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub(crate) struct CompileTokens<'a> {
     tokens: Vec<Token<'a>>,
     // Preflight owns only temporary decoded text. The parser moves each
     // used payload into the AST after validation, without decoding it again.
     // The source byte cap bounds both entry count and payload bytes.
     text: Vec<String>,
-    decimals: Vec<DecimalDigits>,
 }
 
-#[derive(Default)]
-struct LiteralBuffers {
-    text: Vec<String>,
-    decimals: Vec<DecimalDigits>,
+#[cfg(verus_keep_ghost)]
+verus! {
+    impl<'a> CompileTokens<'a> {
+        pub(super) closed spec fn token_view(&self) -> Seq<Token<'a>> { self.tokens@ }
+    }
 }
 
 impl<'a> CompileTokens<'a> {
@@ -49,16 +52,12 @@ impl<'a> CompileTokens<'a> {
             column: 1,
         };
         let mut tokens = Vec::new();
-        let mut literals = LiteralBuffers::default();
+        let mut text = Vec::new();
         loop {
-            let token = lexer.next(Some(&mut literals), &tokens)?;
+            let token = lexer.next(&mut text)?;
             tokens.push(token);
             if matches!(token.kind, TokenKind::Eof) {
-                return Ok(Self {
-                    tokens,
-                    text: literals.text,
-                    decimals: literals.decimals,
-                });
+                return Ok(Self { tokens, text });
             }
         }
     }
@@ -72,15 +71,22 @@ impl<'a> CompileTokens<'a> {
         std::mem::take(&mut self.text[index])
     }
 
-    pub(super) fn number(&self, index: usize) -> Number {
-        self.decimals[index].into_number()
-    }
-
+    #[cfg_attr(verus_keep_ghost, verus_verify)]
+    #[cfg_attr(verus_keep_ghost, verus_spec(result =>
+        requires 0 < self.token_view().len(),
+        ensures result == self.token_view()[
+            if index < self.token_view().len() { index as int } else { self.token_view().len() - 1 }
+        ],
+    ))]
+    #[cfg_attr(verus_keep_ghost, allow(verus_impl_method_marker))]
     pub(super) fn read(&self, index: usize) -> Token<'a> {
-        *self
-            .tokens
-            .get(index)
-            .unwrap_or_else(|| self.tokens.last().expect("a completed scan contains EOF"))
+        *self.tokens.get(index).unwrap_or_else(
+            #[cfg_attr(verus_keep_ghost, verus_spec(result: (&Token<'a>) =>
+                    requires 0 < self.token_view().len(),
+                    ensures *result == self.token_view().last(),
+                ))]
+            || self.tokens.last().expect("a completed scan contains EOF"),
+        )
     }
 }
 
@@ -125,22 +131,22 @@ pub(super) fn definition_name_part(token: TokenKind<'_>) -> bool {
     matches!(
         token,
         TokenKind::Word(_)
-            | TokenKind::DigitLeadingName(_)
+            | TokenKind::NameFragment
             | TokenKind::Number(_)
             | TokenKind::Dot
             | TokenKind::DotDot
             | TokenKind::DotDotDot
-            | TokenKind::DefinitionApostrophe
             | TokenKind::Operator(Op::Plus | Op::Minus | Op::Multiply | Op::Divide | Op::Power)
     )
 }
 
 #[derive(Clone, Copy)]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub(super) enum TokenKind<'a> {
-    Number(usize),
+    Number(&'a str),
     Text(usize),
     Word(&'a str),
-    DigitLeadingName(&'a str),
+    NameFragment,
     OpenList,
     CloseList,
     OpenContext,
@@ -154,20 +160,21 @@ pub(super) enum TokenKind<'a> {
     Operator(Op),
     Open,
     Close,
-    DefinitionApostrophe,
     Eof,
 }
 
 #[derive(Clone, Copy)]
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub(super) struct Token<'a> {
     pub(super) kind: TokenKind<'a>,
     pub(super) span: Span,
 }
 
-pub(super) struct QuotedError {
+struct QuotedError {
+    start: usize,
     end: usize,
-    pub(super) code: &'static str,
-    pub(super) message: &'static str,
+    code: &'static str,
+    message: &'static str,
 }
 
 /// Decode the payload of a token beginning with a double quote.
@@ -213,7 +220,14 @@ fn decode_quoted(raw: &str) -> Result<(usize, String), QuotedError> {
     }
 
     let frontier = |chars: &std::str::Chars<'_>| raw.len() - chars.as_str().len();
+    let excluded = |end: usize, ch: char| QuotedError {
+        start: end - ch.len_utf8(),
+        end,
+        code: "SUBSET_UNSUPPORTED",
+        message: "this source character must be written as a code point escape",
+    };
     let fail = |chars: &std::str::Chars<'_>, message| QuotedError {
+        start: 0,
         end: frontier(chars),
         code: "SYNTAX_ERROR",
         message,
@@ -221,12 +235,27 @@ fn decode_quoted(raw: &str) -> Result<(usize, String), QuotedError> {
     let mut chars = raw[1..].chars();
     let mut value = String::new();
     let mut escaping = false;
-    while let Some(ch) = chars.next() {
+    loop {
+        if !escaping {
+            let tail = chars.as_str();
+            let len = tail
+                .bytes()
+                .take_while(|&b| printable_ascii(b) && !matches!(b, b'\\' | b'"'))
+                .count();
+            if len != 0 {
+                value.push_str(&tail[..len]);
+                chars = tail[len..].chars();
+            }
+        }
+        let Some(ch) = chars.next() else { break };
         if ('\n'..='\r').contains(&ch) {
             return Err(fail(
                 &chars,
                 "string literals cannot contain an unescaped line break",
             ));
+        }
+        if forbidden_in_source_text(ch) {
+            return Err(excluded(frontier(&chars), ch));
         }
         if std::mem::take(&mut escaping) {
             if let Some((_, decoded)) = ESCAPES.iter().find(|pair| pair.0 == ch) {
@@ -234,8 +263,19 @@ fn decode_quoted(raw: &str) -> Result<(usize, String), QuotedError> {
             } else if ch == 'u' || ch == 'U' {
                 let width = if ch == 'u' { 4 } else { 6 };
                 let decoded = unicode(&mut chars, width).map_err(|fault| match fault {
-                    UnicodeFault::Digits => fail(&chars, "invalid Unicode escape"),
+                    UnicodeFault::Digits => {
+                        let end = frontier(&chars);
+                        match raw[..end].chars().next_back() {
+                            Some(ch)
+                                if !('\n'..='\r').contains(&ch) && forbidden_in_source_text(ch) =>
+                            {
+                                excluded(end, ch)
+                            }
+                            _ => fail(&chars, "invalid Unicode escape"),
+                        }
+                    }
                     UnicodeFault::Scalar => QuotedError {
+                        start: 0,
                         end: frontier(&chars),
                         code: "SUBSET_UNSUPPORTED",
                         message: "invalid code point escape",
@@ -263,108 +303,20 @@ fn decode_quoted(raw: &str) -> Result<(usize, String), QuotedError> {
     Err(fail(&chars, message))
 }
 
-enum NumericHead {
-    Decimal(usize),
-    DigitLeadingName(usize),
-    ForbiddenExponent(usize),
-}
-
-/// Measure the decimal prefix, then arbitrate with a longer name.
-/// The exponent is recognized only to diagnose it as forbidden, not parsed.
-fn numeric_head(source: &str) -> Option<NumericHead> {
-    fn digit_width(bytes: &[u8]) -> usize {
-        bytes
-            .iter()
-            .position(|byte| !byte.is_ascii_digit())
-            .unwrap_or(bytes.len())
-    }
-
-    fn exponent_width(bytes: &[u8]) -> usize {
-        let Some((b'e' | b'E', payload)) = bytes.split_first() else {
-            return 0;
-        };
-        let sign = usize::from(matches!(payload.first(), Some(b'+' | b'-')));
-        let digits = digit_width(&payload[sign..]);
-        if digits == 0 { 0 } else { 1 + sign + digits }
-    }
-
-    let bytes = source.as_bytes();
-    let whole = digit_width(bytes);
-    let fraction = bytes[whole..].strip_prefix(b".").map_or(0, digit_width);
-    let decimal = whole + fraction + usize::from(fraction != 0);
-    if decimal == 0 {
-        return None;
-    }
-
-    let exponent = exponent_width(&bytes[decimal..]);
-    if whole != 0 {
-        let tail = &source[whole..];
-        let valid_name_suffix = tail
-            .find(|ch| !(name_part(ch) || ch == '\u{2019}') || space(ch))
-            .unwrap_or(tail.len());
-        let name = whole + valid_name_suffix;
-        if name > decimal + exponent {
-            return Some(NumericHead::DigitLeadingName(name));
-        }
-    }
-
-    Some(if exponent == 0 {
-        NumericHead::Decimal(decimal)
-    } else {
-        NumericHead::ForbiddenExponent(decimal + exponent)
-    })
-}
-
-// For an operand, a minus is unary at the beginning of a source or
-// after a delimiter, infix operator, or keyword that opens an operand.
-// An adjacent binary minus (e.g. 0-1e2) is not part of the numeric text.
-fn numeric_input_span(previous: &[Token<'_>], span: Span) -> Span {
-    adjacent_numeric_minus(previous, span.start).map_or(span, |minus| minus.join(span))
-}
-
-fn adjacent_numeric_minus(previous: &[Token<'_>], numeric_start: usize) -> Option<Span> {
-    let (minus, before) = previous.split_last()?;
-    if !matches!(minus.kind, TokenKind::Operator(Op::Minus)) || minus.span.end != numeric_start {
-        return None;
-    }
-    match before.last().map(|token| token.kind) {
-        None
-        | Some(
-            TokenKind::Open
-            | TokenKind::OpenList
-            | TokenKind::Colon
-            | TokenKind::Comma
-            | TokenKind::DotDot
-            | TokenKind::Operator(_)
-            | TokenKind::Word("if" | "then" | "else" | "in" | "return" | "satisfies" | "and" | "or"),
-        ) => Some(minus.span),
-        Some(TokenKind::Close) if closes_function_header(before) => Some(minus.span),
-        _ => None,
+fn numeric_width(bytes: &[u8]) -> usize {
+    let digits = |s: &[u8]| s.iter().take_while(|b| b.is_ascii_digit()).count();
+    let whole = digits(bytes);
+    match &bytes[whole..] {
+        [b'.', first, more @ ..] if first.is_ascii_digit() => whole + 2 + digits(more),
+        _ => whole,
     }
 }
 
-// A function's parameter delimiter opens the body, unlike closing
-// parentheses after a group or a call. Supported formals contain no
-// nested parentheses. Search back only through that delimiter's contents,
-// once for a numeric token after the header; do not rescan a function body.
-fn closes_function_header(previous: &[Token<'_>]) -> bool {
-    let mut header = previous[..previous.len() - 1].iter().rev();
-    match header.find(|token| matches!(token.kind, TokenKind::Open | TokenKind::Close)) {
-        Some(token) if matches!(token.kind, TokenKind::Open) => {
-            matches!(
-                header.next().map(|token| token.kind),
-                Some(TokenKind::Word("function"))
-            )
-        }
-        _ => false,
-    }
-}
-
-pub(super) struct Lexer<'a> {
-    pub(super) source: &'a str,
-    pub(super) offset: usize,
-    pub(super) line: usize,
-    pub(super) column: usize,
+struct Lexer<'a> {
+    source: &'a str,
+    offset: usize,
+    line: usize,
+    column: usize,
 }
 
 pub(super) fn syntax(span: Span, message: impl Into<String>) -> Diagnostic {
@@ -397,123 +349,135 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    pub(super) fn skip(&mut self, bytes: usize) {
-        let start = self.offset;
-        let text = &self.source[start..start + bytes];
-        for (i, ch) in text.char_indices() {
-            if ch == '\r'
-                || ch == '\n'
-                    && self.source.as_bytes().get((start + i).wrapping_sub(1)) != Some(&b'\r')
-            {
-                self.line += 1;
-                self.column = 1;
-            } else if ch != '\n' {
-                self.column += 1;
-            }
+    fn advance(&mut self, ch: char) {
+        if ch == '\r' || ch == '\n' && !self.source[..self.offset].ends_with('\r') {
+            self.line += 1;
+            self.column = 1;
+        } else if ch != '\n' {
+            self.column += 1;
         }
-        self.offset += bytes;
+        self.offset += ch.len_utf8();
     }
 
     fn skip_trivia(&mut self) -> Result<(), Diagnostic> {
         loop {
             let rest = &self.source[self.offset..];
-            if let Some(ch) = rest.chars().next().filter(|ch| space(*ch)) {
-                self.skip(ch.len_utf8());
-            } else if let Some(content) = rest.strip_prefix("//") {
-                self.skip(2 + content.find(['\n', '\r']).unwrap_or(content.len()));
-            } else if let Some(content) = rest.strip_prefix("/*") {
-                self.skip(
-                    2 + content.find("*/").map(|n| n + 2).ok_or_else(|| {
-                        syntax(
-                            self.span(rest.len()),
-                            "the comment has no closing delimiter",
-                        )
-                    })?,
-                );
-            } else {
-                break;
+            if let Some(&b @ (b'\t'..=b'\r' | b' ')) = rest.as_bytes().first() {
+                self.advance(char::from(b));
+                continue;
+            }
+            if self.offset == 0 && rest.starts_with('\u{feff}') {
+                self.advance('\u{feff}');
+                continue;
+            }
+            let block = rest.starts_with("/*");
+            if !block && !rest.starts_with("//") {
+                return Ok(());
+            }
+            let span = self.span(rest.len());
+            self.offset += 2;
+            self.column += 2;
+            loop {
+                let text = &self.source[self.offset..];
+                let len = text
+                    .as_bytes()
+                    .windows(2)
+                    .take_while(|pair| printable_ascii(pair[0]) && *pair != b"*/")
+                    .count();
+                self.offset += len;
+                self.column += len;
+                let tail = &text[len..];
+                if block && tail.starts_with("*/") {
+                    self.offset += 2;
+                    self.column += 2;
+                    break;
+                }
+                let Some(ch) = tail.chars().next() else {
+                    if block {
+                        return Err(syntax(span, "the comment has no closing delimiter"));
+                    }
+                    return Ok(());
+                };
+                if !block && matches!(ch, '\n' | '\r') {
+                    break;
+                }
+                if forbidden_in_source_text(ch) {
+                    return Err(unsupported(
+                        self.span(ch.len_utf8()),
+                        "this character cannot occur in a comment",
+                    ));
+                }
+                self.advance(ch);
             }
         }
-
-        Ok(())
     }
 
-    fn forbidden_exponent(&self, width: usize, previous: &[Token<'a>]) -> Diagnostic {
-        let token = self.span(width);
-        let input = numeric_input_span(previous, token);
-        let text = &self.source[input.start..input.end];
-        match literal::check_input_width(text) {
-            Err(failure) => failure.diagnostic(input, &self.source[token.start..token.end]),
-            Ok(()) => syntax(
-                token,
-                "numeric literals use decimal digits without an exponent suffix",
-            ),
-        }
-    }
-
-    // Binding names never accept a quoted token. Reject it without decoding
-    // a payload the caller cannot use.
-    pub(super) fn next_binding(&mut self) -> Result<Token<'a>, Diagnostic> {
-        self.next(None, &[])
-    }
-
-    fn next(
-        &mut self,
-        literals: Option<&mut LiteralBuffers>,
-        previous: &[Token<'a>],
-    ) -> Result<Token<'a>, Diagnostic> {
+    fn next(&mut self, text: &mut Vec<String>) -> Result<Token<'a>, Diagnostic> {
         self.skip_trivia()?;
 
         let start = self.offset;
         let rest = &self.source[start..];
+        let width = names::name_prefix_len(rest, true);
+        if width != 0 {
+            let span = self.span(width);
+            let name = &rest[..width];
+            if !names::nfc(name) {
+                return Err(unsupported(span, "an identifier must be in NFC"));
+            }
+            self.offset += width;
+            self.column += name.chars().count();
+            return Ok(Token {
+                kind: TokenKind::Word(name),
+                span,
+            });
+        }
         let Some(ch) = rest.chars().next() else {
             return Ok(Token {
                 kind: TokenKind::Eof,
                 span: self.span(0),
             });
         };
-        let continuation = |c| name_part(c) || c == '\u{2019}';
+        if ch == '?' || !ch.is_ascii() {
+            return Err(unsupported(
+                self.span(ch.len_utf8()),
+                "this character cannot occur outside a string or comment",
+            ));
+        }
         let mut n = ch.len_utf8();
         let kind = if ch == '"' {
-            let Some(literals) = literals else {
-                return Err(syntax(
-                    self.span(n),
-                    "a binding name cannot contain a quoted literal",
-                ));
-            };
-            let (end, value) = decode_quoted(rest)
-                .map_err(|e| Diagnostic::new(self.span(e.end), e.code, e.message))?;
+            let (end, value) = decode_quoted(rest).map_err(|e| {
+                let mut span = self.span(e.end);
+                span.start += e.start;
+                span.column += rest[..e.start].chars().count();
+                Diagnostic::new(span, e.code, e.message)
+            })?;
             n = end;
-            let index = literals.text.len();
-            literals.text.push(value);
+            let index = text.len();
+            text.push(value);
             TokenKind::Text(index)
-        } else if let Some(head) = numeric_head(rest) {
-            match head {
-                NumericHead::Decimal(width) => {
-                    n = width;
-                    let raw = &rest[..n];
-                    if let Some(literals) = literals {
-                        let input = numeric_input_span(previous, self.span(n));
-                        let digits = literal::digits(
-                            &self.source[input.start..input.end],
-                            TextStyle::SourceToken,
-                        )
-                        .map_err(|failure| failure.diagnostic(input, raw))?;
-                        let index = literals.decimals.len();
-                        literals.decimals.push(digits);
-                        TokenKind::Number(index)
-                    } else {
-                        // In a binding selector this is source spelling, not a
-                        // numeric AST operand; keeping the token borrowed is enough.
-                        TokenKind::DigitLeadingName(raw)
-                    }
+        } else if let width @ 1.. = numeric_width(rest.as_bytes()) {
+            n = width;
+            let tail = &rest[n..];
+            if let Some(width) = exponent_width(tail) {
+                let end = n + width;
+                let name = names::name_prefix_len(rest, false);
+                if name <= end {
+                    let raw = &rest[..end];
+                    let span = self.span(end);
+                    return Err(match literal::check_input_width(raw) {
+                        Ok(()) => syntax(span, "exponent notation is not supported"),
+                        Err(failure) => failure.diagnostic(span, raw),
+                    });
                 }
-                NumericHead::DigitLeadingName(width) => {
-                    n = width;
-                    TokenKind::DigitLeadingName(&rest[..n])
-                }
-                NumericHead::ForbiddenExponent(width) => {
-                    return Err(self.forbidden_exponent(width, previous));
+                n = name;
+                TokenKind::NameFragment
+            } else {
+                let suffix = names::name_prefix_len(tail, false);
+                if suffix != 0 {
+                    n += suffix;
+                    TokenKind::NameFragment
+                } else {
+                    TokenKind::Number(&rest[..n])
                 }
             }
         } else if let Some((_, op)) = [("!=", Op::Ne), ("<=", Op::Le), (">=", Op::Ge)]
@@ -552,16 +516,6 @@ impl<'a> Lexer<'a> {
                 '=' => TokenKind::Operator(Op::Eq),
                 '<' => TokenKind::Operator(Op::Lt),
                 '>' => TokenKind::Operator(Op::Gt),
-                c if name_part(c) => {
-                    n = rest
-                        .char_indices()
-                        .take_while(|(_, c)| continuation(*c) && !space(*c))
-                        .map(|(i, c)| i + c.len_utf8())
-                        .last()
-                        .unwrap_or(n);
-                    TokenKind::Word(&rest[..n])
-                }
-                '\u{2019}' => TokenKind::DefinitionApostrophe,
                 '@' => TokenKind::At,
                 // No parser production can consume this character. A
                 // failed lexical token must not survive to shape planning.
@@ -575,7 +529,8 @@ impl<'a> Lexer<'a> {
         };
 
         let span = self.span(n);
-        self.skip(n);
+        self.offset += n;
+        self.column += rest[..n].chars().count();
         Ok(Token { kind, span })
     }
 }
@@ -666,28 +621,25 @@ mod numeric_head_tests {
     use super::*;
 
     #[test]
-    fn fractional_and_exponent_widths_and_longer_names_are_distinct() {
-        fn classify(input: &str) -> Option<(u8, &str)> {
-            match numeric_head(input)? {
-                NumericHead::Decimal(n) => Some((0, &input[..n])),
-                NumericHead::DigitLeadingName(n) => Some((1, &input[..n])),
-                NumericHead::ForbiddenExponent(n) => Some((2, &input[..n])),
-            }
-        }
-
+    fn unsigned_decimals_stop_before_a_range_or_a_non_digit() {
         for (input, expected) in [
-            (".5＋", Some((0, ".5"))),
-            ("1.25α", Some((0, "1.25"))),
-            ("6..7", Some((0, "6"))),
-            ("1e2", Some((2, "1e2"))),
-            ("1e2alpha", Some((1, "1e2alpha"))),
-            ("1e2’alpha", Some((1, "1e2’alpha"))),
-            ("1E-2alpha", Some((2, "1E-2"))),
-            ("1e+", Some((1, "1e"))),
-            (".1e+2α", Some((2, ".1e+2"))),
-            ("...", None),
+            (".5＋", ".5"),
+            ("1.25α", "1.25"),
+            ("6..7", "6"),
+            ("1e2", "1"),
+            ("1e2alpha", "1"),
+            ("1e2’alpha", "1"),
+            ("1E-2alpha", "1"),
+            ("1e+", "1"),
+            (".1e+2α", ".1"),
+            ("...", ""),
+            ("-1", ""),
         ] {
-            assert_eq!(classify(input), expected, "{input:?}");
+            assert_eq!(
+                &input[..numeric_width(input.as_bytes())],
+                expected,
+                "{input:?}"
+            );
         }
     }
 }

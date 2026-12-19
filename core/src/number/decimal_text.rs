@@ -10,7 +10,10 @@ use feelite_decnum::{
 use super::render_segments;
 
 pub(crate) use render_segments::fits_output;
-use render_segments::{DigitDomain, MAX_PUBLIC_FORMAT_BYTES};
+use render_segments::{
+    DigitDomain, MAX_PUBLIC_FORMAT_BYTES, PUBLIC_DECIMAL_PLACES, STORED_DECIMAL_PLACES,
+    check_digits,
+};
 
 #[derive(Debug)]
 pub(crate) struct PlainDecimal {
@@ -36,7 +39,31 @@ pub(super) fn classify_number(
     if coefficient.is_zero() {
         return Ok(());
     }
-    render_segments::scan_public_digits(coefficient, exponent, &mut [0; MAX_PUBLIC_FORMAT_BYTES])
+    let mut buffer = [0; MAX_PUBLIC_FORMAT_BYTES];
+    let first = coefficient_into_decimal(coefficient, &mut buffer);
+    check_digits(&buffer[first..], exponent, PUBLIC_DECIMAL_PLACES)
+}
+
+pub(crate) fn stored_number(numeric: FixedExactDecimal) -> Option<Number> {
+    if numeric.coefficient.is_zero() {
+        return Some(Number {
+            numeric,
+            public_domain: Ok(()),
+        });
+    }
+    let mut buffer = [0; MAX_PUBLIC_FORMAT_BYTES];
+    let first = coefficient_into_decimal(numeric.coefficient, &mut buffer);
+    let digits = &buffer[first..];
+    let public_domain = check_digits(digits, numeric.exponent, PUBLIC_DECIMAL_PLACES);
+    if public_domain.is_err()
+        && check_digits(digits, numeric.exponent, STORED_DECIMAL_PLACES).is_err()
+    {
+        return None;
+    }
+    Some(Number {
+        numeric,
+        public_domain,
+    })
 }
 
 pub(crate) fn render_number(n: &Number) -> Result<PlainDecimal, DigitDomain> {
@@ -113,7 +140,7 @@ fn modulo_producer_stores_bounded_coefficient_and_keeps_visible_value() {
         .unwrap();
     let number = value.as_number().unwrap();
     // -1/2 - floor(-1/2) is exactly +1/2; storage padding has no value.
-    assert_eq!(number.to_decimal_text(40).unwrap(), "0.5");
+    assert_eq!(number.to_decimal_text().unwrap(), "0.5");
     assert!(matches!(
         env.compile("modulo(x, 1) = 0.5")
             .unwrap()
@@ -137,28 +164,24 @@ fn fixed_plain_formatter_normalizes_padding_before_size_check() {
     let rendered = render_number(&number).unwrap();
     assert_eq!(rendered.as_bytes(), expected.as_bytes());
     assert_eq!(rendered.as_bytes().len(), 39);
-    assert_eq!(number.to_decimal_text(60).unwrap(), expected);
+    assert_eq!(number.to_decimal_text().unwrap(), expected);
 
     // The smallest negative public magnitude still retains all 38 places.
     let smallest = Number::from_fixed(feelite_decnum::Uint256([1, 0, 0, 0]), -38, true);
     let expected = format!("-0.{}1", "0".repeat(37));
     assert_eq!(expected.len(), 41);
-    assert_eq!(smallest.to_decimal_text(256).unwrap(), expected);
-    assert_eq!(
-        smallest.to_decimal_text(8),
-        Err(NumberFormatError::OutputTooLarge)
-    );
+    assert_eq!(smallest.to_decimal_text().unwrap(), expected);
 }
 
 #[cfg(test)]
 // distinguish public magnitude, fractional width and significant width, without
 // implicit rounding.
 #[test]
-fn pure_decimal_classifies_numeric_boundaries_before_size_limit() {
+fn pure_decimal_classifies_numeric_boundaries() {
     let render = |digits: &str, exponent, negative| {
         let words = crate::plain_decimal_expectations::coefficient_words(digits.bytes());
         let number = Number::from_fixed(feelite_decnum::Uint256(words), exponent, negative);
-        render_number(&number).map_err(NumberFormatError::from)
+        render_number(&number)
     };
     use NumberFormatError::{FractionalPrecision, Overflow, Precision};
     assert_eq!(render("1", 38, false).unwrap_err(), Overflow);
@@ -182,13 +205,10 @@ fn host_decimal_rejects_fraction_outside_public_precision() {
         b"152415787532388367504953515625666819427831123554031397676527968299765279684";
     let words = crate::plain_decimal_expectations::coefficient_words(coefficient.iter().copied());
     let number = Number::from_fixed(feelite_decnum::Uint256(words), -72, false);
-    // This value has no valid output length.
-    for max_bytes in [0, 256] {
-        assert_eq!(
-            number.to_decimal_text(max_bytes),
-            Err(NumberFormatError::FractionalPrecision)
-        );
-    }
+    assert_eq!(
+        number.to_decimal_text(),
+        Err(NumberFormatError::FractionalPrecision)
+    );
 }
 
 #[cfg(test)]
@@ -423,10 +443,25 @@ mod fixed_numeric_text_kani {
         assert_eq!(text.as_bytes(), [b'0']);
         kani::cover!(negative && exponent == i64::MIN);
     }
+
+    #[kani::proof]
+    #[kani::unwind(2)]
+    fn render_public_zero_any_exponent_and_sign() {
+        let exponent: i64 = kani::any();
+        let negative: bool = kani::any();
+        let input = FixedExactDecimal {
+            coefficient: feelite_decnum::Uint256([0; 4]),
+            exponent,
+            negative,
+        };
+        assert_eq!(render_public(input).as_bytes(), b"0");
+        kani::cover!(negative && exponent == i64::MIN);
+        kani::cover!(!negative && exponent == i64::MAX);
+    }
 }
 
 #[cfg(kani)]
-pub(crate) mod decimal_text_cap_kani {
+pub(crate) mod decimal_text_kani {
     use super::{DigitDomain, FixedExactDecimal, Number, PlainDecimal};
     use crate::NumberFormatError;
     use feelite_decnum::Uint256;
@@ -444,21 +479,16 @@ pub(crate) mod decimal_text_cap_kani {
 
     #[kani::proof]
     #[kani::unwind(5)]
-    fn zero_text_and_cap() {
+    fn zero_text_is_canonical() {
         let number = Number::from_exact(FixedExactDecimal {
             coefficient: Uint256([0; 4]),
             exponent: kani::any(),
             negative: kani::any(),
         });
-        let cap: usize = kani::any();
-        let result = number.to_decimal_text(cap);
-        if cap == 0 {
-            assert!(matches!(result, Err(NumberFormatError::OutputTooLarge)));
-        } else {
-            assert_eq!(result.unwrap().as_bytes(), b"0");
-        }
-        kani::cover!(cap == 0);
-        kani::cover!(cap == 1);
+        let result = number.to_decimal_text().unwrap();
+        assert_eq!(result.as_bytes(), b"0");
+        kani::cover!(number.exact_operand().negative && result.as_bytes() == b"0");
+        kani::cover!(!number.exact_operand().negative && result.as_bytes() == b"0");
     }
 
     fn render_must_not_run(_: FixedExactDecimal) -> PlainDecimal {
@@ -472,27 +502,25 @@ pub(crate) mod decimal_text_cap_kani {
             #[kani::stub(super::render_public, render_must_not_run)]
             fn $name() {
                 let n = arbitrary_number(Err(DigitDomain::$domain));
-                let cap: usize = kani::any();
-                let result = n.to_decimal_text(cap);
+                let result = n.to_decimal_text();
                 assert_eq!(result, Err(NumberFormatError::$expected));
                 kani::cover!(matches!(result, Err(NumberFormatError::$expected)));
             }
         };
     }
 
-    cached_domain_error!(cached_overflow_precedes_cap, Overflow, Overflow);
+    cached_domain_error!(cached_overflow_skips_rendering, Overflow, Overflow);
     cached_domain_error!(
-        cached_fractional_precision_precedes_cap,
+        cached_fractional_precision_skips_rendering,
         FractionalPrecision,
         FractionalPrecision
     );
-    cached_domain_error!(cached_precision_precedes_cap, Precision, Precision);
+    cached_domain_error!(cached_precision_skips_rendering, Precision, Precision);
 }
 
 #[cfg(all(kani, extended_numeric_checks))]
 pub(crate) mod rendered_ascii_kani {
-    use super::{FixedExactDecimal, Number, PlainDecimal, decimal_text_cap_kani::arbitrary_number};
-    use crate::NumberFormatError;
+    use super::{FixedExactDecimal, Number, PlainDecimal, decimal_text_kani::arbitrary_number};
     use core::sync::atomic::{
         AtomicBool, AtomicI64, AtomicU8, AtomicU64, AtomicUsize, Ordering::Relaxed,
     };
@@ -555,27 +583,21 @@ pub(crate) mod rendered_ascii_kani {
     #[kani::proof]
     #[kani::unwind(18)]
     #[kani::stub(super::render_public, public_ascii_contract)]
-    fn cap_and_bytes_for_every_ascii_contract_output() {
+    fn bytes_for_every_ascii_contract_output() {
         let position: u8 = kani::any();
         let n = prepare_public_input(position);
-        let max_bytes: usize = kani::any();
-        let actual = n.to_decimal_text(max_bytes);
+        let actual = n.to_decimal_text().unwrap();
         let (len, expected_byte) = observed_output();
-        if len <= max_bytes {
-            let actual = actual.as_ref().expect("sufficient cap must return text");
-            assert_eq!(actual.len(), len);
-            let i = usize::from(position);
-            if i < len {
-                assert_eq!(actual.as_bytes()[i], expected_byte);
-            }
-        } else {
-            assert_eq!(actual, Err(NumberFormatError::OutputTooLarge));
+        assert_eq!(actual.len(), len);
+        let i = usize::from(position);
+        if i < len {
+            assert_eq!(actual.as_bytes()[i], expected_byte);
         }
         core::mem::forget(actual);
-        kani::cover!(max_bytes == len - 1);
-        kani::cover!(max_bytes == len);
-        kani::cover!(max_bytes > len);
-        kani::cover!(len == MAX_LEN && max_bytes == MAX_LEN);
+        kani::cover!(i == 0 && len == 1);
+        kani::cover!(i + 1 == len && len == MAX_LEN);
+        kani::cover!(i > 0 && i + 1 < len);
+        kani::cover!(i >= len);
     }
 }
 
@@ -662,19 +684,18 @@ mod public_text_path {
     fn reject_nonpublic_nonzero() {
         let (number, _, _, width, exp) = classify(false);
         let exponent = number.exact_operand().exponent;
-        let cap: usize = kani::any();
-        match number.to_decimal_text(cap) {
+        match number.to_decimal_text() {
             Err(NumberFormatError::Overflow) => {
                 kani::cover!(exponent == i64::MAX);
                 kani::cover!(exponent == i64::MIN);
             }
             Err(NumberFormatError::FractionalPrecision) => {
                 assert!(exp < -38);
-                kani::cover!(cap == 0);
+                kani::cover!(exp < -38 && width <= 38);
             }
             Err(NumberFormatError::Precision) => {
                 assert!(width > 38);
-                kani::cover!(cap == 0);
+                kani::cover!(width > 38 && exp >= -38);
             }
             _ => panic!(),
         }

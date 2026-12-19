@@ -304,8 +304,7 @@ fn a_scalar_member_stops_before_its_suffix() {
         ("x.typo \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"", 2..6),
     ] {
         let options = CompileOptions {
-            max_source_bytes: 4096,
-            ..Default::default()
+            source_id: b"grammar/admitted",
         };
         for options in [CompileOptions::default(), options] {
             let direct = diagnostic(env.compile_with_options(src.as_bytes(), options));
@@ -358,18 +357,17 @@ fn scalar_member_controls_keep_existing_locations() {
     }
 }
 
-// The diagnostic covers the full nonidentifier definition, including its punctuation.
 #[test]
-fn definitions_read_spaced_apostrophe_as_name_continuation() {
+fn definitions_reject_the_apostrophe_at_its_own_position() {
     let env = Environment::new([] as [&str; 0]).unwrap();
     for (src, span, message) in [
-        ("{a ’ b:1}", 1..8, CONTEXT_ENTRY_NAME),
-        ("{a ’b:1}", 1..7, CONTEXT_ENTRY_NAME),
-        ("{a ’:1}", 1..6, CONTEXT_ENTRY_NAME),
-        ("{f:function(a ’ b) 1}", 12..19, FORMAL_NAME),
-        ("for a ’ b in [1] return 1", 4..11, ITERATOR_NAME),
-        ("some a ’ b in [1] satisfies true", 5..12, ITERATOR_NAME),
-        ("every a ’ b in [1] satisfies true", 6..13, ITERATOR_NAME),
+        ("{a ’ b:1}", 3..6, CONTEXT_ENTRY_NAME),
+        ("{a ’b:1}", 3..6, CONTEXT_ENTRY_NAME),
+        ("{a ’:1}", 3..6, CONTEXT_ENTRY_NAME),
+        ("{f:function(a ’ b) 1}", 14..17, FORMAL_NAME),
+        ("for a ’ b in [1] return 1", 6..9, ITERATOR_NAME),
+        ("some a ’ b in [1] satisfies true", 7..10, ITERATOR_NAME),
+        ("every a ’ b in [1] satisfies true", 8..11, ITERATOR_NAME),
     ] {
         check(
             &env,
@@ -400,14 +398,14 @@ fn excluded_name_stops_preserve_full_names_and_ignore_later_suffixes() {
             0..1,
             RANGE_VALUE,
         ),
-        ("{a’b:1}", 1..6, CONTEXT_ENTRY_NAME),
-        ("{a’ b:1}", 1..7, CONTEXT_ENTRY_NAME),
+        ("{a’b:1}", 2..5, CONTEXT_ENTRY_NAME),
+        ("{a’ b:1}", 2..5, CONTEXT_ENTRY_NAME),
         ("{a - b:1}", 1..6, CONTEXT_ENTRY_NAME),
         ("{a -:1}", 1..4, CONTEXT_ENTRY_NAME),
         ("{f:function(a - b) 1}", 12..17, FORMAL_NAME),
         (
             "{a ’ b:\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}",
-            1..8,
+            3..6,
             CONTEXT_ENTRY_NAME,
         ),
     ] {
@@ -434,35 +432,33 @@ fn excluded_name_stops_preserve_full_names_and_ignore_later_suffixes() {
 
 // The default-option grammar tests above and below still cover each spelling.
 #[test]
-fn invalid_forms_preserve_diagnostics_with_generous_compile_options() {
+fn invalid_forms_preserve_diagnostics_with_labelled_compile_options() {
     use feelite::{Declaration, Shape};
     let typed = Environment::from_declarations([Declaration::new("x", Shape::number())]).unwrap();
     let empty = Environment::new([] as [&str; 0]).unwrap();
     let options = CompileOptions {
-        source_id: b"grammar/generous",
-        max_source_bytes: 4096,
-        max_depth: 128,
+        source_id: b"grammar/labelled",
     };
     for (env, source, code, span) in [
         (&empty, "1 in (string join,2)", "SUBSET_UNSUPPORTED", 2..4),
         (&empty, "[date and time..2]", "SUBSET_UNSUPPORTED", 0..1),
         (&typed, r#"x.typo "abc""#, "TYPE_MISMATCH", 2..6),
-        (&empty, "{a ’b:1}", "SUBSET_UNSUPPORTED", 1..7),
+        (&empty, "{a ’b:1}", "SUBSET_UNSUPPORTED", 3..6),
         (
             &empty,
             "{f:function(a ’ b) 1}",
             "SUBSET_UNSUPPORTED",
-            12..19,
+            14..17,
         ),
         (
             &empty,
             "some a ’ b in [1] satisfies true",
             "SUBSET_UNSUPPORTED",
-            5..12,
+            7..10,
         ),
     ] {
         let d = diagnostic(env.compile_with_options(source.as_bytes(), options));
-        assert_compile_diagnostic(&d, source, "grammar/generous", code, span);
+        assert_compile_diagnostic(&d, source, "grammar/labelled", code, span);
     }
 }
 
@@ -684,13 +680,12 @@ fn excluded_prefixes_stop_without_completing_an_operand() {
         ("]y 1", RANGE_VALUE, (0, 1)),
         ("[7..]", RANGE_VALUE, (0, 1)),
         ("(1..)", RANGE_VALUE, (0, 1)),
-        ("[1,]", RANGE_VALUE, (3, 4)),
-        ("[0, ]", RANGE_VALUE, (4, 5)),
+        ("sum(1,])", RANGE_VALUE, (6, 7)),
+        ("sum(0, ])", RANGE_VALUE, (7, 8)),
         ("{\"key\"}", "quoted context key", (1, 6)),
     ] {
         let options = CompileOptions {
-            max_source_bytes: 4096,
-            ..Default::default()
+            source_id: b"grammar/admitted",
         };
         let defaults = (!matches!(source, "{ok:>}" | r#"{"key"}"#))
             .then(|| [diagnostic(compile(source)), diagnostic(env.compile(source))])
@@ -726,11 +721,7 @@ fn admitted_multiple_bindings_report_the_separator() {
         let d = compile(source).err().unwrap();
         assert_eq!(d.code, "SUBSET_UNSUPPORTED", "{source}: {d}");
         assert_eq!((d.span.start, d.span.end), (comma, comma + 1), "{source}");
-        let cap = |max_source_bytes| CompileOptions {
-            max_source_bytes,
-            ..Default::default()
-        };
-        let admitted = compile_with_options(source.as_bytes(), cap(4096))
+        let admitted = compile_with_options(source.as_bytes(), CompileOptions::default())
             .err()
             .unwrap();
         assert_eq!(diagnostic_fields(&admitted), diagnostic_fields(&d));
@@ -789,8 +780,8 @@ fn admitted_grammar_and_lexical_failures_have_source_locations() {
         (
             "{a\u{2019}b:1}",
             "SUBSET_UNSUPPORTED",
-            "invalid context key name",
-            (1, 6),
+            "excluded character",
+            (2, 5),
         ),
         ("[] (1)", "SUBSET_UNSUPPORTED", CALLEE, (0, 2)),
         (
@@ -879,7 +870,6 @@ fn bounded_debug_and_release_compile_matrix_runs_on_a_two_mib_stack() {
             let source = "[sum..2]";
             let options = CompileOptions {
                 source_id: b"small-stack/range",
-                ..CompileOptions::default()
             };
             for row in compile_rows(&env, source, options) {
                 let d = diagnostic(row);
@@ -895,19 +885,11 @@ fn bounded_debug_and_release_compile_matrix_runs_on_a_two_mib_stack() {
             let source = "[[1]]";
             let labelled = CompileOptions {
                 source_id: b"small-stack/limit",
-                ..CompileOptions::default()
             };
-            for lowered in [
-                CompileOptions {
-                    max_source_bytes: 1,
-                    ..labelled
-                },
-                CompileOptions {
-                    max_depth: 1,
-                    ..labelled
-                },
-            ] {
-                for row in compile_rows(&env, source, lowered) {
+            let too_long = format!("/*{}*/1", "a".repeat(64 * 1024));
+            let too_deep = format!("{}1{}", "[".repeat(128), "]".repeat(128));
+            for excessive in [&too_long, &too_deep] {
+                for row in compile_rows(&env, excessive, labelled) {
                     let d = diagnostic(row);
                     assert_eq!(
                         (d.code.as_ref(), d.source_id()),
@@ -990,12 +972,23 @@ fn assert_compile_diagnostic(
 #[test]
 fn definition_slots_preserve_independent_diagnostics_across_entrypoints() {
     let env = Environment::new([] as [&str; 0]).unwrap();
+    for options in [
+        CompileOptions::default(),
+        CompileOptions {
+            source_id: "definition/雪".as_bytes(),
+        },
+    ] {
+        for row in compile_rows(&env, "{힣:1}", options) {
+            let value = row.unwrap().evaluate_value().unwrap();
+            assert_eq!(value.to_json().unwrap(), r#"{"힣":1}"#.as_bytes());
+        }
+    }
     for (source, code, span) in [
         ("{\n  1é:1}", "SUBSET_UNSUPPORTED", 4..7),
+        ("{é:1,e\u{301}:2}.e\u{301}", "SUBSET_UNSUPPORTED", 6..9),
         ("{sum:1}", "SUBSET_UNSUPPORTED", 1..4),
         ("{f:function(sum) 1,r:f(0)}.r", "SUBSET_UNSUPPORTED", 12..15),
         ("for sum in [1] return 0", "SUBSET_UNSUPPORTED", 4..7),
-        ("{é:1}", "SUBSET_UNSUPPORTED", 1..3),
         (
             "{f:function(x 1abc) 1,r:f(0)}",
             "SUBSET_UNSUPPORTED",
@@ -1013,7 +1006,6 @@ fn definition_slots_preserve_independent_diagnostics_across_entrypoints() {
             (
                 CompileOptions {
                     source_id: "definition/雪".as_bytes(),
-                    ..CompileOptions::default()
                 },
                 "definition/雪",
             ),
@@ -1025,12 +1017,8 @@ fn definition_slots_preserve_independent_diagnostics_across_entrypoints() {
     }
 }
 
-fn pin(env: &Environment, source: &str, cap: i64, code: &str, start: usize, end: usize) {
-    let options = CompileOptions {
-        max_source_bytes: cap,
-        ..CompileOptions::default()
-    };
-    for row in compile_rows(env, source, options) {
+fn pin(env: &Environment, source: &str, code: &str, start: usize, end: usize) {
+    for row in compile_rows(env, source, CompileOptions::default()) {
         assert_compile_diagnostic(&diagnostic(row), source, "", code, start..end);
     }
 }
@@ -1039,40 +1027,38 @@ fn pin(env: &Environment, source: &str, cap: i64, code: &str, start: usize, end:
 #[test]
 fn definition_and_expression_tokens_are_classified() {
     let env = Environment::new(std::iter::empty::<&str>()).unwrap();
-    for (source, cap, code, start, end) in [
-        ("for x 1abc in [1] return 0", 0, "SUBSET_UNSUPPORTED", 4, 10),
-        ("{1abc", 0, "SYNTAX_ERROR", 1, 5),
-        ("{1abc 1}", 0, "SYNTAX_ERROR", 1, 5),
-        ("{f:function(1abc", 0, "SYNTAX_ERROR", 12, 16),
-        ("{f:function(1abc = 1) 1,r:f(0)}", 0, "SYNTAX_ERROR", 12, 16),
-        ("{ok:1abc}", 0, "SYNTAX_ERROR", 4, 8),
-        ("{fn:function(ok) 1abc}", 0, "SYNTAX_ERROR", 17, 21),
-        ("for valid in in 0", 0, "SYNTAX_ERROR", 13, 15),
-        ("{1abc:1}", 0, "SUBSET_UNSUPPORTED", 1, 5),
-        ("{valid:`}", 0, "SYNTAX_ERROR", 7, 8),
-        ("{valid:'}", 0, "SYNTAX_ERROR", 7, 8),
-        ("{valid:1e2}", 0, "SYNTAX_ERROR", 7, 10),
+    for (source, code, start, end) in [
+        ("for x 1abc in [1] return 0", "SUBSET_UNSUPPORTED", 4, 10),
+        ("{1abc", "SYNTAX_ERROR", 1, 5),
+        ("{1abc 1}", "SYNTAX_ERROR", 1, 5),
+        ("{f:function(1abc", "SYNTAX_ERROR", 12, 16),
+        ("{f:function(1abc = 1) 1,r:f(0)}", "SYNTAX_ERROR", 12, 16),
+        ("{ok:1abc}", "SYNTAX_ERROR", 4, 8),
+        ("{fn:function(ok) 1abc}", "SYNTAX_ERROR", 17, 21),
+        ("for valid in in 0", "SYNTAX_ERROR", 13, 15),
+        ("{1abc:1}", "SUBSET_UNSUPPORTED", 1, 5),
+        ("{valid:`}", "SYNTAX_ERROR", 7, 8),
+        ("{valid:'}", "SYNTAX_ERROR", 7, 8),
+        ("{valid:1e2}", "SYNTAX_ERROR", 7, 10),
         (
             "{a:for x in [1],1abc in [2] return 0,z:1}",
-            0,
             "SUBSET_UNSUPPORTED",
             15,
             16,
         ),
         (
             "{a:every x in [1],1abc in [2] satisfies true,z:1}",
-            0,
             "SUBSET_UNSUPPORTED",
             17,
             18,
         ),
-        ("1abc", 0, "SYNTAX_ERROR", 0, 4),
-        ("1e2", 0, "SYNTAX_ERROR", 0, 3),
-        ("{a:{b:1},v:a.for}", 0, "SYNTAX_ERROR", 13, 16),
-        ("1 instance of date", 0, "SUBSET_UNSUPPORTED", 14, 18),
-        ("1 instance of 1", 0, "SYNTAX_ERROR", 14, 15),
+        ("1abc", "SYNTAX_ERROR", 0, 4),
+        ("1e2", "SYNTAX_ERROR", 0, 3),
+        ("{a:{b:1},v:a.for}", "SYNTAX_ERROR", 13, 16),
+        ("1 instance of date", "SUBSET_UNSUPPORTED", 14, 18),
+        ("1 instance of 1", "SYNTAX_ERROR", 14, 15),
     ] {
-        pin(&env, source, cap, code, start, end);
+        pin(&env, source, code, start, end);
     }
 }
 
@@ -1080,19 +1066,19 @@ fn definition_and_expression_tokens_are_classified() {
 #[test]
 fn invalid_expression_tokens_have_source_locations() {
     let env = Environment::new(std::iter::empty::<&str>()).unwrap();
-    for (source, cap, start, end) in [
-        ("12foo", 0, 0, 5),
-        ("{ok:1 1abc}", 0, 6, 10),
-        ("for x in 1 1abc return 0", 0, 11, 15),
-        ("some x in [1] 1abc satisfies true", 0, 14, 18),
-        ("every x in [1] 1abc satisfies true", 0, 15, 19),
-        ("{f:function(x) 2 1abc}", 0, 17, 21),
-        ("1 + )", 0, 4, 5),
-        ("{fnx:function(next70\t, `}", 0, 23, 24),
-        ("``", 0, 0, 1),
-        ("`#", 0, 0, 1),
+    for (source, start, end) in [
+        ("12foo", 0, 5),
+        ("{ok:1 1abc}", 6, 10),
+        ("for x in 1 1abc return 0", 11, 15),
+        ("some x in [1] 1abc satisfies true", 14, 18),
+        ("every x in [1] 1abc satisfies true", 15, 19),
+        ("{f:function(x) 2 1abc}", 17, 21),
+        ("1 + )", 4, 5),
+        ("{fnx:function(next70\t, `}", 23, 24),
+        ("``", 0, 1),
+        ("`#", 0, 1),
     ] {
-        pin(&env, source, cap, "SYNTAX_ERROR", start, end);
+        pin(&env, source, "SYNTAX_ERROR", start, end);
     }
 }
 
@@ -1103,7 +1089,7 @@ fn compiler_paths_agree_on_bad_lexical_tokens() {
     for (left, start) in [("", 0), ("1 + ", 4)] {
         for bad in ["`", "'", "\""] {
             let source = format!("{left}{bad}");
-            pin(&env, &source, 0, "SYNTAX_ERROR", start, start + 1);
+            pin(&env, &source, "SYNTAX_ERROR", start, start + 1);
         }
     }
 }
@@ -1122,9 +1108,9 @@ fn operand_bracket_stops_before_endpoint_formation() {
         "]1..3)",
         "]salary band..top rate]",
     ] {
-        pin(&env, source, 0, "SUBSET_UNSUPPORTED", 0, 1);
+        pin(&env, source, "SUBSET_UNSUPPORTED", 0, 1);
     }
-    pin(&env, "[1 + ..2]", 0, "SYNTAX_ERROR", 5, 7);
+    pin(&env, "[1 + ..2]", "SYNTAX_ERROR", 5, 7);
 }
 
 // Invalid formals and invalid number syntax have separate diagnostics with their source
@@ -1132,20 +1118,19 @@ fn operand_bracket_stops_before_endpoint_formation() {
 #[test]
 fn invalid_definition_start_preserves_source_attribution() {
     let env = Environment::new(std::iter::empty::<&str>()).unwrap();
-    for (source, cap, start, end) in [
-        ("{f:function(] /**/ }", 0, 12, 13),
-        ("{] :4}", 0, 1, 2),
-        ("{f:function(+ 1)}", 0, 12, 13),
-        ("{. 1}", 0, 1, 2),
-        ("for ] in [1] return 0", 0, 4, 5),
+    for (source, start, end) in [
+        ("{f:function(] /**/ }", 12, 13),
+        ("{] :4}", 1, 2),
+        ("{f:function(+ 1)}", 12, 13),
+        ("{. 1}", 1, 2),
+        ("for ] in [1] return 0", 4, 5),
     ] {
-        pin(&env, source, cap, "SYNTAX_ERROR", start, end);
+        pin(&env, source, "SYNTAX_ERROR", start, end);
     }
 
     let source = "{f:function(\n  x) 1e2}";
     let options = CompileOptions {
         source_id: b"test/definition",
-        ..CompileOptions::default()
     };
     let diagnostic = compile_with_options(source.as_bytes(), options)
         .err()
@@ -1256,36 +1241,84 @@ fn exponent_notation_is_rejected_as_lexical_syntax() {
     }
 }
 
+#[test]
+fn exponent_ends_before_a_name_if_punctuation_breaks_the_identifier() {
+    for (exponent, suffix) in [
+        ("1e+2", "가"),
+        (".5E-12", "x"),
+        ("1.2e+3", "_a"),
+        (".5e2", "가"),
+        ("1.2E3", "_b"),
+        ("0.0e1", "\u{300}"),
+    ] {
+        let spelling = format!("{exponent}{suffix}");
+        assert_entrypoints(&spelling, ("SYNTAX_ERROR", 0, exponent.len()));
+        for source in definitions(&spelling) {
+            let start = source.find(exponent).unwrap();
+            assert_entrypoints(&source, ("SYNTAX_ERROR", start, start + exponent.len()));
+        }
+    }
+    let long = format!("0.{}e2", "0".repeat(38));
+    let spelling = format!("{long}가");
+    assert_entrypoints(&spelling, ("INVALID_VALUE", 0, long.len()));
+    for source in definitions(&spelling) {
+        let start = source.find(&long).unwrap();
+        assert_entrypoints(&source, ("INVALID_VALUE", start, start + long.len()));
+    }
+    for name in ["1e2가", "1E2abc", "1e"] {
+        for source in definitions(name) {
+            let start = source.find(name).unwrap();
+            assert_entrypoints(&source, ("SUBSET_UNSUPPORTED", start, start + name.len()));
+        }
+    }
+}
+
+#[test]
+fn exponent_limit_counts_only_the_unsigned_token() {
+    for (token, code) in [
+        (format!("1e+{}", "0".repeat(38)), "SYNTAX_ERROR"),
+        (format!("1e+{}", "0".repeat(39)), "INVALID_VALUE"),
+        (format!("{}e2", "9".repeat(40)), "INVALID_VALUE"),
+        (format!("{}E-2", "9".repeat(42)), "INVALID_VALUE"),
+    ] {
+        for source in definitions(&token).into_iter().chain([
+            format!("-{token}"),
+            format!("- {token}"),
+            format!("-({token})"),
+            format!("0 -{token}"),
+            format!("1/{token}"),
+        ]) {
+            let start = source.find(&token).unwrap();
+            assert_entrypoints(&source, (code, start, start + token.len()));
+        }
+    }
+}
+
 // A for expression requires a source expression. Malformed tokens do not form definitions.
 #[test]
 fn outside_name_controls_report_syntax_error_spans() {
     assert_entrypoints("for valid in return 0", ("SYNTAX_ERROR", 13, 19));
     assert_entrypoints("1abc+2", ("SYNTAX_ERROR", 0, 4));
-    // The invalid exponent-style token owns the complete source span.
-    assert_entrypoints("1e2\u{300}", ("SYNTAX_ERROR", 0, 5));
+    assert_entrypoints("1e2", ("SYNTAX_ERROR", 0, 3));
+    assert_entrypoints("1\u{300}", ("SYNTAX_ERROR", 0, 3));
 }
 
 fn diagnostics(source: &str) -> (Diagnostic, Diagnostic) {
     let env = Environment::new(std::iter::empty::<&str>()).unwrap();
-    let options = CompileOptions {
-        source_id: b"n1",
-        ..Default::default()
-    };
+    let options = CompileOptions { source_id: b"n1" };
     let [free, ordinary] = compile_rows(&env, source, options)
         .try_into()
         .unwrap_or_else(|_| panic!("{source}: expected only option-bearing entry points"));
     (diagnostic(free), diagnostic(ordinary))
 }
 
-// Identifiers use ASCII and cannot start with a digit. The diagnostic reports the full byte span
-// and Unicode column.
 #[test]
 fn digit_leading_definition_names_are_rejected_at_the_name_in_all_compilers() {
     for (source, name) in [
         ("{1abc:1}", "1abc"),
         ("{a:[1],1abc:1}", "1abc"),
         ("{a 1abc:1}", "a 1abc"),
-        ("{\n  1é:1}", "1é"),
+        ("{\n  1가:1}", "1가"),
         ("{f:function(1abc) 1,x:f(0)}", "1abc"),
         ("{f:function(x,1abc) 1,r:f(0,1)}", "1abc"),
         ("for 1abc in [1] return 0", "1abc"),
@@ -1324,7 +1357,7 @@ fn digit_leading_definition_checks_do_not_override_other_compiler_errors() {
         "for name in [1] return )",
         "1e2",
         // The exponent token is invalid syntax in both compiler entrypoints.
-        "1e2\u{300}",
+        "1E-2",
     ] {
         let (a, b) = diagnostics(source);
         assert_eq!(diagnostic_fields(&a), diagnostic_fields(&b), "{source}");
@@ -1372,7 +1405,7 @@ fn unbound_names_and_malformed_tokens_have_distinct_diagnostics() {
     }
 }
 
-// Definitions require ASCII identifiers. Multiword calls are limited to registered builtins.
+// Multiword calls are limited to registered builtins.
 #[test]
 fn compound_calls_and_definition_names_follow_the_subset_grammar() {
     let env = Environment::new(["declared"]).unwrap();
@@ -1402,8 +1435,8 @@ fn ordered_local_index_preserves_source_order_and_nearest_bindings() {
     let result = env.compile(source).unwrap().evaluate().unwrap();
     assert!(matches!(
         result,
-        feelite::EvaluationOutcome::Value(feelite::Value::Number(ref n))
-            if n.to_decimal_text(16).unwrap() == "14"
+        feelite::EvaluationOutcome::Value(ref value)
+            if value.to_json().unwrap() == b"14"
     ));
 }
 
@@ -1518,11 +1551,11 @@ fn exponent_literal_errors_preserve_their_classification() {
     for (source, code) in [
         ("1e2".to_owned(), "SYNTAX_ERROR"),
         (format!("0-{boundary}"), "SYNTAX_ERROR"),
-        (format!("-{boundary}"), "INVALID_VALUE"),
-        (format!("if true then -{boundary} else 0"), "INVALID_VALUE"),
+        (format!("-{boundary}"), "SYNTAX_ERROR"),
+        (format!("if true then -{boundary} else 0"), "SYNTAX_ERROR"),
         (
             format!("{{f:function(a,b) -{boundary},r:f(0,0)}}"),
-            "INVALID_VALUE",
+            "SYNTAX_ERROR",
         ),
         (format!("(1)-{boundary}"), "SYNTAX_ERROR"),
     ] {
@@ -1534,4 +1567,91 @@ fn exponent_literal_errors_preserve_their_classification() {
             "{source}"
         );
     }
+}
+
+#[test]
+fn definition_names_do_not_undergo_numeric_domain_checks() {
+    for (spelling, exponent_error) in [
+        ("9".repeat(39), "SYNTAX_ERROR"),
+        ("7".repeat(42), "INVALID_VALUE"),
+        (format!("0.{}", "0".repeat(39)), "INVALID_VALUE"),
+    ] {
+        assert_entrypoints(&spelling, ("INVALID_VALUE", 0, spelling.len()));
+        for (before, after) in [
+            ("{", ":1}"),
+            ("{f:function(", ") 1,r:f(0)}.r"),
+            ("for ", " in [1] return 1"),
+            ("some ", " in [1] satisfies true"),
+            ("every ", " in [1] satisfies true"),
+        ] {
+            let end = before.len() + spelling.len();
+            assert_entrypoints(
+                &format!("{before}{spelling}{after}"),
+                ("SUBSET_UNSUPPORTED", before.len(), end),
+            );
+            assert_entrypoints(
+                &format!("{before}{spelling}e2{after}"),
+                (exponent_error, before.len(), end + 2),
+            );
+        }
+    }
+}
+
+#[test]
+fn signed_decimal_spellings_share_the_unsigned_text_limit() {
+    let boundary = format!("10.{}", "0".repeat(38));
+    assert_eq!(boundary.len(), 41);
+    for build in [
+        (|x: &str| format!("-{x}")) as fn(&str) -> String,
+        |x| format!("- {x}"),
+        |x| format!("-({x})"),
+        |x| format!("0 -{x}"),
+    ] {
+        let good = build(&boundary);
+        let value = compile(&good).unwrap().evaluate_value().unwrap();
+        assert_eq!(value.to_json().unwrap(), b"-10");
+        let bad_token = format!("{boundary}0");
+        let bad = build(&bad_token);
+        let at = bad.find(&bad_token).unwrap();
+        assert_entrypoints(&bad, ("INVALID_VALUE", at, at + bad_token.len()));
+    }
+}
+
+#[test]
+fn unicode_identifiers_cover_binding_call_and_member_positions() {
+    let env = Environment::new([] as [&str; 0]).unwrap();
+    for (source, expected) in [
+        (
+            "{가격:2, 세금계산:function(금액) 금액+1, 값:세금계산(가격)}.값",
+            "3",
+        ),
+        ("{힣:7}.힣", "7"),
+        ("{𐐀:7}.𐐀", "7"),
+        ("{é:1}.é", "1"),
+        ("{τεστ:3,名:function(x·y) τεστ+x·y,数:名(x·y:4)}.数", "7"),
+        ("{가:1,각:2}.각", "2"),
+    ] {
+        for program in compile_rows(&env, source, CompileOptions::default()) {
+            let value = program.unwrap().evaluate_value().unwrap();
+            assert_eq!(value.to_json().unwrap(), expected.as_bytes(), "{source}");
+        }
+    }
+}
+
+#[test]
+fn unicode_name_tokens_keep_their_original_byte_boundaries() {
+    for (source, offending, code) in [
+        ("/* 한글 */\n 1가", "1가", "SYNTAX_ERROR"),
+        ("/* 한글 */\n {1가:1}", "1가", "SUBSET_UNSUPPORTED"),
+        ("/* 한글 */\n \u{300}a", "\u{300}", "SUBSET_UNSUPPORTED"),
+        ("/* 한글 */\n ’a", "’", "SUBSET_UNSUPPORTED"),
+        ("/* 한글 */\n ?", "?", "SUBSET_UNSUPPORTED"),
+        ("/* 한글 */\n ☃", "☃", "SUBSET_UNSUPPORTED"),
+    ] {
+        let start = source.rfind(offending).unwrap();
+        assert_entrypoints(source, (code, start, start + offending.len()));
+    }
+    let source = r#"/* 한글 ? */ "가격?𐐀""#;
+    let value = compile(source).unwrap().evaluate_value().unwrap();
+    assert_eq!(value.as_str(), Some("가격?𐐀"));
 }

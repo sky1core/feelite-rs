@@ -4,7 +4,7 @@ use feelite::{BindingError, Environment, EvaluationOutcome, RuntimeFailure, Valu
 
 fn text(outcome: Result<EvaluationOutcome, RuntimeFailure>) -> String {
     match outcome {
-        Ok(EvaluationOutcome::Value(Value::Number(n))) => n.to_decimal_text(4096).unwrap(),
+        Ok(EvaluationOutcome::Value(Value::Number(n))) => n.to_decimal_text().unwrap(),
         other => panic!("expected a number: {other:?}"),
     }
 }
@@ -75,13 +75,23 @@ fn default_entrypoints_use_scale_19_for_rounding_builtins() {
 }
 
 #[test]
-fn sqrt_normalizes_rounded_coefficient_before_checking_width() {
+fn sqrt_checks_the_radicand_producer_before_normalizing_the_root() {
     let env = Environment::from_declarations_with_automatic_rounding_scale([], 38).unwrap();
     let m = "9".repeat(38);
     let source = format!("sqrt((({m}*{m})*10+16)*100) > 0");
     let result = env.compile(&source).unwrap().evaluate().unwrap();
     assert!(
-        matches!(result, EvaluationOutcome::Value(Value::Boolean(true))),
+        matches!(&result, EvaluationOutcome::NullWithError(d)
+        if d.code == "NUMBER_OVERFLOW" && d.operation.as_ref() == "*"),
         "{result:?}"
+    );
+    let source = format!("sqrt({m}*{m}) = {m}");
+    assert_eq!(
+        env.compile(&source)
+            .unwrap()
+            .evaluate_value()
+            .unwrap()
+            .as_bool(),
+        Some(true)
     );
 }

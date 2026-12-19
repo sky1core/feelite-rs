@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 use feelite::{
-    Environment, EvaluationContext, EvaluationOptions, EvaluationOutcome, PreparedInput, Program,
-    RuntimeFailure, Value, compile,
+    Environment, EvaluationContext, EvaluationOutcome, PreparedInput, Program, Value, compile,
 };
 fn padded(text: &str, extra: usize) -> String {
     if extra == 0 {
@@ -52,12 +51,12 @@ fn decimal_cohorts_preserve_values_and_admission() {
             .unwrap()
         };
         let input = prepare(0, 0);
-        let baseline = thresholds(source, &program, Some(&input), Some(expected));
+        let baseline = public_value(source, &program, Some(&input), Some(expected));
         for zeros in [1, 2, 7, 17, 31] {
             for (a, b) in [(zeros, 0), (0, zeros), (zeros, zeros)] {
                 let input = prepare(a, b);
                 assert_eq!(
-                    thresholds(source, &program, Some(&input), Some(expected)),
+                    public_value(source, &program, Some(&input), Some(expected)),
                     baseline,
                     "{source}: decimal padding {a}/{b}",
                 );
@@ -66,66 +65,31 @@ fn decimal_cohorts_preserve_values_and_admission() {
     }
 }
 
-type Boundaries = ([i64; 6], Vec<u8>);
-
-fn thresholds(
+fn public_value(
     case: &str,
     program: &Program,
     input: Option<&PreparedInput>,
     expected: Option<&str>,
-) -> Boundaries {
+) -> Vec<u8> {
     let context = EvaluationContext::new();
-    let attempt = |options| match program.evaluate_with_options(input, &context, options) {
-        Ok(EvaluationOutcome::Value(value)) => Some(value.to_json().unwrap()),
-        Err(RuntimeFailure::Diagnostic(diagnostic)) if diagnostic.code == "RESOURCE_LIMIT" => None,
-        other => panic!("{case}: unexpected {other:?} at {options:?}"),
+    let Ok(EvaluationOutcome::Value(value)) = program.evaluate_with_context(input, &context) else {
+        panic!("{case}: expected a value")
     };
-    let baseline = attempt(EvaluationOptions::default()).expect(case);
+    let baseline = value.to_json().unwrap();
     if let Some(expected) = expected {
         assert_eq!(baseline, expected.as_bytes(), "{case}");
     }
-    let bounds = [
-        ("steps", 100_000),
-        ("string bytes", 65_536),
-        ("call depth", 128),
-        ("items", 100_000),
-        ("value bytes", 1 << 20),
-        ("operation units", 1 << 20),
-    ]
-    .map(|(axis, default)| {
-        let permits = |limit| {
-            let mut options = EvaluationOptions::default();
-            match axis {
-                "steps" => options.max_steps = limit,
-                "string bytes" => options.max_string_bytes = limit,
-                "call depth" => options.max_call_depth = limit,
-                "items" => options.max_items = limit,
-                "value bytes" => options.max_value_bytes = limit,
-                _ => options.max_operation_units = limit,
-            }
-            let value = attempt(options);
-            if let Some(ref value) = value {
-                assert_eq!(value, &baseline, "{case}: {axis} at {limit}");
-            }
-            value.is_some()
-        };
-        let (mut lower, mut upper) = (1, default);
-        assert!(permits(upper), "{case} at default {axis}");
-        while lower < upper {
-            let middle = lower + (upper - lower) / 2;
-            if permits(middle) {
-                upper = middle;
-            } else {
-                lower = middle + 1;
-            }
-        }
-        lower
-    });
-    (bounds, baseline)
+    let direct = match input {
+        Some(input) => program.evaluate_prepared_value(input),
+        None => program.evaluate_value(),
+    }
+    .unwrap();
+    assert_eq!(direct.to_json().unwrap(), baseline, "{case}");
+    baseline
 }
 
 #[test]
-fn mean_and_even_median_admit_equal_cohorts_at_the_same_work_boundary() {
+fn mean_and_even_median_admit_equal_cohorts() {
     for name in ["mean", "median"] {
         let mut baseline = None;
         for text in [
@@ -136,7 +100,7 @@ fn mean_and_even_median_admit_equal_cohorts_at_the_same_work_boundary() {
         ] {
             let source = format!("{name}([{text},3])");
             let program = compile(&source).unwrap();
-            let observed = thresholds(&source, &program, None, Some("2"));
+            let observed = public_value(&source, &program, None, Some("2"));
             if let Some(ref baseline) = baseline {
                 assert_eq!(&observed, baseline, "{source}");
             } else {
@@ -161,8 +125,8 @@ fn alternate_decimal_cohorts_have_identical_public_admission() {
         ["median([4,2])", "median([4.000,2.0])"],
     ] {
         assert_eq!(
-            thresholds(a, &compile(a).unwrap(), None, None),
-            thresholds(b, &compile(b).unwrap(), None, None),
+            public_value(a, &compile(a).unwrap(), None, None),
+            public_value(b, &compile(b).unwrap(), None, None),
             "{a} versus {b}",
         );
     }
@@ -181,7 +145,7 @@ fn alternate_decimal_cohorts_have_identical_public_admission() {
                 ),
             ])
             .unwrap();
-        thresholds(&text, &program, Some(&input), Some(&expected))
+        public_value(&text, &program, Some(&input), Some(&expected))
     });
     assert_eq!(a, b);
 }
@@ -197,7 +161,7 @@ fn repeated_and_independent_prepared_lists_admit_equally() {
         let admission = |env: &Environment, value| {
             let program = env.compile("count(value)").unwrap();
             let input = env.prepare_input([("value", value)]).unwrap();
-            thresholds("count(value)", &program, Some(&input), Some("12"))
+            public_value("count(value)", &program, Some(&input), Some("12"))
         };
         let env = Environment::new(["value"]).unwrap();
         let first = admission(&env, shared.clone());

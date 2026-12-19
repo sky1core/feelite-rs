@@ -87,6 +87,33 @@ impl<T> Collection<T> {
     }
 }
 
+impl Collection<Value> {
+    pub(crate) fn inserted(&self, at: usize, extra: &[Value]) -> Result<Self, SizeLimit> {
+        let (before, after) = self.as_slice().split_at(at);
+        let mut layout = self.layout();
+        let check_order = !after.is_empty() && layout.numeric_domain.is_some();
+        let mut inserted_domain = None;
+        for value in extra {
+            let child = value.layout();
+            layout.push_checked(child, value.kind(), None)?;
+            if check_order {
+                inserted_domain = inserted_domain.or(child.numeric_domain);
+            }
+        }
+        let mut rows = Vec::with_capacity(self.as_slice().len() + extra.len());
+        for value in before {
+            if inserted_domain.is_some() && value.numeric_domain().is_some() {
+                inserted_domain = None;
+            }
+            rows.push(value.clone());
+        }
+        layout.numeric_domain = inserted_domain.or(layout.numeric_domain);
+        rows.extend_from_slice(extra);
+        rows.extend_from_slice(after);
+        Ok(Self::with_layout(rows, layout))
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct LayoutUse {
     pub(crate) items: usize,
@@ -96,12 +123,6 @@ pub(crate) struct LayoutUse {
 
 impl LayoutUse {
     pub(crate) const ATOM_BYTES: usize = 1;
-    pub(crate) const EMPTY: Self = Self {
-        items: 0,
-        bytes: 0,
-        largest_string: 0,
-    };
-
     pub(crate) const fn scalar(bytes: usize, largest_string: usize) -> Self {
         Self {
             items: 1,
@@ -118,32 +139,6 @@ impl LayoutUse {
                 .saturating_add(key_bytes)
                 .saturating_add(next.bytes),
             largest_string: self.largest_string.max(next.largest_string),
-        }
-    }
-}
-
-#[derive(Clone, Copy)]
-pub(crate) enum LayoutKey<'a> {
-    Unclassified(&'a str),
-    Classified {
-        name: &'a str,
-        identifiers_valid: bool,
-    },
-}
-
-impl<'a> LayoutKey<'a> {
-    pub(crate) fn name(self) -> &'a str {
-        match self {
-            Self::Unclassified(name) | Self::Classified { name, .. } => name,
-        }
-    }
-
-    fn identifiers_valid(self) -> bool {
-        match self {
-            Self::Unclassified(name) => syntax::ascii_identifier(name),
-            Self::Classified {
-                identifiers_valid, ..
-            } => identifiers_valid,
         }
     }
 }
@@ -186,75 +181,30 @@ pub(crate) enum SizeLimit {
 }
 
 #[derive(Clone, Copy)]
-pub(crate) struct ValueLimits {
-    pub(crate) items: usize,
-    pub(crate) bytes: usize,
-    pub(crate) strings: usize,
-}
-
-impl ValueLimits {
-    pub(crate) const HARD: Self =
-        Self::new(MAX_VALUE_ITEMS, MAX_VALUE_BYTES, MAX_VALUE_STRING_BYTES);
-
-    pub(crate) const fn new(items: usize, bytes: usize, strings: usize) -> Self {
-        Self {
-            items,
-            bytes,
-            strings,
-        }
-    }
-
-    pub(crate) fn check(self, layout: ValueLayout) -> Result<(), SizeLimit> {
-        if layout.height > MAX_DEPTH {
-            Err(SizeLimit::Depth)
-        } else {
-            self.check_usage(layout.usage)
-        }
-    }
-
-    pub(crate) fn check_usage(self, usage: LayoutUse) -> Result<(), SizeLimit> {
-        if usage.items > self.items {
-            Err(SizeLimit::Items)
-        } else if usage.largest_string > self.strings {
-            Err(SizeLimit::Strings)
-        } else if usage.bytes > self.bytes {
-            Err(SizeLimit::Bytes)
-        } else {
-            Ok(())
-        }
-    }
-
-    pub(crate) fn max_string_bytes(self) -> usize {
-        self.string_room(0)
-    }
-
-    pub(crate) fn string_room(self, used_bytes: usize) -> usize {
-        self.strings.min(self.bytes.saturating_sub(used_bytes))
-    }
-
-    pub(crate) fn max_generated_items(self) -> usize {
-        self.items
-    }
-}
-
-#[derive(Clone, Copy)]
 pub(crate) struct ValueLayout {
     pub(crate) usage: LayoutUse,
     pub(crate) height: usize,
     pub(crate) projection: Kinds,
     pub(crate) child_kinds: Kinds,
-    children_identifiers_valid: bool,
     pub(crate) contains_function: bool,
     // Immutable numeric-domain classification, not a stored diagnostic.
     // Composition retains the first nonpublic digit domain in value order.
     numeric_domain: Option<crate::number::DigitDomain>,
-    pub(crate) direct_identifiers_valid: bool,
 }
 
 impl ValueLayout {
-    pub(crate) fn with_root_usage(mut self, prefix: LayoutUse) -> Self {
-        self.usage = prefix.append(self.usage, 0);
-        self
+    pub(crate) fn check_size(&self) -> Result<(), SizeLimit> {
+        if self.height > MAX_DEPTH {
+            Err(SizeLimit::Depth)
+        } else if self.usage.items > MAX_VALUE_ITEMS {
+            Err(SizeLimit::Items)
+        } else if self.usage.largest_string > MAX_VALUE_STRING_BYTES {
+            Err(SizeLimit::Strings)
+        } else if self.usage.bytes > MAX_VALUE_BYTES {
+            Err(SizeLimit::Bytes)
+        } else {
+            Ok(())
+        }
     }
 
     pub(crate) fn with_child_size(mut self, child: Self, key_bytes: usize) -> Self {
@@ -272,28 +222,25 @@ impl ValueLayout {
             height: 1,
             projection: Kinds::EMPTY,
             child_kinds: Kinds::EMPTY,
-            children_identifiers_valid: true,
             contains_function: false,
             numeric_domain: None,
-            direct_identifiers_valid: true,
         }
     }
 
-    pub(crate) fn push(&mut self, child: Self, kind: ValueKind, key: Option<LayoutKey<'_>>) {
-        let key_bytes = key.map_or(0, |key| key.name().len());
+    pub(crate) fn push(&mut self, child: Self, kind: ValueKind, key: Option<&str>) {
+        let key_bytes = key.map_or(0, str::len);
         let (usage, height) = self.child_size(child, key_bytes);
         self.push_sized(child, kind, key, usage, height);
     }
 
     pub(crate) fn push_checked(
         &mut self,
-        limits: ValueLimits,
         child: Self,
         kind: ValueKind,
-        key: Option<LayoutKey<'_>>,
+        key: Option<&str>,
     ) -> Result<(), SizeLimit> {
-        let next = self.with_child_size(child, key.map_or(0, |key| key.name().len()));
-        limits.check(next)?;
+        let next = self.with_child_size(child, key.map_or(0, str::len));
+        next.check_size()?;
         self.push_sized(child, kind, key, next.usage, next.height);
         Ok(())
     }
@@ -307,17 +254,42 @@ impl ValueLayout {
         )
     }
 
+    pub(crate) fn begin_edit(
+        self,
+        removed: Option<LayoutUse>,
+        added: Self,
+        key_bytes: usize,
+        ancestors: usize,
+    ) -> Self {
+        let mut kept = Self::empty();
+        kept.usage.items = self.usage.items;
+        kept.usage.bytes = self.usage.bytes;
+        if let Some(old) = removed {
+            kept.usage.items -= old.items;
+            kept.usage.bytes -= old.bytes;
+        }
+        let mut result = kept.with_child_size(added, key_bytes);
+        result.height += ancestors;
+        result
+    }
+
+    pub(crate) fn record_sized_child(&mut self, child: Self, kind: ValueKind, key: Option<&str>) {
+        let usage = LayoutUse {
+            largest_string: self.usage.largest_string.max(child.usage.largest_string),
+            ..self.usage
+        };
+        self.push_sized(child, kind, key, usage, self.height.max(child.height + 1));
+    }
+
     fn push_sized(
         &mut self,
         child: Self,
         kind: ValueKind,
-        key: Option<LayoutKey<'_>>,
+        key: Option<&str>,
         usage: LayoutUse,
         height: usize,
     ) {
-        if let Some(key) = key {
-            self.direct_identifiers_valid &= key.identifiers_valid();
-        } else {
+        if key.is_none() {
             self.projection = self.projection.union(if kind == ValueKind::List {
                 child.projection
             } else {
@@ -325,7 +297,6 @@ impl ValueLayout {
             });
         }
         self.child_kinds = self.child_kinds.union(Kinds::of(kind));
-        self.children_identifiers_valid &= child.identifiers_valid();
         self.contains_function |= child.contains_function;
         self.numeric_domain = self.numeric_domain.or(child.numeric_domain);
         self.usage = usage;
@@ -344,17 +315,8 @@ impl ValueLayout {
         self.height = self.height.max(other.height);
         self.projection = self.projection.union(other.projection);
         self.child_kinds = self.child_kinds.union(other.child_kinds);
-        self.children_identifiers_valid &= other.identifiers_valid();
         self.contains_function |= other.contains_function;
         self.numeric_domain = self.numeric_domain.or(other.numeric_domain);
-    }
-
-    fn identifiers_valid(&self) -> bool {
-        self.direct_identifiers_valid && self.children_identifiers_valid
-    }
-
-    pub(crate) fn host_valid(&self) -> bool {
-        self.identifiers_valid() && !self.contains_function && self.numeric_domain.is_none()
     }
 }
 
@@ -422,7 +384,6 @@ pub enum ValueBuildError {
     InvalidValue,
     InvalidNumber(Diagnostic),
     DuplicateContextKey,
-    AmbiguousContextName,
     ResourceLimit,
 }
 impl Value {
@@ -506,7 +467,7 @@ impl Value {
         for value in &values {
             let child = value.layout();
             layout
-                .push_checked(ValueLimits::HARD, child, value.kind(), None)
+                .push_checked(child, value.kind(), None)
                 .map_err(|_| ValueBuildError::ResourceLimit)?;
         }
         Ok(Self::List(Collection::with_layout(values, layout)))
@@ -516,27 +477,19 @@ impl Value {
         let mut layout = ValueLayout::empty();
         // Bound each accepted prefix before investing in key indexing.
         let mut keys = BTreeSet::default();
-        let mut names = BTreeSet::default();
         for entry in &entries {
             let key_bytes = entry.name.len();
             if key_bytes > MAX_VALUE_STRING_BYTES {
                 return Err(ValueBuildError::ResourceLimit);
             }
+            if !syntax::identifier(&entry.name) {
+                return Err(ValueBuildError::InvalidValue);
+            }
             layout
-                .push_checked(
-                    ValueLimits::HARD,
-                    entry.value.layout(),
-                    entry.value.kind(),
-                    Some(LayoutKey::Unclassified(&entry.name)),
-                )
+                .push_checked(entry.value.layout(), entry.value.kind(), Some(&entry.name))
                 .map_err(|_| ValueBuildError::ResourceLimit)?;
             if !keys.insert(entry.name.as_ref()) {
                 return Err(ValueBuildError::DuplicateContextKey);
-            }
-            if let Some(identity) = syntax::binding_name_key(&entry.name)
-                && !names.insert(identity)
-            {
-                return Err(ValueBuildError::AmbiguousContextName);
             }
         }
         Ok(Self::Context(Collection::with_layout(entries, layout)))
@@ -554,9 +507,8 @@ mod tests {
         }
     }
 
-    // Context keys must be distinct as text and as FEEL tokens.
     #[test]
-    fn context_preserves_exact_order_and_checks_token_aliases() {
+    fn context_preserves_order_and_requires_distinct_identifier_keys() {
         let context =
             Value::new_context(vec![entry("z", Value::from(2)), entry("a", Value::Null)]).unwrap();
         assert_eq!(
@@ -569,36 +521,56 @@ mod tests {
             ["z", "a"]
         );
         assert!(context.get("a").is_some_and(Value::is_null));
+        let names = Value::new_context(vec![
+            entry("한", Value::from(1)),
+            entry("가", Value::from(2)),
+            entry("각", Value::from(3)),
+            entry("é", Value::from(4)),
+        ])
+        .unwrap();
+        assert_eq!(names.get("한").unwrap().to_json().unwrap(), b"1");
+        assert_eq!(names.get("가").unwrap().to_json().unwrap(), b"2");
+        assert_eq!(names.get("각").unwrap().to_json().unwrap(), b"3");
+        assert_eq!(names.get("é").unwrap().to_json().unwrap(), b"4");
         for key in ["A", " a", "missing"] {
             assert!(context.get(key).is_none());
         }
         assert!(context.as_list().is_none());
-        for (a, b) in [
-            ("a b", "a  b"),
-            ("name", "/* hi */ name"),
-            ("a+b", "a + b"),
-            ("x 12", "x /* separator */ 12"),
+        for key in [
+            "",
+            "8a",
+            "a-b",
+            "K",
+            "e\u{301}",
+            "\u{301}e",
+            "a.b",
+            "a b",
+            "a  b",
+            "/* hi */ name",
+            "a+b",
+            "a + b",
+            "x 12",
+            "x /* separator */ 12",
+            " if ",
+            "\0💡",
+            "a bc",
+            "ab c",
+            "a 12",
+            "a 1 2",
+            "a’b",
+            "a ’ b",
         ] {
             assert!(
                 matches!(
-                    Value::new_context(vec![entry(a, Value::Null), entry(b, Value::Null)]),
-                    Err(ValueBuildError::AmbiguousContextName)
+                    Value::new_context(vec![entry(key, Value::Null)]),
+                    Err(ValueBuildError::InvalidValue)
                 ),
-                "{a}, {b}"
+                "{key:?}"
             );
         }
-        for (a, b) in [
-            ("ab", "a b"),
-            ("if", " if "),
-            ("\0💡", ""),
-            ("a bc", "ab c"),
-            ("a 12", "a 1 2"),
-            ("a’b", "a ’ b"),
-        ] {
-            assert!(
-                Value::new_context(vec![entry(a, Value::Null), entry(b, Value::Null)]).is_ok(),
-                "{a}, {b}"
-            );
+        for key in ["_", "A0", "a9_b", "if", "true", "sum", "item"] {
+            let context = Value::new_context(vec![entry(key, Value::Null)]).unwrap();
+            assert!(context.get(key).is_some_and(Value::is_null));
         }
         assert!(matches!(
             Value::new_context(vec![entry("a", Value::Null), entry("a", Value::Null)]),
@@ -660,7 +632,6 @@ impl fmt::Display for crate::ValueBuildError {
             Self::InvalidValue => f.write_str("invalid FEEL value"),
             Self::InvalidNumber(e) => e.fmt(f),
             Self::DuplicateContextKey => f.write_str("duplicate FEEL context key"),
-            Self::AmbiguousContextName => f.write_str("ambiguous FEEL context name"),
             Self::ResourceLimit => f.write_str("FEEL value resource limit exceeded"),
         }
     }
@@ -725,9 +696,9 @@ fn source_function_markers_do_not_retain_programs_or_host_state() {
             &["value"],
             move |_, values| {
                 let _state = &callback_state;
-                Ok(crate::HostCallReport {
+                Ok(crate::HostCallReport::Success {
                     value: values[0].clone(),
-                    issues: vec![],
+                    warnings: vec![],
                 })
             },
         )])
@@ -763,12 +734,39 @@ fn numeric_text_ingress_does_not_implicitly_round_or_accept_padding_past_limits(
     let padded = format!("{}.10", "0".repeat(38));
     assert_eq!(padded.len(), 41);
     assert!(crate::compile(&padded).unwrap().evaluate_value().is_ok());
-    assert!(crate::compile(&format!("-{padded}")).is_err());
+    for source in [
+        format!("-{padded}"),
+        format!("- {padded}"),
+        format!("-({padded})"),
+        format!("0-{padded}"),
+    ] {
+        assert_eq!(
+            crate::compile(&source)
+                .unwrap()
+                .evaluate_value()
+                .unwrap()
+                .to_json()
+                .unwrap(),
+            b"-0.1"
+        );
+    }
+    assert!(matches!(
+        Value::new_number(&format!("-{padded}")),
+        Err(ValueBuildError::InvalidValue)
+    ));
     let allowed = format!("12.{}00", "1".repeat(36));
     assert_eq!(allowed.len(), 41);
     assert!(Value::new_number(&allowed).is_ok());
     assert!(crate::compile(&allowed).unwrap().evaluate_value().is_ok());
-    assert!(crate::compile(&format!("-{allowed}")).is_err());
+    assert_eq!(
+        crate::compile(&format!("-{allowed}"))
+            .unwrap()
+            .evaluate_value()
+            .unwrap()
+            .to_json()
+            .unwrap(),
+        format!("-12.{}", "1".repeat(36)).as_bytes()
+    );
     let p39 = format!("1.{}1", "0".repeat(37));
     let fraction_39 = format!("0.5{}", "0".repeat(38));
     let integer_39 = format!("{}1", "0".repeat(38));
@@ -785,11 +783,10 @@ fn numeric_text_ingress_does_not_implicitly_round_or_accept_padding_past_limits(
         }
         let expr = format!("number(\"{text}\")");
         assert_eq!(
-            crate::compile(&expr)
-                .unwrap()
-                .evaluate_value()
-                .unwrap_err()
-                .code,
+            match crate::compile(&expr).unwrap().evaluate_value() {
+                Err(crate::ValueEvaluationError::Diagnostic(d)) => d.code,
+                other => panic!("expected a semantic error, got {other:?}"),
+            },
             code
         );
         assert_eq!(crate::compile(text).err().unwrap().code, code);

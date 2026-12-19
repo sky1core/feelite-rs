@@ -7,7 +7,6 @@ fn tagged(text: &str) -> String {
 
 #[test]
 fn numeric_text_uses_one_fixed_input_domain_across_public_entries() {
-    // The fixed 41-byte numeric text limit includes a sign and point.
     let boundary = format!("-1.{}", "0".repeat(38));
     let oversize = format!("-10.{}", "0".repeat(38));
     assert_eq!((boundary.len(), oversize.len()), (41, 42));
@@ -22,14 +21,22 @@ fn numeric_text_uses_one_fixed_input_domain_across_public_entries() {
         Value::from_json(boundary.as_bytes()).unwrap(),
         Value::from_tagged_json(tagged(&boundary).as_bytes()).unwrap(),
     ] {
-        assert_eq!(
-            result.as_number().unwrap().to_decimal_text(128).unwrap(),
-            "-1"
-        );
+        assert_eq!(result.as_number().unwrap().to_decimal_text().unwrap(), "-1");
     }
     for text in [oversize, format!("1.{}", "0".repeat(40))] {
-        let error = compile(&text).err().unwrap();
-        assert_eq!(error.code, "INVALID_VALUE");
+        if text.starts_with('-') {
+            assert_eq!(
+                compile(&text)
+                    .unwrap()
+                    .evaluate_value()
+                    .unwrap()
+                    .to_json()
+                    .unwrap(),
+                b"-10"
+            );
+        } else {
+            assert_eq!(compile(&text).err().unwrap().code, "INVALID_VALUE");
+        }
         let evaluation = compile(&format!(r#"number("{text}")"#))
             .unwrap()
             .evaluate()
@@ -133,29 +140,28 @@ fn numeric_text_length_does_not_replace_other_admitted_contracts() {
 
 #[test]
 fn signed_literals_and_grouped_number_inputs_count_only_the_raw_numeric_text() {
-    // An adjacent unary sign counts toward the text limit. A binary operator
-    // is outside the token, and grouping leaves the text limit in force.
     let unsigned = format!("10.{}", "0".repeat(38));
-    let value = compile(&format!("0-{unsigned}"))
-        .unwrap()
-        .evaluate_value()
-        .unwrap();
-    assert_eq!(
-        value.as_number().unwrap().to_decimal_text(128).unwrap(),
-        "-10"
-    );
-    assert_eq!(
-        compile(&format!("-{unsigned}")).err().unwrap().code,
-        "INVALID_VALUE"
-    );
+    for source in [
+        format!("-{unsigned}"),
+        format!("- {unsigned}"),
+        format!("-({unsigned})"),
+        format!("0-{unsigned}"),
+    ] {
+        assert_eq!(
+            compile(&source)
+                .unwrap()
+                .evaluate_value()
+                .unwrap()
+                .to_json()
+                .unwrap(),
+            b"-10"
+        );
+    }
 
     let grouped = format!("1,0.{}", "0".repeat(37));
     let expr = format!(r#"number("{grouped}", ",", ".")"#);
     let value = compile(&expr).unwrap().evaluate_value().unwrap();
-    assert_eq!(
-        value.as_number().unwrap().to_decimal_text(128).unwrap(),
-        "10"
-    );
+    assert_eq!(value.as_number().unwrap().to_decimal_text().unwrap(), "10");
 
     let oversized = format!(r#"number("{grouped}0", ",", ".")"#);
     let actual = compile(&oversized).unwrap().evaluate().unwrap();

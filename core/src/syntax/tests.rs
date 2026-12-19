@@ -31,16 +31,11 @@ fn compiled_string_literals_decode_unicode_and_preserve_unknown_escapes() {
 }
 
 #[test]
-fn literal_leaves_fit_the_minimum_compile_depth() {
+fn literal_leaves_have_unit_height() {
     for source in ["true", "false", "null", "1", r#""\u0041""#] {
-        let program = crate::compile_with_options(
-            source.as_bytes(),
-            CompileOptions {
-                max_depth: 1,
-                ..Default::default()
-            },
-        )
-        .unwrap_or_else(|diagnostic| panic!("{source}: {diagnostic:?}"));
+        let program =
+            crate::compile(source).unwrap_or_else(|diagnostic| panic!("{source}: {diagnostic:?}"));
+        assert_eq!(program.root.height, 1, "{source}");
         assert!(program.evaluate_value().is_ok(), "{source}");
     }
 }
@@ -64,10 +59,13 @@ fn compiled_builtin_variants_preserve_values_and_diagnostic_spelling() {
 
     // String length requires a nonnull string (DMN 1.6 Table 75).
     // The diagnostic keeps the compiled source spelling during enum dispatch.
-    let error = crate::compile("string  length(null)")
+    let crate::ValueEvaluationError::Diagnostic(error) = crate::compile("string  length(null)")
         .unwrap()
         .evaluate_value()
-        .unwrap_err();
+        .unwrap_err()
+    else {
+        panic!("expected a semantic error")
+    };
     assert_eq!(error.code, "INVALID_ARGUMENT");
     assert_eq!(error.operation.as_ref(), "string  length");
 }
@@ -82,7 +80,6 @@ fn compiled_program_owns_its_source_after_the_input_is_dropped() {
             temporary.as_bytes(),
             CompileOptions {
                 source_id: b"rules/main",
-                ..Default::default()
             },
         )
         .unwrap();
@@ -115,7 +112,6 @@ fn lexical_failure_retains_the_source_label() {
             b"1 /* incomplete",
             CompileOptions {
                 source_id: b"rules/broken",
-                ..Default::default()
             },
         )
         .err()
@@ -158,13 +154,13 @@ fn source_functions_use_lexical_context_input_and_host_calls() {
                 let n = values[0]
                     .as_number()
                     .unwrap()
-                    .to_decimal_text(16)
+                    .to_decimal_text()
                     .unwrap()
                     .parse::<i64>()
                     .unwrap();
-                Ok(crate::HostCallReport {
+                Ok(crate::HostCallReport::Success {
                     value: Value::from(n + 1),
-                    issues: vec![],
+                    warnings: vec![],
                 })
             },
         )])
@@ -181,7 +177,7 @@ fn source_functions_use_lexical_context_input_and_host_calls() {
             .unwrap()
             .as_number()
             .unwrap()
-            .to_decimal_text(16)
+            .to_decimal_text()
             .unwrap(),
         "18"
     );
@@ -194,7 +190,6 @@ fn incomplete_expression_reports_a_parser_error() {
             b"1 +",
             CompileOptions {
                 source_id: b"rule1",
-                ..Default::default()
             },
         )
         .err()

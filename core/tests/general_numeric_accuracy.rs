@@ -3,41 +3,26 @@
 mod general_decimal;
 
 use feelite::{Environment, EvaluationOutcome, Value};
-use std::fmt::Write as _;
 
 fn decimal_result(env: &Environment, source: &str) -> String {
     let outcome = env.compile(source).unwrap().evaluate().unwrap();
     let EvaluationOutcome::Value(Value::Number(number)) = outcome else {
         panic!("{source}: {outcome:?}");
     };
-    number.to_decimal_text(78).unwrap()
+    number.to_decimal_text().unwrap()
 }
 
 #[test]
 fn general_log_obeys_the_error_bound_at_an_enclosure_midpoint() {
-    const DECADE: u64 = 9_223_372_036_854_748_469;
-    const INTEGER: &str = "21237598959199871559";
-    // Exact rational atanh enclosures with geometric tail bounds give
-    // log(a * 10^DECADE) - INTEGER is strictly below the midpoint
-    // between scale-38 ticks …31226 and …31227. The prefix below
-    // comes from rational atanh enclosures with geometric tail bounds.
     const REFERENCE: &str = "0.45691767855316200317384129770203631226499999999999999999999999999";
 
-    let mut source = String::from("{p0: 10");
-    for i in 1..DECADE.ilog2() + 1 {
-        write!(source, ", p{i}: p{} * p{}", i - 1, i - 1).unwrap();
-    }
-    source.push_str(", p: ");
-    let factors = (0..=DECADE.ilog2())
-        .filter(|i| DECADE & (1u64 << i) != 0)
-        .map(|i| format!("p{i}"))
-        .collect::<Vec<_>>();
-    source.push_str(&factors.join(" * "));
-    source.push_str(", a: 1 + 0.76406235840527327753478445080090815474 * 0.00000000000000000000000000000000000001");
-    write!(source, ", residual: log(a*p) - {INTEGER}}}.residual").unwrap();
+    let source = concat!(
+        "log(1.5791988769619238862049474783901016516 + ",
+        "0.46859803871713159530291185756754094379 * 0.0000000000000000000000000000000000001)",
+    );
 
     let env = Environment::from_declarations_with_automatic_rounding_scale([], 38).unwrap();
-    general_decimal::assert_general(&decimal_result(&env, &source), REFERENCE, 38, &source);
+    general_decimal::assert_general(&decimal_result(&env, source), REFERENCE, 38, source);
 }
 
 #[test]
@@ -53,7 +38,7 @@ fn exact_general_special_values_are_not_perturbed() {
             panic!("{source}");
         };
         assert_eq!(
-            result.as_number().unwrap().to_decimal_text(78).unwrap(),
+            result.as_number().unwrap().to_decimal_text().unwrap(),
             expected,
             "{source}"
         );
@@ -116,13 +101,9 @@ fn integer_power_rounds_exact_rational_on_both_sides_of_half_even_ties() {
     let env = Environment::from_declarations_with_automatic_rounding_scale([], 6).unwrap();
     // 1.5^7 = 2187/128 = 17.0859375: tie rounds up to the even
     // neighbor. 2^(-7) = 1/128 = 0.0078125: tie rounds down to
-    // the even neighbor. The perturbations are 10^-76; monotonicity
-    // gives the side, and the binomial bound puts both positive power
-    // perturbations below 8 * 2^7 * 10^-76. The reciprocal perturbations
-    // are smaller still by the mean-value bound |d(x^-7)/dx| <= 7
-    // for x >= 1.
+    // the even neighbor.
     let source = concat!(
-        "{t: 0.00000000000000000000000000000000000001, d: t*t, test: ",
+        "{t: 0.00000000000000000000000000000000000001, d: 10*t*t, test: ",
         "(1.5-d)**7 = 17.085937 and 1.5**7 = 17.085938 and (1.5+d)**7 = 17.085938 and ",
         "(2-d)**(-7) = 0.007813 and 2**(-7) = 0.007812 and (2+d)**(-7) = 0.007812}.test",
     );
@@ -136,33 +117,33 @@ fn integer_power_rounds_exact_rational_on_both_sides_of_half_even_ties() {
 #[test]
 fn sample_deviation_rounds_before_limiting_normalized_result_width() {
     let env = Environment::from_declarations_with_automatic_rounding_scale([], 38).unwrap();
-    // With nine samples of sum zero the exact variance is (p²+1)/4.
-    // For p = 10^120, sqrt(p²+1)/2 - p/2 < 1/(4p), far below half
-    // the configured quantum. p/2 has normalized coefficient 5, even
-    // though its scaled square cannot fit in sixteen words.
     let source = concat!(
-        "{a: 1000000000000000000000000, p: a*a*a*a*a, ",
-        "same: stddev([p,-p,1,-1,0,0,0,0,0]) = p*0.5}.same",
+        "{p:ceiling(1,-75), q:0.00000000000000000000000000000000000001, ",
+        "a:10**36, d:a+q*0.5, same:stddev([-p,0,p])=p and ",
+        "stddev([0,d,2*d])=a}.same",
     );
     let actual = env.compile(source).unwrap().evaluate();
     assert!(
         matches!(actual, Ok(EvaluationOutcome::Value(Value::Boolean(true)))),
         "{actual:?}"
     );
+    let inexact = "{p:ceiling(1,-75),same:stddev([p,-p,1,-1,0,0,0,0,0])=p*0.5}.same";
+    let actual = env.compile(inexact).unwrap().evaluate().unwrap();
+    let EvaluationOutcome::NullWithError(d) = actual else {
+        panic!("{actual:?}");
+    };
+    assert_eq!(&*d.code, "NUMBER_OVERFLOW");
+    assert_eq!(&*d.operation, "stddev");
 }
 
 #[test]
 fn sample_deviation_removes_decimal_zero_to_make_an_exact_square_fit() {
     let env = Environment::from_declarations_with_automatic_rounding_scale([], 38).unwrap();
     // [49,37,-39,-47] has sum 0 and squared sum 3*50². Thus the
-    // sample deviation is 50t*w. t is positive, ends in 1, and
-    // 49t < 2^256 < 50t, so all samples fit but (50t)² occupies
-    // nine words. After removing two zeros it is the fitting (5t)².
-    // w = 10^500 keeps the exact path independent of scale.
+    // sample deviation is 50p.
     let source = concat!(
-        "{r:100000000000000000000, z:r*r*r*r*r, w:z*z*z*z*z, ",
-        "t:236310386198604480456267316344261036*r*r+43524486666457257967*r+23624163426798564071, ",
-        "p:t*w, same:stddev([49*p,37*p,-39*p,-47*p])=(5*p)*10}.same",
+        "{p:ceiling(1,-74)*2-1, ",
+        "same:stddev([49*p,37*p,-39*p,-47*p])=(5*p)*10}.same",
     );
     let actual = env.compile(source).unwrap().evaluate();
     assert!(
@@ -177,8 +158,7 @@ fn sample_deviation_normalizes_three_scaled_coefficients() {
     // The three coefficients have mean -3 and sum of squared
     // deviations 392. The sample deviation is exactly 14 times unit.
     let source = concat!(
-        "{a:1000000000000000000000000000000, k:a*a*10000000000000000, ",
-        "t:ceiling(1,-100), unit:k*t, canonical:ceiling(1,-176), ",
+        "{k:10**37, t:ceiling(1,-37), unit:k*t, canonical:ceiling(1,-74), ",
         "raw:stddev([-9*unit,-13*unit,13*unit]), ",
         "short:stddev([-9*canonical,-13*canonical,13*canonical]), ",
         "ok:raw=14*canonical and short=raw}.ok",

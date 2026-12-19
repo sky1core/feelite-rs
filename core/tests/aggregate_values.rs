@@ -2,8 +2,8 @@
 #[path = "../../decnum/src/test_support/general_decimal.rs"]
 mod general_decimal;
 use feelite::{
-    Environment, EvaluationContext, EvaluationOptions, EvaluationOutcome, EvaluationStop,
-    RuntimeFailure, Value, compile,
+    Environment, EvaluationContext, EvaluationOutcome, EvaluationStop, RuntimeFailure, Value,
+    compile,
 };
 
 fn run(source: &str, scale: i32) -> EvaluationOutcome {
@@ -24,13 +24,13 @@ fn assert_value(source: &str, scale: i32, expected: &str) {
 
 #[test]
 fn aggregate_preparation_covers_maximum_decimal_padding() {
-    let source = "{b:10000000000000000000000000000000000000, x:b*b*1000, r:mean([x,-x,3])}.r";
+    let source = "{b:10000000000000000000000000000000000000, x:b*b*10, r:mean([x,-x,3])}.r";
     let value = compile(source).unwrap().evaluate_value().unwrap();
-    assert_eq!(value.as_number().unwrap().to_decimal_text(41).unwrap(), "1");
+    assert_eq!(value.as_number().unwrap().to_decimal_text().unwrap(), "1");
 
     let source = source.replace("mean(", "sum(");
     let value = compile(&source).unwrap().evaluate_value().unwrap();
-    assert_eq!(value.as_number().unwrap().to_decimal_text(41).unwrap(), "3");
+    assert_eq!(value.as_number().unwrap().to_decimal_text().unwrap(), "3");
 }
 
 #[test]
@@ -66,7 +66,7 @@ fn stddev_checks_cancellation_at_the_boundary() {
     let (context, signal) = EvaluationContext::cancellable();
     signal.cancel();
     assert!(matches!(
-        program.evaluate_with_options(None, &context, Default::default()),
+        program.evaluate_with_context(None, &context),
         Err(RuntimeFailure::Stopped(EvaluationStop::Cancelled))
     ));
 }
@@ -94,15 +94,10 @@ fn sum_of_repeated_large_intermediates_reaches_its_consumer() {
 
 #[test]
 fn surviving_exponent_bands_are_sized_after_exact_cancellation() {
-    // exact cancellation of the first two terms
-    // leaves (1 + 10^-128)/4 → 0.25 at scale 19.
-    let mut source = String::from("{a0:0.1");
-    for i in 1..=63 {
-        source.push_str(&format!(",a{i}:a{}*a{}", i - 1, i - 1));
-    }
-    source.push_str(",result:mean([a63,-a63,a7,1])}.result");
+    let q = format!("0.{}1", "0".repeat(37));
+    let source = format!("{{q:{q},h:ceiling(1,-75),result:mean([h,-h,q*q,1])}}.result");
     let EvaluationOutcome::Value(result) = run(&source, 19) else {
-        panic!("the two surviving bands fit despite cancellation across the i64 range");
+        panic!("expected the mean of the surviving terms");
     };
     assert_eq!(rendered(result), "0.25");
 }
@@ -138,7 +133,7 @@ fn borrowed_aggregates_publish_the_actual_coefficient() {
     ] {
         let value = compile(&source).unwrap().evaluate_value().unwrap();
         let number = value.as_number().unwrap();
-        assert_eq!(number.to_decimal_text(41).unwrap(), expected, "{source}");
+        assert_eq!(number.to_decimal_text().unwrap(), expected, "{source}");
     }
 }
 
@@ -156,7 +151,7 @@ fn mean_preserves_tiny_residual_after_alignment_and_cancellation() {
     ] {
         let value = env.compile(&source).unwrap().evaluate_value().unwrap();
         assert_eq!(
-            value.as_number().unwrap().to_decimal_text(41).unwrap(),
+            value.as_number().unwrap().to_decimal_text().unwrap(),
             smallest,
             "{source}"
         );
@@ -166,14 +161,10 @@ fn mean_preserves_tiny_residual_after_alignment_and_cancellation() {
 #[test]
 fn mean_rounds_a_tiny_residual_after_large_exponent_alignment() {
     let smallest = format!("0.{}1", "0".repeat(37));
-    let factors = std::iter::repeat_n(smallest.as_str(), 27)
-        .collect::<Vec<_>>()
-        .join("*");
-    let source = format!("mean([1, -({factors}), -1])");
+    let source = format!("mean([1, -({smallest}*{smallest}), -1])");
     let env = Environment::from_declarations_with_automatic_rounding_scale([], 38).unwrap();
     let value = env.compile(&source).unwrap().evaluate_value().unwrap();
-    // (1 - 10^(-38*27) - 1)/3 rounds to zero at scale 38.
-    assert_eq!(value.as_number().unwrap().to_decimal_text(41).unwrap(), "0");
+    assert_eq!(value.as_number().unwrap().to_decimal_text().unwrap(), "0");
 }
 
 #[test]
@@ -189,8 +180,19 @@ fn stddev_preserves_exact_gaps_after_decimal_padding() {
         let source = format!("stddev([{input}, {input} + {gap}, {input} + 2 * {gap}])");
         let value = compile(&source).unwrap().evaluate_value().unwrap();
         let number = value.as_number().unwrap();
-        assert_eq!(number.to_decimal_text(78).unwrap(), gap, "{source}",);
+        assert_eq!(number.to_decimal_text().unwrap(), gap, "{source}",);
     }
+}
+
+#[test]
+fn repeated_deviation_of_a_finite_decimal_sample_uses_the_full_alignment() {
+    let q = format!("0.{}1", "0".repeat(37));
+    let source = format!(
+        "{{h:10000000000000000000000000000,q:{q},big:h*h,tiny:q*q,\
+        xs:for i in 1..4096 return if i=1 then big else tiny,\
+        ok:all(for k in 1..96 return stddev(xs)*64=big)}}.ok"
+    );
+    assert_value(&source, 19, "true");
 }
 
 #[test]
@@ -208,8 +210,7 @@ fn shifted_stddev_stays_within_the_same_independent_error_bound() {
 }
 
 #[test]
-fn aggregate_representatives_preserve_256_bit_intermediate_values() {
-    // 10 * (10^38 - 1)^2 has 256 bits. Only the difference is public.
+fn aggregate_representatives_preserve_76_digit_intermediate_values() {
     let m = "9".repeat(38);
     for (call, expected) in [
         ("min([a,b])-b", "0"),
@@ -218,7 +219,7 @@ fn aggregate_representatives_preserve_256_bit_intermediate_values() {
         ("mode([a,b,b])[1]-b", "0"),
         ("product([a])-b", "1"),
     ] {
-        let source = format!("{{a:{m}*{m}*10, b:a-1, r:string({call})}}.r");
+        let source = format!("{{a:{m}*{m}, b:a-1, r:string({call})}}.r");
         let value = compile(&source).unwrap().evaluate_value().unwrap();
         assert!(
             matches!(value, Value::String(actual) if actual.as_ref() == expected),
@@ -229,42 +230,40 @@ fn aggregate_representatives_preserve_256_bit_intermediate_values() {
 
 #[test]
 fn singleton_sum_preserves_values_across_stored_exponent_extremes() {
-    use std::fmt::Write as _;
-    let mut source = String::from("{t0:0.1,h0:10");
-    for i in 1..=63 {
-        let prior = i - 1;
-        write!(source, ",t{i}:t{prior}*t{prior},h{i}:h{prior}*h{prior}").unwrap();
-    }
-    let high = (0..63)
-        .map(|i| format!("h{i}"))
-        .collect::<Vec<_>>()
-        .join("*");
-    write!(
-        source,
-        ",high:{high},b:18446744073709551616,c:b-1,m:((c*b+c)*b+c)*b+c"
-    )
-    .unwrap();
+    let q = format!("0.{}1", "0".repeat(37));
+    let max = "9".repeat(38);
     for quantum in [
-        "t63",
-        "t63*10",
-        "t5*0.000001",
+        "q*q",
+        "q*q*10",
+        "q",
         "1",
-        "h5*1000000",
-        "high*0.1",
-        "high",
+        "ceiling(1,-38)",
+        "ceiling(1,-74)",
+        "ceiling(1,-75)",
     ] {
         for coefficient in ["0", "1", "10", "m"] {
             for sign in ["", "-"] {
-                let original = format!("{sign}(({quantum})*{coefficient})");
-                let expr = format!("{source},x:{original},same:sum([x])=x}}.same");
-                assert_value(&expr, 19, "true");
+                let expr = format!(
+                    "{{q:{q},m:{max}*{max},x:{sign}(({quantum})*{coefficient}),same:sum([x])=x}}.same"
+                );
+                let too_large = (coefficient == "m" && quantum.starts_with("ceiling"))
+                    || (coefficient == "10" && quantum == "ceiling(1,-75)");
+                if too_large {
+                    assert!(
+                        matches!(run(&expr, 19), EvaluationOutcome::NullWithError(d)
+                        if d.code == "NUMBER_OVERFLOW" && d.operation.as_ref() == "*"),
+                        "{expr}"
+                    );
+                } else {
+                    assert_value(&expr, 19, "true");
+                }
             }
         }
     }
 }
 
 #[test]
-fn string_extrema_keep_nul_padding_semantics() {
+fn string_extrema_compare_long_prefixes_and_trailing_nuls() {
     let env = Environment::new(["x", "y"]).unwrap();
     let prefix = "é".repeat(4096);
     let low = format!("{prefix}a");
@@ -286,13 +285,13 @@ fn string_extrema_keep_nul_padding_semantics() {
         assert_eq!(value.as_str(), Some(expected.as_str()));
     }
     let padding = "\0".repeat(4096);
-    let tie = prepare(&padding, "");
+    let prefixes = prepare(&padding, "");
     let min = env
         .compile("min([x,y])")
         .unwrap()
-        .evaluate_prepared_value(&tie)
+        .evaluate_prepared_value(&prefixes)
         .unwrap();
-    assert_eq!(min.as_str(), Some(padding.as_str()));
+    assert_eq!(min.as_str(), Some(""));
     let ordering = prepare("b", &format!("a{padding}"));
     let max = env
         .compile("max([x,y])")
@@ -354,7 +353,7 @@ fn sample_variance_cancels_a_shared_wide_offset_exactly() {
 fn stddev_of_large_positive_exponent_samples_keeps_the_exact_gap() {
     let step = format!("1{}", "0".repeat(37));
     let source = format!(
-        "{{b:18446744073709551616,offset:2*b*b*b,step:{step},result:stddev(for i in 1..35 return (offset+(if i=1 then 2 else if i<=18 then 1 else 3))*step)}}.result",
+        "{{b:18446744073709551616,offset:2*b*b,step:{step},result:stddev(for i in 1..35 return (offset+(if i=1 then 2 else if i<=18 then 1 else 3))*step)}}.result",
     );
     assert_value(&source, 38, &step);
 }
@@ -370,17 +369,26 @@ fn numeric_aggregate_values_and_mode_result_limit_work_in_public_evaluation() {
     ] {
         assert_value(source, 38, expected);
     }
-    // The argument list is not generated as a FEEL value here; the mode result is.
-    let result = compile("mode(4,2,0)").unwrap().evaluate_with_options(
-        None,
-        &EvaluationContext::new(),
-        feelite::EvaluationOptions {
-            max_items: 1,
-            ..Default::default()
-        },
+    assert_value("mode(4,2,0)", 38, "[0,2,4]");
+    let env = Environment::new(["xs"]).unwrap();
+    let count = 20_000;
+    let numbers = (0..count).map(Value::from).collect::<Vec<_>>();
+    let input = env
+        .prepare_input([("xs", Value::new_list(numbers).unwrap())])
+        .unwrap();
+    let result = env
+        .compile("mode(xs)")
+        .unwrap()
+        .evaluate_prepared_value(&input)
+        .unwrap();
+    let values = result.as_list().unwrap();
+    assert_eq!(values.len(), count as usize);
+    for (expected, actual) in values.iter().enumerate() {
+        assert_eq!(actual.to_json().unwrap(), expected.to_string().as_bytes());
+    }
+    assert!(
+        matches!(env.compile("concatenate(mode(xs),xs)").unwrap().evaluate_prepared(&input),Err(RuntimeFailure::Diagnostic(d)) if d.code=="RESOURCE_LIMIT" && d.operation.as_ref()=="concatenate")
     );
-    assert!(matches!(result, Err(RuntimeFailure::Diagnostic(error))
-        if error.code == "RESOURCE_LIMIT" && error.operation.as_ref() == "mode"));
 }
 
 #[test]
@@ -393,7 +401,7 @@ fn mean_and_sample_standard_deviation_are_exact_at_scale_19() {
             .evaluate_value()
             .unwrap();
         assert_eq!(
-            value.as_number().unwrap().to_decimal_text(41).unwrap(),
+            value.as_number().unwrap().to_decimal_text().unwrap(),
             "2",
             "{source}",
         );
@@ -403,7 +411,7 @@ fn mean_and_sample_standard_deviation_are_exact_at_scale_19() {
 #[test]
 fn string_extrema_refuse_insufficient_throughput_before_returning_a_value() {
     let environment = Environment::new(["x", "y"]).unwrap();
-    let prefix = "é".repeat(4096);
+    let prefix = "é".repeat(25_000);
     let low = format!("{prefix}a");
     let high = format!("{prefix}b");
     let input = environment
@@ -413,14 +421,22 @@ fn string_extrema_refuse_insufficient_throughput_before_returning_a_value() {
         ])
         .unwrap();
 
-    // A data throughput limit failure returns no value.
-    let limit = EvaluationOptions {
-        max_operation_units: 1,
-        ..Default::default()
-    };
     for (operation, source) in [("min", "min(x,y)"), ("max", "max(x,y)")] {
         let program = environment.compile(source).unwrap();
-        let result = program.evaluate_with_options(Some(&input), &EvaluationContext::new(), limit);
+        let expected = if operation == "min" {
+            low.as_str()
+        } else {
+            high.as_str()
+        };
+        assert_eq!(
+            program.evaluate_prepared_value(&input).unwrap().as_str(),
+            Some(expected)
+        );
+        let repeated = format!("for i in 1..5000 return {source} instance of string");
+        let result = environment
+            .compile(&repeated)
+            .unwrap()
+            .evaluate_prepared(&input);
         assert!(
             matches!(&result, Err(RuntimeFailure::Diagnostic(d))
                 if d.code == "RESOURCE_LIMIT" && d.operation.as_ref() == operation),

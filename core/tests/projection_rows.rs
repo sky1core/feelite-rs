@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
+#[path = "support/throughput.rs"]
+mod throughput;
+use throughput::wide_lookup;
 #[path = "support/evaluation_outcomes.rs"]
 mod evaluation_outcomes;
 
-use feelite::{Entry, Environment, EvaluationContext, EvaluationOptions, EvaluationOutcome, Value};
+use feelite::{Entry, Environment, EvaluationContext, EvaluationOutcome, Value};
 
 fn render(value: &Value) -> String {
     match value {
         Value::Null => "null".to_owned(),
         Value::Boolean(b) => format!("b:{b}"),
-        Value::Number(n) => format!("n:{}", n.to_decimal_text(1024).unwrap()),
+        Value::Number(n) => format!("n:{}", n.to_decimal_text().unwrap()),
         Value::List(rows) => format!(
             "[{}]",
             rows.as_slice()
@@ -50,7 +53,7 @@ fn prepared_projection_and_filter_handle_large_contexts() {
     for (src, expected) in cases {
         let program = env.compile(src).unwrap();
         let outcome = program
-            .evaluate_with_options(Some(&input), &context, EvaluationOptions::default())
+            .evaluate_with_context(Some(&input), &context)
             .unwrap();
         assert!(
             matches!(outcome, EvaluationOutcome::Value(ref v) if render(v) == expected),
@@ -124,7 +127,7 @@ fn member_projection_does_not_depend_on_unselected_payloads() {
         let program = env.compile(expression).unwrap();
         for input in [&short, &long] {
             let result = program
-                .evaluate_with_options(Some(input), &runtime, Default::default())
+                .evaluate_with_context(Some(input), &runtime)
                 .unwrap();
             assert!(matches!(result, EvaluationOutcome::Value(v) if render(&v) == expected));
         }
@@ -194,15 +197,21 @@ fn context_lookup_and_projections_select_the_last_full_key() {
             panic!("expected a value for {source}: {output:?}");
         };
         assert_eq!(output.to_json().unwrap(), expected, "{source}");
-
-        let result = program.evaluate_with_options(
-            Some(&input),
-            &EvaluationContext::new(),
-            EvaluationOptions {
-                max_operation_units: 1,
-                ..Default::default()
-            },
-        );
+    }
+    let (wide, key) = wide_lookup(18_000);
+    let input = env
+        .prepare_input([
+            ("x", wide.clone()),
+            ("xs", Value::new_list(vec![wide.clone(), wide]).unwrap()),
+            ("key", Value::new_string(key.as_bytes()).unwrap()),
+        ])
+        .unwrap();
+    for source in [
+        "get value(x,key)".to_owned(),
+        format!("x.{key}"),
+        format!("xs.{key}"),
+    ] {
+        let result = env.compile(&source).unwrap().evaluate_prepared(&input);
         assert!(
             matches!(&result, Err(feelite::RuntimeFailure::Diagnostic(error))
                 if error.code == "RESOURCE_LIMIT"),

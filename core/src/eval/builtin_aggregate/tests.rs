@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 use super::*;
-use crate::eval::EvaluationLimits;
 use feelite_decnum::Uint256;
 
 fn decimal(magnitude: u64, exponent: i64, negative: bool) -> FixedExactDecimal {
@@ -11,31 +10,8 @@ fn decimal(magnitude: u64, exponent: i64, negative: bool) -> FixedExactDecimal {
     }
 }
 
-fn aggregate_boundary<'state, 'input, 'expr>(
-    state: &'state mut Evaluation<'input, 'expr>,
-) -> AggregateBoundary<'state, 'input, 'expr> {
-    AggregateBoundary {
-        state,
-        span: Span {
-            start: 0,
-            end: 0,
-            line: 1,
-            column: 1,
-        },
-        name: "mean",
-    }
-}
-
 #[test]
 fn signed_sum_matches_an_independent_decimal_grid() {
-    let context = EvaluationContext::default();
-    let mut state = Evaluation::with_context(
-        None,
-        DecimalScale::DEFAULT,
-        EvaluationLimits::DEFAULT,
-        &context,
-    );
-    let mut boundary = aggregate_boundary(&mut state);
     let mut scratch = Vec::new();
     for a in -5i64..=5 {
         for b in -5i64..=5 {
@@ -66,16 +42,8 @@ fn signed_sum_matches_an_independent_decimal_grid() {
                     };
                     let expected = at(a, ae) + at(b, be);
                     let mut actual = Wide::default();
-                    assert!(
-                        boundary
-                            .merge(&mut actual, borrow_fixed_wide(&left), &mut scratch)
-                            .is_ok()
-                    );
-                    assert!(
-                        boundary
-                            .merge(&mut actual, borrow_fixed_wide(&right), &mut scratch)
-                            .is_ok()
-                    );
+                    merge(&mut actual, borrow_fixed_wide(&left), &mut scratch);
+                    merge(&mut actual, borrow_fixed_wide(&right), &mut scratch);
                     if expected == 0 {
                         assert!(actual.coefficient_words().is_empty());
                         assert_eq!(
@@ -102,29 +70,13 @@ fn exact_54_word_alignment_retains_the_residual_before_rounding() {
     let minus_one = decimal(1, 0, true);
     let one = borrow_fixed_wide(&one);
     let minus_one = borrow_fixed_wide(&minus_one);
-    let context = EvaluationContext::default();
-    let mut state = Evaluation::with_context(
-        None,
-        DecimalScale::DEFAULT,
-        EvaluationLimits::DEFAULT,
-        &context,
-    );
-    let mut boundary = aggregate_boundary(&mut state);
     let mut scratch = Vec::new();
     let mut aligned = Wide::default();
-    assert!(
-        boundary
-            .merge(&mut aligned, borrow_fixed_wide(&residual), &mut scratch)
-            .is_ok()
-    );
-    assert!(boundary.merge(&mut aligned, one, &mut scratch).is_ok());
+    merge(&mut aligned, borrow_fixed_wide(&residual), &mut scratch);
+    merge(&mut aligned, one, &mut scratch);
     assert_eq!(aligned.exponent(), -1026);
     assert!(!aligned.read().signed_words().negative);
-    assert!(
-        boundary
-            .merge(&mut aligned, minus_one, &mut scratch)
-            .is_ok()
-    );
+    merge(&mut aligned, minus_one, &mut scratch);
     let difference = aligned;
     assert_eq!(difference.coefficient_words(), &[1]);
     assert_eq!(difference.exponent(), -1026);

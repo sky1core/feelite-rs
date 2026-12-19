@@ -1,26 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 use super::*;
 use crate::syntax::{
-    CollectionBuiltin as C, CollectionRelation as CR, ContextBuiltin as CT, ListBuiltin as L,
-    RegexBuiltin as R, RegularBuiltin, RelationBuiltin as Rel, StringBuiltin as Str,
+    CollectionBuiltin as C, Element, Form, Formal, ListBuiltin as L, RegularBuiltin,
+    StringBuiltin as Str, collection_forms,
 };
-
-#[derive(Clone, Copy)]
-enum Formal {
-    Number,
-    String,
-    Context,
-    Any,
-    List(Element),
-}
-
-#[derive(Clone, Copy)]
-enum Element {
-    String,
-    Boolean,
-    Context,
-    Any,
-}
 
 impl Element {
     fn kind(self) -> Option<crate::ValueKind> {
@@ -62,7 +45,10 @@ enum ArgumentMatch {
     Accepted,
 }
 
-fn match_candidates(values: &[Value], candidates: &[&[Formal]]) -> ArgumentMatch {
+fn match_candidates(
+    values: &[Value],
+    candidates: impl Iterator<Item = &'static [Formal]>,
+) -> ArgumentMatch {
     // Signature tables and fixed prefixes are bounded. All variable-length
     // kind judgments use the already collected argument or value summary.
     let mut matching_arity = false;
@@ -152,7 +138,6 @@ impl IntegerSlots {
         Ok(Self {
             first: project(first)?,
             length: length
-                .filter(|v| !matches!(v, Value::Null))
                 .map(|value| numeric::integer_argument(span, operation, value))
                 .transpose()?,
         })
@@ -200,6 +185,9 @@ pub(super) fn bind_boolean<'a>(
                 .at_operation(name),
             ))
         }
+        [value] if args.form.is_some() && !matches!(value, Value::List(_)) => {
+            Err(list_required(span, name))
+        }
         _ if args.kinds.fits(fits) => Ok(args.values),
         _ => Err(type_error(
             span,
@@ -210,52 +198,17 @@ pub(super) fn bind_boolean<'a>(
 }
 
 enum CollectionContract {
-    Signatures(&'static [&'static [Formal]]),
+    Forms(&'static [Form]),
     Append,
     Bulk(crate::syntax::BulkListBuiltin),
 }
 
 fn collection_contract(operation: C) -> CollectionContract {
-    use Formal::{Any, Context, List, Number, String};
-    const ITEMS: Formal = List(Element::Any);
-    CollectionContract::Signatures(match operation {
-        C::BulkList(operation) => return CollectionContract::Bulk(operation),
-        C::CollectionRelation(CR::Contains) => &[&[ITEMS, Any]],
-        C::CollectionRelation(CR::IndexOf) => &[&[ITEMS, Any]],
-        C::List(L::Count) => &[&[ITEMS]],
-        C::List(L::Reverse) => &[&[ITEMS]],
-        C::List(L::Flatten) => &[&[ITEMS]],
-        C::List(L::Sublist) => &[&[ITEMS, Number], &[ITEMS, Number, Number]],
-        C::List(L::Append) => return CollectionContract::Append,
-        C::List(L::InsertBefore) => &[&[ITEMS, Number, Any]],
-        C::List(L::Replace) => &[&[ITEMS, Number, Any]],
-        C::List(L::Remove) => &[&[ITEMS, Number]],
-        C::Context(CT::GetValue) => &[&[Context, String]],
-        C::Context(CT::GetEntries) => &[&[Context]],
-        C::Context(CT::FromEntries) => &[&[List(Element::Context)]],
-        C::Context(CT::Merge) => &[&[List(Element::Context)]],
-        C::Context(CT::Put) => &[
-            &[Context, String, Any],
-            &[Context, List(Element::String), Any],
-        ],
-        C::String(Str::Substring) => &[&[String, Number], &[String, Number, Number]],
-        C::String(Str::Length) | C::String(Str::UpperCase) | C::String(Str::LowerCase) => {
-            &[&[String]]
-        }
-        C::String(Str::Join) => &[&[List(Element::String)], &[List(Element::String), String]],
-        C::String(Str::Before)
-        | C::String(Str::After)
-        | C::String(Str::Contains)
-        | C::String(Str::StartsWith)
-        | C::String(Str::EndsWith) => &[&[String, String]],
-        C::Regex(R::Matches) => &[&[String, String], &[String, String, String]],
-        C::Regex(R::Replace) => &[&[String, String, String], &[String, String, String, String]],
-        C::Regex(R::Split) => &[&[String, String]],
-        C::CollectionRelation(CR::Is) => &[&[Any, Any]],
-        C::Relation(Rel::Before) | C::Relation(Rel::After) | C::Relation(Rel::Coincides) => {
-            &[&[Number, Number], &[String, String]]
-        }
-    })
+    match (collection_forms(operation), operation) {
+        (Some(forms), _) => CollectionContract::Forms(forms),
+        (None, C::BulkList(operation)) => CollectionContract::Bulk(operation),
+        (None, _) => CollectionContract::Append,
+    }
 }
 
 fn check_collection_arguments(
@@ -265,7 +218,15 @@ fn check_collection_arguments(
     args: BuiltinArguments<'_>,
 ) -> EvaluationResult<()> {
     let matched = match collection_contract(operation) {
-        CollectionContract::Signatures(signatures) => match_candidates(args.values, signatures),
+        // A named call is judged by the form it selected. A positional
+        // call may match any form.
+        CollectionContract::Forms(forms) => match args.form {
+            Some(form) => match_candidates(args.values, forms[form].signatures.iter().copied()),
+            None => match_candidates(
+                args.values,
+                forms.iter().flat_map(|form| form.signatures).copied(),
+            ),
+        },
         CollectionContract::Append => match args.values {
             [] => ArgumentMatch::Arity,
             [Value::List(_) | Value::Null, ..] => ArgumentMatch::Accepted,
@@ -309,7 +270,19 @@ pub(super) fn check_numeric_arguments(
         NumericArity::Two => &[&[Number, Number]],
         NumericArity::OneOrTwo => &[&[Number], &[Number, Number]],
     };
-    check_match(span, name, match_candidates(values, signatures))
+    check_match(
+        span,
+        name,
+        match_candidates(values, signatures.iter().copied()),
+    )
+}
+
+/// The refusal for a list parameter whose value is neither a list nor null.
+pub(super) fn list_required(span: Span, name: &str) -> EvaluationFailure {
+    EvaluationFailure::SubsetStop(
+        Diagnostic::new(span, "SUBSET_UNSUPPORTED", "list argument must be a list")
+            .at_operation(name),
+    )
 }
 
 fn check_match(span: Span, name: &str, matched: ArgumentMatch) -> EvaluationResult<()> {
@@ -323,7 +296,7 @@ fn check_match(span: Span, name: &str, matched: ArgumentMatch) -> EvaluationResu
         ArgumentMatch::Unwrapped => Err(subset(
             "this subset does not unwrap a list argument for this call",
         )),
-        ArgumentMatch::Shape => Err(subset("list argument must be a list")),
+        ArgumentMatch::Shape => Err(list_required(span, name)),
         ArgumentMatch::Arity => Err(semantic_stop(
             Diagnostic::new(
                 span,
@@ -383,10 +356,13 @@ mod tests {
             ("any()", "INVALID_ARGUMENT"),
             ("any(null)", "INVALID_ARGUMENT"),
         ] {
-            let diagnostic = crate::compile(source)
+            let crate::ValueEvaluationError::Diagnostic(diagnostic) = crate::compile(source)
                 .unwrap()
                 .evaluate_value()
-                .unwrap_err();
+                .unwrap_err()
+            else {
+                panic!("expected a semantic error")
+            };
             assert_eq!(diagnostic.code, expected, "{source}");
         }
     }
@@ -406,10 +382,13 @@ mod tests {
         }
         // A number has the scalar shape but is not a valid key in either form.
         let source = "context put({}, 7, true)";
-        let diagnostic = crate::compile(source)
+        let crate::ValueEvaluationError::Diagnostic(diagnostic) = crate::compile(source)
             .unwrap()
             .evaluate_value()
-            .unwrap_err();
+            .unwrap_err()
+        else {
+            panic!("expected a semantic error")
+        };
         assert_eq!(diagnostic.code, "TYPE_MISMATCH", "{source}");
         assert_eq!(diagnostic.operation.as_ref(), "context put", "{source}");
     }

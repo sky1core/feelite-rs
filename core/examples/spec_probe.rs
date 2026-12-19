@@ -100,7 +100,7 @@ fn write_value(out: &mut impl Write, value: &Value, output: Output) -> io::Resul
             let text = value
                 .as_number()
                 .expect("host number")
-                .to_decimal_text(78)
+                .to_decimal_text()
                 .expect("public decimal text");
             out.write_all(text.as_bytes())?;
         }

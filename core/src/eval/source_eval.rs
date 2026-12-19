@@ -2,11 +2,53 @@
 use super::builtin_collection::ListBuilder;
 use super::state::{ContextFrame, ContextSlot, IteratorSlot};
 use super::*;
-use crate::syntax::{Callee, CalleeKind};
+use crate::syntax::{Arguments, Callee, CalleeKind, NamedArguments};
 
 enum Next<'expr> {
     Evaluate(&'expr Expr),
     Value(Value),
+}
+
+/// The parameter values of one call. A named call starts with a null for
+/// every parameter and writes each argument at its parameter position.
+struct Bound<'expr> {
+    values: Vec<Value>,
+    named: Option<&'expr NamedArguments>,
+}
+
+impl<'expr> Bound<'expr> {
+    fn new(
+        state: &mut Evaluation<'_, 'expr>,
+        span: Span,
+        operation: &str,
+        arguments: &'expr Arguments,
+    ) -> Result<Self, RuntimeFailure> {
+        let named = arguments.named.as_deref();
+        let values = match named {
+            Some(named) => {
+                account_data(state, span, operation, data_units(named.parameters, 0))?;
+                vec![Value::Null; named.parameters]
+            }
+            None => Vec::with_capacity(arguments.exprs.len()),
+        };
+        Ok(Self { values, named })
+    }
+
+    fn place(&mut self, index: usize, value: Value) {
+        match self.named {
+            Some(named) => self.values[named.positions[index]] = value,
+            None => self.values.push(value),
+        }
+    }
+
+    fn kinds(&self, arguments: &Arguments) -> crate::value::Kinds {
+        use crate::value::Kinds;
+        if self.values.len() > arguments.exprs.len() {
+            Kinds::of(crate::ValueKind::Null)
+        } else {
+            Kinds::EMPTY
+        }
+    }
 }
 
 enum Sequence<'expr> {
@@ -14,21 +56,21 @@ enum Sequence<'expr> {
     Builtin {
         builtin: Builtin,
         name: &'expr Arc<str>,
-        args: Vec<Value>,
+        args: Bound<'expr>,
         kinds: crate::value::Kinds,
     },
-    Conversion(Conversion, Vec<Value>),
+    Conversion(Conversion, Bound<'expr>),
 }
 
 impl Sequence<'_> {
-    fn push(&mut self, span: Span, value: Value) -> EvaluationResult<()> {
+    fn push(&mut self, span: Span, index: usize, value: Value) -> EvaluationResult<()> {
         match self {
             Self::List(output) => output.push(span, "[", value)?,
             Self::Builtin { args, kinds, .. } => {
                 *kinds = kinds.union(crate::value::Kinds::of(value.kind()));
-                args.push(value);
+                args.place(index, value);
             }
-            Self::Conversion(_, args) => args.push(value),
+            Self::Conversion(_, args) => args.place(index, value),
         }
         Ok(())
     }
@@ -152,7 +194,7 @@ struct Call<'expr> {
     operation: &'expr Arc<str>,
     target: CallTarget<'expr>,
     args: &'expr [Expr],
-    bound: Vec<Value>,
+    bound: Bound<'expr>,
 }
 
 pub(super) struct Iteration<'expr> {
@@ -215,39 +257,37 @@ fn enter<'expr>(
         ),
         ExprKind::Logical(op, left, right) => (left.as_ref(), Pending::LogicalLeft(*op, right)),
         ExprKind::List(children) => {
-            let values = Sequence::List(ListBuilder::with_capacity(
-                state.collection_size(),
-                children.len(),
-            ));
+            let values = Sequence::List(ListBuilder::with_capacity(children.len()));
             return enter_values(state, expr.span, children, values, stack);
         }
-        ExprKind::Conversion(conversion, children) => {
-            let args = Vec::with_capacity(children.len());
+        ExprKind::Conversion(conversion, arguments) => {
+            let args = Bound::new(state, expr.span, conversion.text(), arguments)?;
             return enter_values(
                 state,
                 expr.span,
-                children,
+                &arguments.exprs,
                 Sequence::Conversion(*conversion, args),
                 stack,
             );
         }
-        ExprKind::Builtin(builtin, operation, children) => {
-            let args = Vec::with_capacity(children.len());
+        ExprKind::Builtin(builtin, operation, arguments) => {
+            let args = Bound::new(state, expr.span, operation, arguments)?;
+            let kinds = args.kinds(arguments);
             return enter_values(
                 state,
                 expr.span,
-                children,
+                &arguments.exprs,
                 Sequence::Builtin {
                     builtin: *builtin,
                     name: operation,
                     args,
-                    kinds: crate::value::Kinds::EMPTY,
+                    kinds,
                 },
                 stack,
             );
         }
         ExprKind::Context(entries) => {
-            let size = state.collection_size();
+            let size = iteration_output::Size::new();
             let first = entries.first();
             if let Some(entry) = first {
                 check_duplicate_key(entry)?;
@@ -311,10 +351,7 @@ fn enter<'expr>(
             return Ok(Next::Value(Value::Number(number.clone())));
         }
         ExprKind::Null => return Ok(Next::Value(Value::Null)),
-        ExprKind::Text(text) => {
-            return eval_text(state.value_limits().max_string_bytes(), expr.span, text)
-                .map(Next::Value);
-        }
+        ExprKind::Text(text) => return Ok(Next::Value(Value::String(Arc::clone(text)))),
         ExprKind::Boolean(value) => return Ok(Next::Value(Value::Boolean(*value))),
         ExprKind::Function(..) => return Ok(Next::Value(Value::source_function())),
         ExprKind::Local(up, index) => {
@@ -341,7 +378,7 @@ fn resume<'expr>(
             no
         })),
         Pending::Unary(span, op) => match op {
-            Unary::Negate => finish_negate(state, span, value),
+            Unary::Negate => finish_negate(span, value),
             Unary::Instance(ty) => Ok(finish_instance(value, ty)),
             Unary::Member(key) => project_member(state, span, &value, key),
         }
@@ -372,7 +409,7 @@ fn resume<'expr>(
             index,
             mut values,
         } => {
-            values.push(span, value)?;
+            values.push(span, index, value)?;
             let index = index + 1;
             let Some(next) = children.get(index) else {
                 return finish_values(state, span, values);
@@ -392,7 +429,7 @@ fn resume<'expr>(
             index,
             mut size,
         } => {
-            size.push_entry(&entries[index].key, &value, true)
+            size.push_entry(&entries[index].key, &value)
                 .map_err(|limit| collection_size_limit(limit, span, "{"))?;
             record_context_entry(state.context_mut(slot), entries, index, value);
             let index = index + 1;
@@ -411,7 +448,7 @@ fn resume<'expr>(
             Ok(Next::Evaluate(&next.value))
         }
         Pending::Argument { mut call, index } => {
-            call.bound.push(value);
+            call.bound.place(index, value);
             let index = index + 1;
             let Some(next) = call.args.get(index) else {
                 return enter_function(state, call, stack);
@@ -421,7 +458,6 @@ fn resume<'expr>(
         }
         Pending::FunctionBody => {
             state.pop_frame();
-            state.leave_source_call();
             Ok(Next::Value(value))
         }
         Pending::FilterReceiver(filter, receiver, receiver_op, predicate) => {
@@ -464,17 +500,12 @@ fn resume<'expr>(
                 stack.push(Pending::IterationEnd(site, end, operation, value));
                 Ok(Next::Evaluate(end))
             } else {
-                let iteration = open_iteration(state.value_limits(), site, value, None)?;
+                let iteration = open_iteration(site, value, None)?;
                 Ok(next_iteration(state, iteration, stack))
             }
         }
         Pending::IterationEnd(site, end, operation, source) => {
-            let iteration = open_iteration(
-                state.value_limits(),
-                site,
-                source,
-                Some((end, operation, value)),
-            )?;
+            let iteration = open_iteration(site, source, Some((end, operation, value)))?;
             Ok(next_iteration(state, iteration, stack))
         }
         Pending::IterationBody(mut iteration) => {
@@ -489,7 +520,7 @@ fn resume<'expr>(
 fn begin_call<'expr>(
     state: &mut Evaluation<'_, 'expr>,
     callee: Callee,
-    args: &'expr [Expr],
+    arguments: &'expr Arguments,
     operation: &'expr Arc<str>,
     span: Span,
     stack: &mut Vec<Pending<'expr>>,
@@ -522,7 +553,8 @@ fn begin_call<'expr>(
             CallTarget::Source(function)
         }
     };
-    let bound = Vec::with_capacity(args.len());
+    let bound = Bound::new(state, span, operation, arguments)?;
+    let args = &arguments.exprs;
     let call = Call {
         span,
         operation,
@@ -547,12 +579,6 @@ fn resolved_call_invariant(
         .into()
 }
 
-fn call_limit(span: Span, operation: &str) -> EvaluationFailure {
-    Diagnostic::new(span, "RESOURCE_LIMIT", "function call depth")
-        .at_operation(operation)
-        .into()
-}
-
 fn enter_function<'expr>(
     state: &mut Evaluation<'_, 'expr>,
     call: Call<'expr>,
@@ -560,17 +586,16 @@ fn enter_function<'expr>(
 ) -> EvaluationResult<Next<'expr>> {
     let arity = match &call.target {
         CallTarget::Source(function) => function.formals,
-        CallTarget::Host(slot) => {
-            state
-                .callbacks
-                .get(*slot)
-                .ok_or_else(|| {
-                    resolved_call_invariant(call.span, call.operation, "missing host function")
-                })?
-                .arity
-        }
+        CallTarget::Host(slot) => state
+            .callbacks
+            .get(*slot)
+            .ok_or_else(|| {
+                resolved_call_invariant(call.span, call.operation, "missing host function")
+            })?
+            .parameters
+            .len(),
     };
-    if arity != call.bound.len() {
+    if arity != call.bound.values.len() {
         return Err(semantic_stop(
             Diagnostic::new(
                 call.span,
@@ -583,15 +608,11 @@ fn enter_function<'expr>(
     let function = match call.target {
         CallTarget::Source(function) => function,
         CallTarget::Host(slot) => {
-            return invoke_host(state, slot, &call.bound, call.span, call.operation)
+            return invoke_host(state, slot, &call.bound.values, call.span, call.operation)
                 .map(Next::Value);
         }
     };
-    if !state.call_depth_available() {
-        return Err(call_limit(call.span, call.operation));
-    }
-    state.push_formals(call.bound);
-    state.enter_source_call();
+    state.push_formals(call.bound.values);
     stack.push(Pending::FunctionBody);
     Ok(Next::Evaluate(function.body))
 }
@@ -614,63 +635,56 @@ fn invoke_host(
     .map_err(|_| EvaluationFailure::Runtime(RuntimeFailure::HostPanic))?
     .map_err(|e| EvaluationFailure::Runtime(RuntimeFailure::HostError(e)))?;
 
-    // The completed callback opens a new inspection boundary (host
-    // function contract). Stop is checked before reading its result;
-    // an error established here never reaches warning checks.
     state.context.check().map_err(RuntimeFailure::Stopped)?;
-    let layout = report.value.layout();
-    state.value_limits().check(layout).map_err(|_| {
-        Diagnostic::new(span, "RESOURCE_LIMIT", "resulting value size").at_operation(operation)
-    })?;
-    if !layout.host_valid() {
-        return Err(EvaluationFailure::Runtime(
-            RuntimeFailure::HostInvalidValue(crate::BindingError::InvalidValue),
-        ));
-    }
-    // The length of the usable prefix is not known until an issue is
-    // processed. Check each issue separately and never size the tail
-    // after the first error.
-    let mut reads = RowReads::default();
-    for issue in report.issues {
-        let (code, message, cause, stop) = match issue {
-            HostIssue::Warning {
-                code,
-                message,
-                cause,
-            } => (code, message, cause, false),
-            HostIssue::Error {
-                code,
-                message,
-                cause,
-            } => (code, message, cause, true),
-        };
+    let (warnings, result) = match report {
+        HostCallReport::Success { value, warnings } => {
+            let layout = value.layout();
+            layout.check_size().map_err(|_| {
+                Diagnostic::new(span, "RESOURCE_LIMIT", "resulting value size")
+                    .at_operation(operation)
+            })?;
+            if layout.contains_function {
+                return Err(EvaluationFailure::Runtime(
+                    RuntimeFailure::HostInvalidValue(crate::BindingError::InvalidValue),
+                ));
+            }
+            (warnings, Ok(value))
+        }
+        HostCallReport::Failure { warnings, error } => (warnings, Err(error)),
+    };
+    let diagnostic = |HostIssue {
+                          code,
+                          message,
+                          cause,
+                      }| {
         if code.is_empty() {
             return Err(EvaluationFailure::Runtime(
                 RuntimeFailure::InvalidHostReport("invalid diagnostic"),
             ));
         }
-        let bytes = operation
-            .len()
-            .saturating_add(code.len())
-            .saturating_add(message.len())
-            .saturating_add(cause.len());
-        if !stop {
-            reads.visit(state, span, operation, 1, bytes)?;
-        }
-        let diagnostic = Diagnostic {
+        Ok(Diagnostic {
             span,
             code: code.into(),
             operation: operation.as_ref().into(),
             message: message.into_boxed_str(),
             source_id: None,
             cause: cause.into(),
-        };
-        if stop {
-            return Err(semantic_stop(diagnostic));
-        }
-        state.warnings.push(diagnostic);
+        })
+    };
+    let mut reads = RowReads::default();
+    for warning in warnings {
+        let bytes = operation
+            .len()
+            .saturating_add(warning.code.len())
+            .saturating_add(warning.message.len())
+            .saturating_add(warning.cause.len());
+        reads.visit(state, span, operation, 1, bytes)?;
+        state.warnings.push(diagnostic(warning)?);
     }
-    Ok(report.value)
+    match result {
+        Ok(value) => Ok(value),
+        Err(error) => Err(semantic_stop(diagnostic(error)?)),
+    }
 }
 
 fn enter_values<'expr>(
@@ -710,12 +724,13 @@ fn finish_values<'expr>(
             builtin,
             name,
             BuiltinArguments {
-                values: args.as_slice(),
+                values: args.values.as_slice(),
                 kinds,
+                form: args.named.map(|named| named.form),
             },
         ),
         Sequence::Conversion(conversion, arguments) => {
-            finish_conversion(state, conversion, arguments.as_slice(), span)
+            finish_conversion(state, conversion, arguments.values.as_slice(), span)
         }
     }
     .map(Next::Value)
@@ -824,7 +839,6 @@ fn next_filter<'expr>(
 }
 
 fn open_iteration<'expr>(
-    limits: ValueLimits,
     site: IterationSite<'expr>,
     source: Value,
     end: Option<(&Expr, &str, Value)>,
@@ -875,7 +889,7 @@ fn open_iteration<'expr>(
         IterationKind::Every => {
             IterationResult::Predicate((Quantifier::Every, Quantifier::Every.identity()))
         }
-        IterationKind::For => IterationResult::List(ListBuilder::new(limits.collection_size())),
+        IterationKind::For => IterationResult::List(ListBuilder::new()),
     };
     Ok(Iteration {
         site,
@@ -900,10 +914,8 @@ fn next_iteration<'expr>(
                 return Next::Value(close_iteration(state, iteration));
             }
             let current = *next;
-            // The validated upper bound is less than 10^38, leaving
-            // room in i128 for the terminal successor.
             *next = current + 1;
-            iteration_value(current)
+            Value::Number(Number::from_i64(current))
         }
     };
     if let Some(slot) = iteration.binding_slot {
@@ -914,15 +926,6 @@ fn next_iteration<'expr>(
     let body = iteration.site.body;
     stack.push(Pending::IterationBody(iteration));
     Next::Evaluate(body)
-}
-
-fn iteration_value(current: i128) -> Value {
-    let magnitude = current.unsigned_abs();
-    Value::Number(Number::from_fixed(
-        feelite_decnum::Uint256([magnitude as u64, (magnitude >> 64) as u64, 0, 0]),
-        0,
-        current < 0,
-    ))
 }
 
 fn record_predicate((quantifier, previous): &mut (Quantifier, Truth), value: &Value) -> bool {
@@ -1014,14 +1017,10 @@ mod filter_rows_tests {
 
 #[cfg(test)]
 mod scalar_list_tests {
-    use crate::{
-        EvaluationContext, EvaluationOptions, EvaluationOutcome, RuntimeFailure, Value, compile,
-    };
+    use crate::{EvaluationOutcome, RuntimeFailure, Value, compile};
 
-    fn run(source: &str, options: EvaluationOptions) -> Result<EvaluationOutcome, RuntimeFailure> {
-        compile(source)
-            .unwrap()
-            .evaluate_with_options(None, &EvaluationContext::new(), options)
+    fn run(source: &str) -> Result<EvaluationOutcome, RuntimeFailure> {
+        compile(source).unwrap().evaluate()
     }
 
     // evaluate and validate the list-producing argument before
@@ -1036,9 +1035,7 @@ mod scalar_list_tests {
             ("count([null,true])", &b"2"[..]),
             ("count([1,2,3,4])", &b"4"[..]),
         ] {
-            let Ok(EvaluationOutcome::Value(value @ Value::Number(_))) =
-                run(source, EvaluationOptions::default())
-            else {
+            let Ok(EvaluationOutcome::Value(value @ Value::Number(_))) = run(source) else {
                 panic!("{source}: expected numeric result");
             };
             assert_eq!(value.to_json().unwrap(), expected, "{source}");
@@ -1056,7 +1053,7 @@ mod scalar_list_tests {
             ("[1,2,3,4] = [1,2,3,5]", false),
         ] {
             assert!(
-                matches!(run(source, Default::default()), Ok(EvaluationOutcome::Value(Value::Boolean(b))) if b == expected),
+                matches!(run(source), Ok(EvaluationOutcome::Value(Value::Boolean(b))) if b == expected),
                 "{source}"
             );
         }
@@ -1064,7 +1061,7 @@ mod scalar_list_tests {
         // Unequal immediate lengths do not justify skipping the right
         // operand. Its division fails before the lists can be compared.
         assert!(matches!(
-            run("[1] = [2, 1 / 0]", Default::default()),
+            run("[1] = [2, 1 / 0]"),
             Ok(EvaluationOutcome::NullWithError(d)) if d.code == "DIVISION_BY_ZERO" && d.operation.as_ref() == "/"
         ));
     }
@@ -1100,7 +1097,7 @@ mod numeric_comparison_stack_kani {
     }
 
     unreachable_path!(
-        negate_unreachable(&mut Evaluation<'_, '_>, Span, Value) -> EvaluationResult<Value>
+        negate_unreachable(Span, Value) -> EvaluationResult<Value>
     );
     unreachable_path!(
         membership_unreachable(
@@ -1118,7 +1115,7 @@ mod numeric_comparison_stack_kani {
     unreachable_path!(
         filter_index_unreachable(&Expr, &str, &Collection<Value>, Value) -> EvaluationResult<Value>
     );
-    unreachable_path!(open_iteration_unreachable<'expr>(ValueLimits, IterationSite<'expr>, Value, Option<(&Expr, &str, Value)>) -> EvaluationResult<Iteration<'expr>>);
+    unreachable_path!(open_iteration_unreachable<'expr>(IterationSite<'expr>, Value, Option<(&Expr, &str, Value)>) -> EvaluationResult<Iteration<'expr>>);
     unreachable_path!(next_iteration_unreachable<'expr>(&mut Evaluation<'_, 'expr>, Iteration<'expr>, &mut Vec<Pending<'expr>>) -> Next<'expr>);
     unreachable_path!(arithmetic_unreachable(Span, Arithmetic, &Number, &Number) -> EvaluationResult<Number>);
     unreachable_path!(
@@ -1131,7 +1128,7 @@ mod numeric_comparison_stack_kani {
     );
     unreachable_path!(integer_power_unreachable(Span, numeric::PowerOperands, PowerPrecision) -> EvaluationResult<numeric::PowerStage>);
 
-    unreachable_path!(begin_unreachable<'expr>(&mut Evaluation<'_, 'expr>, Callee, &'expr [Expr], &'expr Arc<str>, Span, &mut Vec<Pending<'expr>>) -> EvaluationResult<Next<'expr>>);
+    unreachable_path!(begin_unreachable<'expr>(&mut Evaluation<'_, 'expr>, Callee, &'expr Arguments, &'expr Arc<str>, Span, &mut Vec<Pending<'expr>>) -> EvaluationResult<Next<'expr>>);
     unreachable_path!(children_unreachable<'expr>(&mut Evaluation<'_, 'expr>, Span, &'expr [Expr], Sequence<'expr>, &mut Vec<Pending<'expr>>) -> EvaluationResult<Next<'expr>>);
     unreachable_path!(
         host_unreachable(&Evaluation<'_, '_>, Span, usize, &str) -> EvaluationResult<Value>
@@ -1173,12 +1170,7 @@ mod numeric_comparison_stack_kani {
         let span = root.span;
         let rhs = rhs.as_ref();
         let context = EvaluationContext::new();
-        let mut state = Evaluation::with_context(
-            None,
-            DecimalScale::DEFAULT,
-            EvaluationLimits::DEFAULT,
-            &context,
-        );
+        let mut state = Evaluation::with_context(None, DecimalScale::DEFAULT, &context);
         let mut stack = core::mem::ManuallyDrop::new(Vec::new());
 
         let entered = enter(&mut state, &root, source, &mut stack);
@@ -1344,12 +1336,7 @@ mod numeric_comparison_stack_kani {
             };
             let child = if right { rhs } else { lhs };
             let context = EvaluationContext::new();
-            let mut state = Evaluation::with_context(
-                None,
-                DecimalScale::DEFAULT,
-                EvaluationLimits::DEFAULT,
-                &context,
-            );
+            let mut state = Evaluation::with_context(None, DecimalScale::DEFAULT, &context);
             let mut stack = core::mem::ManuallyDrop::new(Vec::new());
             let held = Number::arbitrary();
             if right {

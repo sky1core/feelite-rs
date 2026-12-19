@@ -1,27 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 use super::{EvaluationResult, Span, Value};
-use crate::{Entry, comparison::convert_singleton_pair};
+use crate::Entry;
 
-use std::{convert::Infallible, iter::Zip, slice::Iter, vec::IntoIter};
-
-#[derive(Clone, Copy)]
-struct DomainMismatch;
-
-fn expression_operands<'a>(
-    a: &'a Value,
-    b: &'a Value,
-) -> Result<(&'a Value, &'a Value), DomainMismatch> {
-    let (a, b, valid) = convert_singleton_pair(a, b, |a, b| {
-        matches!(a, Value::Null)
-            || matches!(b, Value::Null)
-            || std::mem::discriminant(a) == std::mem::discriminant(b)
-    });
-    if valid {
-        Ok((a, b))
-    } else {
-        Err(DomainMismatch)
-    }
-}
+use std::{
+    cmp::Ordering, collections::BTreeSet, convert::Infallible, iter::Zip, slice::Iter,
+    vec::IntoIter,
+};
 
 enum Pending<'a> {
     List(Zip<Iter<'a, Value>, Iter<'a, Value>>),
@@ -31,42 +15,55 @@ enum Pending<'a> {
 fn match_context_keys<'a>(
     left: &'a [Entry],
     right: &'a [Entry],
-) -> Option<Vec<(&'a Value, &'a Value)>> {
-    let count = left.len();
-    let mut left_order: Vec<_> = (0..count).collect();
-    left_order.sort_unstable_by(|&a, &b| left[a].name.cmp(&left[b].name));
+) -> Result<Vec<(&'a Value, &'a Value)>, std::cmp::Ordering> {
+    let mut left_sorted: Vec<_> = left.iter().collect();
+    left_sorted.sort_unstable_by(|a, b| a.name.cmp(&b.name));
     let mut right_sorted: Vec<_> = right.iter().collect();
     right_sorted.sort_unstable_by(|a, b| a.name.cmp(&b.name));
 
-    let mut matches: Vec<_> = left
-        .iter()
-        .map(|entry| (&entry.value, &entry.value))
-        .collect();
-    for (&ordinal, rhs) in left_order.iter().zip(right_sorted) {
-        if left[ordinal].name != rhs.name {
-            return None;
+    let mut matches = Vec::with_capacity(left.len());
+    for (lhs, rhs) in left_sorted.into_iter().zip(right_sorted) {
+        let order = lhs.name.cmp(&rhs.name);
+        if !order.is_eq() {
+            return Err(order);
         }
-        matches[ordinal].1 = &rhs.value;
+        matches.push((&lhs.value, &rhs.value));
     }
-    Some(matches)
+    Ok(matches)
+}
+
+fn scalar_order(a: &Value, b: &Value) -> Option<Ordering> {
+    match (a, b) {
+        (Value::Null, Value::Null) => Some(Ordering::Equal),
+        (Value::Boolean(a), Value::Boolean(b)) => Some(a.cmp(b)),
+        (Value::Number(a), Value::Number(b)) => Some(a.compare(b).cmp(&0)),
+        (Value::String(a), Value::String(b)) => Some(a.cmp(b)),
+        _ => None,
+    }
 }
 
 pub(super) fn scalar_identical(a: &Value, b: &Value) -> bool {
-    match (a, b) {
-        (Value::Null, Value::Null) => true,
-        (Value::Boolean(a), Value::Boolean(b)) => a == b,
-        (Value::Number(a), Value::Number(b)) => a.compare(b) == 0,
-        (Value::String(a), Value::String(b)) => a == b,
-        _ => false,
-    }
+    matches!(scalar_order(a, b), Some(Ordering::Equal))
 }
 
-pub(super) fn checked_operands<'a>(
+pub(super) fn check_operands(
     span: Span,
     operation: &str,
-    (a, b): (&'a Value, &'a Value),
-) -> EvaluationResult<(&'a Value, &'a Value)> {
-    expression_operands(a, b).map_err(|_| equality_type_error(span, operation))
+    a: &Value,
+    b: &Value,
+) -> EvaluationResult<()> {
+    if matches!(a, Value::Null)
+        || matches!(b, Value::Null)
+        || std::mem::discriminant(a) == std::mem::discriminant(b)
+    {
+        Ok(())
+    } else {
+        Err(super::type_error(
+            span,
+            operation,
+            "these operand types do not share an equality domain",
+        ))
+    }
 }
 
 pub(super) fn compare_expression(
@@ -74,53 +71,61 @@ pub(super) fn compare_expression(
     operation: &str,
     (a, b): (&Value, &Value),
 ) -> EvaluationResult<bool> {
-    compare(a, b, &mut Vec::new(), expression_operands)
-        .map_err(|_| equality_type_error(span, operation))
-}
-
-fn equality_type_error(span: Span, operation: &str) -> super::EvaluationFailure {
-    super::type_error(
-        span,
-        operation,
-        "these operand types do not share an equality domain",
-    )
+    compare(a, b, &mut Vec::new(), |a, b| {
+        check_operands(span, operation, a, b)
+    })
+    .map(|order| matches!(order, Some(Ordering::Equal)))
 }
 
 fn compare<'a, E>(
     a: &'a Value,
     b: &'a Value,
     pending: &mut Vec<Pending<'a>>,
-    operands: impl Fn(&'a Value, &'a Value) -> Result<(&'a Value, &'a Value), E>,
-) -> Result<bool, E> {
+    check_operands: impl Fn(&Value, &Value) -> Result<(), E>,
+) -> Result<Option<Ordering>, E> {
     let mut pair = (a, b);
     pending.clear();
     loop {
         let child = match pair {
-            (Value::List(a), Value::List(b)) if a.as_slice().len() == b.as_slice().len() => {
+            (Value::List(a), Value::List(b)) => {
+                let lengths = a.as_slice().len().cmp(&b.as_slice().len());
+                if !lengths.is_eq() {
+                    return Ok(Some(lengths));
+                }
                 first_child(
                     pending,
                     a.as_slice().iter().zip(b.as_slice()),
                     Pending::List,
                 )
             }
-            (Value::Context(a), Value::Context(b)) if a.as_slice().len() == b.as_slice().len() => {
+            (Value::Context(a), Value::Context(b)) => {
+                let lengths = a.as_slice().len().cmp(&b.as_slice().len());
+                if !lengths.is_eq() {
+                    return Ok(Some(lengths));
+                }
                 if a.as_slice().is_empty() {
                     None
                 } else {
-                    let Some(matches) = match_context_keys(a.as_slice(), b.as_slice()) else {
-                        return Ok(false);
+                    let matches = match match_context_keys(a.as_slice(), b.as_slice()) {
+                        Ok(matches) => matches,
+                        Err(order) => return Ok(Some(order)),
                     };
                     first_child(pending, matches.into_iter(), Pending::Matched)
                 }
             }
-            (a, b) if scalar_identical(a, b) => None,
-            _ => return Ok(false),
+            (a, b) if a.kind() != b.kind() => {
+                return Ok(Some((a.kind() as u8).cmp(&(b.kind() as u8))));
+            }
+            (a, b) => match scalar_order(a, b) {
+                Some(Ordering::Equal) => None,
+                order => return Ok(order),
+            },
         };
         let (a, b) = match child {
             Some(child) => child,
             None => loop {
                 let Some(frame) = pending.last_mut() else {
-                    return Ok(true);
+                    return Ok(Some(Ordering::Equal));
                 };
                 let (next, remaining) = match frame {
                     Pending::List(rows) => (rows.next(), rows.len()),
@@ -134,7 +139,8 @@ fn compare<'a, E>(
                 }
             },
         };
-        pair = operands(a, b)?;
+        check_operands(a, b)?;
+        pair = (a, b);
     }
 }
 
@@ -148,6 +154,57 @@ fn first_child<'a, I: ExactSizeIterator<Item = (&'a Value, &'a Value)>>(
         pending.push(resume(rows));
     }
     first
+}
+
+fn compare_items<'a>(
+    a: &'a Value,
+    b: &'a Value,
+    pending: &mut Vec<Pending<'a>>,
+) -> Option<Ordering> {
+    compare(a, b, pending, |_, _| Ok::<_, Infallible>(())).unwrap_or_else(|never| match never {})
+}
+
+struct Row<'a> {
+    value: &'a Value,
+    position: usize,
+}
+
+impl Ord for Row<'_> {
+    fn cmp(&self, other: &Self) -> Ordering {
+        let left = self.value.layout().usage;
+        let right = other.value.layout().usage;
+        (left.items, left.bytes)
+            .cmp(&(right.items, right.bytes))
+            .then_with(
+                || match compare_items(self.value, other.value, &mut Vec::new()) {
+                    Some(order) => order,
+                    None => self.position.cmp(&other.position),
+                },
+            )
+    }
+}
+
+impl PartialOrd for Row<'_> {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl PartialEq for Row<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        self.cmp(other).is_eq()
+    }
+}
+
+impl Eq for Row<'_> {}
+
+pub(super) fn distinct<'a>(
+    items: impl Iterator<Item = &'a Value>,
+) -> impl Iterator<Item = &'a Value> {
+    let mut seen = BTreeSet::new();
+    items
+        .enumerate()
+        .filter_map(move |(position, value)| seen.insert(Row { value, position }).then_some(value))
 }
 
 pub(super) fn contains(items: &[Value], needle: &Value) -> bool {
@@ -167,10 +224,10 @@ pub(super) fn matching_indices<'a>(
         .iter()
         .enumerate()
         .filter_map(move |(index, candidate)| {
-            compare(candidate, needle, &mut pending, |a, b| {
-                Ok::<_, Infallible>((a, b))
-            })
-            .unwrap_or_else(|never| match never {})
+            matches!(
+                compare_items(candidate, needle, &mut pending),
+                Some(Ordering::Equal)
+            )
             .then_some(index)
         })
 }
@@ -187,7 +244,7 @@ mod number_equality_kani {
     fn context_keys_unreachable<'a>(
         _: &'a [Entry],
         _: &'a [Entry],
-    ) -> Option<Vec<(&'a Value, &'a Value)>> {
+    ) -> Result<Vec<(&'a Value, &'a Value)>, std::cmp::Ordering> {
         panic!("numbers reached context-key matching")
     }
 
@@ -243,8 +300,8 @@ mod tests {
     };
 
     fn expression_equal(span: Span, a: &Value, b: &Value) -> super::EvaluationResult<bool> {
-        let pair = super::checked_operands(span, "=", (a, b))?;
-        super::compare_expression(span, "=", pair)
+        super::check_operands(span, "=", a, b)?;
+        super::compare_expression(span, "=", (a, b))
     }
 
     fn list(rows: Vec<Value>) -> Value {
@@ -304,12 +361,12 @@ mod tests {
     }
 
     #[test]
-    fn ordered_string_comparison_preserves_padding_and_exact_equality() {
+    fn ordered_string_comparison_includes_trailing_nuls() {
         let env = crate::Environment::new(["a", "b"]).unwrap();
         for (x, y, expected) in [
             ("abc", "abc", [false, true, false, true, true]),
-            ("abc", "abc\0", [false, false, false, false, false]),
-            ("abc\0", "abc", [false, false, false, false, false]),
+            ("abc", "abc\0", [true, true, false, false, false]),
+            ("abc\0", "abc", [false, false, true, true, false]),
             ("abc", "abc\0x", [true, true, false, false, false]),
         ] {
             let input = env
@@ -407,8 +464,8 @@ mod tests {
 
     // Compare contexts with equal key sets by their values (DMN 1.6 FEEL 2.6/2.15).
     #[test]
-    fn large_context_matching_preserves_key_precedence_and_left_value_order() {
-        let keys = ["z", "a", "é", "가", "q", "c", "b", "x", "y"];
+    fn large_context_matching_checks_key_sets_then_values_in_key_order() {
+        let keys = ["z", "a", "_", "A0", "q", "c", "b", "x", "y"];
         let left = context(
             keys.into_iter()
                 .map(|key| {
@@ -423,15 +480,15 @@ mod tests {
                 })
                 .collect(),
         );
-        let make_right = |first, replace_key| {
+        let make_right = |a: Value, z: Value, replace_key| {
             context(
                 keys.into_iter()
                     .rev()
                     .map(|key| {
-                        let value = if key == "z" {
-                            Value::from(first)
-                        } else {
-                            Value::from(1)
+                        let value = match key {
+                            "a" => a.clone(),
+                            "z" => z.clone(),
+                            _ => Value::from(1),
                         };
                         (
                             if replace_key && key == "y" {
@@ -445,17 +502,27 @@ mod tests {
                     .collect(),
             )
         };
-        // The first left row is unequal. Lexically sorting value evaluation
-        // as well would reach the invalid comparison on "a" too early.
+        let diagnostic = expression_equal(SPAN, &left, &make_right(1.into(), 2.into(), false))
+            .expect_err("the value for a is outside the equality domain")
+            .into_diagnostic();
+        assert_eq!(diagnostic.code, "TYPE_MISMATCH");
         assert_eq!(
-            expression_equal(SPAN, &left, &make_right(2, false)).ok(),
+            expression_equal(
+                SPAN,
+                &left,
+                &make_right(
+                    Value::new_string(b"y").unwrap(),
+                    Value::new_string(b"x").unwrap(),
+                    false,
+                ),
+            )
+            .ok(),
             Some(false)
         );
-        assert!(expression_equal(SPAN, &left, &make_right(1, false)).is_err());
         // Different key sets must return false even if an earlier value
         // would be outside expression equality's domain.
         assert_eq!(
-            expression_equal(SPAN, &left, &make_right(1, true)).ok(),
+            expression_equal(SPAN, &left, &make_right(1.into(), 1.into(), true)).ok(),
             Some(false)
         );
     }
@@ -482,10 +549,13 @@ mod tests {
     }
 
     #[test]
-    fn expression_and_identity_keep_distinct_singleton_rules() {
+    fn expression_equality_reports_kind_mismatch_and_identity_returns_false() {
         let number = Value::from(1);
         let singleton = list(vec![decimal("1.00")]);
-        assert_eq!(expression_equal(SPAN, &number, &singleton).ok(), Some(true));
+        let diagnostic = expression_equal(SPAN, &number, &singleton)
+            .expect_err("a number and a list do not share an equality domain")
+            .into_diagnostic();
+        assert_eq!(diagnostic.code, "TYPE_MISMATCH");
         assert!(!identical(&number, &singleton));
     }
 

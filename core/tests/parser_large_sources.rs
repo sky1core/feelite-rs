@@ -9,10 +9,14 @@ fn compiler_preserves_raw_multiword_diagnostic_spelling() {
     let source = format!("{spelling}(null)");
 
     // FEEL Table 75 (string length): null is not a nonnull string argument.
-    let error = compile_with_options(source.as_bytes(), CompileOptions::default())
-        .unwrap()
-        .evaluate_value()
-        .unwrap_err();
+    let feelite::ValueEvaluationError::Diagnostic(error) =
+        compile_with_options(source.as_bytes(), CompileOptions::default())
+            .unwrap()
+            .evaluate_value()
+            .unwrap_err()
+    else {
+        panic!("expected a semantic error")
+    };
     assert_eq!(error.code, "INVALID_ARGUMENT");
     assert_eq!(error.operation.as_ref(), spelling);
 }

@@ -1,0 +1,9 @@
+7
+feelite::diagnostic::Span::clone
+feelite::number::literal::DecimalDigits::clone
+feelite::number::render_segments::fits_output
+feelite::syntax::ast::Op::clone
+feelite::syntax::token::CompileTokens::read
+feelite::syntax::token::CompileTokens::token_view
+feelite::syntax::token::Token::clone
+feelite::syntax::token::TokenKind::clone

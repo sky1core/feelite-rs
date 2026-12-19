@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #[path = "support/plain_numeric_assert.rs"]
 mod plain_numeric_assert;
-use feelite::{
-    Environment, EvaluationContext, EvaluationOptions, EvaluationOutcome, Value, compile,
-};
+use feelite::{Environment, EvaluationContext, EvaluationOutcome, Value, compile};
 
 // string returns a string argument unchanged.
 #[test]
@@ -17,7 +15,7 @@ fn prepared_string_conversion_preserves_text() {
             .prepare_input([("x", Value::String(text.clone().into()))])
             .unwrap();
         assert!(matches!(
-            p.evaluate_with_options(Some(&input), &context, Default::default()),
+            p.evaluate_with_context(Some(&input), &context),
             Ok(EvaluationOutcome::Value(Value::String(value))) if value.as_ref() == text
         ));
     }
@@ -43,13 +41,13 @@ fn conversion_decimal_text_matches_public_format() {
     ] {
         let value = compile(source).unwrap().evaluate_value().unwrap();
         assert_eq!(
-            value.as_number().unwrap().to_decimal_text(78).unwrap(),
+            value.as_number().unwrap().to_decimal_text().unwrap(),
             expected
         );
         let input = env.prepare_input([("x", value)]).unwrap();
         assert!(
             matches!(
-                format.evaluate_with_options(Some(&input), &context, EvaluationOptions::default()),
+                format.evaluate_with_context(Some(&input), &context),
                 Ok(EvaluationOutcome::Value(Value::String(value))) if value.as_ref() == expected
             ),
             "{source}"
@@ -64,7 +62,7 @@ fn number_normalization_preserves_signature_and_value() {
     let Value::Number(value) = value else {
         panic!("not numeric");
     };
-    assert_eq!(value.to_decimal_text(32).unwrap(), "1234.5");
+    assert_eq!(value.to_decimal_text().unwrap(), "1234.5");
 }
 
 // Numeric output preserves the value in canonical decimal notation.
@@ -81,10 +79,8 @@ fn conversion_renders_canonical_decimal_string() {
     ] {
         let value = plain_numeric_assert::number_from_arithmetic(&literal);
         let input = env.prepare_input([("x", value)]).unwrap();
-        assert!(
-            matches!(p.evaluate_with_options(Some(&input), &context, Default::default()),
-            Ok(EvaluationOutcome::Value(Value::String(s))) if s.as_ref() == visible)
-        );
+        assert!(matches!(p.evaluate_with_context(Some(&input), &context),
+            Ok(EvaluationOutcome::Value(Value::String(s))) if s.as_ref() == visible));
     }
 }
 
@@ -146,5 +142,5 @@ fn string_of_collections_keeps_exact_visible_bytes() {
     let EvaluationOutcome::Value(Value::Number(n)) = evaluate(nested) else {
         panic!("expected code-point count inside source function");
     };
-    assert_eq!(n.to_decimal_text(8).unwrap(), "2");
+    assert_eq!(n.to_decimal_text().unwrap(), "2");
 }

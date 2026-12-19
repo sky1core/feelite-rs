@@ -30,14 +30,10 @@ enum Atom<'a> {
 }
 
 impl Atom<'_> {
-    fn accepts(self, c: char, excludes_cr: bool) -> bool {
+    fn accepts(self, c: char) -> bool {
         match self {
-            Self::Class(ranges) => {
-                let c = u32::from(c);
-                let i = ranges.partition_point(|&(_, hi)| hi < c);
-                ranges.get(i).is_some_and(|&(lo, _)| lo <= c)
-            }
-            Self::Dot(all) => all || c != '\n' && (!excludes_cr || c != '\r'),
+            Self::Class(ranges) => super::super::in_char_ranges(ranges, c),
+            Self::Dot(all) => all || !matches!(c, '\n' | '\r'),
         }
     }
 }
@@ -256,7 +252,6 @@ pub(super) enum Progress {
 pub(super) struct Search<'vm, 'pattern, 'input> {
     vm: &'vm Vm<'pattern>,
     input: &'input [char],
-    excludes_cr: bool,
     origin: usize,
     last_origin: usize,
     state: State<'pattern>,
@@ -278,7 +273,6 @@ impl<'a> Vm<'a> {
         &'vm self,
         input: &'input [char],
         origin: usize,
-        excludes_cr: bool,
     ) -> Search<'vm, 'a, 'input> {
         let last_origin = if matches!(self.code[0], Op::Anchor(true, false)) {
             0
@@ -289,7 +283,6 @@ impl<'a> Vm<'a> {
         Search {
             vm: self,
             input,
-            excludes_cr,
             origin,
             last_origin,
             state: State {
@@ -326,7 +319,6 @@ impl Search<'_, '_, '_> {
     fn step(&mut self) -> Result<Progress, RegexError> {
         let input = self.input;
         let state = &mut self.state;
-        let accepts = |atom: Atom<'_>, c: char| atom.accepts(c, self.excludes_cr);
         let code = &self.vm.code;
         self.phase = match std::mem::replace(&mut self.phase, Phase::Instruction) {
             Phase::Origin => {
@@ -335,7 +327,7 @@ impl Search<'_, '_, '_> {
                 }
                 let begins = match code[0] {
                     Op::Atom(atom) | Op::AtomRepeat(atom, 1.., _, _) => {
-                        input.get(self.origin).is_some_and(|&c| accepts(atom, c))
+                        input.get(self.origin).is_some_and(|&c| atom.accepts(c))
                     }
                     _ => true,
                 };
@@ -382,7 +374,7 @@ impl Search<'_, '_, '_> {
                             Phase::Instruction
                         }
                         Resume::Grow(atom, ceiling) => {
-                            if accepts(atom, input[state.pos]) {
+                            if atom.accepts(input[state.pos]) {
                                 state.pos += 1;
                                 if state.pos < ceiling {
                                     state.choose(
@@ -431,7 +423,7 @@ impl Search<'_, '_, '_> {
                 target,
                 greedy,
             } => {
-                if state.pos < target && accepts(atom, input[state.pos]) {
+                if state.pos < target && atom.accepts(input[state.pos]) {
                     state.pos += 1;
                     Phase::RepeatAtom {
                         atom,
@@ -462,7 +454,7 @@ impl Search<'_, '_, '_> {
                         return Ok(Progress::Complete(Some((self.origin, state.pos))));
                     }
                     Op::Atom(atom) => {
-                        if input.get(state.pos).is_some_and(|&c| accepts(atom, c)) {
+                        if input.get(state.pos).is_some_and(|&c| atom.accepts(c)) {
                             state.pos += 1;
                         } else {
                             self.phase = Phase::Backtrack;
@@ -575,7 +567,7 @@ impl Search<'_, '_, '_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::eval::regex::front::{Flags, SourceText, parse};
+    use crate::eval::regex::front::{Flags, parse};
 
     #[test]
     fn large_sequences_alternatives_and_repetitions_match() {
@@ -590,10 +582,10 @@ mod tests {
             ("((a|b)*)?".repeat(64), "ab", 2),
             ("[a-z]{1,99}[0-9]*".repeat(256), digits.as_str(), 512),
         ] {
-            let pattern = parse(SourceText::new(&source).unwrap(), Flags::default()).unwrap();
+            let pattern = parse(&source, Flags::default()).unwrap();
             let vm = Vm::new(&pattern);
             let input: Vec<char> = input.chars().collect();
-            let mut search = vm.search(&input, 0, false);
+            let mut search = vm.search(&input, 0);
             loop {
                 if let Progress::Complete(matched) = search.advance().unwrap() {
                     assert_eq!(matched, Some((0, expected)), "{source:?}");
@@ -611,10 +603,10 @@ mod tests {
             .chain("a".repeat(700).chars())
             .chain(['Z'])
             .collect();
-        let source = SourceText::new("^(b?){32}(a{400}|a{700})Z$").unwrap();
+        let source = "^(b?){32}(a{400}|a{700})Z$";
         let pattern = parse(source, Flags::default()).unwrap();
         let vm = Vm::new(&pattern);
-        let mut search = vm.search(&input, 0, false);
+        let mut search = vm.search(&input, 0);
         let mut suspended = false;
         let overall = loop {
             match search.advance().unwrap() {

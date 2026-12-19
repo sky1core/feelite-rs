@@ -30,12 +30,27 @@ fn fractional_selectors_are_rejected() {
 }
 
 #[test]
-fn range_keeps_exact_integers_on_both_sides_of_machine_word_width() {
-    // Iteration advances inclusively in steps of one for exact integer endpoints |n|<10^38.
-    // Neither the endpoint judgment nor stepping may narrow to i64.
+fn range_keeps_exact_integers_within_the_magnitude_domain() {
     let env = Environment::new(["lo", "hi"]).unwrap();
     let program = env.compile("for j in lo..hi return j").unwrap();
-    let limit = 10i128.pow(38);
+    let limit = 10i128.pow(18);
+    let prior_limit = 10i128.pow(38);
+    for (lo, hi) in [
+        (limit - 1, limit),
+        (-limit, -limit + 1),
+        (prior_limit - 3, prior_limit - 1),
+        (-prior_limit + 1, -prior_limit + 3),
+    ] {
+        let input = env
+            .prepare_input([
+                ("lo", Value::new_number(&lo.to_string()).unwrap()),
+                ("hi", Value::new_number(&hi.to_string()).unwrap()),
+            ])
+            .unwrap();
+        assert!(
+            matches!(program.evaluate_prepared(&input),Ok(EvaluationOutcome::Invalid{error,..}) if error.code=="SUBSET_UNSUPPORTED")
+        );
+    }
     for (lo, hi) in [(limit - 3, limit - 1), (-limit + 1, -limit + 3)] {
         let input = env
             .prepare_input([

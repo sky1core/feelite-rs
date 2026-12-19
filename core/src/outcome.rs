@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-use crate::{BindingError, Diagnostic, EvaluationStop, Span, Value};
+use crate::{BindingError, Diagnostic, EvaluationStop, Value};
 use std::{error::Error, fmt};
 #[derive(Clone, Debug)]
 #[non_exhaustive]
@@ -28,56 +28,22 @@ impl EvaluationOutcome {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum PreparedEvaluationError {
-    EnvironmentMismatch,
+#[derive(Debug)]
+pub enum ValueEvaluationError {
     Diagnostic(Diagnostic),
+    Runtime(RuntimeFailure),
 }
 
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum RuntimeFailure {
     Diagnostic(Diagnostic),
-    InvalidOptions,
     EnvironmentMismatch,
     Stopped(EvaluationStop),
     HostPanic,
     HostError(Box<dyn std::error::Error + Send + Sync>),
     InvalidHostReport(&'static str),
     HostInvalidValue(BindingError),
-}
-impl RuntimeFailure {
-    pub(crate) fn into_diagnostic(self, span: Span) -> Diagnostic {
-        match self {
-            Self::Diagnostic(d) => d,
-            Self::InvalidOptions => Diagnostic::new(
-                span,
-                "INVALID_OPTIONS",
-                "evaluation options failed validation",
-            ),
-            Self::EnvironmentMismatch => Diagnostic::new(
-                span,
-                "ENVIRONMENT_MISMATCH",
-                "prepared input belongs to another environment",
-            ),
-            Self::Stopped(EvaluationStop::Cancelled) => Diagnostic::new(
-                span,
-                "EVALUATION_CANCELLED",
-                EvaluationStop::Cancelled.to_string(),
-            ),
-            Self::Stopped(EvaluationStop::DeadlineExceeded) => Diagnostic::new(
-                span,
-                "EVALUATION_DEADLINE",
-                EvaluationStop::DeadlineExceeded.to_string(),
-            ),
-            Self::HostPanic => Diagnostic::new(span, "HOST_FAILURE", "callback panic"),
-            Self::HostError(e) => Diagnostic::new(span, "HOST_FAILURE", e.to_string()),
-            Self::HostInvalidValue(_) => {
-                Diagnostic::new(span, "HOST_FAILURE", "callback returned invalid value")
-            }
-            Self::InvalidHostReport(reason) => Diagnostic::new(span, "HOST_FAILURE", reason),
-        }
-    }
 }
 impl From<Diagnostic> for RuntimeFailure {
     fn from(error: Diagnostic) -> Self {
@@ -88,7 +54,6 @@ impl fmt::Display for RuntimeFailure {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Diagnostic(d) => d.fmt(f),
-            Self::InvalidOptions => f.write_str("evaluation options failed validation"),
             Self::EnvironmentMismatch => {
                 f.write_str("prepared input belongs to another environment")
             }
@@ -111,19 +76,19 @@ impl Error for RuntimeFailure {
     }
 }
 
-impl fmt::Display for PreparedEvaluationError {
+impl fmt::Display for ValueEvaluationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Diagnostic(e) => e.fmt(f),
-            Self::EnvironmentMismatch => RuntimeFailure::EnvironmentMismatch.fmt(f),
+            Self::Runtime(e) => e.fmt(f),
         }
     }
 }
-impl Error for PreparedEvaluationError {
+impl Error for ValueEvaluationError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::Diagnostic(e) => Some(e),
-            Self::EnvironmentMismatch => None,
+            Self::Runtime(e) => Some(e),
         }
     }
 }

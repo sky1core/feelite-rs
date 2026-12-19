@@ -21,47 +21,77 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-`Program::evaluate` and `Program::evaluate_prepared` return an
-`EvaluationOutcome` (a value, null with an error, a value with warnings, or
-an invalid result), or a `RuntimeFailure` such as a resource limit,
-cancellation, a deadline or a host callback failure. `evaluate_value` and
-`evaluate_prepared_value` return only the value.
+Compile the program and prepare its input with the same environment.
+Names must be in Unicode NFC and match exactly, including case.
+`evaluate` and `evaluate_prepared` return an `EvaluationOutcome` with the
+value or diagnostics. Use these methods to keep warnings. `evaluate_value` and
+`evaluate_prepared_value` return a value on success. They distinguish FEEL
+errors (`ValueEvaluationError::Diagnostic`) from runtime failures
+(`ValueEvaluationError::Runtime`).
+
+For cancellation or a deadline, call
+`program.evaluate_with_context(Some(&input), &context)`. Use `None` for a
+program without prepared input. `EvaluationContext::cancellable()` returns
+a context and a cancellation signal. A stop returns
+`RuntimeFailure::Stopped`. Resource limits are fixed.
+
+A host function returns `HostCallReport::Success { value, warnings }` or
+`HostCallReport::Failure { warnings, error }` inside `Ok`. A callback that
+returns `Err` causes a runtime failure.
 
 ## Numbers
 
 - Input and output numbers have at most 38 significant digits, 38 integer
-  digits and 38 fractional digits. Numeric text input is at most 41 bytes,
-  including sign and decimal point.
-- Output uses plain decimal notation without an exponent. Trailing zeros
-  that only affect display are not kept.
-- `/` is exact division by default: `1 / 8` is `0.125`, and `1 / 3` is an
-  error. `Environment::from_declarations_with_division` selects
-  `DivisionMode::DivRound`, `Floor` or `Ceil` instead. The `div` and
-  `divround` functions keep their own semantics.
-- `sqrt`, `log`, `exp` and `stddev` have GENERAL accuracy. With rounding
-  scale s (0 to 38, default 19, set by
-  `Environment::from_declarations_with_automatic_rounding_scale`), the result
-  is a multiple of 10^-s within two such units of the exact value and never
-  of the opposite sign. An exact value that is a finite decimal is returned
-  rounded half-even at scale s. When no multiple within one unit of the
-  exact value fits the limits above, the result may be an error. `exp` is an
-  error whenever its exact value, rounded half-even at scale s, is 10^38 or
-  larger.
-- A result that does not fit is reported as an error, not rounded to fit.
+  digits and 38 fractional digits. Output uses plain decimal notation
+  without an exponent or trailing fractional zeros.
+- Numeric input text is limited to 41 bytes, including any decimal point.
+  In FEEL source, this limit applies to the unsigned number token. The
+  minus sign is a separate operator. In strings passed to `number`, host
+  input and both JSON formats, a sign counts toward the limit. The integer
+  and fractional parts can each contain at most 38 written digits,
+  including leading and trailing zeros.
+- Intermediate results have separate 76-digit limits on significant,
+  integer and fractional digits. An operation can overflow before a
+  later operation reduces the magnitude.
+- A `for` range `a..b` requires integers with `a <= b` and absolute
+  values below `10^18`. Larger numbers can still be used in arithmetic.
+- By default, `/` requires exact division. `1 / 8` gives `0.125` and
+  `1 / 3` produces an error. Use `Environment::from_declarations_with_division`
+  to select `DivisionMode::DivRound`, `Floor` or `Ceil`. The functions
+  `div` and `divround` keep their own semantics.
+- The automatic rounding scale s defaults to 19. Set it from 0 to 38
+  with `Environment::from_declarations_with_automatic_rounding_scale`.
+  The rounding unit is `10^(-s)`. If the exact value falls between units,
+  the rounded or approximate result must have magnitude below `10^(76-s)`.
+- `**` requires an integer exponent and rounds half-even at scale s.
+  Both `**` and `exp` overflow if the magnitude is at least `10^38`
+  before or after half-even rounding at scale s.
+- For `sqrt`, `log`, `exp` and `stddev`, an exact finite decimal result
+  rounds half-even at scale s. Otherwise the result is a multiple of the
+  rounding unit within two units of the exact value and cannot have the
+  opposite sign. If some eligible results exceed the limits, a range
+  error is possible.
 
 ## Building and testing
 
+From the workspace root, fetch the locked dependencies once. The tests
+can then run offline.
+
 ```sh
+cargo fetch --locked
 cargo test --locked --offline
 ```
 
 `FEEL_GATE_OUT="$(mktemp -d)" make gate` also runs the Verus and Kani proofs
-and independent specification/Unicode checks. It needs Python 3, `make`, and the Verus and Kani
-versions in `verification/tool-versions.env` (`verus` on `PATH` or `VERUS`
-set, `kani` on `PATH` or `KANI` set, and `cargo kani`). Outside a Git checkout, set `FEEL_TRACKED_FILES` to
-the absolute path of a `git ls-files -z` list of the source tree.
+and independent arithmetic, expression and Unicode checks. Install Python 3,
+Make, the tools in `verification/tool-versions.env` and the Rust nightly
+used by Kani (`rustup toolchain install nightly-2026-08-21 --profile minimal`).
+Make `verus` and `kani` available on `PATH` or set `VERUS` and `KANI`.
+The gate also uses `cargo kani`. Outside a Git checkout, set
+`FEEL_TRACKED_FILES` to the absolute path of a `git ls-files -z` list
+of the source tree.
 
-Longer checks are opt-in: the `#[ignore]` tests
+Longer checks include the ignored tests
 (`cargo test --locked --offline --release -- --ignored`) and the Kani
 harnesses under `cfg(extended_numeric_checks)`,
 `cfg(extended_decimal_checks)` and `cfg(extended_multiplication_checks)`.

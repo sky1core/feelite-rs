@@ -1,90 +1,88 @@
 // SPDX-License-Identifier: Apache-2.0
-use super::{
-    ast::{Conversion, Op, ScalarConversion},
-    token::{Lexer, TokenKind, name_starter},
-};
+use super::ast::{Conversion, ScalarConversion};
 
-pub(crate) fn ascii_identifier(s: &str) -> bool {
-    s.as_bytes().split_first().is_some_and(|(&first, tail)| {
-        (first.is_ascii_alphabetic() || first == b'_')
-            && tail.iter().all(|&c| c.is_ascii_alphanumeric() || c == b'_')
-    })
+fn ascii_name_char(b: u8, initial: bool) -> bool {
+    b.is_ascii_alphabetic() || b == b'_' || (!initial && b.is_ascii_digit())
+}
+
+pub(super) fn excluded_non_ascii(ch: char) -> bool {
+    let n = u32::from(ch);
+    matches!(n, 0x80..=0xa0)
+        || matches!(n, 0xad | 0x34f | 0x61c | 0x6dd | 0x70f | 0x8e2)
+        || matches!(n, 0x600..=0x605)
+        || matches!(n, 0x890..=0x891)
+        || matches!(n, 0x115f..=0x1160)
+        || n == 0x1680
+        || matches!(n, 0x17b4..=0x17b5)
+        || matches!(n, 0x180b..=0x180f)
+        || matches!(n, 0x2000..=0x200f)
+        || matches!(n, 0x2028..=0x202f)
+        || matches!(n, 0x205f..=0x206f)
+        || matches!(n, 0x3000 | 0x3164 | 0xfeff | 0xffa0 | 0x110bd | 0x110cd)
+        || matches!(n, 0xfe00..=0xfe0f)
+        || matches!(n, 0xfff0..=0xfffb)
+        || matches!(n, 0x13430..=0x1343f)
+        || matches!(n, 0x1bca0..=0x1bca3)
+        || matches!(n, 0x1d173..=0x1d17a)
+        || matches!(n, 0xe0000..=0xe0fff)
+}
+
+fn non_ascii_name_char(c: char, initial: bool) -> bool {
+    let xid = if initial {
+        unicode_ident::is_xid_start(c)
+    } else {
+        unicode_ident::is_xid_continue(c)
+    };
+    xid && !matches!(
+        u32::from(c),
+        0xaa | 0xb5 | 0xba | 0x2054 | 0x13441 | 0x13442 | 0x16fe4
+    ) && !excluded_non_ascii(c)
+}
+
+pub(crate) fn name_char(c: char, initial: bool) -> bool {
+    if c.is_ascii() {
+        ascii_name_char(c as u8, initial)
+    } else {
+        non_ascii_name_char(c, initial)
+    }
+}
+
+pub(super) fn nfc(s: &str) -> bool {
+    s.is_ascii() || unicode_normalization::is_nfc(s)
+}
+
+pub(super) fn name_prefix_len(s: &str, initial: bool) -> usize {
+    let mut n = 0;
+    while let Some(&b) = s.as_bytes().get(n) {
+        let first = initial && n == 0;
+        if b.is_ascii() {
+            if !ascii_name_char(b, first) {
+                break;
+            }
+            n += 1;
+        } else {
+            let Some(c) = s[n..].chars().next() else {
+                break;
+            };
+            if !non_ascii_name_char(c, first) {
+                break;
+            }
+            n += c.len_utf8();
+        }
+    }
+    n
+}
+
+pub(crate) fn identifier(s: &str) -> bool {
+    !s.is_empty() && name_prefix_len(s, true) == s.len() && nfc(s)
 }
 
 pub(crate) fn valid_raw_identifier(s: &str) -> bool {
-    ascii_identifier(s) && !keyword(s)
+    identifier(s) && !keyword(s)
 }
 
 pub(crate) fn valid_declaration_name(s: &str) -> bool {
     valid_raw_identifier(s) && !reserved_definition(s)
-}
-
-pub(crate) fn binding_word(source: &str) -> Option<&str> {
-    if valid_raw_identifier(source) {
-        return Some(source);
-    }
-    let mut lexer = Lexer {
-        source,
-        offset: 0,
-        line: 1,
-        column: 1,
-    };
-    match lexer.next_binding().ok()?.kind {
-        TokenKind::Word(word)
-            if valid_raw_identifier(word)
-                && matches!(lexer.next_binding().ok()?.kind, TokenKind::Eof) =>
-        {
-            Some(word)
-        }
-        _ => None,
-    }
-}
-
-pub(crate) fn binding_name_key(source: &str) -> Option<std::borrow::Cow<'_, str>> {
-    use std::borrow::Cow;
-    let mut lexer = Lexer {
-        source,
-        offset: 0,
-        line: 1,
-        column: 1,
-    };
-    let first = lexer.next_binding().ok()?;
-    let TokenKind::Word(raw) = first.kind else {
-        return None;
-    };
-    if keyword(raw) || !raw.chars().next().is_some_and(name_starter) {
-        return None;
-    }
-
-    // None of the accepted name tokens can contain NUL. A leading NUL
-    // therefore also distinguishes a token sequence from a single name.
-    // Encode tokens on the same lexer pass, without formatting/allocating
-    // numeric length prefixes or re-lexing the first token.
-    let mut parts = None::<String>;
-    loop {
-        let token = lexer.next_binding().ok()?;
-        let next = match token.kind {
-            TokenKind::Eof => break,
-            TokenKind::Word(raw) | TokenKind::DigitLeadingName(raw) => raw,
-            TokenKind::Dot
-            | TokenKind::Operator(Op::Plus | Op::Minus | Op::Divide | Op::Multiply) => {
-                &source[token.span.start..token.span.end]
-            }
-            _ => return None,
-        };
-        let key = parts.get_or_insert_with(|| {
-            let mut key = String::new();
-            key.push('\0');
-            key.push_str(raw);
-            key
-        });
-        key.push('\0');
-        key.push_str(next);
-    }
-    Some(match parts {
-        Some(parts) => Cow::Owned(parts),
-        None => Cow::Borrowed(raw),
-    })
 }
 
 pub(super) fn keyword(s: &str) -> bool {
@@ -346,7 +344,6 @@ const SPECIAL_NAMES: &[(&str, ReferenceName)] = {
         ),
         ("item", Excluded(RequiresDefinition)),
         ("partial", Excluded(HiddenSpecial)),
-        ("?", Excluded(HiddenSpecial)),
         ("date", Excluded(Temporal)),
         ("duration", Excluded(Temporal)),
         ("now", Excluded(Temporal)),
@@ -401,5 +398,23 @@ pub(super) fn reference_name(name: &str) -> Option<ReferenceName> {
 }
 
 pub(crate) fn reserved_definition(name: &str) -> bool {
-    !name.contains([' ', '?']) && reference_name(name).is_some()
+    reference_name(name).is_some()
+}
+
+#[test]
+fn name_classification_agrees_with_n1_for_every_scalar() {
+    assert_eq!(unicode_ident::UNICODE_VERSION, (17, 0, 0));
+    assert_eq!(unicode_normalization::UNICODE_VERSION, (17, 0, 0));
+    let mut starts = 0;
+    let mut continuations = 0;
+    for c in (0..=0x10ffff).filter_map(char::from_u32) {
+        let mut bytes = [0; 4];
+        let s = c.encode_utf8(&mut bytes);
+        let start = name_prefix_len(s, true) == s.len();
+        let continuation = name_prefix_len(s, false) == s.len();
+        assert!(!start || continuation, "U+{:04X}", c as u32);
+        starts += usize::from(start);
+        continuations += usize::from(continuation);
+    }
+    assert_eq!((starts, continuations), (145_885, 148_945));
 }

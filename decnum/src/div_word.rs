@@ -3,7 +3,7 @@
 #[cfg(verus_keep_ghost)]
 use crate::big_decimal::radix;
 #[cfg(verus_keep_ghost)]
-use vstd::prelude::*;
+use vstd::{prelude::*, std_specs::iter::IteratorSpec};
 
 #[cfg(verus_keep_ghost)]
 verus! {
@@ -105,21 +105,163 @@ pub(crate) fn divide_limb(word: u64, rem: u64, divisor: u64) -> (u64, u64) {
     )
 }
 
+#[cfg_attr(verus_keep_ghost, verus_spec(out =>
+    requires d > 0, a@.len() <= old(q)@.len(),
+    ensures out < d,
+        final(q)@.len() == old(q)@.len(),
+        word_value(a@) == word_value(final(q)@.take(a@.len() as int)) * d as int + out as int,
+        crate::payload::magnitude(a@)
+            == crate::payload::magnitude(final(q)@.take(a@.len() as int)) * d as int + out as int,
+        forall |index: int| #![auto] a@.len() <= index < old(q)@.len()
+            ==> final(q)@[index] == old(q)@[index],
+))]
 pub fn div_word(a: &[u64], d: u64, q: &mut [u64]) -> u64 {
-    divide_words(a.iter().copied().zip(&mut q[..a.len()]), d)
+    #[cfg(verus_keep_ghost)]
+    proof! {
+        broadcast use vstd::std_specs::iter::group_iter_axioms,
+            map_complete_from_input, word_value_extensional;
+        crate::div_word_value::word_value_is_magnitude(a@);
+        crate::div_word_value::word_value_is_magnitude(final(q)@.take(a@.len() as int));
+    }
+    divide_words(
+        a.iter().zip(q[..a.len()].iter_mut()).map(
+            #[cfg_attr(verus_keep_ghost, verus_spec(pair: (u64, &mut u64) =>
+                ensures pair.0 == *p.0, *final(pair.1) == *final(p.1),
+            ))]
+            |p| (*p.0, p.1),
+        ),
+        d,
+    )
 }
 
+#[cfg_attr(verus_keep_ghost, verus_spec(out =>
+    requires divisor > 0,
+    ensures out < divisor,
+        final(words)@.len() == old(words)@.len(),
+        word_value(old(words)@) == word_value(final(words)@) * divisor as int + out as int,
+        crate::payload::magnitude(old(words)@)
+            == crate::payload::magnitude(final(words)@) * divisor as int + out as int,
+))]
 pub(crate) fn div_word_in_place(words: &mut [u64], divisor: u64) -> u64 {
-    divide_words(words.iter_mut().map(|word| (*word, word)), divisor)
+    #[cfg(verus_keep_ghost)]
+    proof! {
+        broadcast use vstd::std_specs::iter::group_iter_axioms,
+            map_complete_from_input, word_value_extensional;
+        crate::div_word_value::word_value_is_magnitude(words@);
+        crate::div_word_value::word_value_is_magnitude(final(words)@);
+    }
+    divide_words(
+        words.iter_mut().map(
+            #[cfg_attr(verus_keep_ghost, verus_spec(pair: (u64, &mut u64) =>
+            ensures pair.0 == *old(word), *final(pair.1) == *final(word),
+        ))]
+            |word| (*word, word),
+        ),
+        divisor,
+    )
 }
 
+#[cfg_attr(verus_keep_ghost, verus_spec(out =>
+    requires divisor > 0, iterator_type_laws(words), words.decrease().is_some(),
+    ensures out < divisor,
+        words.will_return_none(),
+        word_value(division_inputs(words.remaining()))
+            == word_value(division_outputs(words.remaining())) * divisor as int + out as int,
+))]
 fn divide_words<'a>(
     words: impl DoubleEndedIterator<Item = (u64, &'a mut u64)>,
     divisor: u64,
 ) -> u64 {
     let mut remainder = 0;
+    #[cfg(verus_keep_ghost)]
+    proof! { broadcast use vstd::std_specs::iter::group_iter_axioms; }
+    #[cfg_attr(verus_keep_ghost, verus_spec(ix => invariant
+        remainder < divisor,
+        iterator_type_laws(words),
+        ix.seq() == words.remaining().reverse(),
+        ix.snapshot@.will_return_none() == words.will_return_none(),
+        word_value(division_inputs(ix.seq().take(ix.index()).reverse()))
+            == word_value(division_outputs(ix.seq().take(ix.index()).reverse()))
+                * divisor as int + remainder as int,
+    ))]
     for (word, quotient) in words.rev() {
-        (*quotient, remainder) = divide_limb(word, remainder, divisor);
+        {
+            let (next_quotient, next_remainder) = divide_limb(word, remainder, divisor);
+            #[cfg(verus_keep_ghost)]
+            proof! {
+                let pairs = ix.seq();
+                let index = ix.index();
+                division_prefix_extend(pairs, index);
+                lemma_extend_word_division(
+                    word as int, next_quotient as int,
+                    word_value(division_inputs(pairs.take(index).reverse())),
+                    word_value(division_outputs(pairs.take(index).reverse())),
+                    next_remainder as int, remainder as int, radix(), divisor as int,
+                );
+            }
+            *quotient = next_quotient;
+            remainder = next_remainder;
+        }
+    }
+    #[cfg(verus_keep_ghost)]
+    proof! {
+        let pairs = words.remaining();
+        assert(pairs.reverse().take(pairs.len() as int).reverse() =~= pairs);
     }
     remainder
+}
+
+#[cfg(verus_keep_ghost)]
+verus! {
+    broadcast use vstd::std_specs::iter::group_iter_axioms;
+    pub open spec fn iterator_type_laws<I: Iterator>(iterator: I) -> bool {
+        forall |other: I| #[trigger] other.obeys_prophetic_iter_laws()
+    }
+
+    pub open spec fn division_inputs(pairs: Seq<(u64, &mut u64)>) -> Seq<u64> {
+        pairs.map_values(|pair: (u64, &mut u64)| pair.0)
+    }
+
+    #[verifier::prophetic]
+    pub open spec fn division_outputs(pairs: Seq<(u64, &mut u64)>) -> Seq<u64> {
+        pairs.map_values(|pair: (u64, &mut u64)| *final(pair.1))
+    }
+
+    pub broadcast proof fn map_complete_from_input<I: Iterator, F>(i: I, f: F, r: core::iter::Map<I, F>)
+        where F: FnMut<(I::Item,)>,
+        requires
+            i.obeys_prophetic_iter_laws(),
+            #[trigger] vstd::std_specs::iter::map_post(i, f, r),
+        ensures r.will_return_none() ==> forall |k: int| #![trigger i.remaining()[k]]
+            0 <= k < i.remaining().len() ==>
+                call_ensures(f, (i.remaining()[k],), r.remaining()[k]),
+    {
+        broadcast use vstd::std_specs::iter::group_iter_axioms;
+    }
+
+    pub proof fn division_prefix_extend(pairs: Seq<(u64, &mut u64)>, index: int)
+        requires 0 <= index < pairs.len(),
+        ensures
+            word_value(division_inputs(pairs.take(index + 1).reverse()))
+                == pairs[index].0 as int
+                    + radix() * word_value(division_inputs(pairs.take(index).reverse())),
+            word_value(division_outputs(pairs.take(index + 1).reverse()))
+                == *final(pairs[index].1) as int
+                    + radix() * word_value(division_outputs(pairs.take(index).reverse())),
+    {
+        let before = pairs.take(index).reverse();
+        let after = pairs.take(index + 1).reverse();
+        assert(after.drop_first() =~= before);
+        assert(division_inputs(after).drop_first() =~= division_inputs(before));
+        assert(division_outputs(after).drop_first() =~= division_outputs(before));
+    }
+    pub broadcast proof fn word_value_extensional(left: Seq<u64>, right: Seq<u64>)
+        requires
+            left.len() == right.len(),
+            forall |index: int| #![auto] 0 <= index < left.len() ==> left[index] == right[index],
+        ensures #[trigger] word_value(left) == #[trigger] word_value(right),
+    {
+        assert(left =~= right);
+    }
+
 }

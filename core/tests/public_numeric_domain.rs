@@ -11,11 +11,19 @@ fn publication_rejects_unsupported_values_without_changing_intermediates() {
         format!("[{too_precise}]"),
         format!("{{v:{too_precise}}}"),
     ] {
-        let err = compile(&source).unwrap().evaluate_value().unwrap_err();
+        let feelite::ValueEvaluationError::Diagnostic(err) =
+            compile(&source).unwrap().evaluate_value().unwrap_err()
+        else {
+            panic!("expected a semantic error")
+        };
         assert_eq!(err.code, "NUMBER_OVERFLOW", "{source}");
     }
     for source in [format!("{tiny}*0.1"), format!("{tiny}*1.1")] {
-        let err = compile(&source).unwrap().evaluate_value().unwrap_err();
+        let feelite::ValueEvaluationError::Diagnostic(err) =
+            compile(&source).unwrap().evaluate_value().unwrap_err()
+        else {
+            panic!("expected a semantic error")
+        };
         assert_eq!(err.code, "NUMBER_OVERFLOW", "{source}");
     }
     let got = compile(&format!("({too_precise})-1"))
@@ -36,7 +44,10 @@ fn public_division_modes_keep_exact_and_rounded_results_distinct() {
         |program: feelite::Program| program.evaluate_value().unwrap().to_json().unwrap();
     assert_eq!(value_text(compile("1 / 8").unwrap()), b"0.125");
     assert_eq!(
-        compile("1 / 3").unwrap().evaluate_value().unwrap_err().code,
+        match compile("1 / 3").unwrap().evaluate_value() {
+            Err(feelite::ValueEvaluationError::Diagnostic(d)) => d.code,
+            other => panic!("expected a semantic error, got {other:?}"),
+        },
         "INVALID_NUMBER"
     );
     for (mode, expected) in [
@@ -232,5 +243,86 @@ fn order_intermediates_when_decimal_alignment_exceeds_four_limbs() {
     ] {
         let value = feelite::compile(source).unwrap().evaluate_value().unwrap();
         assert_eq!(value.to_json().unwrap(), b"true", "{source}");
+    }
+}
+
+#[test]
+fn automatic_rounding_limits_the_inexact_result_at_the_producer() {
+    use feelite::{DivisionMode, Environment, EvaluationOutcome, Value};
+    let wide = format!("1{} * 1{}", "0".repeat(36), "0".repeat(37));
+    let env = Environment::from_declarations_with_division([], DivisionMode::DivRound, 4).unwrap();
+    for (producer, operation, sign) in [
+        (format!("(602 * {wide} + 298) / 301"), "/", "-"),
+        (
+            format!("divround(-(602 * {wide} + 298),301)"),
+            "divround",
+            "+",
+        ),
+    ] {
+        let source = format!("{producer} {sign} 2 * {wide}");
+        let result = env.compile(&source).unwrap().evaluate().unwrap();
+        let EvaluationOutcome::NullWithError(d) = result else {
+            panic!("{source}: {result:?}");
+        };
+        assert_eq!(&*d.code, "NUMBER_OVERFLOW");
+        assert_eq!(&*d.operation, operation);
+        assert_eq!(&*d.cause, "DMN-1.6/numeric-semantics");
+        assert_eq!(d.span.start..d.span.end, 0..producer.len());
+    }
+    let env = Environment::from_declarations_with_division([], DivisionMode::Div, 38).unwrap();
+    let source = |expr: &str| {
+        format!(
+            "{{b:1{0} * 1{0},e:0.{1}1,t:20*b,m:{2},h:m*(m-1),r:{expr}}}.r",
+            "0".repeat(19),
+            "0".repeat(37),
+            "9".repeat(38)
+        )
+    };
+    for (producer, operation) in [
+        ("mean([b,b,b-e])", "mean"),
+        ("mean([-b,-b,-b+e])", "mean"),
+        ("median([b,b-e])", "median"),
+        ("stddev([b,b,-b+e,-b+e,e*0.5])", "stddev"),
+        ("stddev([t,1,-t])", "stddev"),
+    ] {
+        let input = source(&format!("{producer} = b"));
+        let result = env.compile(&input).unwrap().evaluate().unwrap();
+        let EvaluationOutcome::NullWithError(d) = result else {
+            panic!("{input}: {result:?}");
+        };
+        assert_eq!(&*d.code, "NUMBER_OVERFLOW");
+        assert_eq!(&*d.operation, operation);
+        assert_eq!(&input[d.span.start..d.span.end], producer);
+    }
+    for expr in [
+        "mean([b,b]) = b",
+        "median([b,b]) = b",
+        "mean([b-e,b-2*e]) = b-2*e",
+        "mean([h,h,e,-e]) = h*0.5",
+        "mean([t,t,e*e,-e*e]) = t*0.5",
+        "stddev([t,0,-t]) = t",
+        "divround(h,m) = m-1",
+        "divround(2*b,2) = b",
+        "sqrt(m*m) = m",
+    ] {
+        let input = source(expr);
+        let result = env.compile(&input).unwrap().evaluate_value().unwrap();
+        assert!(
+            matches!(result, Value::Boolean(true)),
+            "{input}: {result:?}"
+        );
+    }
+    for (expr, operation) in [
+        ("stddev([b,1,-b]) < b", "stddev"),
+        ("sqrt(m*m+2*m) < b", "sqrt"),
+    ] {
+        let input = source(expr);
+        let result = env.compile(&input).unwrap().evaluate().unwrap();
+        match result {
+            EvaluationOutcome::Value(Value::Boolean(true)) => {}
+            EvaluationOutcome::NullWithError(d)
+                if d.code == "NUMBER_OVERFLOW" && &*d.operation == operation => {}
+            other => panic!("{input}: {other:?}"),
+        }
     }
 }

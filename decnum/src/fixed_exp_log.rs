@@ -7,7 +7,7 @@ use crate::div_word::div_word_in_place as div_word;
 use crate::fixed_exact::FixedExactDecimal;
 use crate::payload::compare_equal_width as cmp;
 use crate::quantize::{RoundingMode, quantize_increment, retained_coefficient_is_odd};
-use crate::{DecimalScale, Uint256};
+use crate::{DecimalScale, Uint256, radix_carry::LimbOp};
 #[cfg(verus_keep_ghost)]
 use crate::{mul_words::zero_value, payload::magnitude as limb_value};
 #[cfg(verus_keep_ghost)]
@@ -110,11 +110,11 @@ struct Interval {
 // there scales ln(10) by |decade| < 2^64 (including coefficient digits).
 // Thus grid intermediate sums and word scales are < 2^67 U.
 fn grid_add<const N: usize>(a: [u64; N], b: [u64; N]) -> [u64; N] {
-    crate::radix_carry::combine(a, b, false).0
+    crate::radix_carry::combine(a, b, LimbOp::Add).0
 }
 
 fn nonnegative_difference<const N: usize>(a: [u64; N], b: [u64; N]) -> [u64; N] {
-    let (difference, borrow) = crate::radix_carry::combine(a, b, true);
+    let (difference, borrow) = crate::radix_carry::combine(a, b, LimbOp::Subtract);
     if borrow { [0; N] } else { difference }
 }
 
@@ -861,3 +861,6 @@ mod tests {
         );
     }
 }
+
+#[cfg(kani)]
+mod nearby_checks;

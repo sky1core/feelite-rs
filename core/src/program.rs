@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 use crate::{
-    CompileOptions, Diagnostic, Environment, EvaluationContext, EvaluationOptions,
-    EvaluationOutcome, PreparedEvaluationError, PreparedInput, RuntimeFailure, Span, Value,
-    compile_options, eval, syntax,
+    CompileOptions, Diagnostic, Environment, EvaluationContext, EvaluationOutcome, PreparedInput,
+    RuntimeFailure, Span, Value, ValueEvaluationError, compile_options, eval, syntax,
 };
 use std::sync::Arc;
 #[derive(Clone, Debug, Default)]
@@ -76,7 +75,7 @@ pub(crate) fn compile_input(
     source: &[u8],
     options: CompileOptions<'_>,
 ) -> Result<Program, Diagnostic> {
-    let (source, depth, source_id) = compile_options::check_source_options(source, options)?;
+    let (source, source_id) = compile_options::check_source_options(source, options)?;
     let tokens = syntax::CompileTokens::scan(source)
         .map_err(|err| err.at_source(&source_id.map(Arc::<str>::from)))?;
     let (names, shapes, callbacks) = environment.map_or((&[][..], &[][..], &[][..]), |env| {
@@ -87,7 +86,7 @@ pub(crate) fn compile_input(
         )
     });
     let source_id = source_id.map(Arc::<str>::from);
-    let root = syntax::parse_declared(source, tokens, names, shapes, callbacks, depth)
+    let root = syntax::parse_declared(source, tokens, names, shapes, callbacks)
         .map_err(|err| err.at_source(&source_id))?;
     Ok(Program {
         root,
@@ -106,51 +105,38 @@ impl Program {
     }
 
     pub fn evaluate(&self) -> Result<EvaluationOutcome, RuntimeFailure> {
-        self.evaluate_with_options(
-            None,
-            &EvaluationContext::new(),
-            EvaluationOptions::default(),
-        )
+        self.evaluate_with_context(None, &EvaluationContext::new())
     }
 
     pub fn evaluate_prepared(
         &self,
         input: &PreparedInput,
     ) -> Result<EvaluationOutcome, RuntimeFailure> {
-        self.evaluate_with_options(
-            Some(input),
-            &EvaluationContext::new(),
-            EvaluationOptions::default(),
-        )
+        self.evaluate_with_context(Some(input), &EvaluationContext::new())
     }
 
-    pub fn evaluate_value(&self) -> Result<Value, Diagnostic> {
+    pub fn evaluate_value(&self) -> Result<Value, ValueEvaluationError> {
         self.evaluate()
-            .map_err(|error| error.into_diagnostic(self.root.span))?
+            .map_err(ValueEvaluationError::Runtime)?
             .into_value_result()
+            .map_err(ValueEvaluationError::Diagnostic)
     }
 
     pub fn evaluate_prepared_value(
         &self,
         input: &PreparedInput,
-    ) -> Result<Value, PreparedEvaluationError> {
+    ) -> Result<Value, ValueEvaluationError> {
         self.evaluate_prepared(input)
-            .map_err(|error| match error {
-                RuntimeFailure::EnvironmentMismatch => PreparedEvaluationError::EnvironmentMismatch,
-                other => PreparedEvaluationError::Diagnostic(other.into_diagnostic(self.root.span)),
-            })?
+            .map_err(ValueEvaluationError::Runtime)?
             .into_value_result()
-            .map_err(PreparedEvaluationError::Diagnostic)
+            .map_err(ValueEvaluationError::Diagnostic)
     }
 
-    pub fn evaluate_with_options(
+    pub fn evaluate_with_context(
         &self,
         input: Option<&PreparedInput>,
         context: &EvaluationContext,
-        options: EvaluationOptions,
     ) -> Result<EvaluationOutcome, RuntimeFailure> {
-        let limits =
-            eval::EvaluationLimits::from_options(options).ok_or(RuntimeFailure::InvalidOptions)?;
         if let Some(input) = input
             && !self
                 .environment
@@ -166,7 +152,6 @@ impl Program {
             input.map(|v| &v.backing),
             self.environment.as_ref(),
             context,
-            limits,
         ) {
             Ok(EvaluationOutcome::NullWithError(d)) => {
                 Ok(EvaluationOutcome::NullWithError(stamp(d)))

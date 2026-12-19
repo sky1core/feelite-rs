@@ -39,7 +39,7 @@ fn exact_sqrt_on_normalized_power_agrees_across_input_routes() {
     ] {
         let number = actual.as_number().unwrap();
         let observations = [
-            number.to_decimal_text(256).unwrap(),
+            number.to_decimal_text().unwrap(),
             String::from_utf8(actual.to_json().unwrap()).unwrap(),
             String::from_utf8(actual.to_tagged_json().unwrap()).unwrap(),
         ];
@@ -69,7 +69,7 @@ fn sqrt_preserves_rounding_zero_and_negative_behavior() {
     ] {
         let value = compile(source).unwrap().evaluate_value().unwrap();
         let number = value.as_number().unwrap();
-        assert_eq!(number.to_decimal_text(256).unwrap(), expected, "{source}");
+        assert_eq!(number.to_decimal_text().unwrap(), expected, "{source}");
     }
     let result = compile("sqrt(-(2.00 ** 100))").unwrap().evaluate().unwrap();
     let EvaluationOutcome::NullWithError(diagnostic) = result else {
@@ -94,7 +94,7 @@ fn sqrt_intermediate_results_follow_general_accuracy() {
     ] {
         let result = compile(source).unwrap().evaluate_value().unwrap();
         general_decimal::assert_general(
-            &result.as_number().unwrap().to_decimal_text(256).unwrap(),
+            &result.as_number().unwrap().to_decimal_text().unwrap(),
             reference,
             19,
             source,
@@ -102,23 +102,19 @@ fn sqrt_intermediate_results_follow_general_accuracy() {
     }
 }
 
-// The scale-38 rounded root of 10^111 still exceeds 256 coefficient bits
-// after removing trailing zeros.
 #[test]
-fn sqrt_rejects_inexact_coefficient_beyond_256_bits_before_its_consumer() {
+fn oversized_radicand_fails_before_sqrt_and_divround() {
     use feelite::{DivisionMode, Environment, EvaluationOutcome};
 
     let env = Environment::from_declarations_with_division([], DivisionMode::DivRound, 38).unwrap();
-    // sqrt(10^(111+2*38)) bounds the ticks. The GENERAL candidates have
-    // normalized widths 308–311 bits, all too wide to store.
     let root = "sqrt((10**37)*(10**37)*(10**37))";
     let expr = format!("divround({root}, (10**37)*(10**19))");
     let program = env.compile(&expr).unwrap();
     let outcome = program.evaluate().unwrap();
     let EvaluationOutcome::NullWithError(error) = outcome else {
-        panic!("expected source sqrt to reject its overwide inexact result: {outcome:?}");
+        panic!("expected overflow while computing the radicand: {outcome:?}");
     };
     assert_eq!(error.code, "NUMBER_OVERFLOW");
-    assert_eq!(error.operation.as_ref(), "sqrt");
-    assert_eq!((error.span.start, error.span.end), (9, 9 + root.len()));
+    assert_eq!(error.operation.as_ref(), "*");
+    assert_eq!((error.span.start, error.span.end), (14, 8 + root.len()));
 }

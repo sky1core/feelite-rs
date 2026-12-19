@@ -14,7 +14,7 @@ fn check_followons(producer: &str, expected: &str) {
         let outcome = compile(&source).unwrap().evaluate_value();
         if !outcome
             .as_ref()
-            .is_ok_and(|value| value.as_number().unwrap().to_decimal_text(78).unwrap() == expected)
+            .is_ok_and(|value| value.as_number().unwrap().to_decimal_text().unwrap() == expected)
         {
             incorrect.push((source, outcome));
         }
@@ -54,20 +54,21 @@ fn padded_stddev_remains_a_valid_input_to_exact_arithmetic() {
 fn mean_accepts_an_overwide_nonterminating_intermediate() {
     let step = format!("0.{}1", "0".repeat(37));
     let source = format!("string(mean([1, ({step} * {step}) * {step}, 0]))");
+    let feelite::ValueEvaluationError::Diagnostic(err) =
+        compile(&source).unwrap().evaluate_value().unwrap_err()
+    else {
+        panic!("expected a semantic error")
+    };
+    assert_eq!(err.code, "NUMBER_OVERFLOW");
+    assert_eq!(err.operation.as_ref(), "*");
+    let source = format!("string(mean([1, {step} * {step}, 0]))");
     let result = compile(&source).unwrap().evaluate_value().unwrap();
     assert_eq!(result.as_str(), Some("0.3333333333333333333"));
 }
 
 #[test]
 fn exact_product_with_identity_preserves_value_at_maximum_stored_exponent() {
-    // a62 = 10^(2^62), q = 10^(2^62 - 1), and h = 10^MAX.
-    // v equals 10 * 10^MAX and fits with its final zero retained.
-    // Only the last zero is published and both forms must produce it.
-    let mut prefix = String::from("{a0:10");
-    for i in 1..=62 {
-        prefix.push_str(&format!(",a{i}:a{}*a{}", i - 1, i - 1));
-    }
-    prefix.push_str(",q:a62*0.1,h:a62*q,v:5*h+5*h,result:");
+    let prefix = "{w:10**37*10**37,v:5*w+5*w,result:";
     for expression in [
         "v*0",
         "v*1*0",
@@ -78,25 +79,18 @@ fn exact_product_with_identity_preserves_value_at_maximum_stored_exponent() {
     ] {
         let source = format!("{prefix}{expression}}}.result");
         let output = compile(&source).unwrap().evaluate_value().unwrap();
-        assert_eq!(
-            output.as_number().unwrap().to_decimal_text(78).unwrap(),
-            "0"
-        );
+        assert_eq!(output.as_number().unwrap().to_decimal_text().unwrap(), "0");
     }
 }
 
 #[test]
 fn producers_accept_the_same_values_on_both_sides_of_exponent_padding() {
-    let mut upper = String::from("{a0:10");
-    for i in 1..=62 {
-        upper.push_str(&format!(",a{i}:a{}*a{}", i - 1, i - 1));
-    }
-    upper.push_str(",q:a62*0.1,h:a62*q,v:5*h+5*h,check:");
+    let upper = "{a:2*10**37,h:ceiling(1,-73),v:20*h+20*h,check:";
     for identity in [
         "v+0=v",
         "mean([v,v])=v",
         "median([v,v])=v",
-        "sqrt(v)=a62",
+        "sqrt(v)=a",
         "stddev([0,v,2*v])=v",
         "modulo(v,2*v)=v",
         "decimal(v,38)=v",
@@ -113,11 +107,7 @@ fn producers_accept_the_same_values_on_both_sides_of_exponent_padding() {
         );
     }
 
-    let mut lower = String::from("{a0:0.1");
-    for i in 1..=63 {
-        lower.push_str(&format!(",a{i}:a{}*a{}", i - 1, i - 1));
-    }
-    lower.push_str(",v:a63,w:v*10,check:");
+    let lower = "{q:0.00000000000000000000000000000000000001,v:q*q,w:v*10,check:";
     for identity in [
         "v+0=v",
         "w*0.1=v",
@@ -127,8 +117,6 @@ fn producers_accept_the_same_values_on_both_sides_of_exponent_padding() {
         "stddev([0,v,2*v])=0",
         "modulo(v,2*v)=v",
         "v**1=0",
-        // exp(10^i64::MIN) lies strictly between 1 and 1+10^-100; these are
-        // the scale-19 grid points less than two quanta away.
         "0.9999999999999999999<=exp(v) and exp(v)<=1.0000000000000000002",
     ] {
         let source = format!("{lower}{identity}}}.check");
@@ -162,28 +150,16 @@ fn rounded_power_quantize_and_sign_producers_share_result_storage() {
     ] {
         let value = env.compile(source).unwrap().evaluate_value().unwrap();
         assert_eq!(
-            value.as_number().unwrap().to_decimal_text(78).unwrap(),
+            value.as_number().unwrap().to_decimal_text().unwrap(),
             "1",
             "{source}",
         );
     }
 }
 
-fn exponent_boundary_bindings() -> String {
-    let mut prefix = String::from("{t0:0.1,b0:10");
-    for i in 1..=63 {
-        prefix.push_str(&format!(",t{i}:t{}*t{}", i - 1, i - 1));
-        if i <= 62 {
-            prefix.push_str(&format!(",b{i}:b{}*b{}", i - 1, i - 1));
-        }
-    }
-    prefix.push_str(",q:b62*0.1,h:b62*q,v:5*h+5*h,p:2**126,T:p*p*8,result:");
-    prefix
-}
-
 #[test]
 fn division_and_floor_accept_representable_exponent_padding() {
-    let prefix = exponent_boundary_bindings();
+    let prefix = "{h:ceiling(1,-73),v:50*h+50*h,result:";
     for expression in [
         "div(v,1)*0",
         "div(h,0.1)*0",
@@ -196,29 +172,27 @@ fn division_and_floor_accept_representable_exponent_padding() {
         let source = format!("{prefix}{expression}}}.result");
         let actual = compile(&source).unwrap().evaluate_value();
         let number = actual.unwrap_or_else(|err| panic!("{expression}: {err:?}"));
-        assert_eq!(
-            number.as_number().unwrap().to_decimal_text(78).unwrap(),
-            "0"
-        );
+        assert_eq!(number.as_number().unwrap().to_decimal_text().unwrap(), "0");
     }
 }
 
 #[test]
 fn exact_product_checks_only_its_final_normalized_coefficient_and_exponent() {
-    let prefix = exponent_boundary_bindings();
+    let prefix = concat!(
+        "{q:0.00000000000000000000000000000000000001,t:q*q,h:ceiling(1,-75),",
+        "p:2**126,T:p*p*0.1,result:",
+    );
     for (expression, expected) in [
         // The negative and positive exponents cancel to -2 in every order.
-        ("product([t63,t63,h,h])", "0.01"),
-        ("product([h,h,t63,t63])", "0.01"),
-        ("product(t63,h,t63,h)", "0.01"),
-        ("product([h,-t63,-h,t63])", "0.01"),
-        // T=2^255; T*2 would need 257 bits before the factor of five
-        // from the other operand moves one pair to the decimal exponent.
-        ("div(product([T,2,5,1]),T)", "10"),
-        ("div(product([5,T,1,2]),T)", "10"),
-        ("div(product([-2,-T,5,1]),T)", "10"),
-        ("product([T,2,3,0])", "0"),
-        ("product([0,T,2,3])", "0"),
+        ("product([t,t,h,h])", "0.01"),
+        ("product([h,h,t,t])", "0.01"),
+        ("product(t,h,t,h)", "0.01"),
+        ("product([h,-t,-h,t])", "0.01"),
+        ("div(product([T,32,0.3125,1]),T)", "10"),
+        ("div(product([0.3125,T,1,32]),T)", "10"),
+        ("div(product([-32,-T,0.3125,1]),T)", "10"),
+        ("product([T,32,3,0])", "0"),
+        ("product([0,T,32,3])", "0"),
         // The third coefficient product exceeds 256 bits before the zero is read.
         (
             "product([99999999999999999999999999999999999999,99999999999999999999999999999999999999,99999999999999999999999999999999999999,0])",
@@ -229,7 +203,7 @@ fn exact_product_checks_only_its_final_normalized_coefficient_and_exponent() {
         let actual = compile(&source).unwrap().evaluate_value();
         let number = actual.unwrap_or_else(|err| panic!("{expression}: {err:?}"));
         assert_eq!(
-            number.as_number().unwrap().to_decimal_text(78).unwrap(),
+            number.as_number().unwrap().to_decimal_text().unwrap(),
             expected,
             "{expression}"
         );

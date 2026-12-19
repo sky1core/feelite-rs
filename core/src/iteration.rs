@@ -24,7 +24,7 @@ impl ListCursor {
 
 pub(crate) enum Cursor {
     List(ListCursor),
-    Inclusive { next: i128, upper: i128 },
+    Inclusive { next: i64, upper: i64 },
 }
 
 impl Cursor {
@@ -32,7 +32,7 @@ impl Cursor {
         Self::List(ListCursor::new(values))
     }
 
-    pub(crate) fn inclusive(start: i128, upper: i128) -> Self {
+    pub(crate) fn inclusive(start: i64, upper: i64) -> Self {
         Self::Inclusive { next: start, upper }
     }
 }
@@ -63,21 +63,16 @@ impl Quantifier {
 
 pub(crate) mod iteration_output {
     pub(crate) use crate::value::SizeLimit;
-    use crate::{
-        Value, ValueKind,
-        value::{LayoutKey, ValueLayout, ValueLimits},
-    };
+    use crate::{Value, ValueKind, value::ValueLayout};
 
     #[derive(Clone, Copy)]
     pub(crate) struct Size {
-        limits: ValueLimits,
         layout: ValueLayout,
     }
 
     impl Size {
-        pub(crate) fn new(limits: ValueLimits) -> Self {
+        pub(crate) fn new() -> Self {
             Self {
-                limits,
                 layout: ValueLayout::empty(),
             }
         }
@@ -91,32 +86,16 @@ pub(crate) mod iteration_output {
             layout: ValueLayout,
             kind: ValueKind,
         ) -> Result<(), SizeLimit> {
-            self.layout.push_checked(self.limits, layout, kind, None)
-        }
-
-        pub(crate) fn check_complete_list(&self, layout: &ValueLayout) -> Result<(), SizeLimit> {
-            self.limits.check(*layout)
+            self.layout.push_checked(layout, kind, None)
         }
 
         pub(crate) fn collection_layout(&self) -> ValueLayout {
             self.layout
         }
 
-        pub(crate) fn push_entry(
-            &mut self,
-            name: &str,
-            value: &Value,
-            identifiers_valid: bool,
-        ) -> Result<(), SizeLimit> {
-            self.layout.push_checked(
-                self.limits,
-                value.layout(),
-                value.kind(),
-                Some(LayoutKey::Classified {
-                    name,
-                    identifiers_valid,
-                }),
-            )
+        pub(crate) fn push_entry(&mut self, name: &str, value: &Value) -> Result<(), SizeLimit> {
+            self.layout
+                .push_checked(value.layout(), value.kind(), Some(name))
         }
     }
 }
@@ -137,7 +116,7 @@ mod tests {
         for expected in [Some("2"), Some("-1"), None, None] {
             let next = cursor
                 .next()
-                .map(|value| value.as_number().unwrap().to_decimal_text(40).unwrap());
+                .map(|value| value.as_number().unwrap().to_decimal_text().unwrap());
             assert_eq!(next.as_deref(), expected);
         }
     }

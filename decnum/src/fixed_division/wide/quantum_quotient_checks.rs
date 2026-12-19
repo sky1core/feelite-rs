@@ -68,7 +68,6 @@ fn check_packet(
     assert_eq!(result.exponent, expected.1);
     assert_eq!(result.midpoint, expected.2);
     assert_eq!(result.inexact, expected.3);
-    assert!(result.tail.is_none());
     (result.midpoint, result.inexact)
 }
 
@@ -112,16 +111,9 @@ fn check_width(offset: u64) {
         0x745d1745d1745d17,
         0x1745d1745d1745d1,
     ];
-    const M10_11: [u64; 4] = [
-        0xa2e8ba2e8ba2e8b9,
-        0xba2e8ba2e8ba2e8b,
-        0x8ba2e8ba2e8ba2e8,
-        0xe8ba2e8ba2e8ba2e,
-    ];
     fn subtract_low_word(mut base: [u64; 4], decrement: u64) -> [u64; 4] {
         let (low, borrow) = base[0].overflowing_sub(decrement);
         base[0] = low;
-        // Both independently computed base quotients have a nonzero second word.
         base[1] -= u64::from(borrow);
         base
     }
@@ -134,9 +126,6 @@ fn check_width(offset: u64) {
     let wanted = if r0 == 0 {
         let decrement = ((u128::from(offset) + 2) / 11) as u64;
         Some((subtract_low_word(M11, decrement), 2))
-    } else if digit == 0 || digit == 9 {
-        let decrement = ((10 * u128::from(offset) + 7) / 11) as u64;
-        Some((subtract_low_word(M10_11, decrement), 1))
     } else {
         None
     };
@@ -150,19 +139,13 @@ fn check_width(offset: u64) {
             // 100 ≡ 1 (mod 11), so the terminal residue equals the initial one.
             assert_eq!(out.midpoint, (2 * r0).cmp(&11));
             assert_eq!(out.inexact, r0 != 0);
-            match (r0 == 0, digit, out.tail) {
-                (true, _, None)
-                | (false, 0, Some(super::RetainedTail::Zeroes))
-                | (false, 9, Some(super::RetainedTail::Nines)) => {}
-                _ => panic!("wrong retained tail"),
-            }
         }
         _ => panic!("wrong width-boundary result"),
     }
     kani::cover!(r0 == 0);
     kani::cover!(r0 != 0 && digit == 0);
     kani::cover!(r0 != 0 && digit == 9);
-    kani::cover!(wanted.is_none());
+    kani::cover!(wanted.is_none() && digit != 0 && digit != 9);
 }
 
 #[cfg(extended_decimal_checks)]
@@ -335,7 +318,6 @@ fn check_euclidean<const SHIFT: i8>(n: u64, d: u64, quantum: i8) -> (Ordering, b
     )
     .unwrap();
     assert!(out.coefficient.0[2] == 0 && out.coefficient.0[3] == 0);
-    assert!(out.tail.is_none());
     let q = (u128::from(out.coefficient.0[1]) << 64) | u128::from(out.coefficient.0[0]);
     let (numerator, denominator, advanced) = if SHIFT < 0 {
         assert_eq!(out.exponent, quantum);

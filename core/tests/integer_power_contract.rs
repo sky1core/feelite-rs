@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #[path = "support/evaluation_outcomes.rs"]
 mod evaluation_outcomes;
-use feelite::{
-    Environment, EvaluationContext, EvaluationOptions, EvaluationStop, RuntimeFailure, Value,
-    compile,
-};
+use feelite::{Environment, EvaluationContext, EvaluationStop, RuntimeFailure, Value, compile};
 
 // Prepared decimal operands preserve exact integer power results.
 #[test]
@@ -21,7 +18,7 @@ fn power_preserves_its_value_and_honors_cancellation() {
         let program = env.compile(source).unwrap();
         evaluation_outcomes::assert_value(&program, Some(&input), |value| {
             assert_eq!(
-                value.as_number().unwrap().to_decimal_text(78).unwrap(),
+                value.as_number().unwrap().to_decimal_text().unwrap(),
                 expected,
                 "{source}"
             );
@@ -29,7 +26,7 @@ fn power_preserves_its_value_and_honors_cancellation() {
         let (context, cancel) = EvaluationContext::cancellable();
         cancel.cancel();
         assert!(matches!(
-            program.evaluate_with_options(Some(&input), &context, EvaluationOptions::default()),
+            program.evaluate_with_context(Some(&input), &context),
             Err(RuntimeFailure::Stopped(EvaluationStop::Cancelled))
         ));
     }
@@ -74,7 +71,7 @@ fn narrow_powers_and_fixed_arithmetic_are_exact() {
         let result = compile(source).unwrap().evaluate();
         assert!(
             matches!(result, Ok(feelite::EvaluationOutcome::Value(feelite::Value::Number(number)))
-            if number.to_decimal_text(41).unwrap() == expected),
+            if number.to_decimal_text().unwrap() == expected),
             "{source}"
         );
     }
@@ -90,7 +87,7 @@ fn compounded_returns_preserve_financial_values_and_publication_errors() {
     ] {
         let value = compile(source).unwrap().evaluate_value().unwrap();
         assert_eq!(
-            value.as_number().unwrap().to_decimal_text(41).unwrap(),
+            value.as_number().unwrap().to_decimal_text().unwrap(),
             expected,
             "{source}"
         );
@@ -117,7 +114,7 @@ fn integer_powers_follow_checked_integer_arithmetic() {
             let source = format!("({base})**{exponent}");
             let value = compile(&source).unwrap().evaluate_value().unwrap();
             assert_eq!(
-                value.as_number().unwrap().to_decimal_text(78).unwrap(),
+                value.as_number().unwrap().to_decimal_text().unwrap(),
                 expected.to_string(),
                 "{source}"
             );
@@ -130,10 +127,10 @@ fn integer_powers_follow_checked_integer_arithmetic() {
 #[test]
 fn power_precision_and_division_domain_follow_numeric_contract() {
     assert!(
-        matches!(compile("(2**100)/0").unwrap().evaluate_value(), Err(e) if e.code == "DIVISION_BY_ZERO")
+        matches!(compile("(2**100)/0").unwrap().evaluate_value(), Err(feelite::ValueEvaluationError::Diagnostic(e)) if e.code == "DIVISION_BY_ZERO")
     );
     assert!(
-        matches!(compile("10**38").unwrap().evaluate_value(), Err(e) if e.code == "NUMBER_OVERFLOW")
+        matches!(compile("10**38").unwrap().evaluate_value(), Err(feelite::ValueEvaluationError::Diagnostic(e)) if e.code == "NUMBER_OVERFLOW")
     );
     for (source, expected) in [
         ("2**100", (1u128 << 100).to_string()),
@@ -143,7 +140,7 @@ fn power_precision_and_division_domain_follow_numeric_contract() {
     ] {
         let value = compile(source).unwrap().evaluate_value().unwrap();
         assert_eq!(
-            value.as_number().unwrap().to_decimal_text(78).unwrap(),
+            value.as_number().unwrap().to_decimal_text().unwrap(),
             expected
         );
     }

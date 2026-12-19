@@ -92,10 +92,6 @@ impl Plan {
         }
     }
 
-    pub(super) fn alignment_dimensions(&self) -> (usize, u128) {
-        (self.values.len(), 19 * self.aligned_words)
-    }
-
     /// At a shared exponent e, let q_i = x_i / 10^e. Sample variance
     /// before its sole rounding (sqrt) is
     /// (n * sum(q_i²) - sum(q_i)²) * 10^(2e) / (n * (n-1)).

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 use feelite::{Value, compile};
 
-fn check_until_compile_limit(
+fn check_fixed_depth_policy(
     kind: &str,
     min_depth: usize,
     source: impl Fn(usize) -> String,
@@ -11,6 +11,10 @@ fn check_until_compile_limit(
         let program = match compile(&source(depth)) {
             Ok(program) => program,
             Err(error) if error.code.as_ref() == "COMPILE_LIMIT" => {
+                assert_ne!(
+                    kind, "parentheses",
+                    "grouping must not add AST depth at {depth}"
+                );
                 assert!(
                     depth > min_depth,
                     "{kind}: first compile limit at depth {depth}, expected success through {min_depth}"
@@ -24,14 +28,14 @@ fn check_until_compile_limit(
             .unwrap_or_else(|error| panic!("{kind} at depth {depth}: {error:?}"));
         check(value, depth);
     }
-    panic!("{kind}: no compile limit below depth 10,000");
+    assert_eq!(
+        kind, "parentheses",
+        "{kind}: no compile limit below depth 10,000"
+    );
 }
 
 fn assert_number(value: &Value, expected: &str) {
-    assert_eq!(
-        value.as_number().unwrap().to_decimal_text(8).unwrap(),
-        expected
-    );
+    assert_eq!(value.to_json().unwrap(), expected.as_bytes());
 }
 
 // Exercise bounded parsing without fixing its exact cutoff.
@@ -41,13 +45,13 @@ fn normal_default_depth_fits_a_two_mib_compile_and_evaluation_stack() {
         .name("feel-default-compile-stack".into())
         .stack_size(2 << 20)
         .spawn(|| {
-            check_until_compile_limit(
+            check_fixed_depth_policy(
                 "parentheses",
                 64,
                 |n| format!("{}2{}", "(".repeat(n), ")".repeat(n)),
                 |value, _| assert_number(&value, "2"),
             );
-            check_until_compile_limit(
+            check_fixed_depth_policy(
                 "unary",
                 64,
                 |n| format!("{}1", "-".repeat(n)),
@@ -68,7 +72,7 @@ fn nested_user_calls_leave_a_fifth_of_the_two_mib_stack() {
         .name("feel-call-stack-margin".into())
         .stack_size(1_675_264)
         .spawn(|| {
-            check_until_compile_limit(
+            check_fixed_depth_policy(
                 "user-call",
                 62,
                 |n| {
@@ -93,19 +97,19 @@ fn default_parser_shape_matrix_keeps_twenty_percent_margin() {
             .name(format!("feel-default-shape-{kind}"))
             .stack_size(1_675_264)
             .spawn(move || match kind {
-                "builtin" => check_until_compile_limit(
+                "builtin" => check_fixed_depth_policy(
                     kind,
                     63,
                     |n| format!("{}2{}", "abs(".repeat(n), ")".repeat(n)),
                     |value, _| assert_number(&value, "2"),
                 ),
-                "list-call" => check_until_compile_limit(
+                "list-call" => check_fixed_depth_policy(
                     kind,
                     31,
                     |n| format!("{}2{}", "count([".repeat(n), "])".repeat(n)),
                     |value, _| assert_number(&value, "1"),
                 ),
-                "for" => check_until_compile_limit(
+                "for" => check_fixed_depth_policy(
                     kind,
                     63,
                     |n| format!("{}1", "for i in [1] return ".repeat(n)),
@@ -123,7 +127,7 @@ fn default_parser_shape_matrix_keeps_twenty_percent_margin() {
                         assert_number(item, "1");
                     },
                 ),
-                "some" => check_until_compile_limit(
+                "some" => check_fixed_depth_policy(
                     kind,
                     63,
                     |n| format!("{}true", "some i in [1] satisfies ".repeat(n)),

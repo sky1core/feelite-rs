@@ -7,11 +7,10 @@ mod rounded_slash;
 use feelite::{Environment, EvaluationOutcome, Value};
 use rounded_slash::compile_rounded as compile;
 
-const BIND_WIDE: &str =
-    "{t:0.00000000000000000000000000000000000001, q:(1/(t*t*t))/(2.00**120), r:";
+const BIND_WIDE: &str = "{t:0.00000000000000000000000000000000000001, q:1/(3*t*t), r:";
 
 fn number(value: &Value) -> String {
-    value.as_number().unwrap().to_decimal_text(4096).unwrap()
+    value.as_number().unwrap().to_decimal_text().unwrap()
 }
 
 // Check the normalized rounded coefficient at its producer; a failed intermediate cannot reach
@@ -37,12 +36,11 @@ fn oversized_rounded_quotient_is_rejected_before_any_consumer() {
         assert_eq!(d.code, "NUMBER_OVERFLOW", "{expr}");
         assert_eq!(d.operation.as_ref(), "/", "{expr}");
         assert_eq!(d.cause.as_ref(), "DMN-1.6/numeric-semantics", "{expr}");
-        assert_eq!(
-            &source[d.span.start..d.span.end],
-            "(1/(t*t*t))/(2.00**120)",
+        assert_eq!(&source[d.span.start..d.span.end], "1/(3*t*t)", "{expr}");
+        assert!(
+            matches!(program.evaluate_value(), Err(feelite::ValueEvaluationError::Diagnostic(observed)) if observed == d),
             "{expr}"
         );
-        assert_eq!(program.evaluate_value().unwrap_err(), d, "{expr}");
     }
     let selected = compile("min([2/3,1])").unwrap();
     assert_eq!(
@@ -79,7 +77,11 @@ fn exact_multiply_preserves_the_raw_value_without_implicitly_rounding_at_publica
     );
 
     let source = "((2/3)*(2/3)*(2/3)*(2/3))*1.00";
-    let error = compile(source).unwrap().evaluate_value().unwrap_err();
+    let feelite::ValueEvaluationError::Diagnostic(error) =
+        compile(source).unwrap().evaluate_value().unwrap_err()
+    else {
+        panic!("expected a semantic error")
+    };
     assert_eq!(
         (error.code.as_ref(), error.operation.as_ref()),
         ("NUMBER_OVERFLOW", "*")
@@ -132,6 +134,7 @@ fn json_numeric_input_rejects_over_41_bytes_even_when_padding_is_zero() {
 // Width is the normalized logical coefficient; 2^256 itself cannot be stored.
 #[test]
 fn exact_division_and_modulo_check_the_coefficient_not_its_cohort() {
+    let digits76 = "9".repeat(76);
     const MAX_256: &str =
         "115792089237316195423570985008687907853269984665640564039457584007913129639935";
     const ABOVE_256: &str =
@@ -150,7 +153,7 @@ fn exact_division_and_modulo_check_the_coefficient_not_its_cohort() {
                 "{over}"
             );
         }
-        for digits in ["5", MAX_256] {
+        for digits in ["5", digits76.as_str(), MAX_256] {
             let plain = format!("0.{digits}{suffix}");
             let quotient = format!("0.{digits}");
             if digits == MAX_256 {
@@ -162,16 +165,26 @@ fn exact_division_and_modulo_check_the_coefficient_not_its_cohort() {
                     Err(feelite::NumberFormatError::FractionalPrecision),
                     "256-bit quotient by one",
                 );
-                assert!(env_rejects_raw_host_value(raw));
+                assert!(Value::new_number(&quotient).is_err());
 
+                let expression = plain_numeric_assert::exact_expression(&plain);
+                let feelite::ValueEvaluationError::Diagnostic(error) =
+                    compile(&expression).unwrap().evaluate_value().unwrap_err()
+                else {
+                    panic!("expected a semantic error")
+                };
+                assert_eq!(error.code, "NUMBER_OVERFLOW");
+                continue;
+            }
+            if digits == digits76 {
                 let input = plain_numeric_assert::exact_expression(&plain);
                 for (op, source) in [
                     ("div", format!("div(({input}),0.2)")),
-                    ("modulo", format!("modulo(-({input}),1)")),
+                    ("modulo", format!("modulo(-({input}),3)")),
                 ] {
                     let p = compile(&source).unwrap();
                     let EvaluationOutcome::NullWithError(d) = p.evaluate().unwrap() else {
-                        panic!("{source}/{zeros}: normalized result exceeds 256 bits");
+                        panic!("{source}/{zeros}: normalized result exceeds 76 digits");
                     };
                     assert_eq!(d.code, "NUMBER_OVERFLOW");
                     assert_eq!(d.operation.as_ref(), op);
@@ -214,15 +227,15 @@ fn exact_division_and_modulo_check_the_coefficient_not_its_cohort() {
         }
     }
 
-    const TWO_128: &str = "4294967296*4294967296*4294967296*4294967296";
+    const TEN_38: &str = "10**37*10";
     for y in [
         "1".into(),
         "1.0".into(),
         format!("({0} * {0})", format_args!("1.{}", "0".repeat(37))),
         format!("({0} * {0} * {0})", format_args!("1.{}", "0".repeat(37))),
     ] {
-        let inline = format!("modulo(({TWO_128}-1)*({TWO_128}+1),{y})");
-        let nested = format!("{{a:{TWO_128},x:(a-1)*(a+1),r:modulo(x,{y})}}.r");
+        let inline = format!("modulo(({TEN_38}-1)*({TEN_38}+1),{y})");
+        let nested = format!("{{a:{TEN_38},x:(a-1)*(a+1),r:modulo(x,{y})}}.r");
         for expr in [inline, nested] {
             assert_eq!(
                 number(&compile(&expr).unwrap().evaluate_value().unwrap()),
@@ -231,9 +244,12 @@ fn exact_division_and_modulo_check_the_coefficient_not_its_cohort() {
             );
         }
     }
-    let expr = format!("{{a:{TWO_128},x:a*a,r:modulo(x,1)}}.r");
+    let expr = format!("{{a:{TEN_38},x:a*a,r:modulo(x,1)}}.r");
     assert_eq!(
-        compile(&expr).unwrap().evaluate_value().unwrap_err().code,
+        match compile(&expr).unwrap().evaluate_value() {
+            Err(feelite::ValueEvaluationError::Diagnostic(d)) => d.code,
+            other => panic!("expected a semantic error, got {other:?}"),
+        },
         "NUMBER_OVERFLOW"
     );
 }
@@ -267,7 +283,7 @@ fn div_returns_the_exact_quotient_without_rounding() {
         "256-bit kernel division by one",
     );
     assert!(
-        env_rejects_raw_host_value(x),
+        Value::new_number(&text).is_err(),
         "the kernel value is outside the public number domain"
     );
 }
@@ -299,15 +315,4 @@ fn raw_exact_quotient(left: &feelite::Number, right: &feelite::Number) -> Value 
         result.exponent,
         result.negative,
     ))
-}
-
-fn env_rejects_raw_host_value(value: feelite::Number) -> bool {
-    // A host-created raw number outside the public domain is an invalid input value, not a
-    // missing binding or budget.
-    matches!(
-        Environment::new(["x"])
-            .unwrap()
-            .prepare_input([("x", Value::Number(value))]),
-        Err(feelite::BindingError::InvalidValue)
-    )
 }

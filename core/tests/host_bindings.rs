@@ -1,11 +1,31 @@
 // SPDX-License-Identifier: Apache-2.0
-use feelite::{BindingError, Environment, PreparedEvaluationError, Value, compile};
+use feelite::{BindingError, Environment, Value, ValueEvaluationError, compile};
 
 fn text(value: Value) -> String {
     match value {
-        Value::Number(number) => number.to_decimal_text(256).unwrap(),
+        Value::Number(number) => number.to_decimal_text().unwrap(),
         _ => panic!("expected numeric value"),
     }
+}
+
+#[test]
+fn prepared_input_checks_each_value_separately() {
+    let env = Environment::new(["x", "y"]).unwrap();
+    let block = Value::new_string(&vec![b'a'; 48_000]).unwrap();
+    let list = Value::new_list(vec![block; 12]).unwrap();
+    let input = env
+        .prepare_input([("x", list.clone()), ("y", list)])
+        .unwrap();
+    let result = env
+        .compile("count(x)+count(y)")
+        .unwrap()
+        .evaluate_prepared_value(&input)
+        .unwrap();
+    assert_eq!(text(result), "24");
+    assert!(matches!(
+        env.compile("concatenate(x,y)").unwrap().evaluate_prepared(&input),
+        Err(feelite::RuntimeFailure::Diagnostic(d)) if d.code == "RESOURCE_LIMIT"
+    ));
 }
 
 #[test]
@@ -28,7 +48,7 @@ fn undeclared_and_declared_but_absent_fail_at_different_boundaries() {
     let environment = Environment::new(["x"]).unwrap();
     let program = environment.compile("0 + x").unwrap();
     let empty = environment.prepare_input([]).unwrap();
-    let Err(PreparedEvaluationError::Diagnostic(error)) = program.evaluate_prepared_value(&empty)
+    let Err(ValueEvaluationError::Diagnostic(error)) = program.evaluate_prepared_value(&empty)
     else {
         panic!("declared absent value must fail");
     };
@@ -38,7 +58,9 @@ fn undeclared_and_declared_but_absent_fail_at_different_boundaries() {
         (error.span.start, error.span.end, error.span.column),
         (4, 5, 5)
     );
-    assert_eq!(program.evaluate_value().err(), Some(error));
+    assert!(
+        matches!(program.evaluate_value(), Err(feelite::ValueEvaluationError::Diagnostic(d)) if d==error)
+    );
 
     let zero = environment
         .prepare_input([("x", Value::from(0_i64))])
@@ -71,27 +93,34 @@ fn prepared_input_is_bound_to_the_exact_environment() {
     let foreign_empty = equal_but_distinct.prepare_input([]).unwrap();
     assert!(matches!(
         program.evaluate_prepared_value(&foreign_empty),
-        Err(PreparedEvaluationError::EnvironmentMismatch)
+        Err(ValueEvaluationError::Runtime(
+            feelite::RuntimeFailure::EnvironmentMismatch
+        ))
     ));
     assert!(matches!(
         program.evaluate_prepared_value(&foreign),
-        Err(PreparedEvaluationError::EnvironmentMismatch)
+        Err(ValueEvaluationError::Runtime(
+            feelite::RuntimeFailure::EnvironmentMismatch
+        ))
     ));
     let program = environment.compile("1/0").unwrap();
     // A foreign input is rejected without running the faulty expression.
     assert!(matches!(
         program.evaluate_prepared_value(&foreign),
-        Err(PreparedEvaluationError::EnvironmentMismatch)
+        Err(ValueEvaluationError::Runtime(
+            feelite::RuntimeFailure::EnvironmentMismatch
+        ))
     ));
     assert!(
-        matches!(program.evaluate_prepared_value(&own), Err(PreparedEvaluationError::Diagnostic(e)) if e.code == "DIVISION_BY_ZERO")
+        matches!(program.evaluate_prepared_value(&own), Err(ValueEvaluationError::Diagnostic(e)) if e.code == "DIVISION_BY_ZERO")
     );
 }
 
 // Invalid declaration names are rejected. Duplicate declarations, duplicate inputs and undeclared bindings retain their typed errors.
 #[test]
 fn rejects_invalid_declarations_and_undeclared_or_duplicate_input() {
-    for name in ["item", "sum", "false", "two words", "한글"] {
+    assert!(Environment::new(["한글"]).is_ok());
+    for name in ["item", "sum", "false", "two words", "한 글"] {
         assert!(matches!(
             Environment::new([name]),
             Err(BindingError::InvalidDeclaration)
@@ -118,10 +147,8 @@ fn rejects_invalid_declarations_and_undeclared_or_duplicate_input() {
     ));
 }
 
-// A Boolean in a number slot results in InvalidValue. Accepted selector trivia does not change
-// the slot. Duplicate inputs are checked separately because error precedence is unspecified.
 #[test]
-fn input_shape_checks_use_resolved_binding_names() {
+fn input_shape_checks_use_exact_declaration_names() {
     use feelite::{Declaration, Shape};
 
     let env = Environment::from_declarations([
@@ -129,7 +156,24 @@ fn input_shape_checks_use_resolved_binding_names() {
         Declaration::new("z", Shape::any()),
     ])
     .unwrap();
-    let mut bindings = [("  z", Value::Null), ("a", Value::Boolean(true))];
+    for name in [
+        "  z",
+        " z",
+        " /* comment */ z ",
+        "z//c",
+        " a ",
+        "/* c */a",
+        "a//c",
+    ] {
+        assert!(
+            matches!(
+                env.prepare_input([(name, Value::Boolean(true))]),
+                Err(BindingError::UndeclaredInput)
+            ),
+            "{name}"
+        );
+    }
+    let mut bindings = [("z", Value::Null), ("a", Value::Boolean(true))];
     for _ in 0..2 {
         bindings.reverse();
         assert!(matches!(
@@ -140,18 +184,18 @@ fn input_shape_checks_use_resolved_binding_names() {
 
     assert!(matches!(
         env.prepare_input([
-            ("  z", Value::Null),
-            (" z", Value::Null),
+            ("z", Value::Null),
+            ("z", Value::Null),
             ("a", Value::from(2))
         ]),
         Err(BindingError::DuplicateInput)
     ));
     let input = env
-        .prepare_input([(" /* comment */ z ", Value::Null), (" a ", Value::from(2))])
+        .prepare_input([("z", Value::Null), ("a", Value::from(2))])
         .unwrap();
     assert_eq!(
         text(
-            env.compile("a")
+            env.compile(" /* comment */ a // c")
                 .unwrap()
                 .evaluate_prepared_value(&input)
                 .unwrap()
@@ -206,7 +250,11 @@ fn deeply_nested_host_shape_is_checked_at_the_public_input_boundary() {
         environment.prepare_input([("x", invalid)]),
         Err(BindingError::InvalidValue)
     ));
-    assert!(environment.prepare_input([("/*trivia*/ x", valid)]).is_ok());
+    assert!(matches!(
+        environment.prepare_input([("/*trivia*/ x", valid.clone())]),
+        Err(BindingError::UndeclaredInput)
+    ));
+    assert!(environment.prepare_input([("x", valid)]).is_ok());
     assert_eq!(
         (0..1024).try_fold(expected, |element, _| Shape::list(element)),
         Err(BindingError::ResourceLimit)

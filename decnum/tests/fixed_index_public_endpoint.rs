@@ -8,21 +8,22 @@ use feelite_decnum::{
     },
 };
 
-// Endpoints with |n| >= 10^38 are rejected in every exact representation.
+// Endpoints with |n| >= 10^18 are rejected in every exact representation.
 #[test]
 fn endpoint_magnitude_limit_rejects_each_exact_representation() {
-    let limit = 10u128.pow(38);
-    for (coefficient, exponent) in [(limit, 0), (limit / 10, 1), (limit / 100, 2)] {
-        for negative in [false, true] {
-            let number = FixedExactDecimal::from_parts(
-                Uint256([coefficient as u64, (coefficient >> 64) as u64, 0, 0]),
-                exponent,
-                negative,
-            );
-            assert_eq!(
-                bounded_integer_endpoint(number),
-                Err(IntegerEndpointError::Magnitude)
-            );
+    for limit in [10u128.pow(18), 10u128.pow(38)] {
+        for (coefficient, exponent) in [(limit, 0), (limit / 10, 1), (limit / 100, 2)] {
+            for negative in [false, true] {
+                let number = FixedExactDecimal::from_parts(
+                    Uint256([coefficient as u64, (coefficient >> 64) as u64, 0, 0]),
+                    exponent,
+                    negative,
+                );
+                assert_eq!(
+                    bounded_integer_endpoint(number),
+                    Err(IntegerEndpointError::Magnitude)
+                );
+            }
         }
     }
 }
@@ -41,6 +42,6 @@ fn integer_projection_accepts_a_four_limb_exact_decimal_one() {
         let input = FixedExactDecimal::from_parts(coefficient, -77, negative);
         assert_eq!(fixed_i64(input), FixedI64::Integer(value));
         assert_eq!(integer_parity(input), IntegerParity::Odd);
-        assert_eq!(bounded_integer_endpoint(input), Ok(i128::from(value)));
+        assert_eq!(bounded_integer_endpoint(input), Ok(value));
     }
 }

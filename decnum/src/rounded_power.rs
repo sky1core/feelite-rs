@@ -6,6 +6,16 @@ use crate::{
 #[cfg(verus_keep_ghost)]
 use {crate::big_decimal::power10, vstd::prelude::*};
 #[cfg(verus_keep_ghost)]
+mod prefix_convolution;
+#[cfg(verus_keep_ghost)]
+mod prefix_diagonal;
+#[cfg(verus_keep_ghost)]
+mod prefix_loop;
+#[cfg(verus_keep_ghost)]
+mod prefix_ring;
+#[cfg(verus_keep_ghost)]
+mod prefix_spec;
+#[cfg(verus_keep_ghost)]
 verus! {
     proof fn residual_width(s: Seq<u8>, i: int)
         requires decimal_digits(s), 0 <= i <= s.len()
@@ -84,6 +94,11 @@ verus! {
 
 const ZERO: Uint256 = Uint256([0, 0, 0, 0]);
 
+enum BoundSide {
+    Lower,
+    Upper,
+}
+
 #[cfg_attr(verus_keep_ghost, verus_verify)]
 struct Bound<'a> {
     digits: &'a mut [u8],
@@ -132,7 +147,7 @@ impl<'a> Bound<'a> {
     // Called only when rounding after a nonzero discarded digit;
     // the retained prefix necessarily fills the working precision.
     fn increment(&mut self) {
-        for digit in &mut self.digits[..self.len] {
+        for digit in self.digits[..self.len].iter_mut() {
             if *digit < 9 {
                 *digit += 1;
                 return;
@@ -143,7 +158,7 @@ impl<'a> Bound<'a> {
         self.digits[self.len - 1] = 1;
     }
 
-    fn multiply_assign(&mut self, rhs: Option<&Bound<'_>>, up: bool, ring: &mut [u8]) {
+    fn multiply_assign(&mut self, rhs: Option<&Bound<'_>>, side: BoundSide, ring: &mut [u8]) {
         // No rhs means squaring. Every diagonal must read both sources
         // before the retained digits can overwrite either source.
         let rhs = rhs.unwrap_or(self);
@@ -156,8 +171,11 @@ impl<'a> Bound<'a> {
         for i in 0..self.len {
             self.digits[i] = ring[(i + dropped) % precision];
         }
-        if up && lost {
-            self.increment();
+        if lost {
+            match side {
+                BoundSide::Lower => {}
+                BoundSide::Upper => self.increment(),
+            }
         }
     }
 
@@ -222,7 +240,21 @@ impl Bound<'_> {
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_spec(out =>
+    requires prefix_spec::inputs(left@, right@, old(ring)@.len() as int),
+    ensures prefix_spec::correct(
+        prefix_spec::value(left@) * prefix_spec::value(right@),
+        old(ring)@.len() as int, out.0 as int, out.1, final(ring)@),
+))]
 fn multiply_prefix(left: &[u8], right: &[u8], ring: &mut [u8]) -> (usize, bool) {
+    #[cfg(verus_keep_ghost)]
+    proof_decl! {
+        let ghost mut low = 0int;
+        let ghost capacity = ring@.len();
+        broadcast use vstd::std_specs::iter::group_iter_axioms;
+        prefix_ring::packed_zero(ring@);
+        reveal(prefix_spec::partial_product);
+    }
     debug_assert!(!left.is_empty() && !right.is_empty());
     let precision = ring.len();
     let diagonals = left.len() + right.len() - 1;
@@ -235,12 +267,90 @@ fn multiply_prefix(left: &[u8], right: &[u8], ring: &mut [u8]) -> (usize, bool) 
     let mut carry = 0u64;
     let mut lost = false;
     let mut position = 0;
+    #[cfg_attr(verus_keep_ghost, verus_spec(outer =>
+        invariant
+            prefix_spec::inputs(left@, right@, precision as int),
+            precision == capacity,
+            ring@.len() == capacity,
+            diagonals == left@.len() + right@.len() - 1,
+            position == outer.index(),
+            position <= diagonals,
+            0 <= carry <= 9 * prefix_spec::shorter(left@, right@),
+            prefix_spec::packed(ring@, position as int, low, lost),
+            low + carry as int * power10(position as nat)
+                == prefix_spec::partial_product(left@, right@, position as nat),
+        ensures position == diagonals,
+    ))]
     for k in 0..diagonals {
         let start = k.saturating_sub(right.len() - 1);
         let end = k.min(left.len() - 1);
+        #[cfg(verus_keep_ghost)]
+        proof! {
+            assert(position == k);
+            prefix_diagonal::diagonal_window(left@, right@, k as int, start as int, end as int);
+        }
         let mut sum = carry;
+        #[cfg_attr(verus_keep_ghost, verus_spec(inner =>
+            invariant
+                prefix_spec::inputs(left@, right@, precision as int),
+                k < diagonals,
+                diagonals == left@.len() + right@.len() - 1,
+                0 <= start <= end < left@.len(),
+                0 <= k as int - end <= k as int - start < right@.len(),
+                end as int - start + 1 <= prefix_spec::shorter(left@, right@),
+                prefix_spec::diagonal_prefix(left@, right@, k as int, (end + 1) as nat)
+                    == prefix_spec::diagonal(left@, right@, k as int),
+                0 <= carry <= 9 * prefix_spec::shorter(left@, right@),
+                sum as int == carry as int
+                    + prefix_spec::diagonal_prefix(left@, right@, k as int,
+                        (start as int + inner.index()) as nat),
+                carry <= sum <= carry as int + 81 * inner.index(),
+            ensures
+                sum as int == carry as int + prefix_spec::diagonal(left@, right@, k as int),
+                sum <= 90 * prefix_spec::shorter(left@, right@),
+        ))]
         for i in start..=end {
+            #[cfg(verus_keep_ghost)]
+            proof! {
+                assert(i as int == start as int + inner.index());
+                let a = left@[i as int] as int;
+                let b = right@[k as int - i as int] as int;
+                assert(0 <= a <= 9);
+                assert(0 <= b <= 9);
+                assert(0 <= a * b <= 81) by (nonlinear_arith)
+                    requires 0 <= a <= 9, 0 <= b <= 9;
+                assert(sum as int + left@[i as int] as int * right@[k as int - i as int] as int
+                    <= 90 * prefix_spec::shorter(left@, right@));
+                reveal(prefix_spec::diagonal_prefix);
+            }
             sum += u64::from(left[i]) * u64::from(right[k - i]);
+        }
+        #[cfg(verus_keep_ghost)]
+        proof_decl! {
+            let ghost before = ring@;
+            let ghost prior_lost = lost;
+            let ghost prior_low = low;
+            prefix_loop::carry_decomposition(k as nat, low, sum as int);
+            prefix_loop::carry_bound(sum as int, prefix_spec::shorter(left@, right@));
+            prefix_ring::packed_next(before, k as int, low, lost, sum as int % 10);
+            reveal(prefix_spec::partial_product);
+            assert(prefix_spec::partial_product(left@, right@, (k + 1) as nat)
+                == prefix_spec::partial_product(left@, right@, k as nat)
+                    + prefix_spec::diagonal(left@, right@, k as int) * power10(k as nat));
+            assert(low + (sum as int % 10) * power10(k as nat)
+                + (sum as int / 10) * power10((k + 1) as nat)
+                == prefix_spec::partial_product(left@, right@, (k + 1) as nat))
+                by (nonlinear_arith)
+                requires
+                    low + (sum as int % 10) * power10(k as nat)
+                        + (sum as int / 10) * power10((k + 1) as nat)
+                        == low + sum as int * power10(k as nat),
+                    low + carry as int * power10(k as nat)
+                        == prefix_spec::partial_product(left@, right@, k as nat),
+                    sum as int == carry as int + prefix_spec::diagonal(left@, right@, k as int),
+                    prefix_spec::partial_product(left@, right@, (k + 1) as nat)
+                        == prefix_spec::partial_product(left@, right@, k as nat)
+                            + prefix_spec::diagonal(left@, right@, k as int) * power10(k as nat);
         }
         if k >= precision {
             lost |= ring[k % precision] != 0;
@@ -248,15 +358,66 @@ fn multiply_prefix(left: &[u8], right: &[u8], ring: &mut [u8]) -> (usize, bool) 
         ring[k % precision] = (sum % 10) as u8;
         carry = sum / 10;
         position += 1;
+        #[cfg(verus_keep_ghost)]
+        proof! {
+            low = prior_low + (sum as int % 10) * power10(k as nat);
+            assert(ring@ == before.update(k as int % precision as int, (sum as int % 10) as u8));
+            assert(lost == (prior_lost || (k >= precision && before[k as int % precision as int] != 0)));
+        }
     }
+    #[cfg(verus_keep_ghost)]
+    proof! {
+        prefix_convolution::product_identity(left@, right@);
+        prefix_diagonal::product_bounds(left@, right@);
+    }
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant
+            prefix_spec::inputs(left@, right@, precision as int),
+            precision == capacity,
+            ring@.len() == capacity,
+            diagonals == left@.len() + right@.len() - 1,
+            diagonals <= position <= left@.len() + right@.len(),
+            prefix_spec::packed(ring@, position as int, low, lost),
+            low + carry as int * power10(position as nat)
+                == prefix_spec::value(left@) * prefix_spec::value(right@),
+            power10((diagonals - 1) as nat)
+                <= prefix_spec::value(left@) * prefix_spec::value(right@)
+                < power10(left@.len() + right@.len()),
+            position > diagonals ==> power10((position - 1) as nat)
+                <= prefix_spec::value(left@) * prefix_spec::value(right@),
+        decreases carry,
+    ))]
     while carry != 0 {
+        #[cfg(verus_keep_ghost)]
+        proof_decl! {
+            let ghost before = ring@;
+            let ghost prior_lost = lost;
+            let ghost prior_low = low;
+            let ghost prior_position = position;
+            let ghost prior_carry = carry;
+            prefix_loop::nonzero_carry_lower(low, carry as int, position as nat);
+            assert(position < left@.len() + right@.len());
+            prefix_loop::carry_decomposition(position as nat, low, carry as int);
+            prefix_ring::packed_next(before, position as int, low, lost, carry as int % 10);
+            vstd::arithmetic::div_mod::lemma_div_is_strictly_smaller(carry as int, 10);
+        }
         if position >= precision {
             lost |= ring[position % precision] != 0;
         }
         ring[position % precision] = (carry % 10) as u8;
         carry /= 10;
         position += 1;
+        #[cfg(verus_keep_ghost)]
+        proof! {
+            low = prior_low + (prior_carry as int % 10) * power10(prior_position as nat);
+            assert(ring@ == before.update(prior_position as int % precision as int,
+                (prior_carry as int % 10) as u8));
+            assert(lost == (prior_lost || (prior_position >= precision
+                && before[prior_position as int % precision as int] != 0)));
+        }
     }
+    #[cfg(verus_keep_ghost)]
+    proof! { prefix_ring::packed_retained(ring@, position as int, low, lost); }
     (position, lost)
 }
 
@@ -511,8 +672,8 @@ fn rounded_integer_power(
     let mut upper_base = lower_base.copy_into(upper_base);
     let mut remaining = exponent.get();
     while remaining & 1 == 0 {
-        lower_base.multiply_assign(None, false, ring);
-        upper_base.multiply_assign(None, true, ring);
+        lower_base.multiply_assign(None, BoundSide::Lower, ring);
+        upper_base.multiply_assign(None, BoundSide::Upper, ring);
         remaining >>= 1;
     }
 
@@ -521,11 +682,11 @@ fn rounded_integer_power(
     let mut upper = upper_base.copy_into(upper);
     remaining >>= 1;
     while remaining != 0 {
-        lower_base.multiply_assign(None, false, ring);
-        upper_base.multiply_assign(None, true, ring);
+        lower_base.multiply_assign(None, BoundSide::Lower, ring);
+        upper_base.multiply_assign(None, BoundSide::Upper, ring);
         if remaining & 1 != 0 {
-            lower.multiply_assign(Some(&lower_base), false, ring);
-            upper.multiply_assign(Some(&upper_base), true, ring);
+            lower.multiply_assign(Some(&lower_base), BoundSide::Lower, ring);
+            upper.multiply_assign(Some(&upper_base), BoundSide::Upper, ring);
         }
         remaining >>= 1;
     }

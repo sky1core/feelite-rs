@@ -19,7 +19,7 @@ fn semantic_range(source: &str) -> Diagnostic {
         panic!("{source}: {outcome:?}");
     };
     assert!(
-        matches!(program.evaluate_value(), Err(strict) if strict == diagnostic),
+        matches!(program.evaluate_value(), Err(feelite::ValueEvaluationError::Diagnostic(strict)) if strict == diagnostic),
         "Strict must retain the same diagnostic: {source}"
     );
     diagnostic
@@ -120,6 +120,68 @@ fn defined_rounding_and_exact_intermediate_values_remain_distinct() {
         assert!(
             matches!(result, Ok(EvaluationOutcome::NullWithError(d)) if d.code == "NUMBER_OVERFLOW"),
             "{expr}"
+        );
+    }
+}
+
+#[test]
+fn operation_storage_precedes_consumers_and_excludes_partial_aggregates() {
+    let env = Environment::from_declarations_with_automatic_rounding_scale([], 38).unwrap();
+    for (expression, operation) in [
+        ("1 + lo*lo > 0", "+"),
+        ("(-1 - lo*lo) * 0", "-"),
+        ("((hi+1)*(hi+1)) * 0", "*"),
+        ("((lo*lo)*0.1) * 0", "*"),
+        ("(hi*hi*10) / 0", "*"),
+        ("div(lo*lo, 10) = 0", "div"),
+        ("div(1,2**77)*0", "div"),
+        ("modulo(-(lo*lo),2)*0", "modulo"),
+        ("(lo*lo / 10) > 0", "/"),
+        ("ceiling(1,-76) * 0", "ceiling"),
+        ("round up(-1,-76) * 0", "round up"),
+        ("sum([1, lo*lo]) - lo*lo", "sum"),
+        ("product([hi, hi, 10]) * 0", "product"),
+        ("mean([8*(hi+1), lo*10]) > 0", "mean"),
+        ("median([8*(hi+1), lo*10]) > 0", "median"),
+        (
+            "stddev([80000000000000000000000000000000000000, -80000000000000000000000000000000000000]) > 0",
+            "stddev",
+        ),
+    ] {
+        let program = env.compile(&public_result(expression)).unwrap();
+        let Ok(EvaluationOutcome::NullWithError(error)) = program.evaluate() else {
+            panic!("expected overflow at {operation}: {expression}");
+        };
+        assert_eq!(error.code, "NUMBER_OVERFLOW", "{expression}");
+        assert_eq!(error.operation.as_ref(), operation, "{expression}");
+        assert!(
+            matches!(program.evaluate_value(), Err(feelite::ValueEvaluationError::Diagnostic(strict)) if strict == error)
+        );
+    }
+    for (expression, expected) in [
+        ("(hi*hi)*0", "0"),
+        ("lo*lo > 0", "true"),
+        ("div(1,2**76)*((2**38)*(2**38))", "1"),
+        ("1 + lo*lo*10 > 1", "true"),
+        ("ceiling(1,-75) > 0", "true"),
+        ("sum([1,lo*lo,-lo*lo])", "1"),
+        (
+            "sum([ceiling(9,-75)*9,ceiling(9,-75)*9,-ceiling(9,-75)*9,-ceiling(9,-75)*9,1])",
+            "1",
+        ),
+        ("product([hi,hi,10,0])", "0"),
+        ("product([hi,hi,10,0.1]) = hi*hi", "true"),
+        ("mean([hi*hi, hi*hi]) = hi*hi", "true"),
+        ("median([hi*hi, hi*hi]) = hi*hi", "true"),
+    ] {
+        let program = env.compile(&public_result(expression)).unwrap();
+        let value = program
+            .evaluate_value()
+            .unwrap_or_else(|e| panic!("{expression}: {e}"));
+        assert_eq!(
+            value.to_json().unwrap(),
+            expected.as_bytes(),
+            "{expression}"
         );
     }
 }
