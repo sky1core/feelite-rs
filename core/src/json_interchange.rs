@@ -179,6 +179,17 @@ fn json_validates_key_names_and_rejects_duplicates() {
             .unwrap()
             .is_null()
     );
+    assert!(
+        Value::from_json(br#"{"a\u0062c":null}"#)
+            .unwrap()
+            .get("abc")
+            .unwrap()
+            .is_null()
+    );
+    assert_eq!(
+        Value::from_json(br#"{"":null}"#).err(),
+        Some(JsonError::InvalidContextKey)
+    );
     assert_eq!(
         Value::from_json(br#"{"e\u0301":null}"#).err(),
         Some(JsonError::InvalidContextKey)

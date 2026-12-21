@@ -118,3 +118,39 @@ fn numeric_text_exports_report_domain_errors_before_formatting() {
         );
     }
 }
+
+#[test]
+fn nonzero_decimal_bytes_cover_every_public_layout_and_storage_padding() {
+    use crate::Number;
+    use feelite_decnum::Uint256;
+
+    let prefix = "1012345678901234567890123456789012345";
+    for width in 1..=38 {
+        let digits = format!("{}1", &prefix[..width - 1]);
+        let coefficient = digits.parse::<u128>().unwrap();
+        for padding in 0..=78 - width {
+            let words = Uint256(coefficient_words(
+                digits.bytes().chain(std::iter::repeat_n(b'0', padding)),
+            ));
+            for exponent in -38i64..=38 - width as i64 {
+                let power = 10u128.pow(exponent.unsigned_abs() as u32);
+                let magnitude = if exponent >= 0 {
+                    (coefficient * power).to_string()
+                } else {
+                    let places = (-exponent) as usize;
+                    format!("{}.{:0places$}", coefficient / power, coefficient % power)
+                };
+                for negative in [false, true] {
+                    let number = Number::from_fixed(words, exponent - padding as i64, negative);
+                    let sign = if negative { "-" } else { "" };
+                    let expected = format!("{sign}{magnitude}");
+                    assert_eq!(
+                        number.to_decimal_text().unwrap().as_bytes(),
+                        expected.as_bytes(),
+                        "digits={digits}, exponent={exponent}, padding={padding}, negative={negative}"
+                    );
+                }
+            }
+        }
+    }
+}

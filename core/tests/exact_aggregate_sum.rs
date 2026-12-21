@@ -126,3 +126,32 @@ fn lower_groups_with_trailing_zeros_align_before_final_storage() {
         Ok(EvaluationOutcome::Value(Value::Boolean(true)))
     ));
 }
+
+#[test]
+fn mean_keeps_the_ninth_aligned_word_before_public_rounding() {
+    use feelite::{Declaration, Environment, Shape};
+
+    let environment = Environment::from_declarations_with_automatic_rounding_scale(
+        [Declaration::new("x", Shape::number())],
+        0,
+    )
+    .unwrap();
+    let largest = Value::new_number(&"9".repeat(38)).unwrap();
+    let input = environment.prepare_input([("x", largest)]).unwrap();
+    let q = format!("0.{}1", "0".repeat(37));
+    for (large_samples, expected) in [
+        (134, "99259259259259259259259259259259259257"),
+        (135, "99264705882352941176470588235294117645"),
+        (136, "99270072992700729927007299270072992699"),
+    ] {
+        let samples = vec!["large"; large_samples].join(",");
+        let source = format!(
+            "{{q:{q},tiny:q*q,large:x*x,factor:10000000000000000000,\
+             result:divround(mean([tiny,{samples}]),factor*factor)}}.result"
+        );
+        let program = environment.compile(&source).unwrap();
+        let result = program.evaluate_prepared_value(&input).unwrap();
+        let text = result.as_number().unwrap().to_decimal_text().unwrap();
+        assert_eq!(text, expected, "large samples={large_samples}");
+    }
+}

@@ -64,18 +64,12 @@ impl VarianceNumerator {
 }
 
 impl Plan {
-    pub(super) fn prepare(input: &[&Number]) -> Self {
+    pub(super) fn prepare<'a>(count: usize, input: impl IntoIterator<Item = &'a Number>) -> Self {
         // stddev returns early below two samples; validated list and call
         // sizes are at most 2^20, so n(n−1) is nonzero and fits in u64.
-        let samples = input.len() as u64;
+        let samples = count as u64;
         let denominator = NonZeroU64::MIN.saturating_add(samples * (samples - 1) - 1);
-        let mut values = Vec::with_capacity(input.len());
-        values.extend(
-            input
-                .iter()
-                .map(|number| number.logical_operand())
-                .filter(|value| !value.coefficient.is_zero()),
-        );
+        let values = super::nonzero_terms(count, input);
         let base = Basis(values.iter().map(|value| value.exponent).min().unwrap_or(0));
         let mut aligned_words = 0;
         for value in &values {
@@ -177,8 +171,7 @@ mod tests {
             .iter()
             .map(|value| Number::from_fixed(value.coefficient, value.exponent, value.negative))
             .collect();
-        let input: Vec<_> = numbers.iter().collect();
-        let plan = Plan::prepare(&input);
+        let plan = Plan::prepare(numbers.len(), &numbers);
         let (numerator, denominator) = plan.calculate();
         (numerator, denominator.get())
     }
@@ -189,6 +182,48 @@ mod tests {
             coefficient: Uint256([magnitude as u64, (magnitude >> 64) as u64, 0, 0]),
             exponent,
             negative: coefficient < 0,
+        }
+    }
+
+    #[test]
+    fn sample_ratio_crosses_eight_word_moments_and_trims_the_difference() {
+        let max = number(10_i128.pow(38) - 1, 0);
+        let mut inputs = [max; 13];
+        inputs[0] = number(1, -38);
+        for (samples, denominator, words) in [
+            (
+                12,
+                132,
+                [
+                    0xd1de_f180_0000_000b,
+                    0x5672_7517_e62d_327c,
+                    0x3a98_a535_912d_01d4,
+                    0x2af3_727d_f675_343a,
+                    0x581f_896f_0cc0_c611,
+                    0x805f_b120_4bd3_fc5d,
+                    0x00e3_5398_cc3a_b406,
+                    0x1500_b020_c091_de1a,
+                ],
+            ),
+            (
+                13,
+                156,
+                [
+                    0xe4f3_3600_0000_000c,
+                    0xd2ab_6877_29a5_ab70,
+                    0x3fec_5723_2a02_8da1,
+                    0x1795_3715_0cdc_f328,
+                    0x48dc_95ed_8246_a987,
+                    0x4639_d880_52b8_b637,
+                    0xa3e0_b849_98fa_38c1,
+                    0x16e9_7a52_4670_9533,
+                ],
+            ),
+        ] {
+            let (result, actual_denominator) = exact_sample_ratio(&inputs[..samples]);
+            assert_eq!(actual_denominator, denominator);
+            assert_eq!(result.exponent(), -76);
+            assert_eq!(result.coefficient_words(), &words);
         }
     }
 

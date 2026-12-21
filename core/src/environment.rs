@@ -4,15 +4,11 @@ use crate::{
     Value, host_callbacks,
     limits::{MAX_HOST_BYTES, MAX_HOST_FIELDS},
     program::compile_input,
+    slot_map::Slots,
     syntax,
 };
 use feelite_decnum::DecimalScale;
-use std::{
-    collections::{BTreeMap, HashMap},
-    error::Error,
-    fmt,
-    sync::Arc,
-};
+use std::{collections::BTreeMap, error::Error, fmt, sync::Arc};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum BindingError {
@@ -138,7 +134,7 @@ impl Environment {
         &self,
         values: impl IntoIterator<Item = (&'a str, Value)>,
     ) -> Result<PreparedInput, BindingError> {
-        let mut slots = HashMap::new();
+        let mut slots = Slots::default();
         for (name, value) in values {
             let slot = self
                 .names
@@ -194,7 +190,7 @@ pub struct PreparedInput {
 
 pub(crate) struct PreparedInputData {
     pub(crate) environment: Environment,
-    pub(crate) slots: HashMap<usize, Value>,
+    pub(crate) slots: Slots,
 }
 impl fmt::Display for BindingError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

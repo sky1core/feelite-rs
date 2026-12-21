@@ -150,6 +150,7 @@ impl Uint256 {
         self.0[0] | self.0[1] | self.0[2] | self.0[3] == 0
     }
 
+    #[inline]
     pub fn cmp_mag(self, rhs: Self) -> i8 {
         match payload::compare_equal_width(&self.0, &rhs.0) {
             core::cmp::Ordering::Less => -1,

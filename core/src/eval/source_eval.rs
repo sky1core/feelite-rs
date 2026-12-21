@@ -679,6 +679,13 @@ fn invoke_host(
             .saturating_add(warning.message.len())
             .saturating_add(warning.cause.len());
         reads.visit(state, span, operation, 1, bytes)?;
+        if state.warnings.len() >= crate::limits::MAX_VALUE_ITEMS {
+            return Err(
+                Diagnostic::new(span, "RESOURCE_LIMIT", "retained warning count")
+                    .at_operation(operation)
+                    .into(),
+            );
+        }
         state.warnings.push(diagnostic(warning)?);
     }
     match result {

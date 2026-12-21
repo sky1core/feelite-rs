@@ -18,6 +18,7 @@ mod logic_truth;
 mod number;
 mod outcome;
 mod program;
+mod slot_map;
 mod syntax;
 mod value;
 

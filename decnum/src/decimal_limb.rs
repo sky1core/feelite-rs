@@ -24,6 +24,7 @@ impl Uint256 {
         self.mul_word(10)
     }
 
+    #[inline]
     pub(crate) fn scale(self, n: u64) -> (Self, bool) {
         if self.is_zero() || n == 0 {
             return (self, true);

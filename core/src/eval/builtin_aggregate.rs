@@ -143,8 +143,7 @@ pub(super) fn evaluate(
             )
         }
         NumericAggregate::Product => {
-            let numbers = number_references(values);
-            return product(numbers[0], &numbers[1..], name, span).map(Value::Number);
+            return product(values, name, span).map(Value::Number);
         }
         NumericAggregate::Median => {
             let mut numbers = number_references(values);
@@ -164,8 +163,9 @@ pub(super) fn evaluate(
             return mode(&numbers, name, span);
         }
         NumericAggregate::Stddev => {
-            let numbers = number_references(values);
-            let (numerator, denominator) = variance::Plan::prepare(&numbers).calculate();
+            let (numerator, denominator) =
+                variance::Plan::prepare(values.len(), values.iter().filter_map(Value::as_number))
+                    .calculate();
             return stddev(numerator, denominator, scale, name, span);
         }
     };
@@ -378,7 +378,7 @@ enum SumPurpose {
     Rounded(NonZeroU64),
 }
 
-fn prepare_terms<'a>(
+fn nonzero_terms<'a>(
     count: usize,
     values: impl IntoIterator<Item = &'a Number>,
 ) -> Vec<FixedExactDecimal> {
@@ -389,16 +389,24 @@ fn prepare_terms<'a>(
             terms.push(term);
         }
     }
+    terms
+}
+
+fn prepare_terms<'a>(
+    count: usize,
+    values: impl IntoIterator<Item = &'a Number>,
+) -> Vec<FixedExactDecimal> {
+    let mut terms = nonzero_terms(count, values);
     aggregate_sort::sort_exponents(&mut terms);
     terms
 }
 
-fn product(first: &Number, rest: &[&Number], name: &str, span: Span) -> EvaluationResult<Number> {
-    let result = fixed_product(
-        first.exact_operand(),
-        rest.iter().map(|n| n.exact_operand()),
-    )
-    .map_err(|_| numeric::range_overflow(span, name))?;
+fn product(values: &[Value], name: &str, span: Span) -> EvaluationResult<Number> {
+    let mut operands = values
+        .iter()
+        .filter_map(|value| value.as_number().map(Number::exact_operand));
+    let first = operands.next().expect("nonempty numeric aggregate");
+    let result = fixed_product(first, operands).map_err(|_| numeric::range_overflow(span, name))?;
     numeric::store(span, name, result)
 }
 
@@ -496,5 +504,95 @@ fn stddev_preserves_sign_of_three_limb_padded_input() {
         let result = program.evaluate_prepared_value(&input).unwrap();
         let text = result.as_number().unwrap().to_decimal_text().unwrap();
         general_decimal::assert_general(&text, reference, 12, "stddev with 10^39 cohort");
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn stddev_publishes_general_values_across_the_eight_word_boundary() {
+    use crate::{Declaration, Environment, Shape, Value};
+
+    let environment = Environment::from_declarations_with_automatic_rounding_scale(
+        [Declaration::new("x", Shape::number())],
+        0,
+    )
+    .unwrap();
+    let max = Value::new_number(&"9".repeat(38)).unwrap();
+    let input = environment.prepare_input([("x", max)]).unwrap();
+    for (samples, floor) in [
+        (12, 28_867_513_459_481_288_225_457_439_025_097_872_782_u128),
+        (13, 27_735_009_811_261_456_100_917_086_672_849_968_817_u128),
+        (135, 8_606_629_658_238_704_189_287_256_443_960_888_023_u128),
+        (136, 8_574_929_257_125_441_868_932_577_761_096_445_700_u128),
+        (137, 8_543_576_577_167_609_568_687_662_973_889_504_444_u128),
+    ] {
+        let source = format!(
+            "stddev([0.{}1,{}])",
+            "0".repeat(37),
+            vec!["x"; samples - 1].join(",")
+        );
+        let program = environment.compile(&source).unwrap();
+        let result = program.evaluate_prepared_value(&input).unwrap();
+        let text = result.as_number().unwrap().to_decimal_text().unwrap();
+        let actual = text.parse::<u128>().unwrap();
+        assert!(
+            (floor - 1..=floor + 2).contains(&actual),
+            "samples={samples}, result={text}"
+        );
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn stddev_rounds_finite_values_and_enforces_public_precision_across_eight_words() {
+    use crate::{Declaration, Environment, Shape, Value, ValueEvaluationError};
+
+    let environment = Environment::from_declarations_with_automatic_rounding_scale(
+        [Declaration::new("x", Shape::number())],
+        38,
+    )
+    .unwrap();
+    const QUANTUM_RECIPROCAL: u128 = 10_u128.pow(38);
+    for (r, positive, offset) in [
+        (4_usize, false, 4),
+        (4, true, 8),
+        (12, false, 4),
+        (12, true, 16),
+    ] {
+        let samples = r * r;
+        let magnitude = QUANTUM_RECIPROCAL - offset;
+        let integer = (magnitude / r as u128).to_string();
+        let input = environment
+            .prepare_input([("x", Value::new_number(&magnitude.to_string()).unwrap())])
+            .unwrap();
+        let sign = if positive { "" } else { "-" };
+        for (small, publishable) in [(r / 4, true), (r / 2, true), (3 * r / 4, false)] {
+            let source = format!(
+                "stddev([{sign}0.{}{small},{}])",
+                "0".repeat(37),
+                vec!["x"; samples - 1].join(",")
+            );
+            let program = environment.compile(&source).unwrap();
+            let result = program.evaluate_prepared_value(&input);
+            if publishable {
+                let value = result.unwrap();
+                let text = value.as_number().unwrap().to_decimal_text().unwrap();
+                assert_eq!(text, integer, "samples={samples}, t={sign}{small}e-38");
+            } else {
+                let Err(ValueEvaluationError::Diagnostic(diagnostic)) = result else {
+                    panic!("expected a publication diagnostic for {source}, got {result:?}");
+                };
+                assert_eq!(diagnostic.code, "NUMBER_OVERFLOW", "{source}");
+                assert_eq!(diagnostic.operation.as_ref(), "stddev", "{source}");
+
+                let residual_source = format!("{source} - {integer}");
+                let residual_program = environment.compile(&residual_source).unwrap();
+                let residual = residual_program.evaluate_prepared_value(&input).unwrap();
+                let text = residual.as_number().unwrap().to_decimal_text().unwrap();
+                let residual_sign = if positive { "-" } else { "" };
+                let expected = format!("{residual_sign}0.{}1", "0".repeat(37));
+                assert_eq!(text, expected, "{residual_source}");
+            }
+        }
     }
 }

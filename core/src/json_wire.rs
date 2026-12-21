@@ -6,7 +6,7 @@ use crate::{
     number::{LOGICAL_NUMBER_BYTES, decimal_text::fits_output, literal},
     value::{Collection, LayoutUse, MAX_DEPTH, ValueLayout},
 };
-use std::{collections::BTreeSet, sync::Arc};
+use std::{borrow::Cow, collections::BTreeSet, sync::Arc};
 
 const MAX_JSON_INPUT_BYTES: usize = 16 << 20;
 pub(crate) const VERSION: &str = "feelite/v1";
@@ -225,7 +225,6 @@ impl ContextRows {
             JsonError::Malformed if !tagged => JsonError::InvalidValue,
             error => error,
         })?;
-        let name: Arc<str> = name.into();
         if !self.keys.insert(Arc::clone(&name)) {
             return Err(if tagged {
                 JsonError::DuplicateContextKey
@@ -367,7 +366,7 @@ impl<'a> Cursor<'a> {
                         self.decoded_number(raw)?
                     }
                 }
-                Tag::String => Value::String(self.string()?.into()),
+                Tag::String => Value::String(self.string()?),
                 Tag::List => {
                     self.tagged_delimiter(b'[')?;
                     let layout = ValueLayout::empty();
@@ -525,17 +524,24 @@ impl<'a> Cursor<'a> {
         MAX_VALUE_STRING_BYTES.min(MAX_VALUE_BYTES.saturating_sub(self.bytes))
     }
 
-    fn context_key(&mut self) -> Result<String, JsonError> {
+    fn context_key(&mut self) -> Result<Arc<str>, JsonError> {
         if !self.eat(b'"') {
             return Err(JsonError::InvalidValue);
         }
         let room = self.string_room();
-        let mut key = String::new();
+        let start = self.offset;
+        let mut decoded = None;
+        let mut len = 0;
         let mut hidden_marks = Vec::new();
         let mut starter = None;
         let mut previous_class = 0;
-        while let Some(ch) = self.string_char()? {
-            if !crate::syntax::name_char(ch, key.is_empty()) {
+        loop {
+            let char_start = self.offset;
+            let escaped = self.raw() == Some(b'\\');
+            let Some(ch) = self.string_char()? else {
+                break;
+            };
+            if !crate::syntax::name_char(ch, len == 0) {
                 return Err(JsonError::InvalidContextKey);
             }
             let class = if ch.is_ascii() || ('\u{ac00}'..='\u{d7a3}').contains(&ch) {
@@ -546,23 +552,32 @@ impl<'a> Cursor<'a> {
                 checked_nfc_class(&mut starter, previous_class, &mut hidden_marks, ch)
                     .ok_or(JsonError::InvalidContextKey)?
             };
-            if !fits_output(key.len(), ch.len_utf8(), room) {
+            if !fits_output(len, ch.len_utf8(), room) {
                 return Err(JsonError::ResourceLimit);
             }
             previous_class = class;
-            key.push(ch);
+            if escaped && decoded.is_none() {
+                decoded = Some(String::from(&self.data[start..char_start]));
+            }
+            if let Some(key) = &mut decoded {
+                key.push(ch);
+            }
+            len += ch.len_utf8();
         }
-        if key.is_empty() {
+        if len == 0 {
             return Err(JsonError::InvalidContextKey);
         }
-        self.bytes += key.len();
-        Ok(key)
+        self.bytes += len;
+        Ok(match decoded {
+            Some(key) => key.into(),
+            None => self.data[start..self.offset - 1].into(),
+        })
     }
 
-    fn string(&mut self) -> Result<String, JsonError> {
+    fn string(&mut self) -> Result<Arc<str>, JsonError> {
         let text = self.read_string(StringRoom::Bytes(self.string_room()))?;
         self.bytes += text.len();
-        Ok(text)
+        Ok(Arc::from(text.as_ref()))
     }
 
     #[inline(always)]
@@ -630,7 +645,7 @@ impl<'a> Cursor<'a> {
             .ok_or(JsonError::InvalidValue)
     }
 
-    fn read_string(&mut self, room: StringRoom) -> Result<String, JsonError> {
+    fn read_string(&mut self, room: StringRoom) -> Result<Cow<'a, str>, JsonError> {
         let numeric_prefix = matches!(room, StringRoom::Decimal);
         let limit = match room {
             StringRoom::Bytes(bytes) => Some(bytes),
@@ -656,19 +671,23 @@ impl<'a> Cursor<'a> {
                     && self.data.is_char_boundary(self.offset)
                 {
                     result.push_str(&self.data[start..self.offset]);
-                    return Ok(result);
+                    return Ok(Cow::Owned(result));
                 }
+            }
+            if result.is_empty() && self.raw() == Some(b'"') {
+                self.offset += 1;
+                return Ok(Cow::Borrowed(&self.data[start..self.offset - 1]));
             }
             result.push_str(&self.data[start..self.offset]);
             let Some(ch) = self.string_char()? else {
-                return Ok(result);
+                return Ok(Cow::Owned(result));
             };
             if limit.is_some_and(|limit| !fits_output(result.len(), ch.len_utf8(), limit)) {
                 return Err(JsonError::ResourceLimit);
             }
             result.push(ch);
             if numeric_prefix && result.len() > literal::MAX_DECIMAL_INPUT_BYTES {
-                return Ok(result);
+                return Ok(Cow::Owned(result));
             }
         }
     }

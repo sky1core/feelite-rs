@@ -274,9 +274,10 @@ fn fixed_limits_refuse_without_a_partial_result() {
             .unwrap(),
         b"100"
     );
-    let more_nodes = "count(for i in 1..60000 return i > 0)";
+    let more_nodes = "count(for i in 1..1000 return count(for j in 1..1000 return j > 0))";
     assert!(matches!(evaluate(more_nodes),
-        Err(RuntimeFailure::Diagnostic(d)) if d.code == "RESOURCE_LIMIT"));
+        Err(RuntimeFailure::Diagnostic(d)) if d.code == "RESOURCE_LIMIT"
+            && d.message.as_ref() == "evaluated expression limit exceeded"));
 
     let env = Environment::new(["xs"]).unwrap();
     let program = env.compile("count(concatenate(xs,xs))").unwrap();

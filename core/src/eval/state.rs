@@ -4,13 +4,13 @@ use crate::EvaluationContext;
 use crate::Span;
 use crate::Value;
 use crate::host_callbacks::ValidHostFunction;
+use crate::slot_map::Slots;
 use crate::syntax::Expr;
 use crate::{Diagnostic, RuntimeFailure};
 use feelite_decnum::DecimalScale;
-use std::collections::HashMap;
 
 const MAX_OPERATION_UNITS: usize = 1 << 20;
-const MAX_STEPS: usize = 100_000;
+const MAX_STEPS: usize = 1_000_000;
 
 #[derive(Clone)]
 pub(super) struct SourceFunction<'expr> {
@@ -37,7 +37,7 @@ pub(super) enum Frame {
 }
 
 pub(super) struct Evaluation<'a, 'expr> {
-    pub(super) input: Option<&'a HashMap<usize, Value>>,
+    pub(super) input: Option<&'a Slots>,
     pub(super) context: &'a EvaluationContext,
     pub(super) callbacks: &'a [ValidHostFunction],
     pub(super) automatic_scale: DecimalScale,
@@ -94,7 +94,7 @@ impl<'a, 'expr> Evaluation<'a, 'expr> {
     }
 
     pub(super) fn with_context(
-        input: Option<&'a HashMap<usize, Value>>,
+        input: Option<&'a Slots>,
         automatic_scale: DecimalScale,
         context: &'a EvaluationContext,
     ) -> Self {

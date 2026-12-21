@@ -4,7 +4,7 @@ mod throughput;
 use throughput::wide_lookup;
 
 use feelite::{
-    Environment, EvaluationContext, HostCallReport, HostFunction, RuntimeFailure, Value,
+    Environment, EvaluationContext, HostCallReport, HostFunction, HostIssue, RuntimeFailure, Value,
     ValueBuildError,
 };
 use std::sync::Arc;
@@ -295,6 +295,32 @@ fn refused_argument_evaluation_has_no_host_effect() {
     assert_eq!(calls.load(Ordering::Relaxed), 0);
     assert!(matches!(source.evaluate_value(), Ok(Value::Boolean(true))));
     assert_eq!(calls.load(Ordering::Relaxed), 1);
+}
+
+// The number of warnings an evaluation keeps uses the item limit of a value.
+#[test]
+fn retained_host_warnings_use_the_value_item_limit() {
+    let warn = HostFunction::new("warn", &[], |_, _| {
+        let issue = HostIssue {
+            code: "W".into(),
+            message: String::new(),
+            cause: String::new(),
+        };
+        Ok(HostCallReport::Success {
+            value: Value::Boolean(true),
+            warnings: vec![issue; 50],
+        })
+    });
+    let env = Environment::new([] as [&str; 0])
+        .unwrap()
+        .with_host_functions(vec![warn])
+        .unwrap();
+    let refusal = env
+        .compile("count(for i in 1..4001 return warn())")
+        .unwrap()
+        .evaluate();
+    assert!(matches!(refusal, Err(RuntimeFailure::Diagnostic(d))
+        if d.code == "RESOURCE_LIMIT" && d.message.as_ref() == "retained warning count"));
 }
 
 // Cancellation is honored before subsequent work (here, inspecting the host return), not retroactively.
