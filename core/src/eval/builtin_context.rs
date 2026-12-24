@@ -124,55 +124,31 @@ fn from_entries(name: &str, span: Span, rows: &[Value]) -> EvaluationResult<Valu
     let mut size = iteration_output::Size::new();
     let mut keys = BTreeSet::<&str>::default();
     let mut entries = Vec::new();
-    let missing = || {
-        invalid(
-            span,
-            name,
-            "an entry record needs a string key field and a value field",
-        )
-    };
     for input in rows {
-        let Value::Context(entry) = input else {
+        if input.kind() != ValueKind::Context {
             return Err(invalid(
                 span,
                 name,
                 "an entry record must have context type",
             ));
-        };
-        let fields = entry.as_slice();
-        // A key/value record has two required fields. Their absence in a
-        // shorter record is already certain without reading any row.
-        if fields.len() < 2 {
-            return Err(missing());
         }
-        let mut key = None;
-        let mut value = None;
-        for field in fields {
-            match field.name.as_ref() {
-                ENTRY_KEY_FIELD => {
-                    let Value::String(text) = &field.value else {
-                        return Err(missing());
-                    };
-                    let checked = validated_context_key(name, span, text)?;
-                    if !keys.insert(checked.as_ref()) {
-                        return Err(invalid(
-                            span,
-                            name,
-                            "a context key was defined more than once",
-                        ));
-                    }
-                    key = Some(checked);
-                }
-                ENTRY_VALUE_FIELD => value = Some(&field.value),
-                _ => {}
-            }
-            if key.is_some() && value.is_some() {
-                break;
-            }
-        }
-        let (Some(key), Some(value)) = (key, value) else {
-            return Err(missing());
+        let (Some(Value::String(key)), Some(value)) =
+            (input.get(ENTRY_KEY_FIELD), input.get(ENTRY_VALUE_FIELD))
+        else {
+            return Err(invalid(
+                span,
+                name,
+                "an entry record needs a string key field and a value field",
+            ));
         };
+        let key = validated_context_key(name, span, key)?;
+        if !keys.insert(key.as_ref()) {
+            return Err(invalid(
+                span,
+                name,
+                "a context key was defined more than once",
+            ));
+        }
         size.push_entry(key, value)
             .map_err(|_| resource(span, name, "resulting value size"))?;
         entries.push(Entry {

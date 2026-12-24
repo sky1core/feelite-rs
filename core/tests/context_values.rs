@@ -231,6 +231,26 @@ fn context_from_entries_rejects_an_unsupported_key() {
 }
 
 #[test]
+fn an_incomplete_entry_record_is_reported_before_its_key_is_checked() {
+    for key in ["ok", "", "bad-key"] {
+        for record in [
+            format!(r#"{{key:"{key}"}}"#),
+            format!(r#"{{key:"{key}",extra:0}}"#),
+            format!(r#"{{extra:0,key:"{key}"}}"#),
+        ] {
+            assert_invalid_argument(evaluate(&format!("context([{record}])")), "context");
+        }
+    }
+    for record in [
+        r#"{key:"bad-key",value:1,extra:0}"#,
+        r#"{extra:0,value:1,key:"bad-key"}"#,
+        r#"{value:1,extra:0,key:"bad-key"}"#,
+    ] {
+        assert_unsupported(evaluate(&format!("context([{record}])")), "context");
+    }
+}
+
+#[test]
 fn context_from_entries_rejects_a_duplicate_key() {
     for source in [
         r#"context([{key:"a",value:false},{key:"a",value:true}])"#,
