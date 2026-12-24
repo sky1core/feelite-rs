@@ -181,7 +181,7 @@ fn sqrt_boundary_cancellation_precedes_the_domain_error() {
     signal.cancel();
     assert!(matches!(
         program.evaluate_with_context(None, &runtime),
-        Err(RuntimeFailure::Stopped(crate::EvaluationStop::Cancelled))
+        Err(RuntimeFailure::Cancelled)
     ));
 }
 
@@ -227,7 +227,7 @@ fn log_of_extreme_intermediates_preserves_integer_part() -> Result<(), Box<dyn s
 #[test]
 fn exp_reports_upper_magnitude_overflow() {
     use super::tests::FailureDiagnostic as _;
-    let span = crate::compile("0").unwrap().root.span;
+    let span = super::tests::source_span("0");
     let scale = DecimalScale::DEFAULT;
     let Err(overflow) = exp(span, "exp", Number::from_i64(100).exact_operand(), scale) else {
         panic!("expected exp overflow");

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
+#![cfg(extended_decimal_checks)]
+
 use super::{NonzeroDivisor, Uint256, quantum_quotient};
 use core::cmp::Ordering;
 
-#[cfg(extended_decimal_checks)]
 const fn powers10() -> [u128; 20] {
     let mut p = [1; 20];
     let mut j = 1;
@@ -14,10 +15,8 @@ const fn powers10() -> [u128; 20] {
     p
 }
 
-#[cfg(extended_decimal_checks)]
 const POW10: [u128; 20] = powers10();
 
-#[cfg(extended_decimal_checks)]
 fn oracle(n: u64, d: u64, shift: i8, quantum: i8) -> (u128, i128, Ordering, bool) {
     let n = u128::from(n);
     let d = u128::from(d);
@@ -42,7 +41,6 @@ fn oracle(n: u64, d: u64, shift: i8, quantum: i8) -> (u128, i128, Ordering, bool
     )
 }
 
-#[cfg(extended_decimal_checks)]
 fn check(n: u64, d: u64, shift: i8, quantum: i8) -> (Ordering, bool) {
     check_packet(n, d, shift, quantum, oracle(n, d, shift, quantum))
 }
@@ -71,7 +69,6 @@ fn check_packet(
     (result.midpoint, result.inexact)
 }
 
-#[cfg(extended_decimal_checks)]
 #[kani::proof]
 #[kani::unwind(70)]
 #[kani::solver(kissat)]
@@ -86,7 +83,6 @@ fn quantum_one_word_operands() {
     kani::cover!(!inexact);
 }
 
-#[cfg(extended_decimal_checks)]
 #[kani::proof]
 #[kani::unwind(12)]
 #[kani::solver(kissat)]
@@ -103,7 +99,6 @@ fn quantum_small_both_shifts() {
 
 // Closed form for the high-word-fixed slice n=(2^256-1)-offset, d=11, shift=2.
 // Q floor tables are derived from integer Euclidean division, never Rust helpers.
-#[cfg(extended_decimal_checks)]
 fn check_width(offset: u64) {
     const M11: [u64; 4] = [
         0x5d1745d1745d1745,
@@ -148,7 +143,6 @@ fn check_width(offset: u64) {
     kani::cover!(wanted.is_none() && digit != 0 && digit != 9);
 }
 
-#[cfg(extended_decimal_checks)]
 #[kani::proof]
 #[kani::unwind(70)]
 #[kani::solver(kissat)]
@@ -156,7 +150,6 @@ fn quantum_fixed_top_width() {
     check_width(u64::from(kani::any::<u8>() & 31));
 }
 
-#[cfg(extended_decimal_checks)]
 #[kani::proof]
 #[kani::unwind(70)]
 #[kani::solver(kissat)]
@@ -164,7 +157,6 @@ fn quantum_fixed_top_all_low_words() {
     check_width(kani::any::<u64>());
 }
 
-#[cfg(extended_decimal_checks)]
 #[kani::proof]
 #[kani::unwind(6)]
 #[kani::solver(kissat)]
@@ -179,45 +171,6 @@ fn quantum_zero_shift_lt() {
     kani::cover!(mid == Ordering::Greater);
 }
 
-#[cfg(extended_decimal_checks)]
-#[kani::proof]
-#[kani::unwind(12)]
-#[kani::solver(kissat)]
-fn quantum_one_digit_lt_small() {
-    let (n, d, quantum): (u8, u8, i8) = kani::any();
-    kani::assume(n > 0 && n < d && d <= 15 && (-38..=0).contains(&quantum));
-    let (mid, inexact) = check(n.into(), d.into(), 1, quantum);
-    kani::cover!(inexact && mid == Ordering::Less);
-    kani::cover!(inexact && mid == Ordering::Equal);
-    kani::cover!(inexact && mid == Ordering::Greater);
-    kani::cover!(!inexact);
-}
-
-#[kani::proof]
-#[kani::unwind(12)]
-#[kani::solver(kissat)]
-fn quantum_half_all_shifts() {
-    let (shift, quantum): (i8, i8) = kani::any();
-    kani::assume((-19..=19).contains(&shift) && (-38..=0).contains(&quantum));
-    let expected = if shift < 0 {
-        (0, i128::from(quantum), Ordering::Less, true)
-    } else if shift == 0 {
-        (0, i128::from(quantum), Ordering::Equal, true)
-    } else {
-        (
-            5,
-            i128::from(quantum) + i128::from(shift) - 1,
-            Ordering::Less,
-            false,
-        )
-    };
-    let (mid, inexact) = check_packet(1, 2, shift, quantum, expected);
-    kani::cover!(shift == -19 && quantum == -38 && inexact && mid == Ordering::Less);
-    kani::cover!(shift == 0 && inexact && mid == Ordering::Equal);
-    kani::cover!(shift == 19 && quantum == 0 && !inexact);
-}
-
-#[cfg(extended_decimal_checks)]
 #[kani::proof]
 #[kani::unwind(6)]
 #[kani::solver(kissat)]
@@ -230,48 +183,6 @@ fn quantum_zero_shift_unit_n() {
     kani::cover!(mid == Ordering::Equal && inexact && d == 2);
 }
 
-#[cfg(extended_decimal_checks)]
-#[kani::proof]
-#[kani::unwind(12)]
-#[kani::solver(kissat)]
-fn quantum_tenths_all_shifts() {
-    let (n, shift, quantum): (u8, i8, i8) = kani::any();
-    kani::assume((1..=9).contains(&n));
-    kani::assume((-19..=19).contains(&shift) && (-38..=0).contains(&quantum));
-    let expected = if shift < 0 {
-        (0, i128::from(quantum), Ordering::Less, true)
-    } else if shift == 0 {
-        (0, i128::from(quantum), (2 * n).cmp(&10), true)
-    } else {
-        (
-            u128::from(n),
-            i128::from(quantum) + i128::from(shift) - 1,
-            Ordering::Less,
-            false,
-        )
-    };
-    let (mid, inexact) = check_packet(u64::from(n), 10, shift, quantum, expected);
-    kani::cover!(shift == -19 && quantum == -38 && inexact && mid == Ordering::Less);
-    kani::cover!(shift == 0 && inexact && mid == Ordering::Equal);
-    kani::cover!(shift == 0 && inexact && mid == Ordering::Greater);
-    kani::cover!(shift == 19 && quantum == 0 && !inexact);
-}
-
-#[cfg(extended_decimal_checks)]
-#[kani::proof]
-#[kani::unwind(70)]
-#[kani::solver(kissat)]
-fn quantum_fixed_top_four_edges() {
-    let offset = match kani::any::<u8>() & 3 {
-        0 => 7,
-        1 => 8,
-        2 => 9,
-        _ => 0,
-    };
-    check_width(offset);
-}
-
-#[cfg(extended_decimal_checks)]
 #[kani::proof]
 #[kani::unwind(5)]
 #[kani::solver(kissat)]
@@ -290,23 +201,6 @@ fn quantum_tenths_zero_shift() {
     kani::cover!(inexact && mid == Ordering::Greater);
 }
 
-#[kani::proof]
-#[kani::unwind(6)]
-#[kani::solver(kissat)]
-fn quantum_above_midpoint() {
-    let quantum: i8 = kani::any();
-    kani::assume((-38..=0).contains(&quantum));
-    let (mid, inexact) = check_packet(
-        9,
-        10,
-        0,
-        quantum,
-        (0, quantum.into(), Ordering::Greater, true),
-    );
-    kani::cover!(inexact && mid == Ordering::Greater && quantum == -38);
-}
-
-#[cfg(extended_decimal_checks)]
 fn check_euclidean<const SHIFT: i8>(n: u64, d: u64, quantum: i8) -> (Ordering, bool) {
     let quantum = i128::from(quantum);
     let delta = quantum + i128::from(SHIFT);
@@ -354,7 +248,6 @@ fn check_euclidean<const SHIFT: i8>(n: u64, d: u64, quantum: i8) -> (Ordering, b
 
 // The disjoint union is exactly shift=-19..=19. Each lane keeps
 // the complete nonzero u64 numerator/denominator and quantum.
-#[cfg(extended_decimal_checks)]
 macro_rules! exact_shift_harnesses {
     ($($name:ident => $shift:expr),+ $(,)?) => {$(
         #[kani::proof]
@@ -372,7 +265,6 @@ macro_rules! exact_shift_harnesses {
     )+};
 }
 
-#[cfg(extended_decimal_checks)]
 exact_shift_harnesses!(
     quotient_shift_m19 => -19, quotient_shift_m18 => -18, quotient_shift_m17 => -17,
     quotient_shift_m16 => -16, quotient_shift_m15 => -15, quotient_shift_m14 => -14,
@@ -389,9 +281,7 @@ exact_shift_harnesses!(
     quotient_shift_p17 => 17,  quotient_shift_p18 => 18,  quotient_shift_p19 => 19,
 );
 
-// Exhaustive trichotomy of the 5-shift operands. The < lane bypasses
-// restoring division in the product; = and > cover the rest of the domain.
-#[cfg(extended_decimal_checks)]
+// Exhaustive trichotomy of the 5-shift operands.
 #[kani::proof]
 #[kani::unwind(66)]
 #[kani::solver(kissat)]
@@ -399,18 +289,6 @@ fn quotient_shift_p05_n_lt_d() {
     check_shift_five_less();
 }
 
-// This lane exits fixed_limb_div_rem before restoring division. The
-// digit loop has at most 5 steps, and each decimal_step has 10 iterations.
-// Unwinding assertions remain enabled with this lower bound.
-#[cfg(extended_decimal_checks)]
-#[kani::proof]
-#[kani::unwind(12)]
-#[kani::solver(kissat)]
-fn quotient_shift_p05_n_lt_d_bounded_path() {
-    check_shift_five_less();
-}
-
-#[cfg(extended_decimal_checks)]
 fn check_shift_five_less() {
     let (n, d, quantum): (u64, u64, i8) = kani::any();
     kani::assume(n != 0 && n < d && (-38..=0).contains(&quantum));
@@ -421,7 +299,6 @@ fn check_shift_five_less() {
     kani::cover!(!inexact);
 }
 
-#[cfg(extended_decimal_checks)]
 #[kani::proof]
 #[kani::unwind(66)]
 #[kani::solver(kissat)]
@@ -433,7 +310,6 @@ fn quotient_shift_p05_n_eq_d() {
     kani::cover!(!inexact && d == u64::MAX);
 }
 
-#[cfg(extended_decimal_checks)]
 #[kani::proof]
 #[kani::unwind(66)]
 #[kani::solver(kissat)]

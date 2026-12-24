@@ -1,96 +1,72 @@
 // SPDX-License-Identifier: Apache-2.0
-use crate::Entry;
 use crate::EvaluationContext;
 use crate::Span;
-use crate::Value;
 use crate::host_callbacks::ValidHostFunction;
 use crate::slot_map::Slots;
-use crate::syntax::Expr;
 use crate::{Diagnostic, RuntimeFailure};
 use feelite_decnum::DecimalScale;
 
 const MAX_OPERATION_UNITS: usize = 1 << 20;
 const MAX_STEPS: usize = 1_000_000;
 
-#[derive(Clone)]
-pub(super) struct SourceFunction<'expr> {
-    pub(super) formals: usize,
-    pub(super) body: &'expr Expr,
+pub(super) struct StepBudget {
+    remaining: usize,
 }
 
-#[derive(Clone, Copy)]
-pub(super) struct ContextSlot(usize);
-
-#[derive(Clone, Copy)]
-pub(super) struct IteratorSlot(usize);
-
-pub(super) struct ContextFrame<'expr> {
-    pub(super) entries: Vec<Entry>,
-    pub(super) functions: Vec<Option<SourceFunction<'expr>>>,
+pub(super) enum StepRefusal {
+    Cancelled,
+    Limit,
 }
 
-pub(super) enum Frame {
-    Context(ContextSlot),
-    Iterator(IteratorSlot),
-    FilterIndex,
-    Formals { args: Vec<Value> },
+impl StepBudget {
+    pub(super) fn new() -> Self {
+        Self {
+            remaining: MAX_STEPS,
+        }
+    }
+
+    #[inline(always)]
+    pub(super) fn spend_step(&mut self, context: &EvaluationContext) -> Result<(), StepRefusal> {
+        if context.is_cancelled() {
+            return Err(StepRefusal::Cancelled);
+        }
+        let Some(remaining) = self.remaining.checked_sub(1) else {
+            return Err(StepRefusal::Limit);
+        };
+        self.remaining = remaining;
+        Ok(())
+    }
 }
 
-pub(super) struct Evaluation<'a, 'expr> {
+pub(super) struct Evaluation<'a> {
     pub(super) input: Option<&'a Slots>,
     pub(super) context: &'a EvaluationContext,
     pub(super) callbacks: &'a [ValidHostFunction],
     pub(super) automatic_scale: DecimalScale,
     pub(super) division_mode: crate::DivisionMode,
-    pub(super) frames: Vec<Frame>,
-    contexts: Vec<ContextFrame<'expr>>,
-    iterators: Vec<Value>,
     operations: usize,
-    steps_remaining: usize,
     pub(super) warnings: Vec<Diagnostic>,
 }
 
-impl<'a, 'expr> Evaluation<'a, 'expr> {
-    fn consume_within_limit(
-        context: &EvaluationContext,
-        remaining: &mut usize,
-        units: usize,
-        span: Span,
-        operation: &str,
-        message: &'static str,
-    ) -> Result<(), RuntimeFailure> {
-        context.check().map_err(RuntimeFailure::Stopped)?;
-        *remaining = remaining.checked_sub(units).ok_or_else(|| {
-            Diagnostic::new(span, "RESOURCE_LIMIT", message).at_operation(operation)
-        })?;
-        Ok(())
-    }
-
-    pub(super) fn enter_node(&mut self, span: Span, operation: &str) -> Result<(), RuntimeFailure> {
-        Self::consume_within_limit(
-            self.context,
-            &mut self.steps_remaining,
-            1,
-            span,
-            operation,
-            "evaluated expression limit exceeded",
-        )
-    }
-
+impl<'a> Evaluation<'a> {
     pub(super) fn spend_data(
         &mut self,
         span: Span,
         operation: &str,
         units: usize,
     ) -> Result<(), RuntimeFailure> {
-        Self::consume_within_limit(
-            self.context,
-            &mut self.operations,
-            units,
-            span,
-            operation,
-            "evaluation data throughput limit exceeded",
-        )
+        if self.context.is_cancelled() {
+            return Err(RuntimeFailure::Cancelled);
+        }
+        self.operations = self.operations.checked_sub(units).ok_or_else(|| {
+            Diagnostic::new(
+                span,
+                "RESOURCE_LIMIT",
+                "evaluation data throughput limit exceeded",
+            )
+            .at_operation(operation)
+        })?;
+        Ok(())
     }
 
     pub(super) fn with_context(
@@ -104,154 +80,45 @@ impl<'a, 'expr> Evaluation<'a, 'expr> {
             callbacks: &[],
             automatic_scale,
             division_mode: crate::DivisionMode::default(),
-            frames: Vec::new(),
-            contexts: Vec::new(),
-            iterators: Vec::new(),
             operations: MAX_OPERATION_UNITS,
-            steps_remaining: MAX_STEPS,
             warnings: Vec::new(),
-        }
-    }
-
-    pub(super) fn push_context(&mut self, entries: Vec<Entry>) -> ContextSlot {
-        let slot = ContextSlot(self.contexts.len());
-        self.contexts.push(ContextFrame {
-            entries,
-            functions: Vec::new(),
-        });
-        self.frames.push(Frame::Context(slot));
-        slot
-    }
-
-    pub(super) fn push_iterator(&mut self, value: Value) -> IteratorSlot {
-        let slot = IteratorSlot(self.iterators.len());
-        self.iterators.push(value);
-        self.frames.push(Frame::Iterator(slot));
-        slot
-    }
-
-    pub(super) fn push_formals(&mut self, args: Vec<Value>) {
-        self.frames.push(Frame::Formals { args });
-    }
-
-    pub(super) fn context(&self, slot: ContextSlot) -> &ContextFrame<'expr> {
-        &self.contexts[slot.0]
-    }
-
-    pub(super) fn context_mut(&mut self, slot: ContextSlot) -> &mut ContextFrame<'expr> {
-        &mut self.contexts[slot.0]
-    }
-
-    pub(super) fn iterator(&self, slot: IteratorSlot) -> &Value {
-        &self.iterators[slot.0]
-    }
-
-    pub(super) fn update_iterator(&mut self, slot: IteratorSlot, value: Value) {
-        self.iterators[slot.0] = value;
-    }
-
-    pub(super) fn pop_frame(&mut self) {
-        match self.frames.pop() {
-            Some(Frame::Context(slot)) => self.contexts.truncate(slot.0),
-            Some(Frame::Iterator(slot)) => self.iterators.truncate(slot.0),
-            Some(Frame::Formals { .. } | Frame::FilterIndex) | None => {}
         }
     }
 }
 
 #[cfg(test)]
-pub(super) mod frame_storage_tests {
-    use super::super::failure::EvaluationFailure;
+mod tests {
     use super::*;
-    use crate::eval::tests::FailureDiagnostic as _;
+    use crate::{EvaluationOutcome, Value};
 
-    fn state(context: &EvaluationContext) -> Evaluation<'_, '_> {
+    fn state(context: &EvaluationContext) -> Evaluation<'_> {
         Evaluation::with_context(None, feelite_decnum::DecimalScale::DEFAULT, context)
     }
 
     #[test]
-    fn spending_data_stops_on_cancellation_and_expiry() {
-        use crate::EvaluationStop;
+    fn spending_data_stops_on_cancellation() {
         let (cancelled, signal) = EvaluationContext::cancellable();
         signal.cancel();
-        let expired = EvaluationContext::new().with_deadline(std::time::Instant::now());
         let span = Span {
             start: 0,
             end: 1,
             line: 1,
             column: 1,
         };
-        for (context, expected) in [
-            (cancelled, EvaluationStop::Cancelled),
-            (expired, EvaluationStop::DeadlineExceeded),
-        ] {
-            assert!(matches!(
-                state(&context).spend_data(span, "all", 1),
-                Err(RuntimeFailure::Stopped(stop)) if stop == expected
-            ));
-        }
+        assert!(matches!(
+            state(&cancelled).spend_data(span, "all", 1),
+            Err(RuntimeFailure::Cancelled)
+        ));
     }
 
     #[test]
-    fn missing_resolved_slots_are_internal_but_inputs_can_be_unbound() {
-        use super::super::source_eval;
-        use crate::syntax::ExprKind;
-        let context = EvaluationContext::new();
-
-        let local = crate::compile("{a:true,b:a}").unwrap();
-        let ExprKind::Context(entries) = &local.root.kind else {
-            panic!("context")
-        };
-        assert!(matches!(entries[1].value.kind, ExprKind::Local(..)));
-        let expr = &entries[1].value;
-        let err = source_eval::evaluate(&mut state(&context), expr, local.source())
-            .unwrap_err()
-            .into_diagnostic();
-        assert_eq!(err.code.as_ref(), "INTERNAL_ERROR");
-        assert_eq!(err.span, expr.span);
-
-        let local_call = crate::compile("{f:function() true,r:f()}").unwrap();
-        let ExprKind::Context(entries) = &local_call.root.kind else {
-            panic!("context")
-        };
-        let host = crate::Environment::new(["optional_input"])
-            .unwrap()
-            .with_host_functions(vec![crate::HostFunction::new(
-                "test_callback",
-                &[],
-                |_, _| {
-                    Ok(crate::HostCallReport::Success {
-                        value: Value::Boolean(true),
-                        warnings: vec![],
-                    })
-                },
-            )])
-            .unwrap();
-        let host_call = host.compile("test_callback()").unwrap();
-        for (expr, source) in [
-            (&entries[1].value, local_call.source()),
-            (&host_call.root, host_call.source()),
-        ] {
-            let ExprKind::Call(callee, ..) = &expr.kind else {
-                panic!("call")
-            };
-            let err = source_eval::evaluate(&mut state(&context), expr, source)
-                .unwrap_err()
-                .into_diagnostic();
-            assert_eq!(err.code.as_ref(), "INTERNAL_ERROR");
-            let expected_span = if matches!(callee.kind, crate::syntax::CalleeKind::Host(_)) {
-                expr.span
-            } else {
-                callee.span
-            };
-            assert_eq!(err.span, expected_span);
-        }
-
-        let input = host.compile("optional_input").unwrap();
-        let err = source_eval::evaluate(&mut state(&context), &input.root, input.source())
-            .unwrap_err()
-            .into_diagnostic();
-        assert_eq!(err.code.as_ref(), "UNKNOWN_NAME");
+    fn declared_inputs_can_be_unbound() {
+        let environment = crate::Environment::new(["optional_input"]).unwrap();
+        let input = environment.compile("optional_input").unwrap();
+        assert!(matches!(
+            input.evaluate().unwrap(),
+            EvaluationOutcome::NullWithError(error) if error.code == "UNKNOWN_NAME"
+        ));
     }
 
     // Division by zero stops evaluation. Bindings keep their lexical scopes.
@@ -265,11 +132,7 @@ pub(super) mod frame_storage_tests {
             "{ f: function(x) for y in [1, 2] return x / (y - 1), result: f(3) }.result",
         )
         .unwrap();
-        let context = EvaluationContext::new();
-        let mut evaluation = state(&context);
-        let value = super::super::source_eval::evaluate(&mut evaluation, &good.root, good.source())
-            .map_err(crate::eval::tests::FailureDiagnostic::into_diagnostic)
-            .unwrap();
+        let value = good.evaluate_value().unwrap();
         let Value::List(values) = value else {
             panic!("a two-element numeric list is required");
         };
@@ -279,10 +142,9 @@ pub(super) mod frame_storage_tests {
             .map(|value| value.as_number().unwrap().to_decimal_text().unwrap())
             .collect::<Vec<_>>();
         assert_eq!(actual, ["14", "15"]);
-        let mut fresh = state(&context);
-        let result = super::super::source_eval::evaluate(&mut fresh, &bad.root, bad.source());
+        let result = bad.evaluate().unwrap();
         assert!(
-            matches!(result, Err(EvaluationFailure::SemanticStop(d)) if d.code == "DIVISION_BY_ZERO")
+            matches!(result, EvaluationOutcome::NullWithError(d) if d.code == "DIVISION_BY_ZERO")
         );
     }
 }

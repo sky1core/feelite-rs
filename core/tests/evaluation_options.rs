@@ -3,8 +3,8 @@
 mod evaluation_outcomes;
 
 use feelite::{
-    CompileOptions, Entry, Environment, EvaluationContext, EvaluationOutcome, EvaluationStop,
-    RuntimeFailure, Value, ValueBuildError, compile, compile_with_options,
+    CompileOptions, Entry, Environment, EvaluationContext, EvaluationOutcome, RuntimeFailure,
+    Value, ValueBuildError, compile, compile_with_options,
 };
 
 #[test]
@@ -32,7 +32,7 @@ fn input_identity_and_cancellation_are_invocation_local() {
     signal.cancel();
     assert!(matches!(
         program.evaluate_with_context(Some(&own), &cancelled),
-        Err(RuntimeFailure::Stopped(EvaluationStop::Cancelled))
+        Err(RuntimeFailure::Cancelled)
     ));
     assert_eq!(
         program.evaluate_prepared_value(&own).unwrap().as_str(),
@@ -274,12 +274,16 @@ fn fixed_limits_refuse_without_a_partial_result() {
             .unwrap(),
         b"100"
     );
-    let more_nodes = "count(for i in 1..1000 return count(for j in 1..1000 return j > 0))";
-    assert!(matches!(evaluate(more_nodes),
+    let env = Environment::new(["xs"]).unwrap();
+    let rows = Value::new_list(vec![Value::Boolean(false); 1_500]).unwrap();
+    let rows = env.prepare_input([("xs", rows)]).unwrap();
+    let constant_body_rows = env
+        .compile("some x in xs satisfies (some y in xs satisfies false)")
+        .unwrap();
+    assert!(matches!(constant_body_rows.evaluate_prepared(&rows),
         Err(RuntimeFailure::Diagnostic(d)) if d.code == "RESOURCE_LIMIT"
             && d.message.as_ref() == "evaluated expression limit exceeded"));
 
-    let env = Environment::new(["xs"]).unwrap();
     let program = env.compile("count(concatenate(xs,xs))").unwrap();
     for (items, fits) in [(45_000, true), (60_000, false)] {
         let list = Value::new_list(vec![Value::Null; items]).unwrap();

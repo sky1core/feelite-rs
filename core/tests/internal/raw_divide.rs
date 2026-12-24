@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use feelite::{
-    DivisionMode, Environment, EvaluationContext, EvaluationOutcome, EvaluationStop,
-    RuntimeFailure, Value, compile,
+    DivisionMode, Environment, EvaluationContext, EvaluationOutcome, RuntimeFailure, Value, compile,
 };
 
 fn number(result: Result<EvaluationOutcome, RuntimeFailure>) -> String {
@@ -25,7 +24,7 @@ fn raw_divide_honors_cancellation_before_work() {
         compile("(2.00**100)/10")
             .unwrap()
             .evaluate_with_context(None, &context),
-        Err(RuntimeFailure::Stopped(EvaluationStop::Cancelled))
+        Err(RuntimeFailure::Cancelled)
     ));
 }
 

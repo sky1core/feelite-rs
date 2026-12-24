@@ -1,8 +1,6 @@
 use super::plain_numeric_assert;
 
-use feelite::{
-    EvaluationContext, EvaluationOutcome, EvaluationStop, RuntimeFailure, Value, compile,
-};
+use feelite::{EvaluationContext, EvaluationOutcome, RuntimeFailure, Value, compile};
 
 fn number(result: Result<EvaluationOutcome, RuntimeFailure>) -> Value {
     match result {
@@ -46,7 +44,7 @@ fn raw_add_sub_keeps_exact_cap_and_cancellation() {
         compile(&near)
             .unwrap()
             .evaluate_with_context(None, &context),
-        Err(RuntimeFailure::Stopped(EvaluationStop::Cancelled))
+        Err(RuntimeFailure::Cancelled)
     ));
 }
 

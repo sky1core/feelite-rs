@@ -2,8 +2,7 @@
 #[path = "support/throughput.rs"]
 mod throughput;
 use feelite::{
-    Entry, Environment, EvaluationContext, EvaluationOutcome, EvaluationStop, RuntimeFailure,
-    Value, compile,
+    Entry, Environment, EvaluationContext, EvaluationOutcome, RuntimeFailure, Value, compile,
 };
 use throughput::wide_lookup;
 
@@ -388,7 +387,7 @@ fn context_put_distinguishes_invalid_child_and_cancellation() {
     let p = compile(r#"context put({a:{}},["a","b"],null)"#).unwrap();
     assert!(matches!(
         p.evaluate_with_context(None, &runtime),
-        Err(RuntimeFailure::Stopped(EvaluationStop::Cancelled))
+        Err(RuntimeFailure::Cancelled)
     ));
 }
 
@@ -575,7 +574,7 @@ fn cancelled_context_put_does_not_report_the_invalid_child() {
     signal.cancel();
     assert!(matches!(
         program.evaluate_with_context(None, &runtime),
-        Err(RuntimeFailure::Stopped(EvaluationStop::Cancelled))
+        Err(RuntimeFailure::Cancelled)
     ));
 }
 

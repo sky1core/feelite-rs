@@ -251,7 +251,7 @@ impl<'a> StringRendering<'a> {
 #[test]
 fn pure_scalar_conversions_compute_not_and_number() {
     use crate::eval::tests::FailureDiagnostic as _;
-    let span = crate::compile("0").unwrap().root.span;
+    let span = super::tests::source_span("0");
     for (operation, input, expected) in [
         (
             ScalarConversion::Not,

@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #[path = "../../decnum/src/test_support/general_decimal.rs"]
 mod general_decimal;
-use feelite::{
-    Environment, EvaluationContext, EvaluationOutcome, EvaluationStop, RuntimeFailure, Value,
-    compile,
-};
+use feelite::{Environment, EvaluationContext, EvaluationOutcome, RuntimeFailure, Value, compile};
 
 fn run(source: &str, scale: i32) -> EvaluationOutcome {
     let env = Environment::from_declarations_with_automatic_rounding_scale([], scale).unwrap();
@@ -67,7 +64,7 @@ fn stddev_checks_cancellation_at_the_boundary() {
     signal.cancel();
     assert!(matches!(
         program.evaluate_with_context(None, &context),
-        Err(RuntimeFailure::Stopped(EvaluationStop::Cancelled))
+        Err(RuntimeFailure::Cancelled)
     ));
 }
 

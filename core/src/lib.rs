@@ -40,7 +40,7 @@ mod host_callback_integration_tests;
 pub use compile_options::CompileOptions;
 pub use diagnostic::{Diagnostic, Span};
 pub use environment::{BindingError, DivisionMode, Environment, PreparedInput};
-pub use evaluation_context::{CancellationSignal, ContextKey, EvaluationContext, EvaluationStop};
+pub use evaluation_context::{CancellationSignal, ContextKey, EvaluationContext};
 pub use host_callbacks::{
     HostCallReport, HostCallback, HostFunction, HostIssue, HostRegistrationError,
 };

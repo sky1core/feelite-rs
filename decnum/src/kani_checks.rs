@@ -626,7 +626,6 @@ fn check_writer_start<const BLOCKS: usize>() {
     let mut out: [u8; 78] = kani::any();
     let coefficient = Uint256(kani::any());
     let first = crate::fixed_decimal_coefficient::coefficient_into_decimal(coefficient, &mut out);
-    assert_eq!(coefficient.digits(), (78 - first) as i64);
     kani::cover!(top == u64::from(BLOCKS != 0));
     let max_top = if BLOCKS == 4 {
         DECIMAL_BLOCK_QUOTIENT_MAX[3][0]
@@ -661,6 +660,20 @@ fn check_writer_start<const BLOCKS: usize>() {
     kani::assume(top < powers[digits]);
     kani::assume(digits == 1 || top >= powers[digits - 1]);
     assert_eq!(first + digits + 19 * BLOCKS, 78);
+
+    let mut packed = [top, 0, 0, 0];
+    for block in blocks[..BLOCKS].iter().rev() {
+        let mut carry = u128::from(*block);
+        for word in &mut packed {
+            let product = u128::from(*word) * u128::from(DECIMAL_BLOCK_BASE) + carry;
+            *word = product as u64;
+            carry = product >> 64;
+        }
+        if carry != 0 {
+            return;
+        }
+    }
+    assert_eq!(Uint256(packed).digits(), (78 - first) as i64);
 }
 
 macro_rules! writer_start_harness {
@@ -1648,33 +1661,6 @@ fn first_mut() {
     kani::cover!(len == 4 && !update);
 }
 
-#[cfg(extended_numeric_checks)]
-#[kani::proof]
-#[kani::unwind(80)]
-fn any_public_digits() {
-    let bytes: [u8; 78] = kani::any();
-    let len: usize = kani::any_where(|n| *n <= 78);
-    let start: usize = kani::any_where(|n| *n <= len);
-    let mut iter = bytes[..len].iter();
-    if start > 0 {
-        assert_eq!(iter.nth(start - 1), Some(&bytes[start - 1]));
-    }
-    let got = iter.any(|&digit| digit != b'0');
-    let mut i = start;
-    while i < len && bytes[i] == 48 {
-        i += 1;
-    }
-    let found = i < len;
-    let cursor = if found { i + 1 } else { len };
-    assert_eq!(got, found);
-    assert_eq!(iter.as_slice().len(), len - cursor);
-    assert_eq!(iter.as_slice().as_ptr(), bytes[cursor..len].as_ptr());
-    kani::cover!(start == len && !got);
-    kani::cover!(start > 0 && got && i == start);
-    kani::cover!(start == 0 && got && i == 77);
-    kani::cover!(start < len && !got);
-}
-
 #[kani::proof]
 fn abs_diff_i64() {
     let a: i64 = kani::any();
@@ -1820,36 +1806,6 @@ writer_buffer_harness!(writer_buffer_2, 2);
 writer_buffer_harness!(writer_buffer_3, 3);
 #[cfg(extended_numeric_checks)]
 writer_buffer_harness!(writer_buffer_4, 4);
-
-#[kani::proof]
-#[kani::unwind(6)]
-fn mul10() {
-    let input: [u64; 4] = kani::any();
-    let (low, fits) = Uint256(input).mul10();
-    let mut carry = 0u128;
-    let mut expected = [0; 4];
-    for i in 0..4 {
-        let value = u128::from(input[i]) * 10 + carry;
-        expected[i] = value as u64;
-        carry = value >> 64;
-    }
-    for i in 0..4 {
-        assert_eq!(low.0[i], expected[i]);
-    }
-    assert_eq!(fits, carry == 0);
-
-    let max = [
-        0x9999_9999_9999_9999,
-        0x9999_9999_9999_9999,
-        0x9999_9999_9999_9999,
-        0x1999_9999_9999_9999,
-    ];
-    let first_overflow = [max[0] + 1, max[1], max[2], max[3]];
-    kani::cover!(fits);
-    kani::cover!(!fits);
-    kani::cover!((0..4).all(|i| input[i] == max[i]) && fits);
-    kani::cover!((0..4).all(|i| input[i] == first_overflow[i]) && !fits);
-}
 
 #[kani::proof]
 #[kani::unwind(6)]

@@ -196,6 +196,127 @@ fn check_quotient(n: [u64; 4], d: [u64; 4], delta: i128, quantum: i128) -> bool 
     expected.is_some()
 }
 
+fn check_single_digit_fraction_packet(
+    n: u64,
+    d: u64,
+    shift: i128,
+    quantum: i128,
+    digit: u64,
+) -> Packet {
+    let (coefficient, exponent, midpoint, inexact) = match shift.cmp(&0) {
+        Ordering::Less => (0, quantum, Ordering::Less, true),
+        Ordering::Equal => (0, quantum, (2 * n).cmp(&d), true),
+        Ordering::Greater => (digit, quantum + shift - 1, Ordering::Less, false),
+    };
+    let expected = Packet {
+        coefficient: [coefficient, 0, 0, 0],
+        exponent,
+        midpoint,
+        inexact,
+    };
+    let out = actual([n, 0, 0, 0], [d, 0, 0, 0], quantum + shift, quantum);
+    assert_eq!(
+        out.as_ref(),
+        Some(&expected),
+        "n={n} d={d} shift={shift} quantum={quantum}"
+    );
+    out.unwrap()
+}
+
+#[test]
+fn quantum_half_all_shifts() {
+    let mut covers = [0; 3];
+    for shift in -19..=19 {
+        for quantum in -38..=0 {
+            let out = check_single_digit_fraction_packet(1, 2, shift, quantum, 5);
+            covers[0] += usize::from(
+                shift == -19 && quantum == -38 && out.inexact && out.midpoint == Ordering::Less,
+            );
+            covers[1] += usize::from(shift == 0 && out.inexact && out.midpoint == Ordering::Equal);
+            covers[2] += usize::from(shift == 19 && quantum == 0 && !out.inexact);
+        }
+    }
+    assert_eq!(covers, [1, 39, 1]);
+}
+
+#[test]
+fn quantum_tenths_all_shifts() {
+    let mut covers = [0; 4];
+    for n in 1..=9 {
+        for shift in -19..=19 {
+            for quantum in -38..=0 {
+                let out = check_single_digit_fraction_packet(n, 10, shift, quantum, n);
+                covers[0] += usize::from(
+                    shift == -19 && quantum == -38 && out.inexact && out.midpoint == Ordering::Less,
+                );
+                covers[1] +=
+                    usize::from(shift == 0 && out.inexact && out.midpoint == Ordering::Equal);
+                covers[2] +=
+                    usize::from(shift == 0 && out.inexact && out.midpoint == Ordering::Greater);
+                covers[3] += usize::from(shift == 19 && quantum == 0 && !out.inexact);
+            }
+        }
+    }
+    assert_eq!(covers, [9, 39, 156, 9]);
+}
+
+#[test]
+fn quantum_above_midpoint() {
+    let mut covered = 0;
+    for quantum in -38..=0 {
+        let out = check_single_digit_fraction_packet(9, 10, 0, quantum, 9);
+        covered += usize::from(out.inexact && out.midpoint == Ordering::Greater && quantum == -38);
+    }
+    assert_eq!(covered, 1);
+}
+
+#[test]
+fn quantum_one_digit_lt_small() {
+    let mut covers = [0; 4];
+    for d in 2..=15 {
+        for n in 1..d {
+            let numerator = [n, 0, 0, 0];
+            let denominator = [d, 0, 0, 0];
+            for quantum in -38..=0 {
+                let expected = mathematical_f(&Nat::word(n), &Nat::word(d), quantum + 1, quantum);
+                let out = actual(numerator, denominator, quantum + 1, quantum);
+                assert_eq!(out, expected, "n={n} d={d} shift=1 quantum={quantum}");
+                let out = out.unwrap();
+                let index = match (out.inexact, out.midpoint) {
+                    (true, Ordering::Less) => 0,
+                    (true, Ordering::Equal) => 1,
+                    (true, Ordering::Greater) => 2,
+                    (false, _) => 3,
+                };
+                covers[index] += 1;
+            }
+        }
+    }
+    assert_eq!(covers, [1482, 234, 1482, 897]);
+}
+
+#[test]
+fn quantum_fixed_top_four_edges() {
+    let mut covers = [0; 4];
+    for offset in [7, 8, 9, 0] {
+        let n = [u64::MAX - offset, u64::MAX, u64::MAX, u64::MAX];
+        let remainder = (19 - offset % 11) % 11;
+        let second_digit = 10 * ((10 * remainder) % 11) / 11;
+        let expected = (remainder == 0).then(|| Packet {
+            coefficient: Nat::from_words(n).div_small(11).0.to_words(),
+            exponent: 2,
+            midpoint: (2 * remainder).cmp(&11),
+            inexact: remainder != 0,
+        });
+        assert_eq!(actual(n, [11, 0, 0, 0], 2, 0), expected, "offset={offset}");
+        covers[0] += usize::from(remainder == 0);
+        covers[1] += usize::from(remainder != 0 && second_digit == 0);
+        covers[2] += usize::from(remainder != 0 && second_digit == 9);
+        covers[3] += usize::from(expected.is_none() && second_digit != 0 && second_digit != 9);
+    }
+    assert_eq!(covers, [1; 4]);
+}
+
 #[test]
 #[ignore = "opt-in exact arithmetic checks"]
 fn quotient_exhaustive_small_operands() {

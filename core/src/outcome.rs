@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-use crate::{BindingError, Diagnostic, EvaluationStop, Value};
+use crate::{BindingError, Diagnostic, Value};
 use std::{error::Error, fmt};
 #[derive(Clone, Debug)]
 #[non_exhaustive]
@@ -39,7 +39,7 @@ pub enum ValueEvaluationError {
 pub enum RuntimeFailure {
     Diagnostic(Diagnostic),
     EnvironmentMismatch,
-    Stopped(EvaluationStop),
+    Cancelled,
     HostPanic,
     HostError(Box<dyn std::error::Error + Send + Sync>),
     InvalidHostReport(&'static str),
@@ -57,7 +57,7 @@ impl fmt::Display for RuntimeFailure {
             Self::EnvironmentMismatch => {
                 f.write_str("prepared input belongs to another environment")
             }
-            Self::Stopped(stop) => stop.fmt(f),
+            Self::Cancelled => f.write_str("FEEL evaluation cancelled"),
             Self::HostPanic => f.write_str("FEEL host callback panicked"),
             Self::HostError(e) => write!(f, "FEEL host callback failed: {e}"),
             Self::InvalidHostReport(reason) => write!(f, "invalid FEEL host report: {reason}"),

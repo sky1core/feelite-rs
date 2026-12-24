@@ -130,7 +130,7 @@ fn publication_preserves_values_and_validates_every_occurrence() {
 #[test]
 fn composite_publication_reports_each_numeric_domain_with_valid_siblings() {
     use crate::Entry;
-    let span = crate::compile("null").unwrap().root.span;
+    let span = source_span("null");
     let number = |coefficient, exponent| {
         Value::Number(Number::from_fixed(
             feelite_decnum::Uint256([coefficient, 0, 0, 0]),
@@ -177,25 +177,12 @@ fn composite_publication_reports_each_numeric_domain_with_valid_siblings() {
 #[test]
 fn evaluation_cancellation_is_not_a_resource_diagnostic() {
     let program = crate::compile("2**2").unwrap();
-    for expected in [
-        crate::EvaluationStop::Cancelled,
-        crate::EvaluationStop::DeadlineExceeded,
-    ] {
-        let (context, signal) = EvaluationContext::cancellable();
-        let context = match expected {
-            crate::EvaluationStop::Cancelled => {
-                signal.cancel();
-                context
-            }
-            crate::EvaluationStop::DeadlineExceeded => {
-                context.with_deadline(std::time::Instant::now())
-            }
-        };
-        assert!(matches!(
-            program.evaluate_with_context(None, &context),
-            Err(RuntimeFailure::Stopped(stop)) if stop == expected
-        ));
-    }
+    let (context, signal) = EvaluationContext::cancellable();
+    signal.cancel();
+    assert!(matches!(
+        program.evaluate_with_context(None, &context),
+        Err(RuntimeFailure::Cancelled)
+    ));
 }
 
 // Check the canonical power result bytes and refusal when they exceed
@@ -640,7 +627,7 @@ fn numeric_comparison_orders_final_and_intermediate_coefficients_exactly() {
 // A nested function cannot be converted to text.
 #[test]
 fn nested_function_is_rejected_before_string_or_wire_rendering() {
-    let span = crate::compile("null").unwrap().root.span;
+    let span = source_span("null");
     let nested = Value::new_list(vec![
         Value::new_list(vec![Value::source_function()]).unwrap(),
     ])
@@ -664,7 +651,7 @@ fn nested_function_is_rejected_before_string_or_wire_rendering() {
 fn index_projection_preserves_the_original_signed_input_domain() {
     use feelite_decnum::Uint256;
 
-    let span = crate::compile("0").unwrap().root.span;
+    let span = source_span("0");
     let integer = |v| numeric::integer_argument(span, "sublist", &v);
     let number = |words, exponent, negative| {
         Value::Number(Number::from_fixed(Uint256(words), exponent, negative))
@@ -686,4 +673,13 @@ fn index_projection_preserves_the_original_signed_input_domain() {
         .map_err(FailureDiagnostic::into_diagnostic)
         .expect_err("2^192 / 10 is not an integer");
     assert_eq!(fractional.code, "SUBSET_UNSUPPORTED");
+}
+
+pub(super) fn source_span(source: &str) -> Span {
+    Span {
+        start: 0,
+        end: source.len(),
+        line: 1,
+        column: 1,
+    }
 }

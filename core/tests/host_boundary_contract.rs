@@ -214,9 +214,8 @@ fn host_argument_validation_preserves_the_whole_argument_list_contract() {
 // A stopped evaluation must not call the host.
 #[test]
 fn stopped_host_arguments_have_no_host_effect() {
-    use feelite::{Entry, EvaluationOutcome, EvaluationStop};
+    use feelite::{Entry, EvaluationOutcome};
     use std::sync::atomic::{AtomicUsize, Ordering};
-    use std::time::Instant;
 
     let calls = Arc::new(AtomicUsize::new(0));
     let seen = Arc::clone(&calls);
@@ -246,18 +245,11 @@ fn stopped_host_arguments_have_no_host_effect() {
     let program = env.compile("sink(x)").unwrap();
     let (cancelled, signal) = EvaluationContext::cancellable();
     signal.cancel();
-    let expired = EvaluationContext::new().with_deadline(Instant::now());
-    for (context, expected) in [
-        (cancelled, EvaluationStop::Cancelled),
-        (expired, EvaluationStop::DeadlineExceeded),
-    ] {
-        let result = program.evaluate_with_context(Some(&input), &context);
-        assert!(
-            matches!(result, Err(RuntimeFailure::Stopped(actual)) if actual == expected),
-            "{result:?}"
-        );
-        assert_eq!(calls.load(Ordering::Relaxed), 0);
-    }
+    assert!(matches!(
+        program.evaluate_with_context(Some(&input), &cancelled),
+        Err(RuntimeFailure::Cancelled)
+    ));
+    assert_eq!(calls.load(Ordering::Relaxed), 0);
 
     let context = EvaluationContext::new();
     assert!(matches!(
@@ -326,7 +318,6 @@ fn retained_host_warnings_use_the_value_item_limit() {
 // Cancellation is honored before subsequent work (here, inspecting the host return), not retroactively.
 #[test]
 fn cancellation_during_a_host_callback_stops_at_the_return_boundary() {
-    use feelite::EvaluationStop;
     let (context, signal) = EvaluationContext::cancellable();
     let callback = HostFunction::new("stopnow", &[], move |_, _| {
         signal.cancel();
@@ -342,7 +333,7 @@ fn cancellation_during_a_host_callback_stops_at_the_return_boundary() {
     let program = env.compile("stopnow()").unwrap();
     assert!(matches!(
         program.evaluate_with_context(None, &context),
-        Err(RuntimeFailure::Stopped(EvaluationStop::Cancelled))
+        Err(RuntimeFailure::Cancelled)
     ));
 }
 

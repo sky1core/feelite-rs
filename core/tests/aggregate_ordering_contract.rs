@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-use feelite::{
-    EvaluationContext, EvaluationOutcome, EvaluationStop, RuntimeFailure, Value, compile,
-};
+use feelite::{EvaluationContext, EvaluationOutcome, RuntimeFailure, Value, compile};
 use std::collections::BTreeMap;
 
 fn integer(value: &Value) -> i64 {
@@ -135,7 +133,7 @@ fn cancellation_prevents_a_value_and_does_not_change_the_program() {
     cancel.cancel();
     assert!(matches!(
         program.evaluate_with_context(None, &context),
-        Err(RuntimeFailure::Stopped(EvaluationStop::Cancelled)),
+        Err(RuntimeFailure::Cancelled),
     ));
     let EvaluationOutcome::Value(value) = program.evaluate().unwrap() else {
         panic!("expected value")

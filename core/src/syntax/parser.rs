@@ -155,7 +155,7 @@ enum ReferenceAction {
     Finished(Expr),
     Conversion { span: Span, conversion: Conversion },
     Builtin { name: Builtin, full: Span },
-    Invocation(Callee, Option<usize>),
+    Invocation(Callee),
 }
 
 enum FunctionRestriction {
@@ -489,7 +489,7 @@ impl<'a> Parser<'a> {
         self.finish_node(
             callee.span.join(close),
             token,
-            ExprKind::Call(callee, args, operation),
+            ExprKind::Call(callee.kind, args, operation),
             height,
         )
     }
@@ -799,17 +799,11 @@ impl<'a> Parser<'a> {
                 ));
             }
 
-            return Ok(if binding.function.is_some() {
-                ReferenceAction::Invocation(
-                    Callee {
-                        span,
-                        kind: CalleeKind::Local {
-                            up,
-                            slot: binding.slot,
-                        },
-                    },
-                    binding.function,
-                )
+            return Ok(if let Some(function) = binding.function {
+                ReferenceAction::Invocation(Callee {
+                    span,
+                    kind: CalleeKind::Function(function),
+                })
             } else {
                 ReferenceAction::Finished(Self::leaf(span, ExprKind::Local(up, binding.slot)))
             });
@@ -835,13 +829,10 @@ impl<'a> Parser<'a> {
             if !called {
                 return Err(BareReferenceRestriction::RequiresCall.diagnostic(span));
             }
-            return Ok(ReferenceAction::Invocation(
-                Callee {
-                    span,
-                    kind: CalleeKind::Host(slot),
-                },
-                None,
-            ));
+            return Ok(ReferenceAction::Invocation(Callee {
+                span,
+                kind: CalleeKind::Host(slot),
+            }));
         }
         let (rejected, message) = self
             .bare_name_call_suffix()
@@ -1125,10 +1116,15 @@ impl<'a> Parser<'a> {
             ));
         }
         let height = receiver.height.max(selector.height) + 1;
+        let mode = if uses_item {
+            FilterMode::Predicate
+        } else {
+            FilterMode::Index
+        };
         let node = self.finish_node(
             span,
             open,
-            ExprKind::Filter(receiver, Box::new(selector), uses_item),
+            ExprKind::Filter(receiver, Box::new(selector), mode),
             height,
         )?;
         Ok(node)
@@ -1436,24 +1432,4 @@ mod comparison_bindings_kani {
     comparison!(source_host_ge, "x >= y", Ge, 4);
     comparison!(source_host_eq, "x = y", Eq, 3);
     comparison!(source_host_ne, "x != y", Ne, 4);
-}
-
-#[cfg(all(kani, extended_numeric_checks))]
-impl Expr {
-    pub(crate) fn comparison_root(op: Op, end: usize) -> Self {
-        let span = |start, end| Span {
-            start,
-            end,
-            line: 1,
-            column: start + 1,
-        };
-        let x = Parser::leaf(span(0, 1), ExprKind::Host(0, Arc::from("x")));
-        let y = Parser::leaf(span(end + 1, end + 2), ExprKind::Host(1, Arc::from("y")));
-        Parser::expression_node(
-            span(0, end + 2),
-            span(2, end),
-            ExprKind::Binary(op, Box::new(x), Box::new(y)),
-            2,
-        )
-    }
 }

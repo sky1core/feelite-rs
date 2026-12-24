@@ -4,6 +4,26 @@ use crate::Uint256;
 pub(crate) const MAX_POWER10_SHIFT: u64 = 77;
 pub(crate) const POWER10_CHUNK_DIGITS: u32 = 19;
 
+const POWERS10: [[u64; 4]; 78] = powers10();
+
+const fn powers10() -> [[u64; 4]; 78] {
+    let mut powers = [[0; 4]; 78];
+    powers[0][0] = 1;
+    let mut exponent = 1;
+    while exponent < powers.len() {
+        let mut carry = 0;
+        let mut word = 0;
+        while word < 4 {
+            let product = powers[exponent - 1][word] as u128 * 10 + carry;
+            powers[exponent][word] = product as u64;
+            carry = product >> 64;
+            word += 1;
+        }
+        exponent += 1;
+    }
+    powers
+}
+
 #[cfg(verus_keep_ghost)]
 use vstd::{arithmetic::power::pow, prelude::*};
 
@@ -18,10 +38,6 @@ impl Uint256 {
     pub(crate) fn mul_word(self, factor: u64) -> (Self, bool) {
         let (low, carry) = self.mul_word_with_carry(factor);
         (low, carry == 0)
-    }
-
-    pub fn mul10(self) -> (Self, bool) {
-        self.mul_word(10)
     }
 
     #[inline]
@@ -42,9 +58,13 @@ impl Uint256 {
     }
 
     pub fn digits(self) -> i64 {
-        let mut offset = 0;
-        let top = self.split_decimal_blocks(|_| offset += 19);
-        offset + i64::from(top.checked_ilog10().unwrap_or(0) + 1)
+        let width = crate::payload::coefficient_width(&self.0) as u32;
+        let estimate = (width * 1233) >> 12;
+        if width == 0 || self.cmp_mag(Self(POWERS10[estimate as usize])) >= 0 {
+            i64::from(estimate) + 1
+        } else {
+            i64::from(estimate)
+        }
     }
 
     pub(crate) fn split_decimal_blocks(self, mut block: impl FnMut(u64)) -> u64 {

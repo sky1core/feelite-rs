@@ -301,7 +301,7 @@ mod tests {
 #[test]
 fn pure_string_operations_preserve_code_points_and_diagnostics() {
     use super::tests::FailureDiagnostic as _;
-    let span = crate::compile("\"\"").unwrap().root.span;
+    let span = super::tests::source_span("\"\"");
     let call = Call {
         name: "string test",
         span,

@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 use crate::{
     CompileOptions, Declaration, Diagnostic, HostFunction, HostRegistrationError, Program, Shape,
-    Value, host_callbacks,
-    limits::{MAX_HOST_BYTES, MAX_HOST_FIELDS},
-    program::compile_input,
-    slot_map::Slots,
-    syntax,
+    Value, host_callbacks, limits::MAX_HOST_BYTES, program::compile_input, slot_map::Slots, syntax,
 };
 use feelite_decnum::DecimalScale;
 use std::{collections::BTreeMap, error::Error, fmt, sync::Arc};
@@ -51,8 +47,7 @@ impl Environment {
         Self::build(
             declarations
                 .into_iter()
-                .enumerate()
-                .map(|(i, name)| checked_declaration(&mut bytes, i, name.as_ref(), Shape::any())),
+                .map(|name| checked_declaration(&mut bytes, name.as_ref(), Shape::any())),
         )
     }
 
@@ -63,8 +58,7 @@ impl Environment {
         Self::build(
             declarations
                 .into_iter()
-                .enumerate()
-                .map(|(i, decl)| checked_declaration(&mut bytes, i, decl.name, decl.shape)),
+                .map(|decl| checked_declaration(&mut bytes, decl.name, decl.shape)),
         )
     }
 
@@ -157,26 +151,20 @@ impl Environment {
 
 fn checked_declaration(
     bytes: &mut usize,
-    index: usize,
     name: impl AsRef<str> + Into<Arc<str>>,
     shape: Shape,
 ) -> Result<Declaration, BindingError> {
     let raw = name.as_ref();
-    check_binding_size(bytes, index, raw.len(), 1 + shape.declaration_cost())?;
+    check_binding_size(bytes, raw.len(), 1 + shape.declaration_cost())?;
     if !syntax::valid_declaration_name(raw) {
         return Err(BindingError::InvalidDeclaration);
     }
     Ok(Declaration::new(name, shape))
 }
 
-fn check_binding_size(
-    bytes: &mut usize,
-    count: usize,
-    len: usize,
-    overhead: usize,
-) -> Result<(), BindingError> {
+fn check_binding_size(bytes: &mut usize, len: usize, overhead: usize) -> Result<(), BindingError> {
     let remaining = MAX_HOST_BYTES - *bytes;
-    if count >= MAX_HOST_FIELDS || len > remaining || overhead > remaining - len {
+    if len > remaining || overhead > remaining - len {
         return Err(BindingError::ResourceLimit);
     }
     *bytes += len + overhead;

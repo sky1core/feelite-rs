@@ -29,11 +29,11 @@ value or diagnostics. Use these methods to keep warnings. `evaluate_value` and
 errors (`ValueEvaluationError::Diagnostic`) from runtime failures
 (`ValueEvaluationError::Runtime`).
 
-For cancellation or a deadline, call
+For cancellation, call
 `program.evaluate_with_context(Some(&input), &context)`. Use `None` for a
 program without prepared input. `EvaluationContext::cancellable()` returns
-a context and a cancellation signal. A stop returns
-`RuntimeFailure::Stopped`. Resource limits are fixed.
+a context and a cancellation signal. Evaluation returns
+`RuntimeFailure::Cancelled` when it observes that the signal is set. Resource limits are fixed.
 
 A host function returns `HostCallReport::Success { value, warnings }` or
 `HostCallReport::Failure { warnings, error }` inside `Ok`. A callback that
@@ -63,7 +63,8 @@ returns `Err` causes a runtime failure.
   with `Environment::from_declarations_with_automatic_rounding_scale`.
   The rounding unit is `10^(-s)`. If the exact value falls between units,
   the rounded or approximate result must have magnitude below `10^(76-s)`.
-- `**` requires an integer exponent and rounds half-even at scale s.
+- `**` requires an integer exponent from -999999999 to 999999999 and
+  rounds half-even at scale s.
   Both `**` and `exp` overflow if the magnitude is at least `10^38`
   before or after half-even rounding at scale s.
 - For `sqrt`, `log`, `exp` and `stddev`, an exact finite decimal result
@@ -91,15 +92,20 @@ The gate also uses `cargo kani`. Outside a Git checkout, set
 `FEEL_TRACKED_FILES` to the absolute path of a `git ls-files -z` list
 of the source tree.
 
-Longer checks include the ignored tests
-(`cargo test --locked --offline --release -- --ignored`) and the Kani
-harnesses under `cfg(extended_numeric_checks)`,
-`cfg(extended_decimal_checks)` and `cfg(extended_multiplication_checks)`.
-With the cfg and its `--check-cfg` declaration in `RUSTFLAGS`, run one
-harness at a time with `sh verification/kani-suite.sh --harness <name>` for
-`feelite-decnum` or `cargo kani -p feelite --lib -Z stubbing --harness <name>`
-for `feelite`. Some of these harnesses run for hours or exhaust memory
-without producing a result.
+The ignored tests take longer:
+`cargo test --locked --offline --release -- --ignored`.
+
+The gate does not run the Kani harnesses under
+`cfg(extended_multiplication_checks)`, `cfg(extended_decimal_checks)` and
+`cfg(extended_numeric_checks)`. Run them one at a time. Some take hours or
+give no result. For example, in `feelite-decnum` and in `feelite`:
+
+```sh
+RUSTFLAGS='--check-cfg=cfg(extended_multiplication_checks) --cfg extended_multiplication_checks' \
+  sh verification/kani-suite.sh --harness multiply_words_2_2
+RUSTFLAGS='--check-cfg=cfg(extended_numeric_checks) --cfg extended_numeric_checks -Zcrate-attr=recursion_limit="256"' \
+  cargo kani -p feelite --lib -Z stubbing --harness admit_public_nonzero
+```
 
 ## License
 

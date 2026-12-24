@@ -21,21 +21,3 @@ pub enum DigitDomain {
 
 pub(super) const PUBLIC_DECIMAL_PLACES: i64 = 38;
 pub(super) const STORED_DECIMAL_PLACES: i64 = 2 * PUBLIC_DECIMAL_PLACES;
-
-pub(super) fn check_digits(digits: &[u8], exponent: i64, places: i64) -> Result<(), DigitDomain> {
-    let integer_digits = digits.len() as i128 + i128::from(exponent);
-    if integer_digits > i128::from(places) || integer_digits <= -i128::from(places) {
-        return Err(DigitDomain::Overflow);
-    }
-    let exp = exponent.max(-places);
-    let strip = i128::from(exp) - i128::from(exponent);
-    let keep = digits.len() - strip as usize;
-    if digits[keep..].iter().any(|&digit| digit != b'0') {
-        return Err(DigitDomain::FractionalPrecision);
-    }
-    let first = (places as usize).min(keep);
-    if digits[first..keep].iter().any(|&digit| digit != b'0') {
-        return Err(DigitDomain::Precision);
-    }
-    Ok(())
-}

@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
-use super::{CompactDivisionError, CompactDivisionKind, NonzeroDivisor, fixed_scaled_div_rem};
+use super::{
+    CompactDivisionError, CompactDivisionKind, NonzeroDivisor, fixed_limb_div_rem,
+    fixed_scaled_div_rem,
+};
 use crate::{
     Uint256,
     decimal_factors::{DecimalFactor, remove_factors},
+    decimal_limb::{POWER10_CHUNK_DIGITS, scale_words, small_power10},
     fixed_exact::FixedExactDecimal,
 };
 use core::cmp::Ordering;
@@ -68,26 +72,6 @@ fn multiply_factor(mut value: Uint256, factor: u64, mut count: u32) -> Option<Ui
     Some(value)
 }
 
-/// Return the next base-ten digit and remainder without materializing the
-/// possibly 260-bit product 10*r. On every iteration acc,r < divisor.
-fn decimal_step(remainder: Uint256, divisor: Uint256) -> (u64, Uint256) {
-    let complement = divisor.wrapping_sub(remainder);
-    let mut acc = Uint256([0; 4]);
-    let mut digit = 0;
-
-    for _ in 0..10 {
-        if crate::payload::compare_equal_width(&acc.0, &complement.0).is_lt() {
-            // acc < divisor-r implies acc+r < divisor, hence no carry.
-            acc = acc.add_with_status(remainder).0;
-        } else {
-            acc = acc.wrapping_sub(complement);
-            digit += 1;
-        }
-    }
-
-    (digit, acc)
-}
-
 struct QuantumQuotient {
     coefficient: Uint256,
     exponent: i128,
@@ -116,18 +100,26 @@ fn quantum_quotient(
     }
     let mut place = delta;
     while place > quantum && !r.is_zero() {
-        let (digit, next) = decimal_step(r, divisor);
-        let (scaled, fits) = q.mul10();
-        if !fits {
+        let mut places = (place - quantum).min(i128::from(POWER10_CHUNK_DIGITS)) as u32;
+        let [a, b, c, d] = r.0;
+        let mut scaled = [a, b, c, d, 0];
+        scale_words(
+            &mut scaled,
+            crate::payload::integer_words(&r.0),
+            u64::from(places),
+        );
+        let ([mut digits, ..], next) = fixed_limb_div_rem(scaled, denominator);
+        if next.is_zero() {
+            while digits.is_multiple_of(10) {
+                digits /= 10;
+                places -= 1;
+            }
+        }
+        if crate::radix_carry::multiply_add(&mut q.0, small_power10(places), digits) != 0 {
             return Err(CompactDivisionError::Unrepresentable);
         }
-        let (appended, fits) = scaled.add_with_status(Uint256([digit, 0, 0, 0]));
-        if !fits {
-            return Err(CompactDivisionError::Unrepresentable);
-        }
-        q = appended;
         r = next;
-        place -= 1;
+        place -= i128::from(places);
     }
 
     let complement = divisor.wrapping_sub(r);
@@ -272,10 +264,10 @@ mod tests {
         assert_eq!(exact.coefficient.0, words);
 
         // Python integer divmod independently gives round_half_even(
-        // 10^153 / (10^77 + 1)) = 10^76. All 153 streamed digits are
-        // needed: the denominator has no factors in common with ten, so
-        // the remainder never vanishes, and the prefix never exceeds
-        // the coefficient domain. Each step has ten four-word rounds.
+        // 10^153 / (10^77 + 1)) = 10^76. The chunk loop advances all
+        // 153 decimal places: the denominator has no factors in common
+        // with ten, so the remainder never vanishes, and the prefix
+        // never exceeds the coefficient domain.
         let divisor = number(
             [
                 1,
@@ -535,6 +527,24 @@ mod tests {
         assert_eq!(
             divide(&carry_integer, &one, Ceil),
             Ok(([1, 0, 0, 0], 80, false))
+        );
+    }
+
+    #[test]
+    fn terminating_chunk_fits_after_removing_decimal_padding() {
+        // (2^252 + 1) / 2 = (5 * 2^252 + 5) * 10^-1.
+        let numerator = number([1, 0, 0, 1 << 60], 0, false);
+        let mode = CompactDivisionKind::HalfEven(DecimalScale::new(19).unwrap());
+        assert_eq!(
+            divide(&numerator, &number([2, 0, 0, 0], 0, false), mode),
+            Ok(([5, 0, 0, 5 << 60], -1, false))
+        );
+
+        // The remainder of (2^252 + 1) * 10^19 divided by 3 is 2.
+        // Its truncated coefficient at 10^-19 exceeds 2^256 - 1.
+        assert_eq!(
+            divide(&numerator, &number([3, 0, 0, 0], 0, false), mode),
+            Err(CompactDivisionError::Unrepresentable)
         );
     }
 

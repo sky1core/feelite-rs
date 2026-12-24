@@ -2,7 +2,7 @@
 
 use crate::{
     BindingError, Value, ValueKind,
-    limits::{MAX_HOST_BYTES, MAX_HOST_FIELDS, MAX_VALUE_DEPTH},
+    limits::{MAX_HOST_BYTES, MAX_VALUE_DEPTH},
     syntax,
     value::Kinds,
 };
@@ -122,9 +122,6 @@ impl Shape {
             .chain(optional.map(|field| (true, field)))
         {
             let name = name.as_ref();
-            if fields.len() == MAX_HOST_FIELDS {
-                return Err(BindingError::ResourceLimit);
-            }
             cost += name.len() + shape.cost + 1;
             depth = depth.max(shape.depth + 1);
             if cost > MAX_HOST_BYTES || depth > MAX_VALUE_DEPTH {

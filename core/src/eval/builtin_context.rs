@@ -21,7 +21,7 @@ fn resource(span: Span, name: &str, message: &str) -> EvaluationFailure {
 }
 
 pub(super) fn evaluate(
-    state: &mut Evaluation<'_, '_>,
+    state: &mut Evaluation<'_>,
     operation: ContextBuiltin,
     name: &str,
     span: Span,
@@ -290,7 +290,7 @@ fn put_input<'a>(
 }
 
 fn put(
-    state: &mut Evaluation<'_, '_>,
+    state: &mut Evaluation<'_>,
     name: &str,
     span: Span,
     mut context: &Collection<Entry>,
@@ -378,7 +378,7 @@ fn path_context<'a>(
 }
 
 fn put_path_key<'a>(
-    state: &mut Evaluation<'_, '_>,
+    state: &mut Evaluation<'_>,
     reads: &mut RowReads,
     value: &'a Value,
     span: Span,

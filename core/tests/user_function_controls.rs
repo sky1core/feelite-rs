@@ -92,3 +92,14 @@ fn nested_source_calls_keep_evaluation_off_the_native_stack() {
         assert!(matches!(compile(&chain(1000)),Err(d) if d.code=="COMPILE_LIMIT"));
     }
 }
+
+#[test]
+fn repeated_function_calls_keep_root_entries_and_iteration_bindings_separate() {
+    let value = compile(
+        "{minimum:2, select:function(xs) for x in xs[item > minimum] return x + minimum,          result:[select([3,1,5]),select([2,4])]} .result",
+    )
+    .unwrap()
+    .evaluate_value()
+    .unwrap();
+    assert_eq!(value.to_json().unwrap(), b"[[5,7],[6]]");
+}

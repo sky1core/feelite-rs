@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use feelite::{
-    BindingError, CompileOptions, Environment, HostCallReport, HostFunction, HostRegistrationError,
-    RuntimeFailure, Value, compile, compile_with_options,
+    BindingError, CompileOptions, Environment, RuntimeFailure, Value, compile, compile_with_options,
 };
 
 // The regex stack limit refuses the operation.
@@ -16,32 +15,23 @@ fn regex_stack_exhaustion_refuses_matches_without_a_value() {
     ));
 }
 
-// Oversized host declarations and registrations are rejected.
+// An oversized declaration set is rejected.
 #[test]
 fn oversized_declaration_set_is_rejected() {
     assert!(matches!(
-        Environment::new((0..90_000).map(|i| format!("decl{i}"))),
+        Environment::new((0..30_000).map(|i| format!("decl{i:064}"))),
         Err(BindingError::ResourceLimit)
     ));
 }
 
 #[test]
-fn oversized_host_function_registration_is_rejected() {
-    let environment = Environment::new([] as [&str; 0]).unwrap();
-    let functions = (0..90_000)
-        .map(|i| {
-            HostFunction::new(format!("host{i}"), &[], |_, _| {
-                Ok(HostCallReport::Success {
-                    value: Value::Null,
-                    warnings: Vec::new(),
-                })
-            })
-        })
-        .collect();
-    assert!(matches!(
-        environment.with_host_functions(functions),
-        Err(HostRegistrationError::ResourceLimit)
-    ));
+fn many_short_declarations_fit_and_can_be_used() {
+    let environment = Environment::new((0..70_000).map(|i| format!("decl{i}"))).unwrap();
+    assert!(
+        environment
+            .prepare_input([("decl69999", Value::Null)])
+            .is_ok()
+    );
 }
 
 #[test]

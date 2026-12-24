@@ -367,7 +367,7 @@ mod tests {
 #[test]
 fn pure_scalar_kernels_keep_values_and_zero_divisor_errors() {
     use super::tests::FailureDiagnostic as _;
-    let span = crate::compile("0").unwrap().root.span;
+    let span = super::tests::source_span("0");
     let eleven = Number::from_i64(11);
     let three = Number::from_i64(3);
     let zero = Number::from_i64(0);

@@ -2,32 +2,12 @@
 
 use std::{
     any::Any,
-    error::Error,
-    fmt,
     marker::PhantomData,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
     },
-    time::Instant,
 };
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum EvaluationStop {
-    Cancelled,
-    DeadlineExceeded,
-}
-
-impl fmt::Display for EvaluationStop {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Cancelled => "FEEL evaluation cancelled",
-            Self::DeadlineExceeded => "FEEL evaluation deadline exceeded",
-        })
-    }
-}
-
-impl Error for EvaluationStop {}
 
 #[derive(Clone, Default)]
 pub struct CancellationSignal(Arc<AtomicBool>);
@@ -80,7 +60,6 @@ struct ContextValue {
 #[derive(Clone, Default)]
 pub struct EvaluationContext {
     signal: Option<CancellationSignal>,
-    deadline: Option<Instant>,
     values: Arc<[ContextValue]>,
 }
 
@@ -100,35 +79,10 @@ impl EvaluationContext {
         )
     }
 
-    pub fn with_deadline(&self, deadline: Instant) -> Self {
-        Self {
-            deadline: Some(
-                self.deadline
-                    .map_or(deadline, |parent| parent.min(deadline)),
-            ),
-            ..self.clone()
-        }
-    }
-
-    pub fn deadline(&self) -> Option<Instant> {
-        self.deadline
-    }
-
-    pub fn check(&self) -> Result<(), EvaluationStop> {
-        if self
-            .signal
+    pub fn is_cancelled(&self) -> bool {
+        self.signal
             .as_ref()
             .is_some_and(CancellationSignal::is_cancelled)
-        {
-            return Err(EvaluationStop::Cancelled);
-        }
-        if self
-            .deadline
-            .is_some_and(|deadline| Instant::now() >= deadline)
-        {
-            return Err(EvaluationStop::DeadlineExceeded);
-        }
-        Ok(())
     }
 
     pub fn with_value<T: Any + Send + Sync>(&self, key: &ContextKey<T>, value: T) -> Self {
@@ -141,7 +95,6 @@ impl EvaluationContext {
         Self {
             values: values.into(),
             signal: self.signal.clone(),
-            deadline: self.deadline,
         }
     }
 
@@ -157,52 +110,28 @@ impl EvaluationContext {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{thread, time::Duration};
+    use std::thread;
 
-    // a pending signal stops work via the cancellation channel.
     #[test]
-    fn pre_cancel_is_distinct_from_deadline() {
+    fn pending_signal_cancels_context() {
         let (context, signal) = EvaluationContext::cancellable();
-        assert_eq!(context.check(), Ok(()));
+        assert!(!context.is_cancelled());
         signal.cancel();
         assert!(signal.is_cancelled());
-        assert_eq!(context.check(), Err(EvaluationStop::Cancelled));
+        assert!(context.is_cancelled());
     }
 
     #[test]
-    fn cloned_contexts_and_contexts_with_deadline_or_value_share_cancellation() {
+    fn cloned_contexts_and_contexts_with_value_share_cancellation() {
         let (context, signal) = EvaluationContext::cancellable();
-        let with_deadline = context.with_deadline(Instant::now() + Duration::from_secs(60));
         let with_value = context.with_value(&ContextKey::new(), 1);
         let clone = context.clone();
         let sender = signal.clone();
         thread::spawn(move || sender.cancel()).join().unwrap();
         assert!(signal.is_cancelled());
-        assert_eq!(context.check(), Err(EvaluationStop::Cancelled));
-        assert_eq!(clone.check(), Err(EvaluationStop::Cancelled));
-        assert_eq!(with_deadline.check(), Err(EvaluationStop::Cancelled));
-        assert_eq!(with_value.check(), Err(EvaluationStop::Cancelled));
-    }
-
-    // the retained deadline stops subsequent work at its boundary.
-    #[test]
-    fn earlier_deadline_is_retained() {
-        let first = Instant::now();
-        let later = first + Duration::from_secs(60);
-        let context = EvaluationContext::new().with_deadline(later);
-        assert_eq!(context.check(), Ok(()));
-        let child = context.with_deadline(first).with_deadline(later);
-        assert_eq!(child.deadline(), Some(first));
-        assert_eq!(child.check(), Err(EvaluationStop::DeadlineExceeded));
-    }
-
-    #[test]
-    fn a_context_that_is_both_cancelled_and_past_its_deadline_stops() {
-        let (context, signal) = EvaluationContext::cancellable();
-        let context = context.with_deadline(Instant::now() - Duration::from_secs(1));
-        assert_eq!(context.check(), Err(EvaluationStop::DeadlineExceeded));
-        signal.cancel();
-        assert!(context.check().is_err());
+        assert!(context.is_cancelled());
+        assert!(clone.is_cancelled());
+        assert!(with_value.is_cancelled());
     }
 
     #[test]

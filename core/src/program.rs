@@ -54,7 +54,7 @@ impl PartialEq for SourceRef {
 impl Eq for SourceRef {}
 
 pub struct Program {
-    pub(crate) root: syntax::Expr,
+    program: eval::LinearProgram,
     pub(crate) environment: Option<Environment>,
     pub(crate) source: Arc<SourceRecord>,
 }
@@ -88,8 +88,9 @@ pub(crate) fn compile_input(
     let source_id = source_id.map(Arc::<str>::from);
     let root = syntax::parse_declared(source, tokens, names, shapes, callbacks)
         .map_err(|err| err.at_source(&source_id))?;
+    let program = eval::LinearProgram::lower(&root);
     Ok(Program {
-        root,
+        program,
         environment: environment.cloned(),
         source: SourceRecord::new(source.into(), source_id),
     })
@@ -147,7 +148,7 @@ impl Program {
         }
         let stamp = |d: Diagnostic| d.at_source(&self.source.source_id);
         match eval::evaluate_host_aware(
-            &self.root,
+            &self.program,
             &self.source.text,
             input.map(|v| &v.backing),
             self.environment.as_ref(),

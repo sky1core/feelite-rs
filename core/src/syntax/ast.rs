@@ -118,7 +118,7 @@ pub(crate) struct IterationBinding {
 
 #[derive(Clone, Copy)]
 pub(crate) enum CalleeKind {
-    Local { up: usize, slot: usize },
+    Function(usize),
     Host(usize),
 }
 
@@ -135,6 +135,7 @@ pub(crate) struct Arguments {
 }
 
 /// Where a named call places its arguments.
+#[derive(Clone)]
 pub(crate) struct NamedArguments {
     /// The parameter position of each written argument.
     pub(crate) positions: Box<[usize]>,
@@ -142,6 +143,12 @@ pub(crate) struct NamedArguments {
     pub(crate) parameters: usize,
     /// The selected form of a builtin. A function has one form.
     pub(crate) form: usize,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum FilterMode {
+    Index,
+    Predicate,
 }
 
 pub(crate) enum ExprKind {
@@ -156,11 +163,11 @@ pub(crate) enum ExprKind {
     If(Box<Expr>, Box<Expr>, Box<Expr>),
     Iteration(IterationKind, IterationBinding, Box<Expr>),
     Function(usize, Box<Expr>),
-    Call(Callee, Arguments, Arc<str>),
+    Call(CalleeKind, Arguments, Arc<str>),
     List(Vec<Expr>),
     Context(Vec<ContextEntry>),
     Member(Box<Expr>, Arc<str>),
-    Filter(Box<Expr>, Box<Expr>, bool),
+    Filter(Box<Expr>, Box<Expr>, FilterMode),
     Negate(Box<Expr>),
     Binary(Op, Box<Expr>, Box<Expr>),
     Logical(LogicalOp, Box<Expr>, Box<Expr>),
@@ -178,7 +185,7 @@ pub(crate) struct Expr {
 
 impl Expr {
     /// The parser established these UTF-8 boundaries in the program source.
-    pub(crate) fn operation_text<'a>(&self, source: &'a str) -> &'a str {
-        &source[self.token_start as usize..self.token_end as usize]
+    pub(crate) fn operation_range(&self) -> std::ops::Range<usize> {
+        self.token_start as usize..self.token_end as usize
     }
 }

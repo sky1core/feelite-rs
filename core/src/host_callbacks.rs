@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-use crate::{
-    EvaluationContext, Value,
-    limits::{MAX_HOST_BYTES, MAX_HOST_FIELDS},
-    syntax,
-};
+use crate::{EvaluationContext, Value, limits::MAX_HOST_BYTES, syntax};
 use std::{collections::BTreeSet, error::Error, fmt, sync::Arc};
 
 pub type HostCallback = dyn Fn(&EvaluationContext, &[Value]) -> Result<HostCallReport, Box<dyn Error + Send + Sync>>
@@ -110,9 +106,6 @@ pub(crate) fn register(
     declarations: &[Arc<str>],
     functions: Vec<HostFunction>,
 ) -> Result<Vec<ValidHostFunction>, HostRegistrationError> {
-    if functions.len() > MAX_HOST_FIELDS {
-        return Err(HostRegistrationError::ResourceLimit);
-    }
     let mut seen = BTreeSet::default();
     let mut out = Vec::new();
     let mut total = 0;
@@ -133,9 +126,6 @@ pub(crate) fn register(
         let name: Arc<str> = f.name.into();
         if !seen.insert(Arc::clone(&name)) {
             return Err(HostRegistrationError::InvalidOrCollidingFunction);
-        }
-        if f.parameters.len() > MAX_HOST_FIELDS {
-            return Err(HostRegistrationError::ResourceLimit);
         }
         let mut parameter_keys = BTreeSet::default();
         for name in &f.parameters {

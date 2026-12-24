@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #[path = "support/evaluation_outcomes.rs"]
 mod evaluation_outcomes;
-use feelite::{Environment, EvaluationContext, EvaluationStop, RuntimeFailure, Value, compile};
+use feelite::{Environment, EvaluationContext, RuntimeFailure, Value, compile};
 
 // Prepared decimal operands preserve exact integer power results.
 #[test]
@@ -27,7 +27,7 @@ fn power_preserves_its_value_and_honors_cancellation() {
         cancel.cancel();
         assert!(matches!(
             program.evaluate_with_context(Some(&input), &context),
-            Err(RuntimeFailure::Stopped(EvaluationStop::Cancelled))
+            Err(RuntimeFailure::Cancelled)
         ));
     }
 }

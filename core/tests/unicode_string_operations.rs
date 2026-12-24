@@ -2,10 +2,7 @@
 #[path = "support/evaluation_outcomes.rs"]
 mod evaluation_outcomes;
 
-use feelite::{
-    Environment, EvaluationContext, EvaluationOutcome, EvaluationStop, RuntimeFailure, Value,
-    compile,
-};
+use feelite::{Environment, EvaluationContext, EvaluationOutcome, RuntimeFailure, Value, compile};
 
 // String length counts Unicode code points.
 #[test]
@@ -28,10 +25,7 @@ fn utf8_codepoint_count_and_cancellation() {
             value.to_json().unwrap(),
             scalar_count.to_string().as_bytes()
         );
-        assert!(matches!(
-            run(&stopped),
-            Err(RuntimeFailure::Stopped(EvaluationStop::Cancelled))
-        ));
+        assert!(matches!(run(&stopped), Err(RuntimeFailure::Cancelled)));
     }
 }
 

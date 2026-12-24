@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #[path = "support/rounded_slash.rs"]
 mod rounded_slash;
-use feelite::{EvaluationContext, EvaluationOutcome, EvaluationStop, RuntimeFailure, Value};
+use feelite::{EvaluationContext, EvaluationOutcome, RuntimeFailure, Value};
 use rounded_slash::compile_rounded as compile;
 fn render(value: &Value, tagged: bool) -> String {
     match value {
@@ -523,10 +523,7 @@ fn structural_comparison_propagates_typed_cancellation() {
     signal.cancel();
     let result = program.evaluate_with_context(None, &context);
     assert!(
-        matches!(
-            result,
-            Err(RuntimeFailure::Stopped(EvaluationStop::Cancelled))
-        ),
+        matches!(result, Err(RuntimeFailure::Cancelled)),
         "{result:?}"
     );
 }
@@ -539,6 +536,6 @@ fn union_checks_cancellation_even_with_empty_inputs() {
     signal.cancel();
     assert!(matches!(
         program.evaluate_with_context(None, &context),
-        Err(RuntimeFailure::Stopped(EvaluationStop::Cancelled))
+        Err(RuntimeFailure::Cancelled)
     ));
 }

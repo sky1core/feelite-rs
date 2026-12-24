@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-use feelite::{
-    Environment, EvaluationContext, EvaluationOutcome, EvaluationStop, RuntimeFailure, Value,
-    compile,
-};
+use feelite::{Environment, EvaluationContext, EvaluationOutcome, RuntimeFailure, Value, compile};
 
 // Prepared and plain expressions share division and list-domain diagnostics
 // and check cancellation at the evaluator boundary.
@@ -41,7 +38,7 @@ fn uses_the_same_product_api_for_prepared_and_plain_expressions()
     cancel.cancel();
     assert!(matches!(
         program.evaluate_with_context(Some(&input), &context),
-        Err(RuntimeFailure::Stopped(EvaluationStop::Cancelled))
+        Err(RuntimeFailure::Cancelled)
     ));
     Ok(())
 }
@@ -122,24 +119,15 @@ fn host_constructor_accepts_empty_and_populated_name_slices() {
     }
 }
 
-// Cancellation and deadline expiry are distinct early stops.
 #[test]
 fn evaluation_stop_remains_a_typed_error() {
-    use std::time::{Duration, Instant};
-
     let (cancelled, signal) = EvaluationContext::cancellable();
     signal.cancel();
-    let expired = EvaluationContext::new().with_deadline(Instant::now() - Duration::from_secs(1));
     let program = compile("for x in 1..17 return x").unwrap();
-    for (context, expected) in [
-        (&cancelled, EvaluationStop::Cancelled),
-        (&expired, EvaluationStop::DeadlineExceeded),
-    ] {
-        assert!(matches!(
-            program.evaluate_with_context(None, context),
-            Err(RuntimeFailure::Stopped(actual)) if actual == expected
-        ));
-    }
+    assert!(matches!(
+        program.evaluate_with_context(None, &cancelled),
+        Err(RuntimeFailure::Cancelled)
+    ));
 }
 
 #[test]
@@ -183,8 +171,6 @@ fn immutable_program_and_prepared_input_can_be_shared_between_threads() {
 
 #[test]
 fn evaluation_stops_have_no_nested_error() {
-    for stop in [EvaluationStop::Cancelled, EvaluationStop::DeadlineExceeded] {
-        let error: &dyn std::error::Error = &stop;
-        assert!(error.source().is_none());
-    }
+    let error: &dyn std::error::Error = &RuntimeFailure::Cancelled;
+    assert!(error.source().is_none());
 }

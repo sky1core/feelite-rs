@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-use feelite::{
-    Environment, EvaluationContext, EvaluationOutcome, EvaluationStop, RuntimeFailure, Value,
-};
+use feelite::{Environment, EvaluationContext, EvaluationOutcome, RuntimeFailure, Value};
 
 fn evaluate(source: &str, input: Value) -> Value {
     let env = Environment::new(["x"]).unwrap();
@@ -54,7 +52,7 @@ fn large_flat_reverse_and_filter_keep_counts_and_cancel_independently() {
         signal.cancel();
         assert!(matches!(
             program.evaluate_with_context(Some(&input), &context),
-            Err(RuntimeFailure::Stopped(EvaluationStop::Cancelled))
+            Err(RuntimeFailure::Cancelled)
         ));
     }
 }
@@ -84,27 +82,19 @@ fn concatenate_checks_the_last_variadic_argument() {
         if error.code == "SUBSET_UNSUPPORTED" && error.operation.as_ref() == "concatenate"));
 }
 
-// Cancellation and expiry are checked at evaluation boundaries.
+// Cancellation is checked at evaluation boundaries.
 #[test]
-fn boolean_list_evaluation_reports_cancellation_and_expiry() {
-    use feelite::{EvaluationStop, RuntimeFailure};
-
+fn boolean_list_evaluation_reports_cancellation() {
     let env = Environment::new(["x"]).unwrap();
     let list = Value::new_list(vec![Value::Boolean(true); 80_000]).unwrap();
     let input = env.prepare_input([("x", list)]).unwrap();
     let program = env.compile("all(x)").unwrap();
     let (cancelled, signal) = EvaluationContext::cancellable();
     signal.cancel();
-    let expired = EvaluationContext::new().with_deadline(std::time::Instant::now());
-    for (context, expected) in [
-        (cancelled, EvaluationStop::Cancelled),
-        (expired, EvaluationStop::DeadlineExceeded),
-    ] {
-        assert!(matches!(
-            program.evaluate_with_context(Some(&input), &context),
-            Err(RuntimeFailure::Stopped(stop)) if stop == expected
-        ));
-    }
+    assert!(matches!(
+        program.evaluate_with_context(Some(&input), &cancelled),
+        Err(RuntimeFailure::Cancelled)
+    ));
 }
 
 // A non-Boolean/non-null item is a type mismatch.

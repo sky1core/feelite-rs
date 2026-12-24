@@ -97,9 +97,13 @@ pub(crate) fn fixed_limb_div_rem<const WORDS: usize>(
     divisor: NonzeroDivisor,
 ) -> ([u64; WORDS], Uint256) {
     let d = divisor.0;
-    let quotient = [0; WORDS];
+    let mut quotient = [0; WORDS];
     let count = crate::payload::integer_words(&n);
     let mut remainder = Uint256([0; 4]);
+    if let [word, 0, 0, 0] = d.0 {
+        remainder.0[0] = crate::div_word::div_word(&n[..count], word, &mut quotient);
+        return (quotient, remainder);
+    }
     if count <= 4 {
         remainder.0[..count].copy_from_slice(&n[..count]);
         if remainder.cmp_mag(d) < 0 {

@@ -78,6 +78,12 @@ impl DecimalFactor {
     }
 }
 
+impl Uint256 {
+    pub fn trailing_decimal_zeros(self, limit: u64) -> u32 {
+        remove_factors(self, DecimalFactor::Ten, limit).1
+    }
+}
+
 /// Remove up to `limit` exact factors, returning the remaining coefficient
 /// and the count removed. For a nonzero coefficient the valuation is at most
 /// 255; callers that need it in full can pass that bound.

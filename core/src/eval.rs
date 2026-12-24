@@ -11,6 +11,8 @@ mod builtin_transcendental;
 mod casing_context;
 mod conversion;
 mod failure;
+mod linear;
+pub(crate) use linear::LinearProgram;
 mod regex;
 mod source_eval;
 use failure::EvaluationFailure;
@@ -23,8 +25,6 @@ use numeric::{Arithmetic, arithmetic};
 mod publication;
 mod state;
 use state::Evaluation;
-use state::Frame;
-use state::SourceFunction;
 #[cfg(test)]
 mod tests;
 
@@ -32,13 +32,13 @@ use crate::{
     Collection, Diagnostic, Entry, EvaluationContext, EvaluationOutcome, Number, RuntimeFailure,
     Span, Value,
     host_callbacks::{HostCallReport, HostIssue},
-    syntax::{Builtin, Conversion, Expr, ExprKind, Op},
+    syntax::{Builtin, Conversion, Op},
     value::ValueLayout,
 };
 use crate::{
     iteration::{Cursor, Quantifier, iteration_output},
     logic_truth::{LogicalOp, Truth},
-    syntax::{ContextEntry as SyntaxEntry, IterationKind, SourceType},
+    syntax::{IterationKind, SourceType},
 };
 use feelite_decnum::rounded_power::PowerPrecision;
 use std::sync::Arc;
@@ -75,56 +75,8 @@ fn source_instance(value: &Value, ty: SourceType) -> bool {
     }
 }
 
-fn enter_node(state: &mut Evaluation<'_, '_>, expr: &Expr) -> EvaluationResult<()> {
-    let operation = match &expr.kind {
-        ExprKind::Call(_, _, name) | ExprKind::Builtin(_, name, _) => name,
-        ExprKind::Binary(op, ..) => op.text(),
-        ExprKind::Membership(..) => "in",
-        ExprKind::Conversion(conversion, _) => conversion.text(),
-        ExprKind::List(_) | ExprKind::Filter(..) => "[",
-        ExprKind::Iteration(kind, ..) => iteration_operation(*kind),
-        ExprKind::Negate(_) => "-",
-        _ => "evaluate",
-    };
-    state.enter_node(expr.span, operation).map_err(Into::into)
-}
-
-fn lexical_frame(frames: &[Frame], up: usize) -> Option<usize> {
-    let mut index = frames.len().checked_sub(1)?;
-    for _ in 0..up {
-        index = match &frames[index] {
-            Frame::Formals { .. } => 0,
-            _ => index.checked_sub(1)?,
-        };
-    }
-    Some(index)
-}
-
-fn eval_local(
-    state: &Evaluation<'_, '_>,
-    span: Span,
-    up: usize,
-    index: usize,
-) -> EvaluationResult<Value> {
-    lexical_frame(&state.frames, up)
-        .and_then(|frame_index| match state.frames.get(frame_index)? {
-            Frame::Context(slot) => state
-                .context(*slot)
-                .entries
-                .get(index)
-                .map(|entry| &entry.value),
-            Frame::Iterator(slot) if index == 0 => Some(state.iterator(*slot)),
-            Frame::Formals { args, .. } => args.get(index),
-            Frame::Iterator(_) | Frame::FilterIndex => None,
-        })
-        .cloned()
-        .ok_or_else(|| {
-            Diagnostic::new(span, "INTERNAL_ERROR", "missing resolved lexical entry").into()
-        })
-}
-
 fn eval_host(
-    state: &Evaluation<'_, '_>,
+    state: &Evaluation<'_>,
     span: Span,
     slot: usize,
     name: &str,
@@ -163,7 +115,7 @@ fn wide_work_units(decimal_width: u128) -> usize {
 }
 
 fn account_data(
-    state: &mut Evaluation<'_, '_>,
+    state: &mut Evaluation<'_>,
     span: Span,
     operation: &str,
     units: usize,
@@ -256,7 +208,7 @@ impl Rows {
 }
 
 fn eval_builtin_values(
-    state: &mut Evaluation<'_, '_>,
+    state: &mut Evaluation<'_>,
     span: Span,
     builtin: Builtin,
     operation: &Arc<str>,
@@ -354,7 +306,7 @@ fn eval_builtin_values(
 }
 
 fn finish_conversion(
-    state: &mut Evaluation<'_, '_>,
+    state: &mut Evaluation<'_>,
     conversion: Conversion,
     values: &[Value],
     span: Span,
@@ -382,7 +334,7 @@ fn finish_instance(value: Value, ty: SourceType) -> Value {
 }
 
 fn finish_membership(
-    state: &mut Evaluation<'_, '_>,
+    state: &mut Evaluation<'_>,
     span: Span,
     left: Value,
     right: Value,
@@ -427,7 +379,7 @@ fn finish_negate(span: Span, value: Value) -> EvaluationResult<Value> {
 }
 
 fn operate_binary(
-    state: &mut Evaluation<'_, '_>,
+    state: &mut Evaluation<'_>,
     span: Span,
     op: Op,
     left: Value,
@@ -562,7 +514,7 @@ enum OrderedComparison {
 }
 
 fn eval_ordering(
-    state: &mut Evaluation<'_, '_>,
+    state: &mut Evaluation<'_>,
     span: Span,
     op: OrderedComparison,
     left: &Value,
@@ -652,22 +604,22 @@ fn collection_size_limit(
         .into()
 }
 
-fn iteration_subset(expr: &Expr, operation: &str, reason: &'static str) -> EvaluationFailure {
+fn iteration_subset(span: Span, operation: &str, reason: &'static str) -> EvaluationFailure {
     EvaluationFailure::SubsetStop(
-        Diagnostic::new(expr.span, "SUBSET_UNSUPPORTED", reason).at_operation(operation),
+        Diagnostic::new(span, "SUBSET_UNSUPPORTED", reason).at_operation(operation),
     )
 }
 
-fn iteration_endpoint(expr: &Expr, operation: &str, num: Number) -> EvaluationResult<i64> {
+fn iteration_endpoint(span: Span, operation: &str, num: Number) -> EvaluationResult<i64> {
     use feelite_decnum::fixed_index::{IntegerEndpointError, bounded_integer_endpoint};
     bounded_integer_endpoint(num.exact_operand()).map_err(|error| match error {
         IntegerEndpointError::Fractional => iteration_subset(
-            expr,
+            span,
             operation,
             "an iteration endpoint needs an exact integer",
         ),
         IntegerEndpointError::Magnitude => iteration_subset(
-            expr,
+            span,
             operation,
             "iteration endpoints must satisfy absolute value < 10^18",
         ),
@@ -683,7 +635,7 @@ struct RowReads {
 impl RowReads {
     fn visit(
         &mut self,
-        state: &mut Evaluation<'_, '_>,
+        state: &mut Evaluation<'_>,
         span: Span,
         operation: &str,
         rows: usize,
@@ -698,7 +650,7 @@ impl RowReads {
 
     fn lookup(
         &mut self,
-        state: &mut Evaluation<'_, '_>,
+        state: &mut Evaluation<'_>,
         span: Span,
         operation: &str,
         entries: &[Entry],
@@ -715,7 +667,7 @@ impl RowReads {
 }
 
 fn project_member(
-    state: &mut Evaluation<'_, '_>,
+    state: &mut Evaluation<'_>,
     span: Span,
     value: &Value,
     key: &str,
@@ -763,7 +715,7 @@ fn project_member(
 }
 
 fn project_list(
-    state: &mut Evaluation<'_, '_>,
+    state: &mut Evaluation<'_>,
     reads: &mut RowReads,
     span: Span,
     rows: &[Value],
@@ -786,7 +738,7 @@ fn project_list(
 }
 
 pub(crate) fn evaluate_host_aware(
-    expr: &Expr,
+    program: &LinearProgram,
     source: &str,
     input: Option<&Arc<crate::PreparedInputData>>,
     environment: Option<&crate::Environment>,
@@ -799,35 +751,15 @@ pub(crate) fn evaluate_host_aware(
     state.division_mode =
         environment.map_or(crate::DivisionMode::default(), |env| env.division_mode);
     state.callbacks = environment.map_or(&[], |env| &env.callbacks);
-    evaluate_state(state, expr, source)
-}
-
-fn evaluate_state<'expr>(
-    mut state: Evaluation<'_, 'expr>,
-    expr: &'expr Expr,
-    source: &'expr str,
-) -> Result<EvaluationOutcome, RuntimeFailure> {
-    let origin: &str = match &expr.kind {
-        ExprKind::Host(_, name) | ExprKind::Call(_, _, name) => name,
-        ExprKind::Builtin(_, spelling, _) => spelling,
-        ExprKind::Conversion(conversion, _) => conversion.text(),
-        ExprKind::Function(..) => "function",
-        ExprKind::If(..) => "if",
-        ExprKind::Iteration(kind, ..) => iteration_operation(*kind),
-        ExprKind::Negate(_) => "-",
-        ExprKind::Binary(op, ..) => op.text(),
-        ExprKind::Logical(LogicalOp::And, ..) => "and",
-        ExprKind::Logical(LogicalOp::Or, ..) => "or",
-        ExprKind::Membership(..) => "in",
-        ExprKind::Instance(..) => "instance",
-        ExprKind::List(_) | ExprKind::Filter(..) => "[",
-        ExprKind::Context(..) => "{",
-        ExprKind::Member(..) => ".",
-        _ => "",
-    };
-    let value = source_eval::evaluate(&mut state, expr, source);
-    let result =
-        value.and_then(|value| publication::validate(&value, expr.span, origin).map(|()| value));
+    let value = source_eval::evaluate(&mut state, program, source);
+    let result = value.and_then(|value| {
+        publication::validate(
+            &value,
+            program.origin.span,
+            program.origin.operation.text(program),
+        )
+        .map(|()| value)
+    });
     match result {
         Err(EvaluationFailure::Runtime(error)) => Err(error),
         Ok(value) if !state.warnings.is_empty() => Ok(EvaluationOutcome::WithWarnings {

@@ -4,7 +4,7 @@ use crate::Number;
 use crate::NumberFormatError;
 
 use feelite_decnum::{
-    fixed_decimal_coefficient::coefficient_into_decimal, fixed_exact::FixedExactDecimal,
+    Uint256, fixed_decimal_coefficient::coefficient_into_decimal, fixed_exact::FixedExactDecimal,
 };
 
 use super::render_segments;
@@ -12,7 +12,6 @@ use super::render_segments;
 pub(crate) use render_segments::fits_output;
 use render_segments::{
     DigitDomain, MAX_PUBLIC_FORMAT_BYTES, PUBLIC_DECIMAL_PLACES, STORED_DECIMAL_PLACES,
-    check_digits,
 };
 
 #[derive(Debug)]
@@ -32,31 +31,57 @@ impl PlainDecimal {
     }
 }
 
-pub(super) fn classify_number(
-    coefficient: feelite_decnum::Uint256,
+fn classify_digits(
+    coefficient: Uint256,
+    digits: i64,
     exponent: i64,
+    places: i64,
 ) -> Result<(), DigitDomain> {
+    let point = i128::from(digits) + i128::from(exponent);
+    let places = i128::from(places);
+    if point > places || point <= -places {
+        return Err(DigitDomain::Overflow);
+    }
+    let fractional_zeros = -places - i128::from(exponent);
+    let precision_zeros = i128::from(digits) - places;
+    let needed = fractional_zeros.max(precision_zeros);
+    if needed > 0 {
+        let zeros = i128::from(coefficient.trailing_decimal_zeros(needed as u64));
+        if zeros < fractional_zeros {
+            return Err(DigitDomain::FractionalPrecision);
+        }
+        if zeros < precision_zeros {
+            return Err(DigitDomain::Precision);
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn classify_number(coefficient: Uint256, exponent: i64) -> Result<(), DigitDomain> {
     if coefficient.is_zero() {
         return Ok(());
     }
-    let mut buffer = [0; MAX_PUBLIC_FORMAT_BYTES];
-    let first = coefficient_into_decimal(coefficient, &mut buffer);
-    check_digits(&buffer[first..], exponent, PUBLIC_DECIMAL_PLACES)
+    classify_digits(
+        coefficient,
+        coefficient.digits(),
+        exponent,
+        PUBLIC_DECIMAL_PLACES,
+    )
 }
 
 pub(crate) fn stored_number(numeric: FixedExactDecimal) -> Option<Number> {
-    if numeric.coefficient.is_zero() {
+    let coefficient = numeric.coefficient;
+    if coefficient.is_zero() {
         return Some(Number {
             numeric,
             public_domain: Ok(()),
         });
     }
-    let mut buffer = [0; MAX_PUBLIC_FORMAT_BYTES];
-    let first = coefficient_into_decimal(numeric.coefficient, &mut buffer);
-    let digits = &buffer[first..];
-    let public_domain = check_digits(digits, numeric.exponent, PUBLIC_DECIMAL_PLACES);
+    let digits = coefficient.digits();
+    let public_domain =
+        classify_digits(coefficient, digits, numeric.exponent, PUBLIC_DECIMAL_PLACES);
     if public_domain.is_err()
-        && check_digits(digits, numeric.exponent, STORED_DECIMAL_PLACES).is_err()
+        && classify_digits(coefficient, digits, numeric.exponent, STORED_DECIMAL_PLACES).is_err()
     {
         return None;
     }
@@ -603,7 +628,7 @@ pub(crate) mod rendered_ascii_kani {
 
 #[cfg(all(kani, extended_numeric_checks))]
 mod public_text_path {
-    use super::{FixedExactDecimal, Number, PlainDecimal, coefficient_into_decimal, render_public};
+    use super::{FixedExactDecimal, Number, PlainDecimal, render_public};
     use crate::NumberFormatError;
     use core::sync::atomic::{AtomicU64, AtomicUsize, Ordering::Relaxed};
     use feelite_decnum::Uint256;
@@ -612,24 +637,20 @@ mod public_text_path {
     static FIRST: AtomicUsize = AtomicUsize::new(78);
     static LAST: AtomicUsize = AtomicUsize::new(78);
 
-    fn coefficient_text(words: Uint256, out: &mut [u8; 78]) -> usize {
-        for (i, w) in words.0.into_iter().enumerate() {
-            assert_eq!(w, INPUT[i].load(Relaxed));
+    fn assert_input(words: Uint256) {
+        for (i, word) in words.0.into_iter().enumerate() {
+            assert_eq!(word, INPUT[i].load(Relaxed));
         }
-        let first = FIRST.load(Relaxed);
-        let last = LAST.load(Relaxed);
-        for (i, byte) in out.iter_mut().enumerate() {
-            if i >= first {
-                *byte = kani::any();
-                kani::assume((b'0'..=b'9').contains(byte));
-                if i == first || i == last {
-                    kani::assume(*byte != b'0');
-                } else if i > last {
-                    kani::assume(*byte == b'0');
-                }
-            }
-        }
-        first
+    }
+
+    fn coefficient_digits(words: Uint256) -> i64 {
+        assert_input(words);
+        (78 - FIRST.load(Relaxed)) as i64
+    }
+
+    fn trailing_decimal_zeros(words: Uint256, limit: u64) -> u32 {
+        assert_input(words);
+        ((77 - LAST.load(Relaxed)) as u64).min(limit) as u32
     }
 
     fn must_not_render(_: FixedExactDecimal) -> PlainDecimal {
@@ -669,7 +690,8 @@ mod public_text_path {
 
     #[kani::proof]
     #[kani::unwind(80)]
-    #[kani::stub(coefficient_into_decimal, coefficient_text)]
+    #[kani::stub(Uint256::digits, coefficient_digits)]
+    #[kani::stub(Uint256::trailing_decimal_zeros, trailing_decimal_zeros)]
     fn admit_public_nonzero() {
         let (number, first, last, width, exp) = classify(true);
         kani::cover!(width == 38 && width as i128 + exp == 38);
@@ -679,7 +701,8 @@ mod public_text_path {
 
     #[kani::proof]
     #[kani::unwind(80)]
-    #[kani::stub(coefficient_into_decimal, coefficient_text)]
+    #[kani::stub(Uint256::digits, coefficient_digits)]
+    #[kani::stub(Uint256::trailing_decimal_zeros, trailing_decimal_zeros)]
     #[kani::stub(render_public, must_not_render)]
     fn reject_nonpublic_nonzero() {
         let (number, _, _, width, exp) = classify(false);

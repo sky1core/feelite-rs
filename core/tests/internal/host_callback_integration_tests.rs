@@ -70,7 +70,7 @@ fn caller_and_registration_identity_control_invocation() {
     signal.cancel();
     assert!(matches!(
         program.evaluate_with_context(None, &context),
-        Err(RuntimeFailure::Stopped(EvaluationStop::Cancelled))
+        Err(RuntimeFailure::Cancelled)
     ));
     assert_eq!(calls.load(Ordering::Relaxed), 1);
 }
@@ -189,7 +189,7 @@ fn callback_failure_and_cancellation_are_distinct_and_ordered() {
         host.compile("mark()")
             .unwrap()
             .evaluate_with_context(None, &ctx),
-        Err(RuntimeFailure::Stopped(EvaluationStop::Cancelled))
+        Err(RuntimeFailure::Cancelled)
     ));
 }
 

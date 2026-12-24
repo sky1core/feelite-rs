@@ -1,630 +1,536 @@
 // SPDX-License-Identifier: Apache-2.0
 use super::builtin_collection::ListBuilder;
-use super::state::{ContextFrame, ContextSlot, IteratorSlot};
+use super::linear::{
+    CallSite, FilterSite, Instr, IterationSite, Key, LinearProgram, Operand, Outlined, Pc, Reg,
+    SelectionSite, Site, Target,
+};
+use super::state::{StepBudget, StepRefusal};
 use super::*;
-use crate::syntax::{Arguments, Callee, CalleeKind, NamedArguments};
+use crate::syntax::NamedArguments;
+use std::mem::replace;
+use std::ops::Range;
 
-enum Next<'expr> {
-    Evaluate(&'expr Expr),
-    Value(Value),
+struct ReturnAddress {
+    pc: Pc,
+    base: usize,
+    destination: Reg,
 }
 
-/// The parameter values of one call. A named call starts with a null for
-/// every parameter and writes each argument at its parameter position.
-struct Bound<'expr> {
-    values: Vec<Value>,
-    named: Option<&'expr NamedArguments>,
+struct Machine {
+    registers: Vec<Value>,
+    base: usize,
+    pc: Pc,
+    returns: Vec<ReturnAddress>,
+    iterations: Vec<Iteration>,
+    filters: Vec<FilterRows>,
+    index_receivers: Vec<Collection<Value>>,
+    collections: Vec<iteration_output::Size>,
 }
 
-impl<'expr> Bound<'expr> {
-    fn new(
-        state: &mut Evaluation<'_, 'expr>,
-        span: Span,
-        operation: &str,
-        arguments: &'expr Arguments,
-    ) -> Result<Self, RuntimeFailure> {
-        let named = arguments.named.as_deref();
-        let values = match named {
-            Some(named) => {
-                account_data(state, span, operation, data_units(named.parameters, 0))?;
-                vec![Value::Null; named.parameters]
-            }
-            None => Vec::with_capacity(arguments.exprs.len()),
-        };
-        Ok(Self { values, named })
-    }
-
-    fn place(&mut self, index: usize, value: Value) {
-        match self.named {
-            Some(named) => self.values[named.positions[index]] = value,
-            None => self.values.push(value),
-        }
-    }
-
-    fn kinds(&self, arguments: &Arguments) -> crate::value::Kinds {
-        use crate::value::Kinds;
-        if self.values.len() > arguments.exprs.len() {
-            Kinds::of(crate::ValueKind::Null)
-        } else {
-            Kinds::EMPTY
-        }
-    }
-}
-
-enum Sequence<'expr> {
-    List(ListBuilder),
-    Builtin {
-        builtin: Builtin,
-        name: &'expr Arc<str>,
-        args: Bound<'expr>,
-        kinds: crate::value::Kinds,
-    },
-    Conversion(Conversion, Bound<'expr>),
-}
-
-impl Sequence<'_> {
-    fn push(&mut self, span: Span, index: usize, value: Value) -> EvaluationResult<()> {
-        match self {
-            Self::List(output) => output.push(span, "[", value)?,
-            Self::Builtin { args, kinds, .. } => {
-                *kinds = kinds.union(crate::value::Kinds::of(value.kind()));
-                args.place(index, value);
-            }
-            Self::Conversion(_, args) => args.place(index, value),
-        }
-        Ok(())
-    }
-}
-
-enum Unary<'expr> {
-    Negate,
-    Instance(SourceType),
-    Member(&'expr str),
-}
-
-#[derive(Clone, Copy)]
-enum Binary {
-    Operator(Op),
-    Membership,
-}
-
-#[derive(Clone, Copy)]
-struct Filter<'expr> {
-    selector: &'expr Expr,
-    selector_op: &'expr str,
-}
-
-#[derive(Clone, Copy)]
-struct IterationSite<'expr> {
-    span: Span,
-    kind: IterationKind,
-    source: &'expr Expr,
-    source_op: &'expr str,
-    body: &'expr Expr,
-}
-
-struct FilterRows {
-    source: Collection<Value>,
-    kept: Vec<Value>,
-    layout: crate::value::ValueLayout,
-}
-
-impl FilterRows {
-    fn new(source: Collection<Value>) -> Self {
+impl Machine {
+    fn new(program: &LinearProgram) -> Self {
         Self {
-            source,
-            kept: Vec::new(),
-            layout: crate::value::ValueLayout::empty(),
+            registers: vec![Value::Null; program.registers as usize],
+            base: 0,
+            pc: 0,
+            returns: Vec::new(),
+            iterations: Vec::new(),
+            filters: Vec::new(),
+            index_receivers: Vec::new(),
+            collections: Vec::new(),
         }
     }
 
-    fn get(&self, index: usize) -> Option<&Value> {
-        self.source.as_slice().get(index)
+    fn extend_registers(&mut self, end: usize) {
+        if self.registers.len() < end {
+            self.registers.resize(end, Value::Null);
+        }
     }
 
-    fn retain(&mut self, index: usize) {
-        let item = &self.source.as_slice()[index];
-        self.layout.push(item.layout(), item.kind(), None);
-        self.kept.push(item.clone());
+    fn place_named(&mut self, first: usize, named: &NamedArguments) {
+        let written: Vec<Value> = self.registers[first..first + named.positions.len()]
+            .iter_mut()
+            .map(|value| replace(value, Value::Null))
+            .collect();
+        let parameters = first..first + named.parameters;
+        self.extend_registers(parameters.end);
+        self.registers[parameters].fill(Value::Null);
+        for (value, &position) in written.into_iter().zip(&named.positions) {
+            self.registers[first + position] = value;
+        }
     }
 
-    fn finish(self) -> Value {
-        Value::List(Collection::with_layout(self.kept, self.layout))
+    #[inline(always)]
+    fn write(&mut self, reg: Reg, stored: Value) {
+        self.registers[self.base + reg as usize] = stored;
+    }
+
+    #[inline]
+    fn read(&mut self, program: &LinearProgram, operand: Operand) -> Value {
+        match operand {
+            Operand::Constant(index) => program.constants[index as usize].clone(),
+            Operand::Root(reg) => self.registers[reg as usize].clone(),
+            Operand::Local(reg) => self.registers[self.base + reg as usize].clone(),
+            Operand::Temp(reg) => self.take_temp(reg),
+        }
+    }
+
+    #[inline]
+    fn borrow_operand<'a>(&'a self, program: &'a LinearProgram, operand: Operand) -> &'a Value {
+        match operand {
+            Operand::Constant(index) => &program.constants[index as usize],
+            Operand::Root(reg) => &self.registers[reg as usize],
+            Operand::Local(reg) | Operand::Temp(reg) => &self.registers[self.base + reg as usize],
+        }
+    }
+
+    #[inline]
+    fn clear_temp(&mut self, operand: Operand) {
+        if let Operand::Temp(reg) = operand {
+            self.registers[self.base + reg as usize] = Value::Null;
+        }
+    }
+
+    #[inline]
+    fn read_truth(&mut self, program: &LinearProgram, operand: Operand) -> Truth {
+        match operand {
+            Operand::Temp(reg) => {
+                let slot = &mut self.registers[self.base + reg as usize];
+                let answer = truth(slot);
+                *slot = Value::Null;
+                answer
+            }
+            _ => truth(self.borrow_operand(program, operand)),
+        }
+    }
+
+    #[inline]
+    fn take_temp(&mut self, reg: Reg) -> Value {
+        replace(&mut self.registers[self.base + reg as usize], Value::Null)
+    }
+
+    #[inline]
+    fn take_context(&mut self, keys: &[Key], first: Reg, range: Range<u32>) -> Value {
+        let mut values = Vec::with_capacity(range.len());
+        for (offset, key) in range.enumerate() {
+            values.push(Entry {
+                name: Arc::clone(&keys[key as usize].name),
+                value: self.take_temp(first + offset as u32),
+            });
+        }
+        let layout = self
+            .collections
+            .pop()
+            .expect("open context")
+            .collection_layout();
+        Value::Context(Collection::with_layout(values, layout))
+    }
+
+    #[inline]
+    fn take_list(&mut self, first: Reg, count: Reg) -> Value {
+        let mut values = Vec::with_capacity(count as usize);
+        for reg in first..first + count {
+            values.push(self.take_temp(reg));
+        }
+        let layout = self
+            .collections
+            .pop()
+            .expect("open list")
+            .collection_layout();
+        Value::List(Collection::with_layout(values, layout))
     }
 }
 
-fn check_duplicate_key(entry: &crate::syntax::ContextEntry) -> EvaluationResult<()> {
-    if entry.duplicate {
+enum Progress {
+    Continue,
+    Finish(Reg),
+}
+
+pub(super) fn evaluate(
+    state: &mut Evaluation<'_>,
+    program: &LinearProgram,
+    source: &str,
+) -> EvaluationResult<Value> {
+    let mut machine = Machine::new(program);
+    let mut budget = StepBudget::new();
+    loop {
+        if let Progress::Finish(result) = step(state, program, source, &mut machine, &mut budget)? {
+            return Ok(machine.take_temp(result));
+        }
+    }
+}
+
+#[inline(always)]
+fn step(
+    state: &mut Evaluation<'_>,
+    program: &LinearProgram,
+    source: &str,
+    machine: &mut Machine,
+    budget: &mut StepBudget,
+) -> EvaluationResult<Progress> {
+    let index = machine.pc as usize;
+    let instruction = program.code[index];
+    let site = &program.sites[index];
+    match instruction {
+        Instr::Jump(_) | Instr::Outlined(Outlined::DuplicateKey(_)) | Instr::Finish(_) => {}
+        _ => {
+            if let Err(refusal) = budget.spend_step(state.context) {
+                return Err(step_refusal(refusal, site, program));
+            }
+        }
+    }
+    machine.pc += 1;
+    match instruction {
+        Instr::Copy(dest, operand) => {
+            let value = machine.read(program, operand);
+            machine.write(dest, value);
+        }
+        Instr::Input(dest, slot, name) => {
+            let value = eval_host(
+                state,
+                site.span,
+                slot as usize,
+                &program.names[name as usize],
+            )?;
+            machine.write(dest, value);
+        }
+        Instr::Binary(op, dest, left, right) => {
+            let left = machine.read(program, left);
+            let right = machine.read(program, right);
+            let value = operate_binary(state, site.span, op, left, right)?;
+            machine.write(dest, value);
+        }
+        Instr::Membership(dest, left, right) => {
+            let left = machine.read(program, left);
+            let right = machine.read(program, right);
+            let value = finish_membership(state, site.span, left, right)?;
+            machine.write(dest, value);
+        }
+        Instr::Member(dest, receiver, key) => {
+            let value = project_member(
+                state,
+                site.span,
+                machine.borrow_operand(program, receiver),
+                &program.names[key as usize],
+            );
+            machine.clear_temp(receiver);
+            machine.write(dest, value?);
+        }
+        Instr::Negate(dest, operand) => {
+            let operand = machine.read(program, operand);
+            machine.write(dest, finish_negate(site.span, operand)?);
+        }
+        Instr::Instance(ty, dest, operand) => {
+            let operand = machine.read(program, operand);
+            machine.write(dest, finish_instance(operand, ty));
+        }
+        Instr::BranchUnlessTrue(operand, target) => {
+            if machine.read_truth(program, operand) != Truth::True {
+                machine.pc = target;
+            }
+        }
+        Instr::Jump(target) => machine.pc = target,
+        Instr::ShortCircuit(op, dest, left, target) => {
+            let value = truth(machine.borrow_operand(program, left));
+            if let Some(value) = op.short_circuit(value) {
+                machine.clear_temp(left);
+                machine.write(dest, truth_value(value));
+                machine.pc = target;
+            }
+        }
+        Instr::Logical(op, dest, left, right) => {
+            let left = machine.read_truth(program, left);
+            let right = machine.read_truth(program, right);
+            machine.write(dest, truth_value(op.combine(left, right)));
+        }
+        Instr::Call(dest, first, id) => {
+            call(
+                state,
+                program,
+                machine,
+                site,
+                dest,
+                first,
+                &program.calls[id as usize],
+            )?;
+        }
+        Instr::Return(result, formals) => {
+            let result = machine.read(program, Operand::Temp(result));
+            machine.registers[machine.base..machine.base + formals as usize].fill(Value::Null);
+            let address = machine.returns.pop().expect("function return has a caller");
+            machine.pc = address.pc;
+            machine.base = address.base;
+            machine.write(address.destination, result);
+        }
+        Instr::Finish(result) => return Ok(Progress::Finish(result)),
+        Instr::BeginCollection => machine.collections.push(iteration_output::Size::new()),
+        Instr::CheckEntry(reg, key) => {
+            let entry = &machine.registers[machine.base + reg as usize];
+            let Some(size) = machine.collections.last_mut() else {
+                panic!("open context");
+            };
+            if let Err(limit) = size.push_entry(&program.keys[key as usize].name, entry) {
+                return Err(collection_size_limit(limit, site.span, "{"));
+            }
+        }
+        Instr::CheckItem(reg) => {
+            let item = &machine.registers[machine.base + reg as usize];
+            let Some(size) = machine.collections.last_mut() else {
+                panic!("open list");
+            };
+            if let Err(limit) = size.check_value(item) {
+                return Err(collection_size_limit(limit, site.span, "["));
+            }
+        }
+        Instr::Context(dest, first, id) => {
+            let value =
+                machine.take_context(&program.keys, first, program.contexts[id as usize].clone());
+            machine.write(dest, value);
+        }
+        Instr::List(dest, first, count) => {
+            let value = machine.take_list(first, count);
+            machine.write(dest, value);
+        }
+        Instr::Outlined(instruction) => {
+            step_outlined(program, source, machine, site, instruction)?;
+        }
+    }
+    Ok(Progress::Continue)
+}
+
+#[cold]
+#[inline(never)]
+fn step_refusal(refusal: StepRefusal, site: &Site, program: &LinearProgram) -> EvaluationFailure {
+    match refusal {
+        StepRefusal::Cancelled => RuntimeFailure::Cancelled.into(),
+        StepRefusal::Limit => Diagnostic::new(
+            site.span,
+            "RESOURCE_LIMIT",
+            "evaluated expression limit exceeded",
+        )
+        .at_operation(site.operation.text(program))
+        .into(),
+    }
+}
+
+#[inline(never)]
+fn step_outlined(
+    program: &LinearProgram,
+    source: &str,
+    machine: &mut Machine,
+    site: &Site,
+    instruction: Outlined,
+) -> EvaluationResult<()> {
+    match instruction {
+        Outlined::DuplicateKey(key) => {
+            let key = &program.keys[key as usize];
+            return Err(semantic_stop(
+                Diagnostic::new(
+                    key.span,
+                    "DUPLICATE_KEY",
+                    "a context key was defined more than once",
+                )
+                .at_operation(&key.name),
+            ));
+        }
+        Outlined::BeginIndex(dest, receiver, id) => {
+            let site = &program.indexes[id as usize];
+            let receiver = machine.read(program, receiver);
+            if let Some(items) = filter_receiver(site, source, receiver)? {
+                machine.index_receivers.push(items);
+            } else {
+                machine.write(dest, Value::Null);
+                machine.pc = site.done;
+            }
+        }
+        Outlined::Index(dest, operand, id) => {
+            let site = &program.indexes[id as usize];
+            let items = machine.index_receivers.pop().expect("open list index");
+            let operand = machine.read(program, operand);
+            let value = finish_filter_index(
+                site.selector.span,
+                site.selector.text(source),
+                &items,
+                operand,
+            )?;
+            machine.write(dest, value);
+        }
+        Outlined::BeginFilter(dest, receiver, id) => {
+            let receiver = machine.read(program, receiver);
+            begin_filter(
+                machine,
+                &program.filters[id as usize],
+                source,
+                dest,
+                receiver,
+            )?;
+        }
+        Outlined::FilterNext(dest, operand, id) => {
+            let predicate = machine.read(program, operand);
+            filter_next(
+                machine,
+                &program.filters[id as usize],
+                source,
+                dest,
+                predicate,
+            )?;
+        }
+        Outlined::BeginIteration(dest, operand, id) => {
+            let span = site.span;
+            let site = &program.iterations[id as usize];
+            let source_value = machine.read(program, operand);
+            let mut iteration = match &site.end {
+                Some((end, operand)) => {
+                    let end_value = machine.read(program, *operand);
+                    open_iteration(
+                        site,
+                        span,
+                        source,
+                        source_value,
+                        Some((end.span, end.text(source), end_value)),
+                    )?
+                }
+                None => open_iteration(site, span, source, source_value, None)?,
+            };
+            if let Some(item) = iteration.next() {
+                machine.write(site.binding, item);
+                machine.iterations.push(iteration);
+            } else {
+                machine.write(dest, iteration.finish());
+                machine.pc = site.done;
+            }
+        }
+        Outlined::IterationNext(dest, operand, id) => {
+            let body_result = machine.read(program, operand);
+            let span = site.span;
+            let site = &program.iterations[id as usize];
+            let Some(iteration) = machine.iterations.last_mut() else {
+                panic!("open iteration");
+            };
+            if !iteration.record(span, body_result)?
+                && let Some(item) = iteration.next()
+            {
+                machine.write(site.binding, item);
+                machine.pc = site.body;
+            } else {
+                let iteration = machine.iterations.pop().expect("open iteration");
+                machine.write(site.binding, Value::Null);
+                machine.write(dest, iteration.finish());
+            }
+        }
+    }
+    Ok(())
+}
+
+fn call(
+    state: &mut Evaluation<'_>,
+    program: &LinearProgram,
+    machine: &mut Machine,
+    site: &Site,
+    dest: Reg,
+    first: Reg,
+    call: &CallSite,
+) -> EvaluationResult<()> {
+    let span = site.span;
+    let first = machine.base + first as usize;
+    let count = match &call.named {
+        Some(named) => {
+            account_data(
+                state,
+                span,
+                site.operation.text(program),
+                data_units(named.parameters, 0),
+            )?;
+            machine.place_named(first, named);
+            named.parameters
+        }
+        None => call.count as usize,
+    };
+    let args = first..first + count;
+    let values = &machine.registers[args.clone()];
+    let value = match call.target {
+        Target::Builtin(builtin, name) => {
+            let kinds = argument_kinds(values);
+            eval_builtin_values(
+                state,
+                span,
+                builtin,
+                &program.names[name as usize],
+                BuiltinArguments {
+                    values,
+                    kinds,
+                    form: call.named.as_ref().map(|named| named.form),
+                },
+            )?
+        }
+        Target::Conversion(conversion) => finish_conversion(state, conversion, values, span)?,
+        Target::Host(slot, name) => {
+            let slot = slot as usize;
+            let name = &program.names[name as usize];
+            invoke_host(state, slot, values, span, name)?
+        }
+        Target::Function(function, name) => {
+            let function = &program.functions[function as usize];
+            check_arity(
+                span,
+                &program.names[name as usize],
+                function.formals as usize,
+                values.len(),
+            )?;
+            machine.returns.push(ReturnAddress {
+                pc: machine.pc,
+                base: machine.base,
+                destination: dest,
+            });
+            machine.extend_registers(first + function.registers as usize);
+            machine.base = first;
+            machine.pc = function.entry;
+            return Ok(());
+        }
+    };
+    machine.registers[args].fill(Value::Null);
+    machine.write(dest, value);
+    Ok(())
+}
+
+fn argument_kinds(values: &[Value]) -> crate::value::Kinds {
+    let mut kinds = crate::value::Kinds::EMPTY;
+    for argument in values {
+        kinds = kinds.union(crate::value::Kinds::of(argument.kind()));
+    }
+    kinds
+}
+
+fn check_arity(span: Span, name: &str, expected: usize, actual: usize) -> EvaluationResult<()> {
+    if expected != actual {
         return Err(semantic_stop(
             Diagnostic::new(
-                entry.span,
-                "DUPLICATE_KEY",
-                "a context key was defined more than once",
+                span,
+                "INVALID_ARITY",
+                "the call has an unsupported number of arguments",
             )
-            .at_operation(&entry.key),
+            .at_operation(name),
         ));
     }
     Ok(())
 }
 
-enum Pending<'expr> {
-    If(&'expr Expr, &'expr Expr),
-    Unary(Span, Unary<'expr>),
-    BinaryLeft(Span, Binary, &'expr Expr),
-    BinaryRight(Span, Binary, Value),
-    LogicalLeft(LogicalOp, &'expr Expr),
-    LogicalRight(LogicalOp, Truth),
-    Values {
-        span: Span,
-        children: &'expr [Expr],
-        index: usize,
-        values: Sequence<'expr>,
-    },
-    Context {
-        span: Span,
-        entries: &'expr [SyntaxEntry],
-        slot: ContextSlot,
-        index: usize,
-        size: iteration_output::Size,
-    },
-    Argument {
-        call: Call<'expr>,
-        index: usize,
-    },
-    FunctionBody,
-    FilterReceiver(Filter<'expr>, &'expr Expr, &'expr str, bool),
-    FilterIndex(Filter<'expr>, Collection<Value>),
-    FilterItem {
-        filter: Filter<'expr>,
-        items: FilterRows,
-        index: usize,
-    },
-    IterationSource(IterationSite<'expr>, Option<(&'expr Expr, &'expr str)>),
-    IterationEnd(IterationSite<'expr>, &'expr Expr, &'expr str, Value),
-    IterationBody(Iteration<'expr>),
-}
-
-enum CallTarget<'expr> {
-    Source(SourceFunction<'expr>),
-    Host(usize),
-}
-
-struct Call<'expr> {
-    span: Span,
-    operation: &'expr Arc<str>,
-    target: CallTarget<'expr>,
-    args: &'expr [Expr],
-    bound: Bound<'expr>,
-}
-
-pub(super) struct Iteration<'expr> {
-    site: IterationSite<'expr>,
-    cursor: Cursor,
-    result: IterationResult,
-    binding_slot: Option<IteratorSlot>,
-}
-
-enum IterationResult {
-    List(ListBuilder),
-    Predicate((Quantifier, Truth)),
-}
-
-pub(super) fn evaluate<'expr>(
-    state: &mut Evaluation<'_, 'expr>,
-    root: &'expr Expr,
-    source: &'expr str,
-) -> EvaluationResult<Value> {
-    let mut stack = Vec::new();
-    let mut next = Next::Evaluate(root);
-    loop {
-        next = match next {
-            Next::Evaluate(expr) => enter(state, expr, source, &mut stack)?,
-            Next::Value(value) => {
-                let Some(pending) = stack.pop() else {
-                    return Ok(value);
-                };
-                resume(state, pending, value, &mut stack)?
-            }
-        };
-    }
-}
-
-fn enter<'expr>(
-    state: &mut Evaluation<'_, 'expr>,
-    expr: &'expr Expr,
-    source: &'expr str,
-    stack: &mut Vec<Pending<'expr>>,
-) -> EvaluationResult<Next<'expr>> {
-    enter_node(state, expr)?;
-    let (child, pending) = match &expr.kind {
-        ExprKind::If(condition, yes, no) => (condition.as_ref(), Pending::If(yes, no)),
-        ExprKind::Binary(op, left, right) => (
-            left.as_ref(),
-            Pending::BinaryLeft(expr.span, Binary::Operator(*op), right),
-        ),
-        ExprKind::Membership(left, right) => (
-            left.as_ref(),
-            Pending::BinaryLeft(expr.span, Binary::Membership, right),
-        ),
-        ExprKind::Negate(inner) => (inner.as_ref(), Pending::Unary(expr.span, Unary::Negate)),
-        ExprKind::Instance(inner, ty) => (
-            inner.as_ref(),
-            Pending::Unary(expr.span, Unary::Instance(*ty)),
-        ),
-        ExprKind::Member(inner, key) => (
-            inner.as_ref(),
-            Pending::Unary(expr.span, Unary::Member(key)),
-        ),
-        ExprKind::Logical(op, left, right) => (left.as_ref(), Pending::LogicalLeft(*op, right)),
-        ExprKind::List(children) => {
-            let values = Sequence::List(ListBuilder::with_capacity(children.len()));
-            return enter_values(state, expr.span, children, values, stack);
-        }
-        ExprKind::Conversion(conversion, arguments) => {
-            let args = Bound::new(state, expr.span, conversion.text(), arguments)?;
-            return enter_values(
-                state,
-                expr.span,
-                &arguments.exprs,
-                Sequence::Conversion(*conversion, args),
-                stack,
-            );
-        }
-        ExprKind::Builtin(builtin, operation, arguments) => {
-            let args = Bound::new(state, expr.span, operation, arguments)?;
-            let kinds = args.kinds(arguments);
-            return enter_values(
-                state,
-                expr.span,
-                &arguments.exprs,
-                Sequence::Builtin {
-                    builtin: *builtin,
-                    name: operation,
-                    args,
-                    kinds,
-                },
-                stack,
-            );
-        }
-        ExprKind::Context(entries) => {
-            let size = iteration_output::Size::new();
-            let first = entries.first();
-            if let Some(entry) = first {
-                check_duplicate_key(entry)?;
-            }
-            // The parser already validated every source identifier.
-            // Every known row is inspected and written once. Function
-            // slots are reserved in one pass if reached, and holes
-            // between live slots are initialized once, not on every call.
-            let resolved = Vec::with_capacity(entries.len());
-            let slot = state.push_context(resolved);
-            let Some(first) = first else {
-                return Ok(finish_context(
-                    state,
-                    slot,
-                    crate::value::ValueLayout::empty(),
-                ));
-            };
-            (
-                &first.value,
-                Pending::Context {
-                    span: expr.span,
-                    entries,
-                    slot,
-                    index: 0,
-                    size,
-                },
-            )
-        }
-        ExprKind::Call(callee, args, operation) => {
-            return begin_call(state, *callee, args, operation, expr.span, stack);
-        }
-        ExprKind::Filter(receiver, selector, predicate) => (
-            receiver.as_ref(),
-            Pending::FilterReceiver(
-                Filter {
-                    selector,
-                    selector_op: selector.operation_text(source),
-                },
-                receiver,
-                receiver.operation_text(source),
-                *predicate,
-            ),
-        ),
-        ExprKind::Iteration(kind, binding, body) => (
-            binding.source.as_ref(),
-            Pending::IterationSource(
-                IterationSite {
-                    span: expr.span,
-                    kind: *kind,
-                    source: &binding.source,
-                    source_op: binding.source.operation_text(source),
-                    body,
-                },
-                binding
-                    .end
-                    .as_deref()
-                    .map(|end| (end, end.operation_text(source))),
-            ),
-        ),
-        ExprKind::Number(number) => {
-            return Ok(Next::Value(Value::Number(number.clone())));
-        }
-        ExprKind::Null => return Ok(Next::Value(Value::Null)),
-        ExprKind::Text(text) => return Ok(Next::Value(Value::String(Arc::clone(text)))),
-        ExprKind::Boolean(value) => return Ok(Next::Value(Value::Boolean(*value))),
-        ExprKind::Function(..) => return Ok(Next::Value(Value::source_function())),
-        ExprKind::Local(up, index) => {
-            return eval_local(state, expr.span, *up, *index).map(Next::Value);
-        }
-        ExprKind::Host(slot, name) => {
-            return eval_host(state, expr.span, *slot, name).map(Next::Value);
-        }
-    };
-    stack.push(pending);
-    Ok(Next::Evaluate(child))
-}
-
-fn resume<'expr>(
-    state: &mut Evaluation<'_, 'expr>,
-    pending: Pending<'expr>,
-    value: Value,
-    stack: &mut Vec<Pending<'expr>>,
-) -> EvaluationResult<Next<'expr>> {
-    match pending {
-        Pending::If(yes, no) => Ok(Next::Evaluate(if matches!(value, Value::Boolean(true)) {
-            yes
-        } else {
-            no
-        })),
-        Pending::Unary(span, op) => match op {
-            Unary::Negate => finish_negate(span, value),
-            Unary::Instance(ty) => Ok(finish_instance(value, ty)),
-            Unary::Member(key) => project_member(state, span, &value, key),
-        }
-        .map(Next::Value),
-        Pending::BinaryLeft(span, op, rhs) => {
-            stack.push(Pending::BinaryRight(span, op, value));
-            Ok(Next::Evaluate(rhs))
-        }
-        Pending::BinaryRight(span, op, left) => match op {
-            Binary::Operator(op) => operate_binary(state, span, op, left, value),
-            Binary::Membership => finish_membership(state, span, left, value),
-        }
-        .map(Next::Value),
-        Pending::LogicalLeft(op, rhs) => {
-            let left = truth(&value);
-            if let Some(value) = op.short_circuit(left) {
-                return Ok(Next::Value(truth_value(value)));
-            }
-            stack.push(Pending::LogicalRight(op, left));
-            Ok(Next::Evaluate(rhs))
-        }
-        Pending::LogicalRight(op, left) => {
-            Ok(Next::Value(truth_value(op.combine(left, truth(&value)))))
-        }
-        Pending::Values {
-            span,
-            children,
-            index,
-            mut values,
-        } => {
-            values.push(span, index, value)?;
-            let index = index + 1;
-            let Some(next) = children.get(index) else {
-                return finish_values(state, span, values);
-            };
-            stack.push(Pending::Values {
-                span,
-                children,
-                index,
-                values,
-            });
-            Ok(Next::Evaluate(next))
-        }
-        Pending::Context {
-            span,
-            entries,
-            slot,
-            index,
-            mut size,
-        } => {
-            size.push_entry(&entries[index].key, &value)
-                .map_err(|limit| collection_size_limit(limit, span, "{"))?;
-            record_context_entry(state.context_mut(slot), entries, index, value);
-            let index = index + 1;
-            let Some(next) = entries.get(index) else {
-                return Ok(finish_context(state, slot, size.collection_layout()));
-            };
-
-            check_duplicate_key(next)?;
-            stack.push(Pending::Context {
-                span,
-                entries,
-                slot,
-                index,
-                size,
-            });
-            Ok(Next::Evaluate(&next.value))
-        }
-        Pending::Argument { mut call, index } => {
-            call.bound.place(index, value);
-            let index = index + 1;
-            let Some(next) = call.args.get(index) else {
-                return enter_function(state, call, stack);
-            };
-            stack.push(Pending::Argument { call, index });
-            Ok(Next::Evaluate(next))
-        }
-        Pending::FunctionBody => {
-            state.pop_frame();
-            Ok(Next::Value(value))
-        }
-        Pending::FilterReceiver(filter, receiver, receiver_op, predicate) => {
-            let items = match value {
-                Value::List(items) => items,
-                Value::Null => return Ok(Next::Value(Value::Null)),
-                _ => {
-                    return Err(filter_reject(
-                        receiver,
-                        receiver_op,
-                        "filtering requires a list receiver",
-                    ));
-                }
-            };
-            if predicate {
-                Ok(next_filter(state, filter, FilterRows::new(items), 0, stack))
-            } else {
-                state.frames.push(Frame::FilterIndex);
-                stack.push(Pending::FilterIndex(filter, items));
-                Ok(Next::Evaluate(filter.selector))
-            }
-        }
-        Pending::FilterIndex(filter, items) => {
-            state.pop_frame();
-            finish_filter_index(filter.selector, filter.selector_op, &items, value).map(Next::Value)
-        }
-        Pending::FilterItem {
-            filter,
-            mut items,
-            index,
-        } => {
-            state.pop_frame();
-            if filter_item_kept(value, filter.selector, filter.selector_op)? {
-                items.retain(index);
-            }
-            Ok(next_filter(state, filter, items, index + 1, stack))
-        }
-        Pending::IterationSource(site, endpoint) => {
-            if let Some((end, operation)) = endpoint {
-                stack.push(Pending::IterationEnd(site, end, operation, value));
-                Ok(Next::Evaluate(end))
-            } else {
-                let iteration = open_iteration(site, value, None)?;
-                Ok(next_iteration(state, iteration, stack))
-            }
-        }
-        Pending::IterationEnd(site, end, operation, source) => {
-            let iteration = open_iteration(site, source, Some((end, operation, value)))?;
-            Ok(next_iteration(state, iteration, stack))
-        }
-        Pending::IterationBody(mut iteration) => {
-            if record_iteration(&mut iteration, value)? {
-                return Ok(Next::Value(close_iteration(state, iteration)));
-            }
-            Ok(next_iteration(state, iteration, stack))
-        }
-    }
-}
-
-fn begin_call<'expr>(
-    state: &mut Evaluation<'_, 'expr>,
-    callee: Callee,
-    arguments: &'expr Arguments,
-    operation: &'expr Arc<str>,
-    span: Span,
-    stack: &mut Vec<Pending<'expr>>,
-) -> EvaluationResult<Next<'expr>> {
-    let target = match callee.kind {
-        CalleeKind::Host(slot) => CallTarget::Host(slot),
-        CalleeKind::Local { up, slot } => {
-            let frame = lexical_frame(&state.frames, up).ok_or_else(|| {
-                Diagnostic::new(
-                    callee.span,
-                    "INTERNAL_ERROR",
-                    "missing resolved lexical entry",
-                )
-            })?;
-            let Some(Frame::Context(context)) = state.frames.get(frame) else {
-                return Err(resolved_call_invariant(
-                    span,
-                    operation,
-                    "source function not in context",
-                ));
-            };
-            let context = state.context(*context);
-            let function = context
-                .functions
-                .get(slot)
-                .and_then(Clone::clone)
-                .ok_or_else(|| {
-                    resolved_call_invariant(span, operation, "missing source function")
-                })?;
-            CallTarget::Source(function)
-        }
-    };
-    let bound = Bound::new(state, span, operation, arguments)?;
-    let args = &arguments.exprs;
-    let call = Call {
-        span,
-        operation,
-        target,
-        args,
-        bound,
-    };
-    let Some(first) = args.first() else {
-        return enter_function(state, call, stack);
-    };
-    stack.push(Pending::Argument { call, index: 0 });
-    Ok(Next::Evaluate(first))
-}
-
-fn resolved_call_invariant(
-    span: Span,
-    operation: &str,
-    message: &'static str,
-) -> EvaluationFailure {
-    Diagnostic::new(span, "INTERNAL_ERROR", message)
-        .at_operation(operation)
-        .into()
-}
-
-fn enter_function<'expr>(
-    state: &mut Evaluation<'_, 'expr>,
-    call: Call<'expr>,
-    stack: &mut Vec<Pending<'expr>>,
-) -> EvaluationResult<Next<'expr>> {
-    let arity = match &call.target {
-        CallTarget::Source(function) => function.formals,
-        CallTarget::Host(slot) => state
-            .callbacks
-            .get(*slot)
-            .ok_or_else(|| {
-                resolved_call_invariant(call.span, call.operation, "missing host function")
-            })?
-            .parameters
-            .len(),
-    };
-    if arity != call.bound.values.len() {
-        return Err(semantic_stop(
-            Diagnostic::new(
-                call.span,
-                "INVALID_ARITY",
-                "the call has an unsupported number of arguments",
-            )
-            .at_operation(call.operation),
-        ));
-    }
-    let function = match call.target {
-        CallTarget::Source(function) => function,
-        CallTarget::Host(slot) => {
-            return invoke_host(state, slot, &call.bound.values, call.span, call.operation)
-                .map(Next::Value);
-        }
-    };
-    state.push_formals(call.bound.values);
-    stack.push(Pending::FunctionBody);
-    Ok(Next::Evaluate(function.body))
-}
-
 fn invoke_host(
-    state: &mut Evaluation<'_, '_>,
+    state: &mut Evaluation<'_>,
     slot: usize,
     args: &[Value],
     span: Span,
     operation: &Arc<str>,
 ) -> EvaluationResult<Value> {
-    state.context.check().map_err(RuntimeFailure::Stopped)?;
+    check_arity(
+        span,
+        operation,
+        state.callbacks[slot].parameters.len(),
+        args.len(),
+    )?;
+    if state.context.is_cancelled() {
+        return Err(RuntimeFailure::Cancelled.into());
+    }
     for value in args {
         publication::validate(value, span, operation)?;
     }
@@ -635,7 +541,9 @@ fn invoke_host(
     .map_err(|_| EvaluationFailure::Runtime(RuntimeFailure::HostPanic))?
     .map_err(|e| EvaluationFailure::Runtime(RuntimeFailure::HostError(e)))?;
 
-    state.context.check().map_err(RuntimeFailure::Stopped)?;
+    if state.context.is_cancelled() {
+        return Err(RuntimeFailure::Cancelled.into());
+    }
     let (warnings, result) = match report {
         HostCallReport::Success { value, warnings } => {
             let layout = value.layout();
@@ -694,108 +602,127 @@ fn invoke_host(
     }
 }
 
-fn enter_values<'expr>(
-    state: &mut Evaluation<'_, 'expr>,
-    span: Span,
-    children: &'expr [Expr],
-    values: Sequence<'expr>,
-    stack: &mut Vec<Pending<'expr>>,
-) -> EvaluationResult<Next<'expr>> {
-    let Some(first) = children.first() else {
-        return finish_values(state, span, values);
-    };
-    stack.push(Pending::Values {
-        span,
-        children,
-        index: 0,
-        values,
-    });
-    Ok(Next::Evaluate(first))
-}
-
-fn finish_values<'expr>(
-    state: &mut Evaluation<'_, 'expr>,
-    span: Span,
-    contents: Sequence<'expr>,
-) -> EvaluationResult<Next<'expr>> {
-    match contents {
-        Sequence::List(output) => Ok(output.finish()),
-        Sequence::Builtin {
-            builtin,
-            name,
-            args,
-            kinds,
-        } => eval_builtin_values(
-            state,
-            span,
-            builtin,
-            name,
-            BuiltinArguments {
-                values: args.values.as_slice(),
-                kinds,
-                form: args.named.map(|named| named.form),
-            },
-        ),
-        Sequence::Conversion(conversion, arguments) => {
-            finish_conversion(state, conversion, arguments.values.as_slice(), span)
-        }
-    }
-    .map(Next::Value)
-}
-
-fn record_context_entry<'expr>(
-    context: &mut ContextFrame<'expr>,
-    entries: &'expr [SyntaxEntry],
-    index: usize,
+fn filter_receiver(
+    site: &SelectionSite,
+    source: &str,
     value: Value,
-) {
-    let entry = &entries[index];
-    if let ExprKind::Function(arity, body) = &entry.value.kind {
-        if context.functions.is_empty() {
-            context.functions = Vec::with_capacity(entries.len());
-        }
-        context.functions.resize_with(index, || None);
-        context.functions.push(Some(SourceFunction {
-            formals: *arity,
-            body: body.as_ref(),
-        }));
+) -> EvaluationResult<Option<Collection<Value>>> {
+    match value {
+        Value::List(items) => Ok(Some(items)),
+        Value::Null => Ok(None),
+        _ => Err(filter_reject(
+            site.receiver.span,
+            site.receiver.text(source),
+            "filtering requires a list receiver",
+        )),
     }
-    context.entries.push(Entry {
-        name: Arc::clone(&entry.key),
-        value,
-    });
 }
 
-fn finish_context<'expr>(
-    state: &mut Evaluation<'_, 'expr>,
-    slot: ContextSlot,
+struct FilterRows {
+    source: Collection<Value>,
+    index: usize,
+    kept: Vec<Value>,
     layout: crate::value::ValueLayout,
-) -> Next<'expr> {
-    let entries = std::mem::take(&mut state.context_mut(slot).entries);
-    state.pop_frame();
-    Next::Value(Value::Context(Collection::with_layout(entries, layout)))
+}
+
+impl FilterRows {
+    fn new(source: Collection<Value>) -> Self {
+        Self {
+            source,
+            index: 0,
+            kept: Vec::new(),
+            layout: crate::value::ValueLayout::empty(),
+        }
+    }
+
+    fn get(&self, index: usize) -> Option<&Value> {
+        self.source.as_slice().get(index)
+    }
+
+    fn retain(&mut self, index: usize) {
+        let item = &self.source.as_slice()[index];
+        self.layout.push(item.layout(), item.kind(), None);
+        self.kept.push(item.clone());
+    }
+
+    fn finish(self) -> Value {
+        Value::List(Collection::with_layout(self.kept, self.layout))
+    }
+}
+
+fn begin_filter(
+    machine: &mut Machine,
+    site: &FilterSite,
+    source: &str,
+    dest: Reg,
+    receiver: Value,
+) -> EvaluationResult<()> {
+    let Some(items) = filter_receiver(&site.selection, source, receiver)? else {
+        machine.write(dest, Value::Null);
+        machine.pc = site.selection.done;
+        return Ok(());
+    };
+    let rows = FilterRows::new(items);
+    if let Some(item) = rows.get(0) {
+        machine.write(site.binding, item.clone());
+        machine.filters.push(rows);
+    } else {
+        machine.write(dest, rows.finish());
+        machine.pc = site.selection.done;
+    }
+    Ok(())
+}
+
+fn filter_next(
+    machine: &mut Machine,
+    site: &FilterSite,
+    source: &str,
+    dest: Reg,
+    predicate: Value,
+) -> EvaluationResult<()> {
+    let Some(rows) = machine.filters.last_mut() else {
+        panic!("open predicate filter");
+    };
+    if filter_item_kept(
+        predicate,
+        site.selection.selector.span,
+        site.selection.selector.text(source),
+    )? {
+        rows.retain(rows.index);
+    }
+    rows.index += 1;
+    if let Some(item) = rows.get(rows.index) {
+        let item = item.clone();
+        machine.write(site.binding, item);
+        machine.pc = site.body;
+    } else {
+        let rows = machine.filters.pop().expect("open predicate filter");
+        machine.write(site.binding, Value::Null);
+        machine.write(dest, rows.finish());
+    }
+    Ok(())
 }
 
 pub(super) fn filter_reject(
-    child: &Expr,
+    span: Span,
     operation: &str,
     reason: &'static str,
 ) -> EvaluationFailure {
     EvaluationFailure::SubsetStop(
-        Diagnostic::new(child.span, "SUBSET_UNSUPPORTED", reason).at_operation(operation),
+        Diagnostic::new(span, "SUBSET_UNSUPPORTED", reason).at_operation(operation),
     )
 }
 
 pub(super) fn filter_item_kept(
     value: Value,
-    selector: &Expr,
+    span: Span,
     operation: &str,
 ) -> EvaluationResult<bool> {
     match value {
         Value::Boolean(keep) => Ok(keep),
         Value::Null => Ok(false),
         _ => Err(filter_reject(
-            selector,
+            span,
             operation,
             "a condition accepts only boolean and null values",
         )),
@@ -803,12 +730,12 @@ pub(super) fn filter_item_kept(
 }
 
 pub(super) fn finish_filter_index(
-    selector: &Expr,
+    span: Span,
     operation: &str,
     items: &Collection<Value>,
     value: Value,
 ) -> EvaluationResult<Value> {
-    let reject = || filter_reject(selector, operation, "a list index needs an exact integer");
+    let reject = || filter_reject(span, operation, "a list index needs an exact integer");
     let Value::Number(index) = value else {
         return Err(reject());
     };
@@ -826,33 +753,25 @@ pub(super) fn finish_filter_index(
         .map_or(Value::Null, Clone::clone))
 }
 
-fn next_filter<'expr>(
-    state: &mut Evaluation<'_, 'expr>,
-    filter: Filter<'expr>,
-    items: FilterRows,
-    index: usize,
-    stack: &mut Vec<Pending<'expr>>,
-) -> Next<'expr> {
-    let Some(item) = items.get(index) else {
-        return Next::Value(items.finish());
-    };
-    state.push_iterator(item.clone());
-    stack.push(Pending::FilterItem {
-        filter,
-        items,
-        index,
-    });
-    Next::Evaluate(filter.selector)
+struct Iteration {
+    cursor: Cursor,
+    result: IterationResult,
 }
 
-fn open_iteration<'expr>(
-    site: IterationSite<'expr>,
+enum IterationResult {
+    List(ListBuilder),
+    Predicate((Quantifier, Truth)),
+}
+
+fn open_iteration(
+    site: &IterationSite,
+    span: Span,
+    text: &str,
     source: Value,
-    end: Option<(&Expr, &str, Value)>,
-) -> EvaluationResult<Iteration<'expr>> {
-    let span = site.span;
+    end: Option<(Span, &str, Value)>,
+) -> EvaluationResult<Iteration> {
     let operation = iteration_operation(site.kind);
-    let cursor = if let Some((end_expr, end_operation, end)) = end {
+    let cursor = if let Some((end_span, end_operation, end)) = end {
         let (Value::Number(source), Value::Number(end)) = (source, end) else {
             return Err(type_error(
                 span,
@@ -860,11 +779,11 @@ fn open_iteration<'expr>(
                 "iteration endpoints must share an integer or date domain",
             ));
         };
-        let source = iteration_endpoint(site.source, site.source_op, source)?;
-        let end = iteration_endpoint(end_expr, end_operation, end)?;
+        let source = iteration_endpoint(site.source.span, site.source.text(text), source)?;
+        let end = iteration_endpoint(end_span, end_operation, end)?;
         if source > end {
             return Err(iteration_subset(
-                end_expr,
+                end_span,
                 end_operation,
                 "an iteration interval must be ascending",
             ));
@@ -882,8 +801,8 @@ fn open_iteration<'expr>(
             }
             _ => {
                 return Err(iteration_subset(
-                    site.source,
-                    site.source_op,
+                    site.source.span,
+                    site.source.text(text),
                     "iteration source must be a list",
                 ));
             }
@@ -898,41 +817,7 @@ fn open_iteration<'expr>(
         }
         IterationKind::For => IterationResult::List(ListBuilder::new()),
     };
-    Ok(Iteration {
-        site,
-        cursor,
-        result,
-        binding_slot: None,
-    })
-}
-
-fn next_iteration<'expr>(
-    state: &mut Evaluation<'_, 'expr>,
-    mut iteration: Iteration<'expr>,
-    stack: &mut Vec<Pending<'expr>>,
-) -> Next<'expr> {
-    let item = match &mut iteration.cursor {
-        Cursor::List(cursor) => match cursor.next() {
-            Some(value) => value.clone(),
-            None => return Next::Value(close_iteration(state, iteration)),
-        },
-        Cursor::Inclusive { next, upper } => {
-            if *next > *upper {
-                return Next::Value(close_iteration(state, iteration));
-            }
-            let current = *next;
-            *next = current + 1;
-            Value::Number(Number::from_i64(current))
-        }
-    };
-    if let Some(slot) = iteration.binding_slot {
-        state.update_iterator(slot, item);
-    } else {
-        iteration.binding_slot = Some(state.push_iterator(item));
-    }
-    let body = iteration.site.body;
-    stack.push(Pending::IterationBody(iteration));
-    Next::Evaluate(body)
+    Ok(Iteration { cursor, result })
 }
 
 fn record_predicate((quantifier, previous): &mut (Quantifier, Truth), value: &Value) -> bool {
@@ -941,23 +826,34 @@ fn record_predicate((quantifier, previous): &mut (Quantifier, Truth), value: &Va
     done
 }
 
-fn record_iteration(iteration: &mut Iteration<'_>, value: Value) -> EvaluationResult<bool> {
-    match &mut iteration.result {
-        IterationResult::Predicate(predicate) => Ok(record_predicate(predicate, &value)),
-        IterationResult::List(output) => {
-            output.push(iteration.site.span, "for", value)?;
-            Ok(false)
+impl Iteration {
+    fn next(&mut self) -> Option<Value> {
+        match &mut self.cursor {
+            Cursor::List(cursor) => cursor.next().cloned(),
+            Cursor::Inclusive { next, upper } if *next <= *upper => {
+                let current = *next;
+                *next += 1;
+                Some(Value::Number(Number::from_i64(current)))
+            }
+            Cursor::Inclusive { .. } => None,
         }
     }
-}
 
-fn close_iteration<'expr>(state: &mut Evaluation<'_, 'expr>, iteration: Iteration<'expr>) -> Value {
-    if iteration.binding_slot.is_some() {
-        state.pop_frame();
+    fn record(&mut self, span: Span, value: Value) -> EvaluationResult<bool> {
+        match &mut self.result {
+            IterationResult::Predicate(predicate) => Ok(record_predicate(predicate, &value)),
+            IterationResult::List(output) => {
+                output.push(span, "for", value)?;
+                Ok(false)
+            }
+        }
     }
-    match iteration.result {
-        IterationResult::Predicate((_, value)) => truth_value(value),
-        IterationResult::List(output) => output.finish(),
+
+    fn finish(self) -> Value {
+        match self.result {
+            IterationResult::List(output) => output.finish(),
+            IterationResult::Predicate((_, result)) => truth_value(result),
+        }
     }
 }
 
@@ -1089,200 +985,274 @@ mod context_shape_tests {
     }
 }
 
-#[cfg(all(kani, extended_numeric_checks))]
-mod numeric_comparison_stack_kani {
+#[cfg(any(test, all(kani, extended_numeric_checks)))]
+mod numeric_comparison_fixture {
     use super::*;
-    use crate::eval::number_comparison_kani::{arbitrary_order, parts, signed_zero_with_exponent};
+    use crate::eval::linear::Operation;
+
+    pub(super) const COMPARISONS: [(&str, Op); 6] = [
+        ("x < y", Op::Lt),
+        ("x <= y", Op::Le),
+        ("x > y", Op::Gt),
+        ("x >= y", Op::Ge),
+        ("x = y", Op::Eq),
+        ("x != y", Op::Ne),
+    ];
+
+    pub(super) fn comparison_program(op: Op, source: &str) -> LinearProgram {
+        let site = |start, end, operation| Site {
+            span: Span {
+                start,
+                end,
+                line: 1,
+                column: start + 1,
+            },
+            operation: Operation::Static(operation),
+        };
+        let len = source.len();
+        LinearProgram {
+            code: vec![
+                Instr::Input(1, 0, 0),
+                Instr::Input(2, 1, 1),
+                Instr::Binary(op, 0, Operand::Temp(1), Operand::Temp(2)),
+                Instr::Finish(0),
+            ],
+            sites: vec![
+                site(0, 1, "evaluate"),
+                site(len - 1, len, "evaluate"),
+                site(0, len, op.text()),
+                site(0, len, op.text()),
+            ],
+            names: vec![Arc::from("x"), Arc::from("y")],
+            registers: 3,
+            origin: site(0, len, op.text()),
+            constants: Vec::new(),
+            keys: Vec::new(),
+            contexts: Vec::new(),
+            calls: Vec::new(),
+            functions: Vec::new(),
+            indexes: Vec::new(),
+            filters: Vec::new(),
+            iterations: Vec::new(),
+        }
+    }
+
+    #[cfg(test)]
+    #[test]
+    fn comparison_fixture_matches_lowering() {
+        use crate::syntax::{CompileTokens, parse_declared};
+
+        let declarations = [Arc::from("x"), Arc::from("y")];
+        let shapes = [crate::Shape::any(), crate::Shape::any()];
+        for (source, op) in COMPARISONS {
+            let tokens = CompileTokens::scan(source).unwrap();
+            let root = parse_declared(source, tokens, &declarations, &shapes, &[]).unwrap();
+            let lowered = LinearProgram::lower(&root);
+            let fixture = comparison_program(op, source);
+            for program in [&lowered, &fixture] {
+                assert!(matches!(
+                    program.code.as_slice(),
+                    [
+                        Instr::Input(1, 0, 0),
+                        Instr::Input(2, 1, 1),
+                        Instr::Binary(actual, 0, Operand::Temp(1), Operand::Temp(2)),
+                        Instr::Finish(0),
+                    ] if *actual == op
+                ));
+            }
+            assert_eq!(lowered.registers, fixture.registers);
+            assert_eq!(lowered.names, fixture.names);
+            assert_eq!(lowered.sites.len(), fixture.sites.len());
+            for (actual, expected) in lowered
+                .sites
+                .iter()
+                .zip(&fixture.sites)
+                .chain([(&lowered.origin, &fixture.origin)])
+            {
+                assert_eq!(actual.span, expected.span);
+                assert_eq!(
+                    actual.operation.text(&lowered),
+                    expected.operation.text(&fixture)
+                );
+            }
+        }
+    }
+}
+
+#[cfg(all(kani, extended_numeric_checks))]
+mod numeric_comparison_step_kani {
+    use super::numeric_comparison_fixture::{COMPARISONS, comparison_program};
+    use super::*;
+    use crate::eval::number_comparison_kani::{
+        Parts, arbitrary_order, parts, record, same, signed_zero_with_exponent,
+    };
+    use core::mem::ManuallyDrop;
+    use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
     use feelite_decnum::DecimalScale;
 
-    macro_rules! unreachable_path {
-        ($name:ident $(<$life:lifetime>)? ($($arg:ty),* $(,)?) -> $ret:ty) => {
-            fn $name $(<$life>)? ($(_: $arg),*) -> $ret {
-                panic!(concat!(stringify!($name), " reached during a numeric comparison"))
+    static ORDER_CALLED: AtomicBool = AtomicBool::new(false);
+
+    fn comparison_machine(pc: Pc, left: Value, right: Value) -> ManuallyDrop<Machine> {
+        ManuallyDrop::new(Machine {
+            registers: vec![Value::Null, left, right],
+            base: 0,
+            pc,
+            returns: Vec::new(),
+            iterations: Vec::new(),
+            filters: Vec::new(),
+            index_receivers: Vec::new(),
+            collections: Vec::new(),
+        })
+    }
+
+    fn call_unreachable(
+        _: &mut Evaluation<'_>,
+        _: &LinearProgram,
+        _: &mut Machine,
+        _: &Site,
+        _: Reg,
+        _: Reg,
+        _: &CallSite,
+    ) -> EvaluationResult<()> {
+        panic!("a comparison instruction does not invoke a function")
+    }
+
+    fn arithmetic_unreachable(
+        _: Span,
+        _: Arithmetic,
+        _: &Number,
+        _: &Number,
+    ) -> EvaluationResult<Number> {
+        panic!("a comparison does not perform numeric arithmetic")
+    }
+
+    fn power_unreachable(
+        _: Span,
+        _: Option<&Number>,
+        _: Option<&Number>,
+        _: DecimalScale,
+    ) -> EvaluationResult<numeric::PowerRequest> {
+        panic!("a comparison does not perform exponentiation")
+    }
+
+    macro_rules! unreachable_operation {
+        ($stub:ident($($arg:ty),* $(,)?) -> $result:ty) => {
+            fn $stub($(_: $arg),*) -> EvaluationResult<$result> {
+                panic!(concat!(stringify!($stub), " reached in a comparison step"))
             }
         };
     }
 
-    unreachable_path!(
-        negate_unreachable(Span, Value) -> EvaluationResult<Value>
+    unreachable_operation!(
+        membership_unreachable(&mut Evaluation<'_>, Span, Value, Value) -> Value
     );
-    unreachable_path!(
-        membership_unreachable(
-            &mut Evaluation<'_, '_>,
+    unreachable_operation!(member_unreachable(&mut Evaluation<'_>, Span, &Value, &str) -> Value);
+    unreachable_operation!(host_unreachable(&Evaluation<'_>, Span, usize, &str) -> Value);
+    unreachable_operation!(index_unreachable(Span, &str, &Collection<Value>, Value) -> Value);
+    unreachable_operation!(filter_unreachable(&mut Machine, &FilterSite, &str, Reg, Value) -> ());
+    unreachable_operation!(
+        iteration_unreachable(
+            &IterationSite,
             Span,
+            &str,
             Value,
-            Value,
-        ) -> EvaluationResult<Value>
-    );
-    unreachable_path!(
-        member_unreachable(&mut Evaluation<'_, '_>, Span, &Value, &str) -> EvaluationResult<Value>
-    );
-    unreachable_path!(values_unreachable<'expr>(&mut Evaluation<'_, 'expr>, Span, Sequence<'expr>) -> EvaluationResult<Next<'expr>>);
-    unreachable_path!(call_unreachable<'expr>(&mut Evaluation<'_, 'expr>, Call<'expr>, &mut Vec<Pending<'expr>>) -> EvaluationResult<Next<'expr>>);
-    unreachable_path!(
-        filter_index_unreachable(&Expr, &str, &Collection<Value>, Value) -> EvaluationResult<Value>
-    );
-    unreachable_path!(open_iteration_unreachable<'expr>(IterationSite<'expr>, Value, Option<(&Expr, &str, Value)>) -> EvaluationResult<Iteration<'expr>>);
-    unreachable_path!(next_iteration_unreachable<'expr>(&mut Evaluation<'_, 'expr>, Iteration<'expr>, &mut Vec<Pending<'expr>>) -> Next<'expr>);
-    unreachable_path!(arithmetic_unreachable(Span, Arithmetic, &Number, &Number) -> EvaluationResult<Number>);
-    unreachable_path!(
-        prepare_power_unreachable(
-            Span,
-            Option<&Number>,
-            Option<&Number>,
-            DecimalScale,
-        ) -> EvaluationResult<numeric::PowerRequest>
-    );
-    unreachable_path!(integer_power_unreachable(Span, numeric::PowerOperands, PowerPrecision) -> EvaluationResult<numeric::PowerStage>);
-
-    unreachable_path!(begin_unreachable<'expr>(&mut Evaluation<'_, 'expr>, Callee, &'expr Arguments, &'expr Arc<str>, Span, &mut Vec<Pending<'expr>>) -> EvaluationResult<Next<'expr>>);
-    unreachable_path!(children_unreachable<'expr>(&mut Evaluation<'_, 'expr>, Span, &'expr [Expr], Sequence<'expr>, &mut Vec<Pending<'expr>>) -> EvaluationResult<Next<'expr>>);
-    unreachable_path!(
-        host_unreachable(&Evaluation<'_, '_>, Span, usize, &str) -> EvaluationResult<Value>
-    );
-    unreachable_path!(
-        local_unreachable(&Evaluation<'_, '_>, Span, usize, usize) -> EvaluationResult<Value>
+            Option<(Span, &str, Value)>,
+        ) -> Iteration
     );
 
-    fn check_numeric_comparison_stack(op: Op) -> (bool, bool) {
+    fn checked_order(left: Parts, right: Parts) -> i8 {
+        assert!(!ORDER_CALLED.swap(true, Relaxed));
+        assert!(same(0, left));
+        assert!(same(1, right));
+        arbitrary_order(left, right)
+    }
+
+    fn order_unreachable(_: Parts, _: Parts) -> i8 {
+        panic!("an input instruction does not compare numbers")
+    }
+
+    fn check_numeric_comparison_step(
+        op: Op,
+        source: &str,
+        expected: impl FnOnce(i8) -> bool,
+    ) -> (bool, bool) {
+        let program = ManuallyDrop::new(comparison_program(op, source));
         let left = Number::arbitrary();
         let right = Number::arbitrary();
         let order = arbitrary_order(parts(&left), parts(&right));
         let signed_zero = signed_zero_with_exponent(&left);
-        let original = left.exact_operand();
-        let domain = left.public_domain();
-        let expected = match op {
-            Op::Lt => order < 0,
-            Op::Le => order <= 0,
-            Op::Gt => order > 0,
-            Op::Ge => order >= 0,
-            Op::Eq => order == 0,
-            Op::Ne => order != 0,
-            _ => panic!("expected a comparison operator"),
-        };
-
-        let source = match op {
-            Op::Lt => "x < y",
-            Op::Le => "x <= y",
-            Op::Gt => "x > y",
-            Op::Ge => "x >= y",
-            Op::Eq => "x = y",
-            Op::Ne => "x != y",
-            _ => panic!(),
-        };
-        let root = core::mem::ManuallyDrop::new(Expr::comparison_root(op, source.len() - 2));
-        let ExprKind::Binary(_, lhs, rhs) = &root.kind else {
-            panic!("missing input comparison");
-        };
-        let span = root.span;
-        let rhs = rhs.as_ref();
+        let expected = expected(order);
+        let mut machine = comparison_machine(2, Value::Number(left), Value::Number(right));
         let context = EvaluationContext::new();
         let mut state = Evaluation::with_context(None, DecimalScale::DEFAULT, &context);
-        let mut stack = core::mem::ManuallyDrop::new(Vec::new());
 
-        let entered = enter(&mut state, &root, source, &mut stack);
-        assert!(matches!(&entered, Ok(Next::Evaluate(expr)) if core::ptr::eq(*expr, lhs.as_ref())));
-        core::mem::forget(entered);
-        assert_eq!(stack.len(), 1);
-        let saved_left = core::mem::ManuallyDrop::new(stack.pop());
-        let Some(Pending::BinaryLeft(site, Binary::Operator(tag), child)) = &*saved_left else {
-            panic!("missing left-hand continuation");
-        };
-        assert_eq!(*site, span);
-        assert_eq!(*tag, op);
-        assert!(core::ptr::eq(*child, rhs));
-        let next = resume(
+        let result = ManuallyDrop::new(step(
             &mut state,
-            Pending::BinaryLeft(*site, Binary::Operator(op), *child),
-            Value::Number(left),
-            &mut stack,
-        );
-        assert!(
-            matches!(&next, Ok(Next::Evaluate(expr)) if core::ptr::eq(*expr, rhs)),
-            "requested the original right-hand expression"
-        );
-        core::mem::forget(next);
-        assert!(stack.len() == 1, "saved exactly one continuation");
-        let popped = core::mem::ManuallyDrop::new(stack.pop());
-        let Some(Pending::BinaryRight(saved, Binary::Operator(actual), Value::Number(n))) =
-            &*popped
-        else {
-            panic!("missing numeric right-hand continuation");
-        };
-        assert_eq!(*saved, span);
-        assert_eq!(*actual, op);
-        let stored = n.exact_operand();
-        assert!(stored.exponent == original.exponent && stored.negative == original.negative);
-        assert!(n.public_domain() == domain);
-        let [a, b, c, d] = original.coefficient.0;
-        let [x, y, z, w] = stored.coefficient.0;
-        assert!(x == a && y == b && z == c && w == d);
-        let pending = Pending::BinaryRight(*saved, Binary::Operator(op), Value::Number(n.clone()));
-        let result = resume(&mut state, pending, Value::Number(right), &mut stack);
-        assert!(
-            matches!(&result, Ok(Next::Value(Value::Boolean(actual))) if *actual == expected),
-            "returned the specified Boolean for the original operand order"
-        );
-        core::mem::forget(result);
-        assert!(stack.is_empty(), "completed the comparison continuation");
+            &program,
+            source,
+            &mut machine,
+            &mut StepBudget::new(),
+        ));
+        assert!(matches!(&*result, Ok(Progress::Continue)));
+        assert!(ORDER_CALLED.load(Relaxed));
+        assert_eq!(machine.pc, 3);
+        assert!(matches!(&machine.registers[0], Value::Boolean(actual) if *actual == expected));
+        assert!(matches!(machine.registers[1], Value::Null));
+        assert!(matches!(machine.registers[2], Value::Null));
         (expected, signed_zero)
     }
 
-    kani::stub_set!(
-        comparison_stubs,
-        stub(
-            feelite_decnum::fixed_compare::fixed_parts_order,
-            arbitrary_order
-        ),
-        stub(
-            builtin_collection_equal::match_context_keys,
-            builtin_collection_equal::number_equality_kani::context_keys_unreachable
-        ),
-        stub(
-            builtin_collection_equal::first_child,
-            builtin_collection_equal::number_equality_kani::first_child_unreachable
-        ),
-        stub(begin_call, begin_unreachable),
-        stub(enter_values, children_unreachable),
-        stub(eval_host, host_unreachable),
-        stub(eval_local, local_unreachable),
-        stub(finish_negate, negate_unreachable),
-        stub(finish_membership, membership_unreachable),
-        stub(project_member, member_unreachable),
-        stub(finish_values, values_unreachable),
-        stub(enter_function, call_unreachable),
-        stub(finish_filter_index, filter_index_unreachable),
-        stub(open_iteration, open_iteration_unreachable),
-        stub(next_iteration, next_iteration_unreachable),
-        stub(arithmetic, arithmetic_unreachable),
-        stub(numeric::prepare_power, prepare_power_unreachable),
-        stub(numeric::finish_integer_power, integer_power_unreachable),
-    );
-
-    macro_rules! comparison_stack_harness {
-        ($name:ident, $op:ident) => {
+    macro_rules! step_harness {
+        ($(#[$stub:meta])* fn $name:ident() $body:block) => {
             #[kani::proof]
             #[kani::unwind(1)]
-            #[kani::use_stub_set(comparison_stubs)]
-            fn $name() {
-                let (yes, signed_zero) = check_numeric_comparison_stack(Op::$op);
-                kani::cover!(yes);
-                kani::cover!(!yes);
-                kani::cover!(signed_zero);
+            #[kani::stub(call, call_unreachable)]
+            #[kani::stub(arithmetic, arithmetic_unreachable)]
+            #[kani::stub(numeric::prepare_power, power_unreachable)]
+            #[kani::stub(finish_membership, membership_unreachable)]
+            #[kani::stub(project_member, member_unreachable)]
+            #[kani::stub(finish_filter_index, index_unreachable)]
+            #[kani::stub(begin_filter, filter_unreachable)]
+            #[kani::stub(filter_next, filter_unreachable)]
+            #[kani::stub(open_iteration, iteration_unreachable)]
+            #[kani::stub(
+                builtin_collection_equal::match_context_keys,
+                builtin_collection_equal::number_equality_kani::context_keys_unreachable
+            )]
+            #[kani::stub(
+                builtin_collection_equal::first_child,
+                builtin_collection_equal::number_equality_kani::first_child_unreachable
+            )]
+            $(#[$stub])*
+            fn $name() $body
+        };
+    }
+
+    macro_rules! comparison_step_harness {
+        ($name:ident, $op:ident, $source:literal, $order:ident => $expected:expr) => {
+            step_harness! {
+                #[kani::stub(eval_host, host_unreachable)]
+                #[kani::stub(feelite_decnum::fixed_compare::fixed_parts_order, checked_order)]
+                fn $name() {
+                    let (yes, signed_zero) =
+                        check_numeric_comparison_step(Op::$op, $source, |$order| $expected);
+                    kani::cover!(yes);
+                    kani::cover!(!yes);
+                    kani::cover!(signed_zero);
+                }
             }
         };
     }
 
-    comparison_stack_harness!(numeric_stack_lt, Lt);
-    comparison_stack_harness!(numeric_stack_le, Le);
-    comparison_stack_harness!(numeric_stack_gt, Gt);
-    comparison_stack_harness!(numeric_stack_ge, Ge);
-    comparison_stack_harness!(numeric_stack_eq, Eq);
-    comparison_stack_harness!(numeric_stack_ne, Ne);
+    comparison_step_harness!(numeric_step_lt, Lt, "x < y", order => order < 0);
+    comparison_step_harness!(numeric_step_le, Le, "x <= y", order => order <= 0);
+    comparison_step_harness!(numeric_step_gt, Gt, "x > y", order => order > 0);
+    comparison_step_harness!(numeric_step_ge, Ge, "x >= y", order => order >= 0);
+    comparison_step_harness!(numeric_step_eq, Eq, "x = y", order => order == 0);
+    comparison_step_harness!(numeric_step_ne, Ne, "x != y", order => order != 0);
 
     mod numeric_host {
         use super::*;
-        use crate::eval::number_comparison_kani::{record, same};
         use core::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
         static EXPECTED: AtomicUsize = AtomicUsize::new(0);
@@ -1300,7 +1270,7 @@ mod numeric_comparison_stack_kani {
         }
 
         fn bound_number(
-            _: &Evaluation<'_, '_>,
+            _: &Evaluation<'_>,
             span: Span,
             slot: usize,
             name: &str,
@@ -1317,7 +1287,7 @@ mod numeric_comparison_stack_kani {
                     column: start + 1
                 }
             );
-            assert!(name.as_bytes() == if slot == 0 { b"x" } else { b"y" });
+            assert!(matches!((slot, name.as_bytes()), (0, [b'x']) | (1, [b'y'])));
             let result = Number::arbitrary();
             record(slot, parts(&result));
             DOMAIN.store(domain(&result), Relaxed);
@@ -1325,97 +1295,69 @@ mod numeric_comparison_stack_kani {
         }
 
         fn check_host_entry(right: bool) -> bool {
-            let choice = kani::any::<u8>() % 6;
-            let (source, op) = match choice {
-                0 => ("x < y", Op::Lt),
-                1 => ("x <= y", Op::Le),
-                2 => ("x > y", Op::Gt),
-                3 => ("x >= y", Op::Ge),
-                4 => ("x = y", Op::Eq),
-                _ => ("x != y", Op::Ne),
-            };
+            let choice = kani::any::<u8>() as usize % COMPARISONS.len();
+            let (source, op) = COMPARISONS[choice];
             let slot = usize::from(right);
             EXPECTED.store(slot, Relaxed);
             OFFSET.store(if right { source.len() - 1 } else { 0 }, Relaxed);
-            let root = core::mem::ManuallyDrop::new(Expr::comparison_root(op, source.len() - 2));
-            let ExprKind::Binary(_, lhs, rhs) = &root.kind else {
-                panic!("comparison")
-            };
-            let child = if right { rhs } else { lhs };
+            let program = ManuallyDrop::new(comparison_program(op, source));
             let context = EvaluationContext::new();
             let mut state = Evaluation::with_context(None, DecimalScale::DEFAULT, &context);
-            let mut stack = core::mem::ManuallyDrop::new(Vec::new());
             let held = Number::arbitrary();
-            if right {
+            let left = if right {
                 record(0, parts(&held));
-                stack.push(Pending::BinaryRight(
-                    root.span,
-                    Binary::Operator(op),
-                    Value::Number(held.clone()),
-                ));
+                Value::Number(held.clone())
             } else {
-                stack.push(Pending::BinaryLeft(root.span, Binary::Operator(op), rhs));
-            }
-            let result = core::mem::ManuallyDrop::new(enter(&mut state, child, source, &mut stack));
-            let Ok(Next::Value(Value::Number(n))) = &*result else {
-                panic!("expected a number")
+                Value::Null
             };
+            let mut machine = comparison_machine(slot as Pc, left, Value::Null);
+            let result = ManuallyDrop::new(step(
+                &mut state,
+                &program,
+                source,
+                &mut machine,
+                &mut StepBudget::new(),
+            ));
+            assert!(matches!(&*result, Ok(Progress::Continue)));
             assert_eq!(EXPECTED.load(Relaxed), 2);
-            assert_eq!(stack.len(), 1);
-            let frame = core::mem::ManuallyDrop::new(stack.pop());
+            assert_eq!(machine.pc as usize, slot + 1);
             if right {
-                let Some(Pending::BinaryRight(
-                    span,
-                    Binary::Operator(actual),
-                    Value::Number(saved),
-                )) = &*frame
-                else {
-                    panic!("missing right frame");
+                let Value::Number(saved) = &machine.registers[1] else {
+                    panic!("expected the held left operand");
                 };
-                assert_eq!(*span, root.span);
-                assert_eq!(*actual, op);
                 assert!(same(0, parts(saved)));
                 assert_eq!(domain(saved), domain(&held));
-            } else {
-                let Some(Pending::BinaryLeft(span, Binary::Operator(actual), saved)) = &*frame
-                else {
-                    panic!("missing left frame");
-                };
-                assert_eq!(*span, root.span);
-                assert_eq!(*actual, op);
-                assert!(core::ptr::eq(*saved, rhs.as_ref()));
             }
-            assert!(same(slot, parts(n)));
-            assert_eq!(domain(n), DOMAIN.load(Relaxed));
+            let Value::Number(value) = &machine.registers[slot + 1] else {
+                panic!("expected a number from the host lookup");
+            };
+            assert!(same(slot, parts(value)));
+            assert_eq!(domain(value), DOMAIN.load(Relaxed));
             kani::cover!(choice == 0);
             kani::cover!(choice == 1);
             kani::cover!(choice == 2);
             kani::cover!(choice == 3);
             kani::cover!(choice == 4);
             kani::cover!(choice == 5);
-            signed_zero_with_exponent(n)
+            signed_zero_with_exponent(value)
         }
 
-        #[kani::proof]
-        #[kani::unwind(1)]
-        #[kani::stub(begin_call, begin_unreachable)]
-        #[kani::stub(enter_values, children_unreachable)]
-        #[kani::stub(eval_local, local_unreachable)]
-        #[kani::stub(eval_host, bound_number)]
-        fn numeric_host_left_entry() {
-            let zero = check_host_entry(false);
-            kani::cover!(zero);
+        step_harness! {
+            #[kani::stub(eval_host, bound_number)]
+            #[kani::stub(feelite_decnum::fixed_compare::fixed_parts_order, order_unreachable)]
+            fn numeric_host_left_entry() {
+                let zero = check_host_entry(false);
+                kani::cover!(zero);
+            }
         }
 
-        #[kani::proof]
-        #[kani::unwind(1)]
-        #[kani::stub(begin_call, begin_unreachable)]
-        #[kani::stub(enter_values, children_unreachable)]
-        #[kani::stub(eval_local, local_unreachable)]
-        #[kani::stub(eval_host, bound_number)]
-        fn numeric_host_right_entry() {
-            let zero = check_host_entry(true);
-            kani::cover!(zero);
+        step_harness! {
+            #[kani::stub(eval_host, bound_number)]
+            #[kani::stub(feelite_decnum::fixed_compare::fixed_parts_order, order_unreachable)]
+            fn numeric_host_right_entry() {
+                let zero = check_host_entry(true);
+                kani::cover!(zero);
+            }
         }
     }
 }

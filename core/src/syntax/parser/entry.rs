@@ -58,7 +58,6 @@ enum CallHead {
         callee: Callee,
         operation: Arc<str>,
         token: Span,
-        function: Option<usize>,
     },
 }
 
@@ -632,7 +631,7 @@ impl<'a> Parser<'a> {
             self.bump();
             match self.prepare_reference(name, token.span)? {
                 ReferenceAction::Finished(expr) => Ok(Head::Ready(expr)),
-                ReferenceAction::Invocation(callee, function) => {
+                ReferenceAction::Invocation(callee) => {
                     let span = callee.span;
                     let operation = Arc::from(&self.source[span.start..span.end]);
                     let token = self.current().span;
@@ -642,7 +641,6 @@ impl<'a> Parser<'a> {
                             callee,
                             operation,
                             token,
-                            function,
                         },
                     ))
                 }
@@ -678,24 +676,20 @@ impl<'a> Parser<'a> {
                 CallHead::Conversion(conversion) => {
                     self.builtin_arguments(labels, NamedForms::of_conversion(*conversion))?
                 }
-                CallHead::Invocation {
-                    function: Some(function),
-                    ..
-                } => {
-                    let formals = &self.functions[*function];
-                    self.function_arguments(labels, formals.len(), |name| {
-                        formals.get(name).map(|formal| formal.slot)
-                    })?
-                }
-                CallHead::Invocation { callee, .. } => {
-                    let CalleeKind::Host(slot) = callee.kind else {
-                        unreachable!("a source function call has its formals")
-                    };
-                    let host = &self.callbacks[slot];
-                    self.function_arguments(labels, host.parameters.len(), |name| {
-                        host.parameter(name)
-                    })?
-                }
+                CallHead::Invocation { callee, .. } => match callee.kind {
+                    CalleeKind::Function(function) => {
+                        let formals = &self.functions[function];
+                        self.function_arguments(labels, formals.len(), |name| {
+                            formals.get(name).map(|formal| formal.slot)
+                        })?
+                    }
+                    CalleeKind::Host(slot) => {
+                        let host = &self.callbacks[slot];
+                        self.function_arguments(labels, host.parameters.len(), |name| {
+                            host.parameter(name)
+                        })?
+                    }
+                },
             }))
         };
         let args = Arguments {
@@ -707,7 +701,6 @@ impl<'a> Parser<'a> {
                 callee,
                 operation,
                 token,
-                ..
             } => self.finish_invocation(callee, args, operation, token, close, height.max(2)),
             CallHead::Builtin(name, operation) => {
                 self.finish_builtin_call(name, span, operation, args, close, height)

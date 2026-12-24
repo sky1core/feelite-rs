@@ -6,8 +6,8 @@ mod parser;
 mod token;
 
 pub(crate) use ast::{
-    Arguments, Callee, CalleeKind, ContextEntry, Conversion, Expr, ExprKind, IterationKind,
-    NamedArguments, Op, ScalarConversion, SourceType,
+    Arguments, CalleeKind, Conversion, Expr, ExprKind, FilterMode, IterationKind, NamedArguments,
+    Op, ScalarConversion, SourceType,
 };
 pub(crate) use forms::{Element, Form, Formal, collection_forms};
 pub(crate) use names::{

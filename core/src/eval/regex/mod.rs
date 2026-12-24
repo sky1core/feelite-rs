@@ -114,13 +114,13 @@ impl From<RegexError> for ExecutionError {
     }
 }
 
-pub(super) struct MatchBoundary<'state, 'a, 'expr> {
-    state: &'state mut Evaluation<'a, 'expr>,
+pub(super) struct MatchBoundary<'state, 'a> {
+    state: &'state mut Evaluation<'a>,
     span: Span,
     name: &'state str,
 }
 
-impl MatchBoundary<'_, '_, '_> {
+impl MatchBoundary<'_, '_> {
     fn spend_data(&mut self, units: usize) -> Result<(), ExecutionError> {
         self.state
             .spend_data(self.span, self.name, units)
@@ -233,7 +233,7 @@ impl SplitOutput {
     }
 }
 
-impl MatchBoundary<'_, '_, '_> {
+impl MatchBoundary<'_, '_> {
     fn run_prepared<'a>(
         &mut self,
         args: &Input<'a>,
@@ -292,9 +292,9 @@ impl MatchBoundary<'_, '_, '_> {
     }
 }
 
-impl MatchBoundary<'_, '_, '_> {
+impl MatchBoundary<'_, '_> {
     pub(in crate::eval) fn evaluate(
-        state: &mut Evaluation<'_, '_>,
+        state: &mut Evaluation<'_>,
         operation: Operation,
         name: &str,
         span: Span,
@@ -641,25 +641,6 @@ mod tests {
         assert_eq!(&replaced[1..], &input[1..]);
     }
 
-    // caller deadlines stop an in-progress regex at each batch.
-    #[test]
-    fn caller_deadline_stops_regex_evaluation() {
-        use crate::{EvaluationStop, RuntimeFailure};
-        use std::time::{Duration, Instant};
-
-        // Each repeated atom offers two identical alternatives. A trailing mismatch
-        // forces the VM to explore both without building a deep choice stack.
-        let source = r#"matches("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "^(a|a)*b$")"#;
-        let program = crate::compile(source).unwrap();
-        let context =
-            EvaluationContext::new().with_deadline(Instant::now() + Duration::from_millis(50));
-        assert!(context.check().is_ok());
-        assert!(matches!(
-            program.evaluate_with_context(None, &context),
-            Err(RuntimeFailure::Stopped(EvaluationStop::DeadlineExceeded))
-        ));
-    }
-
     #[test]
     fn extended_unicode_property_matches_letters_only() {
         for (source, expected) in [
@@ -713,7 +694,7 @@ mod tests {
         assert!(matches!(
             boundary.find(&vm, &['a'], 0),
             Err(ExecutionError::Evaluation(error))
-                if matches!(*error, EvaluationFailure::Runtime(RuntimeFailure::Stopped(_)))
+                if matches!(*error, EvaluationFailure::Runtime(RuntimeFailure::Cancelled))
         ));
     }
 }

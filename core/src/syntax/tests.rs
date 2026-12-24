@@ -35,7 +35,9 @@ fn literal_leaves_have_unit_height() {
     for source in ["true", "false", "null", "1", r#""\u0041""#] {
         let program =
             crate::compile(source).unwrap_or_else(|diagnostic| panic!("{source}: {diagnostic:?}"));
-        assert_eq!(program.root.height, 1, "{source}");
+        let tokens = CompileTokens::scan(source).unwrap();
+        let root = super::parse_declared(source, tokens, &[], &[], &[]).unwrap();
+        assert_eq!(root.height, 1, "{source}");
         assert!(program.evaluate_value().is_ok(), "{source}");
     }
 }

@@ -295,13 +295,12 @@ fn host_shape_field_lookup_does_not_confuse_long_common_prefixes() {
     ));
 }
 
-// Excessive field counts refuse a context shape.
 #[test]
-fn excessive_field_count_is_rejected_for_context_shapes() {
+fn oversized_context_shape_is_rejected() {
     use feelite::Shape;
 
-    let required = (0..45_000).map(|i| (format!("field{i}"), Shape::any()));
-    let optional = (45_000..90_000).map(|i| (format!("field{i}"), Shape::any()));
+    let required = (0..7_500).map(|i| (format!("field{i:064}"), Shape::any()));
+    let optional = (7_500..15_000).map(|i| (format!("field{i:064}"), Shape::any()));
     assert!(matches!(
         Shape::context(required, optional),
         Err(BindingError::ResourceLimit)

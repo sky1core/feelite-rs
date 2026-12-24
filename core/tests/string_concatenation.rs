@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
-use feelite::{
-    Environment, EvaluationContext, EvaluationOutcome, EvaluationStop, RuntimeFailure, Value,
-};
-use std::time::{Duration, Instant};
+use feelite::{Environment, EvaluationContext, EvaluationOutcome, RuntimeFailure, Value};
 
-// Cancellation or deadline expiry prevents concatenation from producing a result.
+// Cancellation prevents concatenation from producing a result.
 #[test]
 fn concatenation_checks_result_shape_and_independent_cancellation() {
     let env = Environment::new(["x"]).unwrap();
@@ -36,11 +33,6 @@ fn concatenation_checks_result_shape_and_independent_cancellation() {
     cancel.cancel();
     assert!(matches!(
         program.evaluate_with_context(Some(&input), &context),
-        Err(RuntimeFailure::Stopped(EvaluationStop::Cancelled))
-    ));
-    let expired = EvaluationContext::new().with_deadline(Instant::now() - Duration::from_secs(1));
-    assert!(matches!(
-        program.evaluate_with_context(Some(&input), &expired),
-        Err(RuntimeFailure::Stopped(EvaluationStop::DeadlineExceeded))
+        Err(RuntimeFailure::Cancelled)
     ));
 }
