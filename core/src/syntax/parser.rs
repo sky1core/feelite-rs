@@ -899,13 +899,13 @@ impl<'a> Parser<'a> {
             TokenKind::OpenList => TailAction::Filter,
             TokenKind::Open => TailAction::Call,
             TokenKind::Dot => TailAction::Member,
+            TokenKind::Word("instance") => TailAction::Instance,
             TokenKind::Word("or") => infix(Infix::Logical(LogicalOp::Or), 1),
             TokenKind::Word("and") => infix(Infix::Logical(LogicalOp::And), 2),
             TokenKind::Word("in") => infix(Infix::Membership, 3),
-            TokenKind::Word("instance") if precedence <= 3 => TailAction::Instance,
             TokenKind::Word("between") if precedence <= 3 => TailAction::Between,
             TokenKind::Operator(op) => infix(Infix::Operator(op), op.precedence()),
-            TokenKind::Word("then" | "else" | "return" | "satisfies" | "instance" | "between") => {
+            TokenKind::Word("then" | "else" | "return" | "satisfies" | "between") => {
                 TailAction::Stop
             }
             TokenKind::Word(s) if keyword(s) => return Err(self.unexpected_token(token)),

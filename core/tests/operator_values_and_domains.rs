@@ -20,6 +20,48 @@ fn operators_preserve_text_numeric_and_member_values() {
 }
 
 #[test]
+fn instance_of_binds_tighter_than_arithmetic_and_comparison() {
+    for (source, expected) in [
+        ("true = 1 instance of number", "true"),
+        ("1 instance of number = true", "true"),
+        ("(1 + 2) instance of number", "true"),
+        ("(-1) instance of number", "true"),
+        ("[2][1] instance of number", "true"),
+        ("{a:1}.a instance of number", "true"),
+        ("1 instance of number instance of boolean", "true"),
+        ("1 instance of string or 1 instance of number", "true"),
+    ] {
+        let actual = compile(source).unwrap().evaluate_value().unwrap();
+        assert_eq!(actual.to_json().unwrap(), expected.as_bytes(), "{source}");
+    }
+    for (source, operation) in [
+        ("1 + 2 instance of number", "+"),
+        ("6 / 2 instance of number", "/"),
+        ("2 ** 2 instance of number", "**"),
+        ("-1 instance of number", "-"),
+        (r#""a" + "b" instance of string"#, "+"),
+        ("1 < 2 instance of boolean", "<"),
+        ("[7][-1 instance of number]", "-"),
+    ] {
+        let outcome = compile(source).unwrap().evaluate().unwrap();
+        assert!(
+            matches!(&outcome, EvaluationOutcome::NullWithError(error)
+                if error.code == "TYPE_MISMATCH" && error.operation.as_ref() == operation),
+            "{source}: {outcome:?}"
+        );
+    }
+    let outcome = compile("1 in [1] instance of boolean")
+        .unwrap()
+        .evaluate()
+        .unwrap();
+    assert!(
+        matches!(&outcome, EvaluationOutcome::Invalid { error, .. }
+            if error.code == "SUBSET_UNSUPPORTED" && error.operation.as_ref() == "in"),
+        "{outcome:?}"
+    );
+}
+
+#[test]
 fn operator_domain_failures_preserve_diagnostics() {
     for (source, expected, operation) in [
         ("6 > false", "TYPE_MISMATCH", ">"),
