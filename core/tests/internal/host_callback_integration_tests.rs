@@ -194,6 +194,32 @@ fn callback_failure_and_cancellation_are_distinct_and_ordered() {
 }
 
 #[test]
+fn a_callback_panic_is_reported_whatever_its_payload_does() {
+    struct Again(u8);
+    impl Drop for Again {
+        fn drop(&mut self) {
+            if self.0 > 0 {
+                std::panic::panic_any(Self(self.0 - 1));
+            }
+        }
+    }
+
+    for depth in 0..3 {
+        let (ctx, signal) = EvaluationContext::cancellable();
+        let program = environment(Arc::new(move |_, _| {
+            signal.cancel();
+            std::panic::panic_any(Again(depth))
+        }))
+        .compile("mark()")
+        .unwrap();
+        assert!(matches!(
+            program.evaluate_with_context(None, &ctx),
+            Err(RuntimeFailure::HostPanic)
+        ));
+    }
+}
+
+#[test]
 fn invalid_nested_return_stops_later_callbacks() {
     use std::sync::atomic::{AtomicUsize, Ordering};
 

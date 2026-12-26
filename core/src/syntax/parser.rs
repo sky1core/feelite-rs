@@ -159,14 +159,16 @@ enum ReferenceAction {
 }
 
 enum FunctionRestriction {
-    OutermostContext,
+    OutermostEntry,
     ReturnedDeclaration,
 }
 
 impl FunctionRestriction {
     fn diagnostic(self, span: Span) -> Diagnostic {
         let message = match self {
-            Self::OutermostContext => "a source function must be declared in the outermost context",
+            Self::OutermostEntry => {
+                "a source function must be the value of an entry of the outermost context"
+            }
             Self::ReturnedDeclaration => {
                 "a source function declaration cannot be the returned value"
             }
@@ -190,7 +192,6 @@ struct Parser<'a> {
     leading_groups: bool,
     expression_stop: Option<(usize, ExpressionStop)>,
     membership_group: Option<(usize, Span)>,
-    direct_function: Option<usize>,
     first_top_function: Option<Span>,
     declarations: &'a [Arc<str>],
     shapes: &'a [crate::Shape],
@@ -519,13 +520,11 @@ impl<'a> Parser<'a> {
             return None;
         }
         let mut parts = 1;
-        loop {
-            match self.peek(parts).kind {
-                TokenKind::Word(word) if !keyword(word) => parts += 1,
-                TokenKind::Number(_) => parts += 1,
-                TokenKind::Colon => break,
-                _ => return None,
-            }
+        while definition_name_part(self.peek(parts).kind) {
+            parts += 1;
+        }
+        if !matches!(self.peek(parts).kind, TokenKind::Colon) {
+            return None;
         }
         let label = Label {
             start: self.cursor,
@@ -536,7 +535,8 @@ impl<'a> Parser<'a> {
     }
 
     fn label_span(&self, label: &Label) -> Span {
-        self.tokens.read(label.start).span
+        let last = self.tokens.read(label.start + label.parts - 1).span;
+        self.tokens.read(label.start).span.join(last)
     }
 
     fn label_colon(&self, label: &Label) -> Span {
@@ -978,9 +978,7 @@ impl<'a> Parser<'a> {
         if Some(left.token_start as usize) == self.top_context
             && let ExprKind::Context(entries) = &left.kind
             && entries.iter().any(|entry| {
-                entry.key.as_ref() == key
-                    && matches!(entry.value.kind, ExprKind::Function(..))
-                    && entry.value.span.start == entry.value.token_start as usize
+                entry.key.as_ref() == key && matches!(entry.value.kind, ExprKind::Function(..))
             })
         {
             return Err(FunctionRestriction::ReturnedDeclaration.diagnostic(name.span));
@@ -1243,7 +1241,6 @@ pub(crate) fn parse_declared<'a>(
         leading_groups: true,
         expression_stop: None,
         membership_group: None,
-        direct_function: None,
         first_top_function: None,
         declarations,
         shapes,
@@ -1335,7 +1332,6 @@ mod comparison_bindings_kani {
             leading_groups: true,
             expression_stop: None,
             membership_group: None,
-            direct_function: None,
             first_top_function: None,
             declarations,
             shapes,

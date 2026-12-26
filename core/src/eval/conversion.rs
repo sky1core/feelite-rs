@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 use super::failure::EvaluationFailure;
 use super::failure::EvaluationResult;
+use super::failure::arity_error;
 use super::failure::semantic_stop;
 use super::failure::type_error;
 use super::numeric::NUMERIC_CAUSE;
@@ -25,15 +26,8 @@ pub(super) fn scalar(
     span: Span,
 ) -> EvaluationResult<Value> {
     let op = conversion.text();
-    let issue =
-        |code, message| semantic_stop(Diagnostic::new(span, code, message).at_operation(op));
     let mismatch = || type_error(span, op, "argument types do not match this function");
-    let arity = || {
-        issue(
-            "INVALID_ARITY",
-            "the call has an unsupported number of arguments",
-        )
-    };
+    let arity = || arity_error(span, op);
     let count = values.len();
     match conversion {
         ScalarConversion::Not => {
@@ -44,14 +38,7 @@ pub(super) fn scalar(
                 Value::List(list)
                     if matches!(list.as_slice(), [Value::Boolean(_) | Value::Null]) =>
                 {
-                    Err(EvaluationFailure::SubsetStop(
-                        Diagnostic::new(
-                            span,
-                            "SUBSET_UNSUPPORTED",
-                            "this subset does not unwrap a list argument for this call",
-                        )
-                        .at_operation(op),
-                    ))
+                    Err(super::builtin_binding::unwrap_refused(span, op))
                 }
                 _ => Err(mismatch()),
             }
@@ -95,14 +82,7 @@ pub(super) fn scalar(
                         Value::List(list) => matches!(list.as_slice(), [child] if domain(child)),
                         _ => domain(value),
                     }) {
-                        return Err(EvaluationFailure::SubsetStop(
-                            Diagnostic::new(
-                                span,
-                                "SUBSET_UNSUPPORTED",
-                                "this subset does not unwrap a list argument for this call",
-                            )
-                            .at_operation(op),
-                        ));
+                        return Err(super::builtin_binding::unwrap_refused(span, op));
                     }
                     return Err(mismatch());
                 }
@@ -132,14 +112,7 @@ enum RenderStep<'a> {
 
 pub(super) fn render_string(values: &[Value], span: Span) -> EvaluationResult<Value> {
     let [value] = values else {
-        return Err(semantic_stop(
-            Diagnostic::new(
-                span,
-                "INVALID_ARITY",
-                "the call has an unsupported number of arguments",
-            )
-            .at_operation("string"),
-        ));
+        return Err(arity_error(span, "string"));
     };
     super::publication::validate(value, span, "string")?;
     let layout = value.layout();

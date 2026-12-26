@@ -74,7 +74,7 @@ pub enum HostRegistrationError {
     ReservedFunctionName,
     ReservedParameterName,
     DuplicateParameter,
-    InvalidOrCollidingFunction,
+    DuplicateFunction,
     ResourceLimit,
 }
 
@@ -111,30 +111,30 @@ pub(crate) fn register(
     let mut total = 0;
     for f in functions {
         check_registration_size(&mut total, 1usize.saturating_add(f.name.len()))?;
+        if !syntax::identifier(&f.name) {
+            return Err(HostRegistrationError::InvalidFunctionName);
+        }
         if syntax::reserved_definition(&f.name) {
             return Err(HostRegistrationError::ReservedFunctionName);
-        }
-        if !syntax::valid_raw_identifier(&f.name) {
-            return Err(HostRegistrationError::InvalidFunctionName);
         }
         if declarations
             .binary_search_by(|decl| decl.as_ref().cmp(&f.name))
             .is_ok()
         {
-            return Err(HostRegistrationError::InvalidOrCollidingFunction);
+            return Err(HostRegistrationError::DuplicateFunction);
         }
         let name: Arc<str> = f.name.into();
         if !seen.insert(Arc::clone(&name)) {
-            return Err(HostRegistrationError::InvalidOrCollidingFunction);
+            return Err(HostRegistrationError::DuplicateFunction);
         }
         let mut parameter_keys = BTreeSet::default();
         for name in &f.parameters {
             check_registration_size(&mut total, 1usize.saturating_add(name.len()))?;
+            if !syntax::identifier(name) {
+                return Err(HostRegistrationError::InvalidParameterName);
+            }
             if syntax::reserved_definition(name) {
                 return Err(HostRegistrationError::ReservedParameterName);
-            }
-            if !syntax::valid_raw_identifier(name) {
-                return Err(HostRegistrationError::InvalidParameterName);
             }
             if !parameter_keys.insert(name.as_str()) {
                 return Err(HostRegistrationError::DuplicateParameter);
@@ -168,9 +168,7 @@ impl fmt::Display for crate::HostRegistrationError {
             Self::ReservedFunctionName => f.write_str("reserved FEEL host function name"),
             Self::ReservedParameterName => f.write_str("reserved FEEL host parameter name"),
             Self::DuplicateParameter => f.write_str("duplicate FEEL host parameter"),
-            Self::InvalidOrCollidingFunction => {
-                f.write_str("invalid or colliding FEEL host function")
-            }
+            Self::DuplicateFunction => f.write_str("duplicate FEEL host function"),
             Self::ResourceLimit => f.write_str("FEEL host registration resource limit exceeded"),
         }
     }

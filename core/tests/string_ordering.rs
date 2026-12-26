@@ -52,6 +52,6 @@ fn extrema_reject_elements_of_different_kinds() {
         let EvaluationOutcome::NullWithError(d) = outcome else {
             panic!("{source}: expected an argument error, got {outcome:?}");
         };
-        assert_eq!(d.code, "INVALID_ARGUMENT", "{source}");
+        assert_eq!(d.code, "TYPE_MISMATCH", "{source}");
     }
 }

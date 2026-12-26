@@ -4,13 +4,12 @@ use crate::syntax::{
     CollectionBuiltin as C, Element, Form, Formal, ListBuiltin as L, RegularBuiltin,
     StringBuiltin as Str, collection_forms,
 };
+use crate::value::{Kinds, ValueKind};
 
 impl Element {
-    fn kind(self) -> Option<crate::ValueKind> {
-        use crate::ValueKind;
+    fn kind(self) -> Option<ValueKind> {
         match self {
             Self::String => Some(ValueKind::String),
-            Self::Boolean => Some(ValueKind::Boolean),
             Self::Context => Some(ValueKind::Context),
             Self::Any => None,
         }
@@ -27,20 +26,28 @@ fn conforms(value: &Value, formal: Formal) -> bool {
         Formal::String => matches!(value, Value::String(_)),
         Formal::Context => matches!(value, Value::Context(_)),
         Formal::List(element) => match value {
-            Value::List(list) => element.kind().is_none_or(|kind| {
-                list.layout()
-                    .child_kinds
-                    .fits(crate::value::Kinds::nullable(kind))
-            }),
+            Value::List(list) => element
+                .kind()
+                .is_none_or(|kind| list.layout().child_kinds.fits(Kinds::nullable(kind))),
             _ => false,
         },
     }
 }
 
+/// Whether the list of this one value conforms.
+fn conforms_in_list(value: &Value, formal: Formal) -> bool {
+    match formal {
+        Formal::List(element) => element.kind().is_none_or(|kind| value.kind() == kind),
+        _ => false,
+    }
+}
+
 enum ArgumentMatch {
     Arity,
-    Shape,
     Type,
+    /// A value conforms only as a list of one item.
+    Wrapped,
+    /// A list of one item conforms only as that item.
     Unwrapped,
     Accepted,
 }
@@ -52,46 +59,39 @@ fn match_candidates(
     // Signature tables and fixed prefixes are bounded. All variable-length
     // kind judgments use the already collected argument or value summary.
     let mut matching_arity = false;
-    let mut matching_shape = false;
-    let mut unwrapped = false;
+    let mut conversion = None;
     'signature: for signature in candidates {
         if signature.len() != values.len() {
             continue;
         }
         matching_arity = true;
-        if !signature.iter().zip(values).all(|(formal, arg)| {
-            !matches!(formal, Formal::List(_)) || matches!(arg, Value::Null | Value::List(_))
-        }) {
-            continue;
-        }
-        matching_shape = true;
-        let mut converted = false;
+        let mut converted = None;
         for (formal, value) in signature.iter().copied().zip(values) {
             if conforms(value, formal) {
                 continue;
             }
-            if let Some([item]) = value.as_list()
-                && conforms(item, formal)
-            {
-                converted = true;
-            } else {
-                continue 'signature;
-            }
+            converted = Some(
+                if let Some([item]) = value.as_list()
+                    && conforms(item, formal)
+                {
+                    ArgumentMatch::Unwrapped
+                } else if conforms_in_list(value, formal) {
+                    ArgumentMatch::Wrapped
+                } else {
+                    continue 'signature;
+                },
+            );
         }
-        if !converted {
-            // A direct signature takes priority over any singleton fallback.
+        if converted.is_none() {
+            // A direct signature takes priority over any singleton conversion.
             return ArgumentMatch::Accepted;
         }
-        unwrapped = true;
+        conversion = converted;
     }
-    if unwrapped {
-        ArgumentMatch::Unwrapped
-    } else if matching_shape {
-        ArgumentMatch::Type
-    } else if matching_arity {
-        ArgumentMatch::Shape
-    } else {
-        ArgumentMatch::Arity
+    match conversion {
+        Some(conversion) => conversion,
+        None if matching_arity => ArgumentMatch::Type,
+        None => ArgumentMatch::Arity,
     }
 }
 
@@ -107,21 +107,8 @@ impl IntegerSlots {
         operation: &str,
         args: &[Value],
     ) -> EvaluationResult<Self> {
-        use crate::syntax::ScalarBuiltin as S;
         let (first, length) = match (builtin, args) {
-            (
-                RegularBuiltin::Scalar(
-                    S::Decimal
-                    | S::Floor
-                    | S::Ceiling
-                    | S::RoundUp
-                    | S::RoundDown
-                    | S::RoundHalfUp
-                    | S::RoundHalfDown,
-                )
-                | RegularBuiltin::Collection(C::List(L::Remove)),
-                [_, first],
-            ) => (Some(first), None),
+            (RegularBuiltin::Collection(C::List(L::Remove)), [_, first]) => (Some(first), None),
             (RegularBuiltin::Collection(C::List(L::InsertBefore | L::Replace)), [_, first, _]) => {
                 (Some(first), None)
             }
@@ -156,44 +143,100 @@ pub(super) fn validate_call(
     Ok(())
 }
 
-pub(super) fn bind_boolean<'a>(
+/// The items of a function that takes one list or its items as separate arguments.
+#[derive(Clone, Copy)]
+pub(super) enum ItemDomain {
+    Boolean,
+    Number,
+    Comparable,
+}
+
+impl ItemDomain {
+    /// Whether items of these kinds, apart from null, belong to the domain.
+    fn takes(self, kinds: Kinds) -> bool {
+        let only = |kind| kinds.fits(Kinds::nullable(kind));
+        match self {
+            Self::Boolean => only(ValueKind::Boolean),
+            Self::Number => only(ValueKind::Number),
+            Self::Comparable => only(ValueKind::Number) || only(ValueKind::String),
+        }
+    }
+}
+
+/// The items of a list or variadic call and their kinds.
+pub(super) fn call_items<'a>(
     span: Span,
     name: &str,
     args: BuiltinArguments<'a>,
-) -> EvaluationResult<&'a [Value]> {
-    let formal = Formal::List(Element::Boolean);
-    let fits = crate::value::Kinds::nullable(crate::ValueKind::Boolean);
+    domain: ItemDomain,
+) -> EvaluationResult<(&'a [Value], Kinds)> {
     match args.values {
-        [] => Err(builtin_collection::failure(
-            span,
-            name,
-            "a boolean input list or argument is required",
-        )),
+        [] => Err(arity_error(span, name)),
         [Value::Null] => Err(builtin_collection::failure(
             span,
             name,
             "a list value is required",
         )),
-        [Value::List(rows)] if rows.layout().child_kinds.fits(fits) => Ok(rows.as_slice()),
-        [Value::List(rows)] if matches!(rows.as_slice(), [item] if conforms(item, formal)) => {
-            Err(EvaluationFailure::SubsetStop(
-                Diagnostic::new(
-                    span,
-                    "SUBSET_UNSUPPORTED",
-                    "this subset does not unwrap a list argument for this call",
-                )
-                .at_operation(name),
-            ))
-        }
-        [value] if args.form.is_some() && !matches!(value, Value::List(_)) => {
-            Err(list_required(span, name))
-        }
-        _ if args.kinds.fits(fits) => Ok(args.values),
-        _ => Err(type_error(
-            span,
-            name,
-            "argument types do not match this function",
-        )),
+        [Value::List(list)] => Ok((list.as_slice(), list.layout().child_kinds)),
+        _ if args.form.is_some() => Err(if domain.takes(args.kinds) {
+            list_required(span, name)
+        } else {
+            kinds_mismatch(span, name)
+        }),
+        values => Ok((values, args.kinds)),
+    }
+}
+
+/// The error for a call whose items the function does not take.
+pub(super) fn refused_items(
+    span: Span,
+    name: &str,
+    args: BuiltinArguments<'_>,
+    kinds: Kinds,
+    domain: ItemDomain,
+) -> EvaluationFailure {
+    if domain.takes(kinds) {
+        builtin_collection::failure(span, name, "the function does not take a null item")
+    } else if domain.takes(unwrapped_kinds(args.values)) {
+        unwrap_refused(span, name)
+    } else {
+        kinds_mismatch(span, name)
+    }
+}
+
+fn kinds_mismatch(span: Span, name: &str) -> EvaluationFailure {
+    type_error(span, name, "argument types do not match this function")
+}
+
+/// The kinds of the items if every argument that is a list of one item stood for that item.
+fn unwrapped_kinds(args: &[Value]) -> Kinds {
+    if let [Value::List(list)] = args {
+        return match list.as_slice() {
+            [Value::List(inner)] => inner.layout().child_kinds,
+            _ => list.layout().child_kinds,
+        };
+    }
+    let mut kinds = Kinds::EMPTY;
+    for arg in args {
+        let item = match arg.as_list() {
+            Some([item]) => item,
+            _ => arg,
+        };
+        kinds = kinds.union(Kinds::of(item.kind()));
+    }
+    kinds
+}
+
+pub(super) fn bind_boolean<'a>(
+    span: Span,
+    name: &str,
+    args: BuiltinArguments<'a>,
+) -> EvaluationResult<&'a [Value]> {
+    let (items, kinds) = call_items(span, name, args, ItemDomain::Boolean)?;
+    if kinds.fits(Kinds::nullable(ValueKind::Boolean)) {
+        Ok(items)
+    } else {
+        Err(refused_items(span, name, args, kinds, ItemDomain::Boolean))
     }
 }
 
@@ -230,14 +273,14 @@ fn check_collection_arguments(
         CollectionContract::Append => match args.values {
             [] => ArgumentMatch::Arity,
             [Value::List(_) | Value::Null, ..] => ArgumentMatch::Accepted,
-            _ => ArgumentMatch::Shape,
+            _ => ArgumentMatch::Wrapped,
         },
         CollectionContract::Bulk(operation) => {
-            use crate::{ValueKind, syntax::BulkListBuiltin, value::Kinds};
+            use crate::syntax::BulkListBuiltin;
             if matches!(operation, BulkListBuiltin::Distinct) && args.values.len() != 1 {
                 ArgumentMatch::Arity
             } else if !args.kinds.fits(Kinds::nullable(ValueKind::List)) {
-                ArgumentMatch::Shape
+                ArgumentMatch::Wrapped
             } else if args.kinds.contains(ValueKind::Null) {
                 return Err(builtin_collection::failure(
                     span,
@@ -277,7 +320,7 @@ pub(super) fn check_numeric_arguments(
     )
 }
 
-/// The refusal for a list parameter whose value is neither a list nor null.
+/// The refusal for a value where the list of that one value would be the argument.
 pub(super) fn list_required(span: Span, name: &str) -> EvaluationFailure {
     EvaluationFailure::SubsetStop(
         Diagnostic::new(span, "SUBSET_UNSUPPORTED", "list argument must be a list")
@@ -285,31 +328,25 @@ pub(super) fn list_required(span: Span, name: &str) -> EvaluationFailure {
     )
 }
 
-fn check_match(span: Span, name: &str, matched: ArgumentMatch) -> EvaluationResult<()> {
-    let subset = |message| {
-        EvaluationFailure::SubsetStop(
-            Diagnostic::new(span, "SUBSET_UNSUPPORTED", message).at_operation(name),
+/// The refusal for a list of one item where that item would be the argument.
+pub(super) fn unwrap_refused(span: Span, name: &str) -> EvaluationFailure {
+    EvaluationFailure::SubsetStop(
+        Diagnostic::new(
+            span,
+            "SUBSET_UNSUPPORTED",
+            "this subset does not unwrap a list argument for this call",
         )
-    };
+        .at_operation(name),
+    )
+}
+
+fn check_match(span: Span, name: &str, matched: ArgumentMatch) -> EvaluationResult<()> {
     match matched {
         ArgumentMatch::Accepted => Ok(()),
-        ArgumentMatch::Unwrapped => Err(subset(
-            "this subset does not unwrap a list argument for this call",
-        )),
-        ArgumentMatch::Shape => Err(list_required(span, name)),
-        ArgumentMatch::Arity => Err(semantic_stop(
-            Diagnostic::new(
-                span,
-                "INVALID_ARITY",
-                "the call has an unsupported number of arguments",
-            )
-            .at_operation(name),
-        )),
-        ArgumentMatch::Type => Err(type_error(
-            span,
-            name,
-            "argument types do not match this function",
-        )),
+        ArgumentMatch::Unwrapped => Err(unwrap_refused(span, name)),
+        ArgumentMatch::Wrapped => Err(list_required(span, name)),
+        ArgumentMatch::Arity => Err(arity_error(span, name)),
+        ArgumentMatch::Type => Err(kinds_mismatch(span, name)),
     }
 }
 
@@ -351,9 +388,9 @@ mod tests {
             ("append()", "INVALID_ARITY"),
             ("append(null,1)", "INVALID_ARGUMENT"),
             ("append(1,2)", "SUBSET_UNSUPPORTED"),
-            ("all()", "INVALID_ARGUMENT"),
+            ("all()", "INVALID_ARITY"),
             ("all(null)", "INVALID_ARGUMENT"),
-            ("any()", "INVALID_ARGUMENT"),
+            ("any()", "INVALID_ARITY"),
             ("any(null)", "INVALID_ARGUMENT"),
         ] {
             let crate::ValueEvaluationError::Diagnostic(diagnostic) = crate::compile(source)

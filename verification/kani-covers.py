@@ -114,7 +114,7 @@ DECNUM = {
 
 CORE = {
     "median_central_references": 4,
-    "sum_scalar_arguments": 10,
+    "sum_scalar_arguments": 11,
     **{f"separated_bands_width_{n}": 6 for n in range(1, 9)},
     "cached_overflow_skips_rendering": 1,
     "cached_fractional_precision_skips_rendering": 1,

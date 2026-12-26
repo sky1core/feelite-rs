@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-use feelite::{EvaluationOutcome, Value, compile};
+use feelite::{EvaluationOutcome, compile};
 
 #[test]
 fn operators_preserve_text_numeric_and_member_values() {
@@ -201,13 +201,6 @@ fn operators_use_singleton_lists_as_lists() {
             "{source}: {outcome:?}"
         );
     }
-    for source in ["null < [5]", "[5] < null"] {
-        let outcome = compile(source).unwrap().evaluate().unwrap();
-        assert!(
-            matches!(&outcome, EvaluationOutcome::Value(Value::Null)),
-            "{source}: {outcome:?}"
-        );
-    }
     for (source, expected) in [
         ("[1]=null", "false"),
         ("[1]=[1]", "true"),
@@ -216,6 +209,85 @@ fn operators_use_singleton_lists_as_lists() {
     ] {
         let actual = compile(source).unwrap().evaluate_value().unwrap();
         assert_eq!(actual.to_json().unwrap(), expected.as_bytes(), "{source}");
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Kind {
+    Null,
+    Boolean,
+    Number,
+    Text,
+    List,
+    Context,
+}
+
+// Tables 53, 55, 57-61 and 63. An operator takes null only beside an operand
+// that has an overload.
+#[test]
+fn every_pair_of_operand_kinds_has_one_outcome() {
+    use Kind::*;
+    let operands = [
+        (Null, "null"),
+        (Boolean, "true"),
+        (Number, "2"),
+        (Text, r#""a""#),
+        (List, "[]"),
+        (List, "[2]"),
+        (List, r#"["a"]"#),
+        (List, "[null]"),
+        (List, "[2,2]"),
+        (Context, "{}"),
+        (Context, "{a:2}"),
+    ];
+    let numeric = |left, right| {
+        [left, right]
+            .iter()
+            .all(|kind| matches!(kind, Number | Null))
+    };
+    let text = |left, right| [left, right].iter().all(|kind| matches!(kind, Text | Null));
+    for (left, left_source) in operands {
+        for (right, right_source) in operands {
+            let null = left == Null || right == Null;
+            for operation in ["+", "-", "*", "/", "**", "<", "<=", ">", ">=", "=", "!="] {
+                let source = format!("{left_source} {operation} {right_source}");
+                let expected = match operation {
+                    "=" | "!=" if null => Some(((left == right) == (operation == "=")).to_string()),
+                    "=" | "!=" if left == right => continue,
+                    "=" | "!=" => None,
+                    "+" | "<" | "<=" | ">" | ">=" if text(left, right) || numeric(left, right) => {
+                        match (null, operation) {
+                            (true, "<=" | ">=") if left == right => Some("true".to_owned()),
+                            (true, _) => Some("null".to_owned()),
+                            (false, _) => continue,
+                        }
+                    }
+                    "-" | "*" | "/" | "**" if numeric(left, right) => {
+                        if !null {
+                            continue;
+                        }
+                        Some("null".to_owned())
+                    }
+                    _ => None,
+                };
+                let outcome = compile(&source).unwrap().evaluate().unwrap();
+                let matched = match &expected {
+                    Some(value) => matches!(&outcome, EvaluationOutcome::Value(actual)
+                        if actual.to_json().unwrap() == value.as_bytes()),
+                    None => matches!(&outcome, EvaluationOutcome::NullWithError(error)
+                        if error.code == "TYPE_MISMATCH" && error.operation.as_ref() == operation),
+                };
+                assert!(matched, "{source}: {outcome:?}, expected {expected:?}");
+            }
+        }
+        let source = format!("-({left_source})");
+        let outcome = compile(&source).unwrap().evaluate().unwrap();
+        let matched = match left {
+            Null | Number => matches!(&outcome, EvaluationOutcome::Value(_)),
+            _ => matches!(&outcome, EvaluationOutcome::NullWithError(error)
+                if error.code == "TYPE_MISMATCH" && error.operation.as_ref() == "-"),
+        };
+        assert!(matched, "{source}: {outcome:?}");
     }
 }
 

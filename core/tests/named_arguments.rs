@@ -126,7 +126,7 @@ fn argument_order_table_holds() {
 #[test]
 fn label_boundaries_follow_the_token_rules() {
     let fixture = include_str!("named_argument_labels.tsv");
-    assert_eq!(fixture.lines().count(), 34);
+    assert_eq!(fixture.lines().count(), 41);
     let mut mismatches = Vec::new();
     for row in fixture.lines() {
         let [id, source, expected] = row.split('\t').collect::<Vec<_>>()[..] else {

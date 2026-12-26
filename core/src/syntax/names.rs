@@ -82,7 +82,7 @@ pub(crate) fn valid_raw_identifier(s: &str) -> bool {
 }
 
 pub(crate) fn valid_declaration_name(s: &str) -> bool {
-    valid_raw_identifier(s) && !reserved_definition(s)
+    identifier(s) && !reserved_definition(s)
 }
 
 pub(super) fn keyword(s: &str) -> bool {
@@ -398,11 +398,11 @@ pub(super) fn reference_name(name: &str) -> Option<ReferenceName> {
 }
 
 pub(crate) fn reserved_definition(name: &str) -> bool {
-    reference_name(name).is_some()
+    keyword(name) || reference_name(name).is_some()
 }
 
 #[test]
-fn name_classification_agrees_with_n1_for_every_scalar() {
+fn identifier_classification_counts_for_unicode_17() {
     assert_eq!(unicode_ident::UNICODE_VERSION, (17, 0, 0));
     assert_eq!(unicode_normalization::UNICODE_VERSION, (17, 0, 0));
     let mut starts = 0;

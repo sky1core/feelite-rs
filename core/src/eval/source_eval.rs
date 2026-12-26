@@ -9,6 +9,7 @@ use super::*;
 use crate::syntax::NamedArguments;
 use std::mem::replace;
 use std::ops::Range;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 
 struct ReturnAddress {
     pc: Pc,
@@ -503,16 +504,16 @@ fn argument_kinds(values: &[Value]) -> crate::value::Kinds {
 
 fn check_arity(span: Span, name: &str, expected: usize, actual: usize) -> EvaluationResult<()> {
     if expected != actual {
-        return Err(semantic_stop(
-            Diagnostic::new(
-                span,
-                "INVALID_ARITY",
-                "the call has an unsupported number of arguments",
-            )
-            .at_operation(name),
-        ));
+        return Err(arity_error(span, name));
     }
     Ok(())
+}
+
+/// Dropping a payload runs host code, which can panic again.
+fn discard_panic(payload: Box<dyn std::any::Any + Send>) {
+    if let Err(next) = catch_unwind(AssertUnwindSafe(|| drop(payload))) {
+        std::mem::forget(next);
+    }
 }
 
 fn invoke_host(
@@ -535,11 +536,12 @@ fn invoke_host(
         publication::validate(value, span, operation)?;
     }
     let callback = &state.callbacks[slot].callback;
-    let report = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        callback(state.context, args)
-    }))
-    .map_err(|_| EvaluationFailure::Runtime(RuntimeFailure::HostPanic))?
-    .map_err(|e| EvaluationFailure::Runtime(RuntimeFailure::HostError(e)))?;
+    let report = catch_unwind(AssertUnwindSafe(|| callback(state.context, args)))
+        .map_err(|payload| {
+            discard_panic(payload);
+            EvaluationFailure::Runtime(RuntimeFailure::HostPanic)
+        })?
+        .map_err(|e| EvaluationFailure::Runtime(RuntimeFailure::HostError(e)))?;
 
     if state.context.is_cancelled() {
         return Err(RuntimeFailure::Cancelled.into());

@@ -17,7 +17,7 @@ substring_before_list_receiver	substring before(["abc"],"b")	invalid	SUBSET_UNSU
 contains_list_search	contains("abc",["b"])	invalid	SUBSET_UNSUPPORTED	contains	unsupported form: contains list search		0	21	1	1
 contains_list_receiver_and_search	contains(["abc"],["b"])	invalid	SUBSET_UNSUPPORTED	contains	unsupported form: contains list receiver and search		0	23	1	1
 string_join_string_receiver_with_null_delimiter	string join("a",null)	invalid	SUBSET_UNSUPPORTED	string join	unsupported form: string join string receiver with null delimiter		0	21	1	1
-string_join_numeric_receiver	string join(1,"x")	invalid	SUBSET_UNSUPPORTED	string join	unsupported form: string join numeric receiver		0	18	1	1
+string_join_numeric_receiver	string join(1,"x")	ordinary	TYPE_MISMATCH	string join	argument type: string join numeric receiver		0	18	1	1
 string_join_list_delimiter_with_pair	string join(["a","b"],["x"])	invalid	SUBSET_UNSUPPORTED	string join	unsupported form: string join list delimiter with pair		0	28	1	1
 string_join_list_delimiter_with_singleton	string join(["a"],["x"])	invalid	SUBSET_UNSUPPORTED	string join	unsupported form: string join list delimiter with singleton		0	24	1	1
 string_join_nested_item_with_string	string join(["a",["b"]],"|")	ordinary	TYPE_MISMATCH	string join	argument type: string join nested item with string		0	28	1	1

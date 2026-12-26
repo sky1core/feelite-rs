@@ -329,8 +329,8 @@ fn builtin_dispatch_preserves_values_and_argument_errors() {
             ("median(s)", "TYPE_MISMATCH"),
             ("mode(s)", "TYPE_MISMATCH"),
             ("stddev(s)", "TYPE_MISMATCH"),
-            ("min(s,1)", "INVALID_ARGUMENT"),
-            ("max(s,1)", "INVALID_ARGUMENT"),
+            ("min(s,1)", "TYPE_MISMATCH"),
+            ("max(s,1)", "TYPE_MISMATCH"),
         ] {
             let program = env.compile(source).unwrap();
             let actual = program.evaluate_with_context(Some(&input), &runtime);
@@ -666,9 +666,8 @@ fn generated_numeric_work_finishes_at_default_limits() {
     }
 }
 
-// Builtin integer-slot conversions apply independently of the other arguments.
 #[test]
-fn fractional_integer_slots_precede_unrelated_argument_diagnostics() {
+fn fractional_integer_slots_precede_argument_domain_diagnostics() {
     for (source, operation) in [
         ("floor(null,0.5)", "floor"),
         ("ceiling(null,0.5)", "ceiling"),
@@ -677,8 +676,6 @@ fn fractional_integer_slots_precede_unrelated_argument_diagnostics() {
         ("round half up(null,0.5)", "round half up"),
         ("round half down(null,0.5)", "round half down"),
         ("decimal(null,0.5)", "decimal"),
-        (r#"decimal("a",0.5)"#, "decimal"),
-        (r#"floor("a",0.5)"#, "floor"),
         ("sublist(null,1.5)", "sublist"),
         ("sublist(null,1,1.5)", "sublist"),
         ("sublist([1,2],null,1.5)", "sublist"),
@@ -686,7 +683,6 @@ fn fractional_integer_slots_precede_unrelated_argument_diagnostics() {
         ("remove(null,1.5)", "remove"),
         ("list replace(null,1.5,1)", "list replace"),
         ("substring(null,1.5)", "substring"),
-        ("substring(1,1.5)", "substring"),
         ("substring(null,1,1.5)", "substring"),
         ("floor(1,0.5)", "floor"),
         (r#"sublist("a",1.5)"#, "sublist"),
@@ -707,6 +703,9 @@ fn integer_slot_precedence_does_not_change_other_diagnostics() {
     for (source, code) in [
         ("for i in null..1.5 return i", "TYPE_MISMATCH"),
         (r#"floor(1,"a")"#, "TYPE_MISMATCH"),
+        (r#"decimal("a",0.5)"#, "TYPE_MISMATCH"),
+        (r#"floor("a",0.5)"#, "TYPE_MISMATCH"),
+        ("substring(1,1.5)", "TYPE_MISMATCH"),
         ("decimal(null,1)", "INVALID_ARGUMENT"),
         ("floor(1,6177)", "INVALID_ARGUMENT"),
         ("floor(null,6177)", "INVALID_ARGUMENT"),

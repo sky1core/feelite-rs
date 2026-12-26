@@ -48,11 +48,11 @@ fn registration_preserves_callback_behavior_and_arity_without_invoking_it() {
 fn registration_rejects_collisions_and_duplicate_formals() {
     assert_eq!(
         register(&[], vec![function("relay", &[]), function("relay", &[])]).err(),
-        Some(HostRegistrationError::InvalidOrCollidingFunction)
+        Some(HostRegistrationError::DuplicateFunction)
     );
     assert_eq!(
         register(&[Arc::from("relay")], vec![function("relay", &[])]).err(),
-        Some(HostRegistrationError::InvalidOrCollidingFunction)
+        Some(HostRegistrationError::DuplicateFunction)
     );
     assert_eq!(
         register(&[], vec![function("relay", &["value", "value"])]).err(),
@@ -74,11 +74,49 @@ fn host_function_accepts_names_and_a_required_callback() {
 
 #[test]
 fn callback_reserved_names_follow_the_subset_contract() {
-    assert!(register(&[], vec![function("abs", &[])]).is_err());
-    assert_eq!(
-        register(&[], vec![function("relay", &["item"])]).err(),
-        Some(HostRegistrationError::ReservedParameterName)
-    );
+    for name in [
+        "and",
+        "or",
+        "if",
+        "then",
+        "else",
+        "for",
+        "in",
+        "return",
+        "some",
+        "every",
+        "satisfies",
+        "instance",
+        "of",
+        "function",
+        "external",
+        "between",
+        "true",
+        "false",
+        "null",
+        "item",
+        "partial",
+        "abs",
+        "count",
+        "string",
+        "number",
+        "not",
+        "date",
+        "range",
+        "div",
+        "divround",
+    ] {
+        assert_eq!(
+            register(&[], vec![function(name, &[])]).err(),
+            Some(HostRegistrationError::ReservedFunctionName),
+            "{name}"
+        );
+        assert_eq!(
+            register(&[], vec![function("relay", &[name])]).err(),
+            Some(HostRegistrationError::ReservedParameterName),
+            "{name}"
+        );
+    }
 }
 
 // Host registration rejects an oversized aggregate of valid identifiers
@@ -105,7 +143,19 @@ fn registration_bounds_actual_name_bytes_and_reports_unparsable_names() {
 fn callback_names_are_raw_identifiers() {
     assert!(register(&[], vec![function("호출", &["인자"])]).is_ok());
     assert!(register(&[], vec![function("relay", &["호출"])]).is_ok());
-    for name in [" relay ", "/* comment */relay", "relay other", "호 출"] {
+    for name in [
+        "",
+        " relay ",
+        "/* comment */relay",
+        "relay other",
+        "호 출",
+        "1a",
+        "a-b",
+        "e\u{301}",
+        "string length",
+        "get value",
+        "date and time",
+    ] {
         assert_eq!(
             register(&[], vec![function(name, &[])]).err(),
             Some(HostRegistrationError::InvalidFunctionName)

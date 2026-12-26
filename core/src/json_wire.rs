@@ -48,33 +48,52 @@ pub(crate) fn decode(input: &[u8]) -> Result<Value, JsonError> {
 
 pub(crate) fn decode_tagged(input: &[u8]) -> Result<Value, JsonError> {
     let mut cursor = decoder(input)?;
-    cursor.tagged_delimiter(b'[')?;
+    cursor.opening(b'[')?;
     cursor.read_tag([(VERSION, ())])?;
-    cursor.tagged_delimiter(b',')?;
+    cursor.delimiter(b',')?;
     let result = cursor.value(Format::Tagged)?;
-    cursor.tagged_delimiter(b']')?;
+    cursor.delimiter(b']')?;
     cursor.ensure_end()?;
     Ok(result)
 }
 
 fn hex4(data: &[u8], start: usize) -> Result<u16, WireError> {
     data.get(start..start + 4)
-        .ok_or(WireError::InvalidUnicode)?
+        .ok_or(WireError::Malformed)?
         .iter()
         .try_fold(0u16, |acc, &b| {
             (b as char)
                 .to_digit(16)
                 .map(|digit| (acc << 4) | digit as u16)
-                .ok_or(WireError::InvalidUnicode)
+                .ok_or(WireError::Malformed)
         })
+}
+
+fn short_escape(byte: u8) -> Option<char> {
+    Some(match byte {
+        b'"' => '"',
+        b'\\' => '\\',
+        b'/' => '/',
+        b'b' => '\u{0008}',
+        b'f' => '\u{000c}',
+        b'n' => '\n',
+        b'r' => '\r',
+        b't' => '\t',
+        _ => return None,
+    })
 }
 
 fn escaped_char(data: &[u8], start: usize) -> Result<(char, usize), WireError> {
     let first = hex4(data, start)?;
     let mut end = start + 4;
     let decoded = if (0xd800..=0xdbff).contains(&first) {
-        if data.get(end..end + 2) != Some(b"\\u") {
-            return Err(WireError::InvalidUnicode);
+        match data[end..] {
+            [b'\\', b'u', ..] => {}
+            [] | [b'\\'] | [0..=0x1f, ..] => return Err(WireError::Malformed),
+            [b'\\', escape, ..] if short_escape(escape).is_none() => {
+                return Err(WireError::Malformed);
+            }
+            _ => return Err(WireError::InvalidUnicode),
         }
         let low = hex4(data, end + 2)?;
         end += 6;
@@ -190,6 +209,20 @@ enum Tag {
     Context,
 }
 
+impl Tag {
+    fn of_json(first: u8) -> Option<Self> {
+        Some(match first {
+            b'n' => Self::Null,
+            b't' | b'f' => Self::Boolean,
+            b'-' | b'0'..=b'9' => Self::Number,
+            b'"' => Self::String,
+            b'[' => Self::List,
+            b'{' => Self::Context,
+            _ => return None,
+        })
+    }
+}
+
 enum Pending {
     List {
         rows: Vec<Value>,
@@ -219,12 +252,12 @@ impl ContextRows {
     fn name(&mut self, cursor: &mut Cursor<'_>, format: Format) -> Result<Arc<str>, JsonError> {
         let tagged = format == Format::Tagged;
         if tagged {
-            cursor.tagged_delimiter(b'[')?;
+            cursor.opening(b'[')?;
+            cursor.opening(b'"')?;
+        } else if !cursor.eat(b'"') {
+            return Err(JsonError::Malformed);
         }
-        let name = cursor.context_key().map_err(|error| match error {
-            JsonError::Malformed if !tagged => JsonError::InvalidValue,
-            error => error,
-        })?;
+        let name = cursor.context_key()?;
         if !self.keys.insert(Arc::clone(&name)) {
             return Err(if tagged {
                 JsonError::DuplicateContextKey
@@ -233,7 +266,7 @@ impl ContextRows {
             });
         }
         if tagged {
-            cursor.tagged_delimiter(b',')?;
+            cursor.delimiter(b',')?;
         } else if !cursor.eat(b':') {
             return Err(JsonError::Malformed);
         }
@@ -306,7 +339,7 @@ impl<'a> Cursor<'a> {
         'next_value: loop {
             self.begin_value(pending.len() + 1)?;
             let tag = if tagged {
-                self.tagged_delimiter(b'[')?;
+                self.opening(b'[')?;
                 let tag = self
                     .read_tag([
                         ("null", Some(Tag::Null)),
@@ -319,19 +352,13 @@ impl<'a> Cursor<'a> {
                     ])?
                     .ok_or(JsonError::UnsupportedType)?;
                 if !matches!(tag, Tag::Null) {
-                    self.tagged_delimiter(b',')?;
+                    self.delimiter(b',')?;
                 }
                 tag
             } else {
-                match self.peek() {
-                    Some(b'n') => Tag::Null,
-                    Some(b't' | b'f') => Tag::Boolean,
-                    Some(b'-' | b'0'..=b'9') => Tag::Number,
-                    Some(b'"') => Tag::String,
-                    Some(b'[') => Tag::List,
-                    Some(b'{') => Tag::Context,
-                    _ => return Err(JsonError::Malformed),
-                }
+                self.peek()
+                    .and_then(Tag::of_json)
+                    .ok_or(JsonError::Malformed)?
             };
 
             let mut value = match tag {
@@ -352,7 +379,7 @@ impl<'a> Cursor<'a> {
                             self.consume_word("false")?;
                             false
                         }
-                        _ => return Err(JsonError::InvalidValue),
+                        _ => return Err(self.other_value()),
                     };
                     self.decoded_bytes(LayoutUse::ATOM_BYTES)?;
                     Value::Boolean(value)
@@ -368,14 +395,11 @@ impl<'a> Cursor<'a> {
                 }
                 Tag::String => Value::String(self.string()?),
                 Tag::List => {
-                    self.tagged_delimiter(b'[')?;
+                    self.opening(b'[')?;
                     let layout = ValueLayout::empty();
                     if self.eat(b']') {
                         Value::List(Collection::with_layout(Vec::new(), layout))
                     } else {
-                        if !tagged && self.peek() == Some(b'}') {
-                            return Err(JsonError::InvalidValue);
-                        }
                         pending.push(Pending::List {
                             rows: Vec::new(),
                             layout,
@@ -384,7 +408,7 @@ impl<'a> Cursor<'a> {
                     }
                 }
                 Tag::Context => {
-                    self.tagged_delimiter(if tagged { b'[' } else { b'{' })?;
+                    self.opening(if tagged { b'[' } else { b'{' })?;
                     let mut fields = ContextRows::new();
                     if self.eat(if tagged { b']' } else { b'}' }) {
                         fields.finish()
@@ -398,7 +422,7 @@ impl<'a> Cursor<'a> {
 
             loop {
                 if tagged {
-                    self.tagged_delimiter(b']')?;
+                    self.delimiter(b']')?;
                 }
                 match pending.pop() {
                     None => return Ok(value),
@@ -411,11 +435,7 @@ impl<'a> Cursor<'a> {
                         if self.eat(b']') {
                             value = Value::List(Collection::with_layout(rows, layout));
                         } else {
-                            if tagged {
-                                self.tagged_delimiter(b',')?;
-                            } else if self.peek() == Some(b'}') {
-                                return Err(JsonError::InvalidValue);
-                            } else if !self.eat(b',') {
+                            if !self.eat(b',') {
                                 return Err(JsonError::Malformed);
                             }
                             pending.push(Pending::List { rows, layout });
@@ -424,16 +444,14 @@ impl<'a> Cursor<'a> {
                     }
                     Some(Pending::Context { mut fields, key }) => {
                         if tagged {
-                            self.tagged_delimiter(b']')?;
+                            self.delimiter(b']')?;
                         }
                         fields.push(key, value);
                         if self.eat(if tagged { b']' } else { b'}' }) {
                             value = fields.finish();
                         } else {
-                            if tagged {
-                                self.tagged_delimiter(b',')?;
-                            } else if !self.eat(b',') {
-                                return Err(JsonError::InvalidValue);
+                            if !self.eat(b',') {
+                                return Err(JsonError::Malformed);
                             }
                             let key = fields.name(self, format)?;
                             pending.push(Pending::Context { fields, key });
@@ -453,11 +471,35 @@ impl<'a> Cursor<'a> {
         }
     }
 
-    fn tagged_delimiter(&mut self, expected: u8) -> Result<(), JsonError> {
+    fn opening(&mut self, expected: u8) -> Result<(), JsonError> {
         if self.eat(expected) {
             Ok(())
         } else {
+            Err(self.other_value())
+        }
+    }
+
+    fn delimiter(&mut self, expected: u8) -> Result<(), JsonError> {
+        if self.eat(expected) {
+            Ok(())
+        } else if matches!(self.peek(), Some(b',' | b']')) {
             Err(JsonError::InvalidValue)
+        } else {
+            Err(JsonError::Malformed)
+        }
+    }
+
+    /// The error where the tagged form takes a different value.
+    fn other_value(&mut self) -> JsonError {
+        let json = match self.peek() {
+            Some(b']') => self.data[..self.offset].trim_ascii_end().ends_with('['),
+            Some(first) => Tag::of_json(first).is_some(),
+            None => false,
+        };
+        if json {
+            JsonError::InvalidValue
+        } else {
+            JsonError::Malformed
         }
     }
 
@@ -525,9 +567,6 @@ impl<'a> Cursor<'a> {
     }
 
     fn context_key(&mut self) -> Result<Arc<str>, JsonError> {
-        if !self.eat(b'"') {
-            return Err(JsonError::InvalidValue);
-        }
         let room = self.string_room();
         let start = self.offset;
         let mut decoded = None;
@@ -601,28 +640,16 @@ impl<'a> Cursor<'a> {
         }
         let escape = self.raw().ok_or(JsonError::Malformed)?;
         self.offset += 1;
-        Ok(Some(match escape {
-            b'"' => '"',
-            b'\\' => '\\',
-            b'/' => '/',
-            b'b' => '\u{0008}',
-            b'f' => '\u{000c}',
-            b'n' => '\n',
-            b'r' => '\r',
-            b't' => '\t',
-            b'u' => {
-                let (ch, end) = escaped_char(self.data.as_bytes(), self.offset)?;
-                self.offset = end;
-                ch
-            }
-            _ => return Err(JsonError::Malformed),
-        }))
+        if escape != b'u' {
+            return short_escape(escape).map(Some).ok_or(JsonError::Malformed);
+        }
+        let (ch, end) = escaped_char(self.data.as_bytes(), self.offset)?;
+        self.offset = end;
+        Ok(Some(ch))
     }
 
     fn read_tag<T, const N: usize>(&mut self, mut choices: [(&str, T); N]) -> Result<T, JsonError> {
-        if !self.eat(b'"') {
-            return Err(JsonError::InvalidValue);
-        }
+        self.opening(b'"')?;
         let mut remaining = N;
         while let Some(ch) = self.string_char()? {
             for i in (0..remaining).rev() {
@@ -651,9 +678,7 @@ impl<'a> Cursor<'a> {
             StringRoom::Bytes(bytes) => Some(bytes),
             StringRoom::Decimal => None,
         };
-        if !self.eat(b'"') {
-            return Err(JsonError::InvalidValue);
-        }
+        self.opening(b'"')?;
         let mut result = String::new();
         loop {
             let start = self.offset;
@@ -708,6 +733,118 @@ mod tests {
             Value::from_tagged_json(br#"["feelite/v1",["unknown"]]"#).err(),
             Some(JsonError::InvalidValue)
         );
+    }
+
+    // RFC 8259 §2–§7. The tagged form takes only some JSON values.
+    #[test]
+    fn text_that_is_not_json_differs_from_json_of_another_form() {
+        for text in [
+            "",
+            " ",
+            "x",
+            "]",
+            "[",
+            "[1",
+            "[1 2]",
+            "[1,]",
+            "[,1]",
+            "[1}",
+            "[}",
+            "{",
+            "{1:2}",
+            "{x:2}",
+            "{,}",
+            r#"{"a""#,
+            r#"{"a" 1}"#,
+            r#"{"a":}"#,
+            r#"{"a":1"#,
+            r#"{"a":1 "b":2}"#,
+            r#"{"a":1,}"#,
+            r#"{"a":1]"#,
+            r#"{"\q":0}"#,
+            r#"{"\u00zz":0}"#,
+            r#"{"a"#,
+            r#""\u00zz""#,
+            r#""\u12""#,
+            "\"\t\"",
+            "[01]",
+            "-",
+            "1.",
+            "nul",
+            "tru",
+        ] {
+            assert_eq!(
+                decode(text.as_bytes()).err(),
+                Some(JsonError::Malformed),
+                "{text}"
+            );
+        }
+        for (text, expected) in [
+            ("", JsonError::Malformed),
+            ("[", JsonError::Malformed),
+            ("[x", JsonError::Malformed),
+            (r#"["feelite/v1""#, JsonError::Malformed),
+            (r#"["feelite/v1" ["null"]]"#, JsonError::Malformed),
+            (r#"["feelite/v1",]"#, JsonError::Malformed),
+            (r#"["feelite/v1",["null"]"#, JsonError::Malformed),
+            (r#"["feelite/v1",["null"}]"#, JsonError::Malformed),
+            (r#"["feelite/v1",["boolean",x]]"#, JsonError::Malformed),
+            (r#"["feelite/v1",["boolean",]]"#, JsonError::Malformed),
+            (r#"["feelite/v1",["number",x]]"#, JsonError::Malformed),
+            (
+                r#"["feelite/v1",["list",[["null"] ["null"]]]]"#,
+                JsonError::Malformed,
+            ),
+            (
+                r#"["feelite/v1",["list",[["null"],]]]"#,
+                JsonError::Malformed,
+            ),
+            (
+                r#"["feelite/v1",["context",[["a",["null"]] ["b",["null"]]]]]"#,
+                JsonError::Malformed,
+            ),
+            (
+                r#"["feelite/v1",["context",[["a" ["null"]]]]]"#,
+                JsonError::Malformed,
+            ),
+            ("null", JsonError::InvalidValue),
+            ("{}", JsonError::InvalidValue),
+            ("[]", JsonError::InvalidValue),
+            ("[1]", JsonError::InvalidValue),
+            (r#"["feelite/v2",["null"]]"#, JsonError::InvalidValue),
+            (r#"["feelite/v1"]"#, JsonError::InvalidValue),
+            (r#"["feelite/v1",null]"#, JsonError::InvalidValue),
+            (r#"["feelite/v1",[]]"#, JsonError::InvalidValue),
+            (r#"["feelite/v1",[ ]]"#, JsonError::InvalidValue),
+            (r#"["feelite/v1",["null"],1]"#, JsonError::InvalidValue),
+            (r#"["feelite/v1",["null",1]]"#, JsonError::InvalidValue),
+            (r#"["feelite/v1",["boolean"]]"#, JsonError::InvalidValue),
+            (r#"["feelite/v1",["boolean",1]]"#, JsonError::InvalidValue),
+            (r#"["feelite/v1",["number",1]]"#, JsonError::InvalidValue),
+            (r#"["feelite/v1",["string",null]]"#, JsonError::InvalidValue),
+            (r#"["feelite/v1",["list",{}]]"#, JsonError::InvalidValue),
+            (r#"["feelite/v1",["list",[1]]]"#, JsonError::InvalidValue),
+            (r#"["feelite/v1",["list",[[]]]]"#, JsonError::InvalidValue),
+            (r#"["feelite/v1",["context",{}]]"#, JsonError::InvalidValue),
+            (
+                r#"["feelite/v1",["context",[[]]]]"#,
+                JsonError::InvalidValue,
+            ),
+            (
+                r#"["feelite/v1",["context",[["a"]]]]"#,
+                JsonError::InvalidValue,
+            ),
+            (
+                r#"["feelite/v1",["context",[[1,["null"]]]]]"#,
+                JsonError::InvalidValue,
+            ),
+        ] {
+            assert_eq!(
+                decode_tagged(text.as_bytes()).err(),
+                Some(expected),
+                "{text}"
+            );
+        }
     }
 
     #[test]
@@ -917,8 +1054,12 @@ mod tests {
             (r"\uDBFF", Err(JsonError::InvalidValue)),
             (r"\uD83D\u0041", Err(JsonError::InvalidValue)),
             (r"\uD83D\uD800", Err(JsonError::InvalidValue)),
-            (r"\uD83D\uDExx", Err(JsonError::InvalidValue)),
-            (r"\uD83D\uDE", Err(JsonError::InvalidValue)),
+            (r"\uD83D\uDExx", Err(JsonError::Malformed)),
+            (r"\uD83D\uDE", Err(JsonError::Malformed)),
+            (r"\uD83D\n", Err(JsonError::InvalidValue)),
+            (r"\uD83Dx", Err(JsonError::InvalidValue)),
+            (r"\uD83D\q", Err(JsonError::Malformed)),
+            ("\\uD83D\u{1f}", Err(JsonError::Malformed)),
             (r"\q", Err(JsonError::Malformed)),
         ] {
             let standard = format!("\"{payload}\"");
@@ -931,6 +1072,34 @@ mod tests {
                     value.map(|value| value.as_str().unwrap().to_owned()),
                     expected.clone().map(str::to_owned),
                     "{payload}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_text_cut_off_anywhere_is_malformed() {
+        let text =
+            r#" {"a" : [-10.25, true, false, null, "x\n\uD83D\uDE00\u0041é", []], "b": {}} "#;
+        let value = decode(text.as_bytes()).unwrap();
+        let tagged = String::from_utf8(value.to_tagged_json().unwrap())
+            .unwrap()
+            .replace('\u{1F600}', r"\uD83D\uDE00");
+        assert_eq!(
+            decode_tagged(tagged.as_bytes()).unwrap().to_tagged_json(),
+            value.to_tagged_json()
+        );
+        for (text, parse) in [
+            (text, decode as fn(&[u8]) -> Result<Value, JsonError>),
+            (&tagged, decode_tagged),
+        ] {
+            let complete = text.trim_end().len();
+            for (end, _) in text.char_indices().take_while(|&(end, _)| end < complete) {
+                let cut = &text[..end];
+                assert_eq!(
+                    parse(cut.as_bytes()).err(),
+                    Some(JsonError::Malformed),
+                    "{cut}"
                 );
             }
         }

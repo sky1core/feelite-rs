@@ -22,6 +22,15 @@ fn operand_brackets_and_alternate_ranges_are_excluded() {
         ("]-1..(2+3)]", "SUBSET_UNSUPPORTED", 0, 1),
         ("]lo..hi]", "SUBSET_UNSUPPORTED", 0, 1),
         ("{ok:\n ]1..2]}", "SUBSET_UNSUPPORTED", 6, 7),
+        ("(..", "SUBSET_UNSUPPORTED", 0, 1),
+        ("(..1)", "SUBSET_UNSUPPORTED", 0, 1),
+        ("( ..1]", "SUBSET_UNSUPPORTED", 0, 1),
+        ("((..1))", "SUBSET_UNSUPPORTED", 1, 2),
+        ("1 in (..1)", "SUBSET_UNSUPPORTED", 5, 6),
+        ("1 in (..1]", "SUBSET_UNSUPPORTED", 5, 6),
+        ("[(..1)]", "SUBSET_UNSUPPORTED", 1, 2),
+        ("{ok:(..1)}", "SUBSET_UNSUPPORTED", 4, 5),
+        ("count((..1))", "SUBSET_UNSUPPORTED", 6, 7),
     ] {
         let expected = |d: &Diagnostic| {
             assert_eq!(d.code.as_ref(), code, "{source}: {d:?}");

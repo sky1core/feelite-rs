@@ -1,7 +1,7 @@
 builtin-unknown-1	abs(x: 1)	SUBSET_UNSUPPORTED	4	5
-builtin-unknown-2	sum(string join: 1)	SUBSET_UNSUPPORTED	4	10
+builtin-unknown-2	sum(string join: 1)	SUBSET_UNSUPPORTED	4	15
 builtin-duplicate-1	abs(n: 1, n: 2)	SUBSET_UNSUPPORTED	10	11
-builtin-duplicate-2	substring(string: "abc", start position: 1, start position: 2)	SUBSET_UNSUPPORTED	44	49
+builtin-duplicate-2	substring(string: "abc", start position: 1, start position: 2)	SUBSET_UNSUPPORTED	44	58
 builtin-pos-then-named-1	sum(1, a: 2)	SYNTAX_ERROR	8	9
 builtin-pos-then-named-2	string join(["a"], delimiter: "-")	SYNTAX_ERROR	28	29
 builtin-named-then-pos-1	substring(string: "abc", 2)	SYNTAX_ERROR	25	26
@@ -29,9 +29,9 @@ host-named-then-pos-2	h(b: 2, -1)	SYNTAX_ERROR	8	9
 host-dead-branch-1	if true then 1 else h(x: 1)	SUBSET_UNSUPPORTED	22	23
 host-dead-branch-2	if false then h(b: 1, b: 2) else 1	SUBSET_UNSUPPORTED	22	23
 ambiguous-substring-1	substring(string: "foobar")	SUBSET_UNSUPPORTED	10	16
-ambiguous-substring-2	substring(start position: 2)	SUBSET_UNSUPPORTED	10	15
+ambiguous-substring-2	substring(start position: 2)	SUBSET_UNSUPPORTED	10	24
 ambiguous-sublist-1	sublist(list: [1,2,3])	SUBSET_UNSUPPORTED	8	12
-ambiguous-sublist-2	sublist(start position: 2)	SUBSET_UNSUPPORTED	8	13
+ambiguous-sublist-2	sublist(start position: 2)	SUBSET_UNSUPPORTED	8	22
 ambiguous-replace-1	replace(input: "abc")	SUBSET_UNSUPPORTED	8	13
 ambiguous-replace-2	replace(pattern: "[a-z]")	SUBSET_UNSUPPORTED	8	15
 ambiguous-replace-3	replace(input: "abc", pattern: "[a-z]")	SUBSET_UNSUPPORTED	8	13
@@ -63,7 +63,7 @@ no-named-form-union	union(list: [[1],[2]])	SUBSET_UNSUPPORTED	6	10
 no-named-form-div	div(dividend: 3, divisor: 8)	SUBSET_UNSUPPORTED	4	12
 no-named-form-divround	divround(dividend: 1, divisor: 4)	SUBSET_UNSUPPORTED	9	17
 select-substring-01	substring(string: null)	SUBSET_UNSUPPORTED	10	16
-select-substring-02	substring(start position: null)	SUBSET_UNSUPPORTED	10	15
+select-substring-02	substring(start position: null)	SUBSET_UNSUPPORTED	10	24
 select-replace-01	replace(input: null)	SUBSET_UNSUPPORTED	8	13
 select-replace-02	replace(pattern: null)	SUBSET_UNSUPPORTED	8	15
 select-replace-03	replace(input: null, pattern: null)	SUBSET_UNSUPPORTED	8	13
@@ -73,7 +73,7 @@ select-replace-06	replace(pattern: null, replacement: null)	SUBSET_UNSUPPORTED	8
 select-matches-01	matches(input: null)	SUBSET_UNSUPPORTED	8	13
 select-matches-02	matches(pattern: null)	SUBSET_UNSUPPORTED	8	15
 select-sublist-01	sublist(list: null)	SUBSET_UNSUPPORTED	8	12
-select-sublist-02	sublist(start position: null)	SUBSET_UNSUPPORTED	8	13
+select-sublist-02	sublist(start position: null)	SUBSET_UNSUPPORTED	8	22
 select-context-put-01	context put(context: null)	SUBSET_UNSUPPORTED	12	19
 select-context-put-04	context put(value: null)	SUBSET_UNSUPPORTED	12	17
 select-context-put-05	context put(context: null, value: null)	SUBSET_UNSUPPORTED	12	19

@@ -390,7 +390,7 @@ fn excluded_name_stops_preserve_full_names_and_ignore_later_suffixes() {
         ("string join", 0..11, FUNCTION_NAME),
         ("[1, string join]", 4..15, FUNCTION_NAME),
         ("if string join then 1 else 2", 3..14, FUNCTION_NAME),
-        ("sum(string join:1)", 4..10, "named arguments"),
+        ("sum(string join:1)", 4..15, "named arguments"),
         ("1 in (date and time,1)", 2..4, COMMA_MEMBERSHIP),
         ("[list contains..1]", 0..1, RANGE_VALUE),
         (
@@ -497,7 +497,7 @@ fn accepted_stop_rows_keep_their_owner() {
         ("sum between 1 and 2", 4..11, "between expression"),
         ("? 1", 0..1, HIDDEN_SPECIAL),
         ("partial 1", 0..7, HIDDEN_SPECIAL),
-        ("sum(a - b:2)", 4..5, UNBOUND_NAME),
+        ("sum(a - b:2)", 4..9, "named arguments"),
     ] {
         check(
             &env,

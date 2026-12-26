@@ -21,17 +21,11 @@ enum Head<'a> {
     Call(Span, CallHead),
 }
 
-struct ContextEntryFrame<'a> {
-    raw: &'a str,
-    key: Span,
-    previous_direct: Option<usize>,
-}
-
 struct ContextFrame<'a> {
     open: Span,
     entries: Vec<ContextEntry>,
     height: u32,
-    key: ContextEntryFrame<'a>,
+    key: (&'a str, Span),
 }
 
 enum TailProgress {
@@ -146,8 +140,8 @@ impl<'a> Parser<'a> {
                     }
                 }
                 Head::Function(start) => {
-                    if self.direct_function != Some(start.start) {
-                        return Err(FunctionRestriction::OutermostContext.diagnostic(start));
+                    if !self.is_outermost_entry_value(&pending) {
+                        return Err(FunctionRestriction::OutermostEntry.diagnostic(start));
                     }
                     self.first_top_function.get_or_insert(start);
                     if !matches!(self.current().kind, TokenKind::Open) {
@@ -183,7 +177,7 @@ impl<'a> Parser<'a> {
                     if matches!(self.current().kind, TokenKind::CloseContext) {
                         self.finish_context_frame(open, Vec::new(), 1)?
                     } else {
-                        let key = self.begin_context_frame_entry(open)?;
+                        let key = self.context_key()?;
                         let previous_stop = self
                             .expression_stop
                             .replace((pending.len() + 1, ExpressionStop::Nested));
@@ -405,14 +399,13 @@ impl<'a> Parser<'a> {
                 Complete(self.finish_conditional(start, condition, when_true, complete)?)
             }
             PendingHead::Context(mut context) => {
-                self.direct_function = context.key.previous_direct;
                 self.store_context_frame_entry(&mut context, complete);
                 let comma = matches!(self.current().kind, TokenKind::Comma);
                 if comma {
                     self.bump();
                 }
                 if comma && !matches!(self.current().kind, TokenKind::CloseContext) {
-                    context.key = self.begin_context_frame_entry(context.open)?;
+                    context.key = self.context_key()?;
                     ParseChild {
                         head: PendingHead::Context(context),
                         stop: Some(ExpressionStop::Nested),
@@ -541,6 +534,9 @@ impl<'a> Parser<'a> {
         };
         loop {
             let action = self.tail_action(precedence)?;
+            if matches!(left.kind, ExprKind::Function(..)) && !matches!(action, TailAction::Stop) {
+                return Err(FunctionRestriction::OutermostEntry.diagnostic(left.span));
+            }
             // A leading context is allowed alone or beneath one member
             // selection. Only an actual suffix can invalidate that position.
             if let Some(span) = self.first_top_function {
@@ -552,7 +548,7 @@ impl<'a> Parser<'a> {
                 if !matches!(action, TailAction::Stop)
                     && (top_member || is_top(&left) && !matches!(action, TailAction::Member))
                 {
-                    return Err(FunctionRestriction::OutermostContext.diagnostic(span));
+                    return Err(FunctionRestriction::OutermostEntry.diagnostic(span));
                 }
             }
             match action {
@@ -612,6 +608,9 @@ impl<'a> Parser<'a> {
             Ok(Head::Iteration(start, kind, name))
         } else if matches!(token.kind, TokenKind::Open) {
             let span = self.bump().span;
+            if matches!(self.current().kind, TokenKind::DotDot) {
+                return Err(super::excluded_range(span));
+            }
             let membership = self
                 .membership_group
                 .filter(|(open, _)| *open == span.start)
@@ -714,26 +713,22 @@ impl<'a> Parser<'a> {
         }
     }
 
-    fn begin_context_frame_entry(
-        &mut self,
-        open: Span,
-    ) -> Result<ContextEntryFrame<'a>, Diagnostic> {
-        let (raw, key) = self.context_key()?;
-        let direct = Some(open.start) == self.top_context
-            && matches!(self.current().kind, TokenKind::Word("function"));
-        let previous_direct = self.direct_function;
-        self.direct_function = direct.then_some(self.current().span.start);
-        Ok(ContextEntryFrame {
-            raw,
-            key,
-            previous_direct,
-        })
+    /// Whether the expression that starts here is the value of an entry of the
+    /// outermost context, with or without parentheses around it.
+    fn is_outermost_entry_value(&self, pending: &[ExpressionFrame<'a>]) -> bool {
+        let owner = pending
+            .iter()
+            .rev()
+            .map(|frame| &frame.head)
+            .find(|head| !matches!(head, PendingHead::Group(..)));
+        matches!(owner, Some(PendingHead::Context(context))
+            if Some(context.open.start) == self.top_context)
     }
 
     fn store_context_frame_entry(&mut self, ctx: &mut ContextFrame<'a>, value: Expr) {
-        let key = &ctx.key;
-        // A function is accepted only as the direct value of an entry, so
-        // the formals recorded last belong to this value.
+        let (name, span) = ctx.key;
+        // A function is accepted only as the whole value of an entry, so the
+        // formals recorded last belong to this value.
         let function =
             matches!(value.kind, ExprKind::Function(..)).then(|| self.functions.len() - 1);
         ctx.height = ctx.height.max(1 + value.height);
@@ -741,7 +736,7 @@ impl<'a> Parser<'a> {
 
         let duplicate = scope
             .insert(
-                key.raw,
+                name,
                 LocalBinding {
                     slot: ctx.entries.len(),
                     function,
@@ -750,8 +745,8 @@ impl<'a> Parser<'a> {
             .is_some();
 
         ctx.entries.push(ContextEntry {
-            key: Arc::from(key.raw),
-            span: key.key,
+            key: Arc::from(name),
+            span,
             value,
             duplicate,
         });

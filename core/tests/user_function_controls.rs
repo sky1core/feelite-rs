@@ -103,3 +103,74 @@ fn repeated_function_calls_keep_root_entries_and_iteration_bindings_separate() {
     .unwrap();
     assert_eq!(value.to_json().unwrap(), b"[[5,7],[6]]");
 }
+
+// A definition is the value of an entry of the outermost context, and
+// parentheses around it change nothing.
+#[test]
+fn a_definition_is_accepted_or_refused_by_its_position() {
+    for (program, accepted) in [
+        ("{f:DEF,r:f(1)}.r", Some("2")),
+        ("({f:DEF,r:f(1)}).r", Some("2")),
+        ("({f:DEF,r:f(1)}.r)", Some("2")),
+        ("{a:1,f:DEF,r:f(a)}.r", Some("2")),
+        ("{f:DEF,g:DEF,r:f(g(1))}.r", Some("3")),
+        ("{f:DEF,r:f(a:1),}.r", Some("2")),
+        ("DEF", None),
+        ("[DEF]", None),
+        ("{f:DEF}.f", None),
+        ("({f:DEF}).f", None),
+        ("{f:(DEF)(1)}", None),
+        ("{f:(DEF)[1]}", None),
+        ("{f:(DEF).a}", None),
+        ("{f:(DEF)+1}", None),
+        ("{f:1+DEF}", None),
+        ("{f:-DEF}", None),
+        ("{f:(DEF)=1}", None),
+        ("{f:(DEF)<1}", None),
+        ("{f:(DEF) and true}", None),
+        ("{f:true or DEF}", None),
+        ("{f:1 in DEF}", None),
+        ("{f:(DEF) in [1]}", None),
+        ("{f:(DEF) instance of number}", None),
+        ("{f:[DEF]}", None),
+        ("{f:{g:DEF}}", None),
+        ("{f:{g:DEF,r:g(1)}.r}", None),
+        ("{f:if true then DEF else 1}", None),
+        ("{f:if true then 1 else DEF}", None),
+        ("{f:if DEF then 1 else 1}", None),
+        ("{f:for x in [1] return DEF}", None),
+        ("{f:for x in DEF return x}", None),
+        ("{f:some x in [1] satisfies DEF}", None),
+        ("{f:count(DEF)}", None),
+        ("{f:abs(n:DEF)}", None),
+        ("{f:[1][DEF]}", None),
+        ("{f:function() DEF}", None),
+        ("{f:function() (DEF)}", None),
+        ("[{f:DEF,r:f(1)}]", None),
+        ("{f:DEF,r:f(1)}.r+1", None),
+        ("1+{f:DEF,r:f(1)}.r", None),
+        ("count([{f:DEF}])", None),
+        ("if true then {f:DEF} else 1", None),
+    ] {
+        for definition in [
+            "function(a) a+1",
+            "(function(a) a+1)",
+            "((function(a) a+1))",
+            "( (\n function ( a ) (a+1) ) )",
+        ] {
+            let source = program.replace("DEF", definition);
+            match (compile(&source), accepted) {
+                (Ok(program), Some(expected)) => assert_eq!(
+                    program.evaluate_value().unwrap().to_json().unwrap(),
+                    expected.as_bytes(),
+                    "{source}"
+                ),
+                (Err(error), None) => {
+                    assert_eq!(error.code, "SUBSET_UNSUPPORTED", "{source}: {error:?}");
+                }
+                (Ok(_), None) => panic!("{source}: accepted"),
+                (Err(error), Some(_)) => panic!("{source}: {error:?}"),
+            }
+        }
+    }
+}

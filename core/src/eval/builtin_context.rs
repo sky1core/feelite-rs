@@ -254,13 +254,15 @@ fn put_input<'a>(
             },
         ));
     }
-    let missing = || invalid(span, name, "a key path needs at least one list element");
     let Value::List(keys) = keys else {
-        return Err(missing());
+        return Err(invalid(span, name, "a nonnull key or key path is required"));
     };
-    let keys = keys.as_slice();
-    let Some((last, prefix)) = keys.split_last() else {
-        return Err(missing());
+    let Some((last, prefix)) = keys.as_slice().split_last() else {
+        return Err(invalid(
+            span,
+            name,
+            "a key path needs at least one list element",
+        ));
     };
     Ok((root, PutPath { prefix, last }))
 }

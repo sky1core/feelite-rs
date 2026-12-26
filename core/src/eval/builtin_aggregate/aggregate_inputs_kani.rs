@@ -68,7 +68,7 @@ fn sum_scalar_arguments() {
         kinds,
         form: named.then_some(0),
     };
-    let list_required = named && a != 0;
+    let list_required = named && a == 1;
     let want = if n == 0 {
         Some("INVALID_ARITY")
     } else if list_required {
@@ -103,6 +103,7 @@ fn sum_scalar_arguments() {
     kani::cover!(n == 1 && a == 0 && !named);
     kani::cover!(named && a == 0);
     kani::cover!(named && a == 1);
+    kani::cover!(named && a > 1);
     kani::cover!(n == 2 && a == 0 && b > 1);
     kani::cover!(n == 1 && a == 1 && !named);
     kani::cover!(n == 1 && a > 1 && !named);

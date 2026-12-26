@@ -136,7 +136,8 @@ impl<'a> Emitter<'a> {
 
 pub(super) struct Vm<'a> {
     code: Vec<Op<'a>>,
-    groups: usize,
+    /// Whether a backreference reads the group. Index 0 is the whole match.
+    referenced: Vec<bool>,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -163,8 +164,16 @@ impl Capture {
 #[derive(Clone, Copy)]
 struct Loop {
     count: usize,
-    previous: usize,
+    start: Reached,
     stalled: bool,
+}
+
+/// What a later step of the match can observe of an iteration. An empty
+/// iteration can set a group that held text to the empty string.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Reached {
+    pos: usize,
+    emptied: usize,
 }
 
 enum Undo {
@@ -184,6 +193,7 @@ enum Resume<'a> {
 struct Choice<'a> {
     pc: usize,
     pos: usize,
+    emptied: usize,
     undo: usize,
     resume: Resume<'a>,
 }
@@ -191,6 +201,8 @@ struct Choice<'a> {
 struct State<'a> {
     pc: usize,
     pos: usize,
+    /// How often a referenced group changed from text to the empty string.
+    emptied: usize,
     captures: Vec<Capture>,
     loops: Vec<Loop>,
     choices: Vec<Choice<'a>>,
@@ -205,10 +217,18 @@ impl<'a> State<'a> {
         self.choices.push(Choice {
             pc,
             pos,
+            emptied: self.emptied,
             undo: self.undo.len(),
             resume,
         });
         Ok(())
+    }
+
+    fn reached(&self) -> Reached {
+        Reached {
+            pos: self.pos,
+            emptied: self.emptied,
+        }
     }
 
     fn remember(&mut self, item: Undo) -> Result<(), RegexError> {
@@ -263,9 +283,15 @@ impl<'a> Vm<'a> {
         let mut emitter = Emitter { code: Vec::new() };
         emitter.emit(&pattern.root);
         emitter.push(Op::Accept);
+        let mut referenced = vec![false; pattern.groups + 1];
+        for op in &emitter.code {
+            if let Op::Ref(group, _) = op {
+                referenced[*group] = true;
+            }
+        }
         Self {
             code: emitter.code,
-            groups: pattern.groups,
+            referenced,
         }
     }
 
@@ -279,7 +305,6 @@ impl<'a> Vm<'a> {
         } else {
             input.len()
         };
-        let captures = self.groups + 1;
         Search {
             vm: self,
             input,
@@ -288,10 +313,11 @@ impl<'a> Vm<'a> {
             state: State {
                 pc: 0,
                 pos: 0,
+                emptied: 0,
                 choices: Vec::new(),
                 loops: Vec::new(),
                 undo: Vec::new(),
-                captures: vec![Capture::default(); captures],
+                captures: vec![Capture::default(); self.referenced.len()],
             },
             phase: Phase::Origin,
         }
@@ -365,6 +391,7 @@ impl Search<'_, '_, '_> {
                 } else {
                     state.pc = choice.pc;
                     state.pos = choice.pos;
+                    state.emptied = choice.emptied;
                     match choice.resume {
                         Resume::At => Phase::Instruction,
                         Resume::Shrink(floor) => {
@@ -482,6 +509,12 @@ impl Search<'_, '_, '_> {
                         if matches!(code[pc], Op::Open(_)) {
                             active.start = state.pos;
                         } else {
+                            if self.vm.referenced[group]
+                                && active.start == state.pos
+                                && active.span.is_some_and(|(start, end)| start < end)
+                            {
+                                state.emptied += 1;
+                            }
                             active.span = Some((active.start, state.pos));
                         }
                         state.captures[group] = active;
@@ -525,7 +558,7 @@ impl Search<'_, '_, '_> {
                         state.remember(Undo::LoopPushed)?;
                         state.loops.push(Loop {
                             count: 0,
-                            previous: state.pos,
+                            start: state.reached(),
                             stalled: false,
                         });
                     }
@@ -547,8 +580,8 @@ impl Search<'_, '_, '_> {
                         state.remember(Undo::LoopChanged(old))?;
                         *state.loops.last_mut().expect("active loop") = Loop {
                             count: old.count + 1,
-                            previous: state.pos,
-                            stalled: old.previous == state.pos,
+                            start: state.reached(),
+                            stalled: old.start == state.reached(),
                         };
                         state.pc = head;
                     }

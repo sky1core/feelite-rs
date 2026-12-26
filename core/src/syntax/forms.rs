@@ -20,7 +20,6 @@ pub(crate) enum Formal {
 #[derive(Clone, Copy)]
 pub(crate) enum Element {
     String,
-    Boolean,
     Context,
     Any,
 }

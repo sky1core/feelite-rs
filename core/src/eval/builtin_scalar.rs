@@ -2,6 +2,7 @@
 use super::{
     Diagnostic, EvaluationFailure, EvaluationResult, NUMERIC_CAUSE, Number, Span, Value,
     builtin_binding::{NumericArity, check_numeric_arguments},
+    numeric::integer_argument,
     semantic_stop,
 };
 use crate::syntax::ScalarBuiltin;
@@ -67,7 +68,6 @@ pub(super) fn evaluate(
     name: &str,
     values: &[Value],
     span: Span,
-    integer_scale: Option<i64>,
 ) -> EvaluationResult<Value> {
     use ScalarOperation::{Abs, Divide, DivideRounded, Modulo, Parity, Round};
     let operation = operation(builtin);
@@ -78,6 +78,10 @@ pub(super) fn evaluate(
         Abs | Parity(_) => One,
     };
     check_numeric_arguments(span, name, arity, values)?;
+    let integer_scale = match (operation, values) {
+        (Round(_), [_, scale]) => integer_argument(span, name, scale),
+        _ => Ok(None),
+    }?;
     match (operation, values) {
         (Round(mode), [Value::Number(a)]) | (Round(mode), [Value::Number(a), Value::Number(_)]) => {
             let target = quantize_target(span, name, values.len() == 2, integer_scale)?;

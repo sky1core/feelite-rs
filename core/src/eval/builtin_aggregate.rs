@@ -9,10 +9,10 @@ mod sum_guard_kani;
 #[cfg(test)]
 mod tests;
 
-use super::*;
+use super::{builtin_binding::ItemDomain, *};
 use crate::{
     syntax::{Aggregate, Extremum, NumericAggregate},
-    value::ValueLayout,
+    value::{Kinds, ValueKind, ValueLayout},
 };
 use feelite_decnum::{
     DecimalScale,
@@ -31,20 +31,6 @@ use feelite_decnum::{
 use std::cmp::Ordering;
 use std::num::NonZeroU64;
 
-fn issue(
-    span: Span,
-    name: &str,
-    code: &'static str,
-    message: &str,
-    cause: &'static str,
-) -> EvaluationFailure {
-    semantic_stop(
-        Diagnostic::new(span, code, message)
-            .at_operation(name)
-            .with_cause(cause),
-    )
-}
-
 pub(super) enum BoundAggregate<'a> {
     EmptyExtremum,
     NumberExtremum(Extremum, &'a Number, &'a [Value]),
@@ -58,45 +44,29 @@ pub(super) fn inputs<'a>(
     args: BuiltinArguments<'a>,
     name: &str,
 ) -> EvaluationResult<BoundAggregate<'a>> {
-    let invalid = |message| issue(span, name, "INVALID_ARGUMENT", message, NUMERIC_CAUSE);
-    use crate::value::Kinds;
-    let (values, kinds) = match args.values {
-        [] => {
-            return Err(issue(
-                span,
-                name,
-                "INVALID_ARITY",
-                "this function needs an input argument",
-                NUMERIC_CAUSE,
-            ));
-        }
-        [Value::Null] => return Err(invalid("null is not an aggregate input list")),
-        [Value::List(list)] => (list.as_slice(), list.layout().child_kinds),
-        _ if args.form.is_some() => {
-            return Err(super::builtin_binding::list_required(span, name));
-        }
-        values => (values, args.kinds),
+    let domain = match operation {
+        Aggregate::Numeric(_) => ItemDomain::Number,
+        Aggregate::Extremum(_) => ItemDomain::Comparable,
     };
-    match operation {
-        Aggregate::Extremum(direction) => {
-            let Some((first, tail)) = values.split_first() else {
-                return Ok(BoundAggregate::EmptyExtremum);
-            };
-            let bound = match first {
-                Value::Number(number) => BoundAggregate::NumberExtremum(direction, number, tail),
-                Value::String(text) => BoundAggregate::StringExtremum(direction, text, tail),
-                _ => return Err(invalid_extrema(span, name)),
-            };
-            if !kinds.fits(Kinds::of(first.kind())) {
-                return Err(mixed_extrema(span, name));
+    let (values, kinds) = builtin_binding::call_items(span, name, args, domain)?;
+    let only = |kind| kinds.fits(Kinds::of(kind));
+    let refused = || builtin_binding::refused_items(span, name, args, kinds, domain);
+    Ok(match operation {
+        Aggregate::Numeric(numeric) if only(ValueKind::Number) => {
+            BoundAggregate::Numeric(numeric, values)
+        }
+        Aggregate::Numeric(_) => return Err(refused()),
+        Aggregate::Extremum(direction) => match values.split_first() {
+            None => BoundAggregate::EmptyExtremum,
+            Some((Value::Number(first), tail)) if only(ValueKind::Number) => {
+                BoundAggregate::NumberExtremum(direction, first, tail)
             }
-            Ok(bound)
-        }
-        Aggregate::Numeric(numeric) => {
-            validate_numeric_inputs(values, kinds, args.values.len(), name, span)?;
-            Ok(BoundAggregate::Numeric(numeric, values))
-        }
-    }
+            Some((Value::String(first), tail)) if only(ValueKind::String) => {
+                BoundAggregate::StringExtremum(direction, first, tail)
+            }
+            Some(_) => return Err(refused()),
+        },
+    })
 }
 
 pub(super) fn evaluate(
@@ -269,71 +239,10 @@ fn separated_sum_cannot_fit(bands: &[Wide]) -> bool {
 
 const CARRY_SEPARATION: i128 = 78 + 20;
 
-fn validate_numeric_inputs(
-    values: &[Value],
-    kinds: crate::value::Kinds,
-    arg_count: usize,
-    name: &str,
-    span: Span,
-) -> EvaluationResult<()> {
-    use crate::{ValueKind, value::Kinds};
-    let number_or_null = Kinds::nullable(ValueKind::Number);
-    if !kinds.fits(number_or_null) {
-        if matches!(values, [Value::List(single)] if arg_count == 1 && single.layout().child_kinds.fits(number_or_null))
-        {
-            return Err(EvaluationFailure::SubsetStop(
-                Diagnostic::new(
-                    span,
-                    "SUBSET_UNSUPPORTED",
-                    "this subset does not unwrap a list argument for this call",
-                )
-                .at_operation(name),
-            ));
-        }
-        return Err(issue(
-            span,
-            name,
-            "TYPE_MISMATCH",
-            "argument types do not match this function",
-            "",
-        ));
-    }
-    if kinds.contains(ValueKind::Null) {
-        return Err(issue(
-            span,
-            name,
-            "INVALID_ARGUMENT",
-            "numeric aggregation accepts numbers only",
-            NUMERIC_CAUSE,
-        ));
-    }
-    Ok(())
-}
-
 fn number_references(values: &[Value]) -> Vec<&Number> {
     let mut numbers = Vec::with_capacity(values.len());
     numbers.extend(values.iter().filter_map(Value::as_number));
     numbers
-}
-
-fn mixed_extrema(span: Span, name: &str) -> EvaluationFailure {
-    issue(
-        span,
-        name,
-        "INVALID_ARGUMENT",
-        "extrema cannot mix incomparable element types",
-        NUMERIC_CAUSE,
-    )
-}
-
-fn invalid_extrema(span: Span, name: &str) -> EvaluationFailure {
-    issue(
-        span,
-        name,
-        "INVALID_ARGUMENT",
-        "extrema need numeric or string elements",
-        NUMERIC_CAUSE,
-    )
 }
 
 impl Extremum {

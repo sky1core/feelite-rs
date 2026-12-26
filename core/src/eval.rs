@@ -17,6 +17,7 @@ mod regex;
 mod source_eval;
 use failure::EvaluationFailure;
 use failure::EvaluationResult;
+use failure::arity_error;
 use failure::semantic_stop;
 use failure::type_error;
 mod numeric;
@@ -223,8 +224,8 @@ fn eval_builtin_values(
         }
         Builtin::Regular(builtin) => builtin,
     };
-    let integers = builtin_binding::IntegerSlots::bind(span, builtin, operation, args.values)?;
     builtin_binding::validate_call(span, builtin, operation, args)?;
+    let integers = builtin_binding::IntegerSlots::bind(span, builtin, operation, args.values)?;
     let mut values = args.values;
     use crate::syntax::{
         BulkListBuiltin as Bulk, CollectionBuiltin as C, ContextBuiltin as Context,
@@ -268,7 +269,7 @@ fn eval_builtin_values(
     let scale = state.automatic_scale;
     match builtin {
         RegularBuiltin::Scalar(scalar) => {
-            builtin_scalar::evaluate(scale, scalar, operation, values, span, integers.first)
+            builtin_scalar::evaluate(scale, scalar, operation, values, span)
         }
         RegularBuiltin::Transcendental(kind) => {
             builtin_transcendental::evaluate(scale, kind, operation, span, values)
@@ -541,7 +542,8 @@ fn eval_ordering(
 }
 
 enum Ordered<'a> {
-    Null,
+    OneNull,
+    BothNull,
     Number(&'a Number, &'a Number),
     Text(&'a str, &'a str),
 }
@@ -554,9 +556,11 @@ impl<'a> Ordered<'a> {
         right: &'a Value,
     ) -> EvaluationResult<Self> {
         match (left, right) {
-            (Value::Null, _) | (_, Value::Null) => Ok(Self::Null),
             (Value::Number(a), Value::Number(b)) => Ok(Self::Number(a, b)),
             (Value::String(a), Value::String(b)) => Ok(Self::Text(a, b)),
+            (Value::Null, Value::Null) => Ok(Self::BothNull),
+            (Value::Null, Value::Number(_) | Value::String(_))
+            | (Value::Number(_) | Value::String(_), Value::Null) => Ok(Self::OneNull),
             _ => Err(type_error(
                 span,
                 operation,
@@ -567,7 +571,15 @@ impl<'a> Ordered<'a> {
 
     fn compare(self, op: OrderedComparison) -> Value {
         let order = match self {
-            Self::Null => return Value::Null,
+            Self::OneNull => return Value::Null,
+            Self::BothNull => {
+                return match op {
+                    OrderedComparison::LessOrEqual | OrderedComparison::GreaterOrEqual => {
+                        Value::Boolean(true)
+                    }
+                    OrderedComparison::Less | OrderedComparison::Greater => Value::Null,
+                };
+            }
             Self::Number(x, y) => x.compare(y).cmp(&0),
             Self::Text(x, y) => crate::comparison::compare_strings(x, y),
         };

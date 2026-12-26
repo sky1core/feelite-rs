@@ -50,15 +50,15 @@ list_contains_bound_function	{p:function(x,y) x=y,r:list contains([p],p)}.r	comp
 all_null	all(null)	ordinary	INVALID_ARGUMENT	all	argument domain: all null	DMN 1.6 Tables 75, 76, 81, 82	0	9	1	1
 all_false_then_number	all(false,1)	ordinary	TYPE_MISMATCH	all	argument type: all false then number		0	12	1	1
 all_number_then_false	all(1,false)	ordinary	TYPE_MISMATCH	all	argument type: all number then false		0	12	1	1
-all_false_then_list	all(false,[true])	ordinary	TYPE_MISMATCH	all	argument type: all false then list		0	17	1	1
+all_false_then_list	all(false,[true])	invalid	SUBSET_UNSUPPORTED	all	unsupported form: all false then list		0	17	1	1
 all_list_then_number	all([false],1)	ordinary	TYPE_MISMATCH	all	argument type: all list then number		0	14	1	1
 all_string_between_booleans	all([true,"x",false])	ordinary	TYPE_MISMATCH	all	argument type: all string between booleans		0	21	1	1
 any_null	any(null)	ordinary	INVALID_ARGUMENT	any	argument domain: any null	DMN 1.6 Tables 75, 76, 81, 82	0	9	1	1
 any_true_then_number	any(true,1)	ordinary	TYPE_MISMATCH	any	argument type: any true then number		0	11	1	1
 any_number_then_true	any(1,true)	ordinary	TYPE_MISMATCH	any	argument type: any number then true		0	11	1	1
-any_true_then_list	any(true,[false])	ordinary	TYPE_MISMATCH	any	argument type: any true then list		0	17	1	1
+any_true_then_list	any(true,[false])	invalid	SUBSET_UNSUPPORTED	any	unsupported form: any true then list		0	17	1	1
 any_string_between_booleans	any([true,"x",false])	ordinary	TYPE_MISMATCH	any	argument type: any string between booleans		0	21	1	1
-any_list_then_null	any([true],null)	ordinary	TYPE_MISMATCH	any	argument type: any list then null		0	16	1	1
+any_list_then_null	any([true],null)	invalid	SUBSET_UNSUPPORTED	any	unsupported form: any list then null		0	16	1	1
 context_put_key_path	{o:{a:1,b:{x:2}},p:context put(o,["b","x"],3),after:get value(o,"b"),order:get entries(p)}	compile	SUBSET_UNSUPPORTED		unsupported form: context put key path		46	51	1	47
 index_of_scalar_receiver	index of(1,1)	invalid	SUBSET_UNSUPPORTED	index of	unsupported form: index of scalar receiver		0	13	1	1
 index_of_null_receiver	index of(null,1)	ordinary	INVALID_ARGUMENT	index of	argument domain: index of null receiver	DMN 1.6 Tables 75, 76, 81, 82	0	16	1	1
@@ -109,9 +109,9 @@ list_replace_position_after_singleton	list replace([1],2,3)	ordinary	INVALID_ARG
 list_replace_inline_null_predicate	list replace([1],function(a,b) null,3)	compile	SUBSET_UNSUPPORTED		unsupported form: list replace inline null predicate		17	25	1	18
 list_replace_inline_numeric_predicate	list replace([1],function(a,b) 1,3)	compile	SUBSET_UNSUPPORTED		unsupported form: list replace inline numeric predicate		17	25	1	18
 all_number_in_list	all([false,1])	ordinary	TYPE_MISMATCH	all	argument type: all number in list		0	14	1	1
-all_no_arguments	all()	ordinary	INVALID_ARGUMENT	all	argument domain: all no arguments	DMN 1.6 Tables 75, 76, 81, 82	0	5	1	1
+all_no_arguments	all()	ordinary	INVALID_ARITY	all	argument count: all no arguments		0	5	1	1
 any_number_in_list	any([true,1])	ordinary	TYPE_MISMATCH	any	argument type: any number in list		0	13	1	1
-any_no_arguments	any()	ordinary	INVALID_ARGUMENT	any	argument domain: any no arguments	DMN 1.6 Tables 75, 76, 81, 82	0	5	1	1
+any_no_arguments	any()	ordinary	INVALID_ARITY	any	argument count: any no arguments		0	5	1	1
 equality_number_and_singleton	1=[1]	ordinary	TYPE_MISMATCH	=	Equality compares lists without unwrapping singleton lists.		0	5	1	1
 equality_number_and_nested_singleton	1=[[1]]	ordinary	TYPE_MISMATCH	=	argument type: equality number and nested singleton		0	7	1	1
 equality_singleton_and_nested_singleton	[1]=[[1]]	ordinary	TYPE_MISMATCH	=	Equality compares lists without unwrapping singleton lists.		0	9	1	1
