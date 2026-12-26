@@ -133,13 +133,13 @@ impl<'a> Parser<'a> {
                     }
                 }
                 Head::Function(start) => {
+                    if !matches!(self.current().kind, TokenKind::Open) {
+                        return Err(self.unexpected_token(self.current()));
+                    }
                     if !self.is_outermost_entry_value(&pending) {
                         return Err(FunctionRestriction::OutermostEntry.diagnostic(start));
                     }
                     self.first_top_function.get_or_insert(start);
-                    if !matches!(self.current().kind, TokenKind::Open) {
-                        return Err(self.unexpected_token(self.current()));
-                    }
                     self.bump();
 
                     let bindings = self.function_formals()?;

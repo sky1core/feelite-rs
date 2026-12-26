@@ -1276,11 +1276,11 @@
 	"{f: function(p, q) 1, r: f(0, 1)}.r"	=1
 	"{f: function(p, q, r) 1, r: f(0, 1, 2)}.r"	=1
 	"{f: function(p, q, r, s) 1, r: f(0, 1, 2, 3)}.r"	=1
-	"{f: function(x) x, r: f(function: 3)}.r"	!!SUBSET_UNSUPPORTED *
-	"abs(function:1)"	!!SUBSET_UNSUPPORTED *
-	"number(function:1)"	!!SUBSET_UNSUPPORTED *
-	"count(function:1)"	!!SUBSET_UNSUPPORTED *
-	"upper case(function:1)"	!!SUBSET_UNSUPPORTED *
+	"{f: function(x) x, r: f(function: 3)}.r"	!!SYNTAX_ERROR 32..33
+	"abs(function:1)"	!!SYNTAX_ERROR 12..13
+	"number(function:1)"	!!SYNTAX_ERROR 15..16
+	"count(function:1)"	!!SYNTAX_ERROR 14..15
+	"upper case(function:1)"	!!SYNTAX_ERROR 19..20
 	"{f: function(x) x, r: f(x: 3)}.r"	=3
 	"{f: function(x) x, r: f(_: 3)}.r"	!!SUBSET_UNSUPPORTED 24..25
 	"{f: function(x) x, r: f(x1: 3)}.r"	!!SUBSET_UNSUPPORTED 24..26
@@ -1563,6 +1563,9 @@
 	"{f: function(p) p, r: f([5, 6][1])}.r"	=5
 	"{f: function() 2, r: f()}.r"	=2
 	"{f: (function(x) x), r: f(1)}.r"	=1
+	"[function]"	!!SYNTAX_ERROR *
+	"{f: function}"	!!SYNTAX_ERROR *
+	"if function then 1 else 2"	!!SYNTAX_ERROR *
 	"{f: function(x: number) x}"	!!SUBSET_UNSUPPORTED 14..15
 	"{f: function(x: Any) x}"	!!SUBSET_UNSUPPORTED 14..15
 	"{f: function(x: string) x}"	!!SUBSET_UNSUPPORTED 14..15
