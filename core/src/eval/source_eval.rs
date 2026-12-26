@@ -2,7 +2,7 @@
 use super::builtin_collection::ListBuilder;
 use super::linear::{
     CallSite, FilterSite, Instr, IterationSite, Key, LinearProgram, Operand, Outlined, Pc, Reg,
-    SelectionSite, Site, Target,
+    Site, Target,
 };
 use super::state::{StepBudget, StepRefusal};
 use super::*;
@@ -150,12 +150,11 @@ enum Progress {
 pub(super) fn evaluate(
     state: &mut Evaluation<'_>,
     program: &LinearProgram,
-    source: &str,
 ) -> EvaluationResult<Value> {
     let mut machine = Machine::new(program);
     let mut budget = StepBudget::new();
     loop {
-        if let Progress::Finish(result) = step(state, program, source, &mut machine, &mut budget)? {
+        if let Progress::Finish(result) = step(state, program, &mut machine, &mut budget)? {
             return Ok(machine.take_temp(result));
         }
     }
@@ -165,7 +164,6 @@ pub(super) fn evaluate(
 fn step(
     state: &mut Evaluation<'_>,
     program: &LinearProgram,
-    source: &str,
     machine: &mut Machine,
     budget: &mut StepBudget,
 ) -> EvaluationResult<Progress> {
@@ -293,7 +291,7 @@ fn step(
             machine.write(dest, value);
         }
         Instr::Outlined(instruction) => {
-            step_outlined(program, source, machine, site, instruction)?;
+            step_outlined(program, machine, site, instruction)?;
         }
     }
     Ok(Progress::Continue)
@@ -317,7 +315,6 @@ fn step_refusal(refusal: StepRefusal, site: &Site, program: &LinearProgram) -> E
 #[inline(never)]
 fn step_outlined(
     program: &LinearProgram,
-    source: &str,
     machine: &mut Machine,
     site: &Site,
     instruction: Outlined,
@@ -335,22 +332,24 @@ fn step_outlined(
             ));
         }
         Outlined::BeginIndex(dest, receiver, id) => {
-            let site = &program.indexes[id as usize];
+            let index = &program.indexes[id as usize];
             let receiver = machine.read(program, receiver);
-            if let Some(items) = filter_receiver(site, source, receiver)? {
+            if let Some(items) =
+                filter_receiver(index.receiver, site.operation.text(program), receiver)?
+            {
                 machine.index_receivers.push(items);
             } else {
                 machine.write(dest, Value::Null);
-                machine.pc = site.done;
+                machine.pc = index.done;
             }
         }
         Outlined::Index(dest, operand, id) => {
-            let site = &program.indexes[id as usize];
+            let index = &program.indexes[id as usize];
             let items = machine.index_receivers.pop().expect("open list index");
             let operand = machine.read(program, operand);
             let value = finish_filter_index(
-                site.selector.span,
-                site.selector.text(source),
+                index.selector,
+                site.operation.text(program),
                 &items,
                 operand,
             )?;
@@ -361,7 +360,7 @@ fn step_outlined(
             begin_filter(
                 machine,
                 &program.filters[id as usize],
-                source,
+                site.operation.text(program),
                 dest,
                 receiver,
             )?;
@@ -371,27 +370,21 @@ fn step_outlined(
             filter_next(
                 machine,
                 &program.filters[id as usize],
-                source,
+                site.operation.text(program),
                 dest,
                 predicate,
             )?;
         }
         Outlined::BeginIteration(dest, operand, id) => {
-            let span = site.span;
+            let operation = site.operation.text(program);
             let site = &program.iterations[id as usize];
-            let source_value = machine.read(program, operand);
-            let mut iteration = match &site.end {
-                Some((end, operand)) => {
-                    let end_value = machine.read(program, *operand);
-                    open_iteration(
-                        site,
-                        span,
-                        source,
-                        source_value,
-                        Some((end.span, end.text(source), end_value)),
-                    )?
+            let source = machine.read(program, operand);
+            let mut iteration = match site.end {
+                Some((span, end)) => {
+                    let end = machine.read(program, end);
+                    open_iteration(site, operation, source, Some((span, end)))?
                 }
-                None => open_iteration(site, span, source, source_value, None)?,
+                None => open_iteration(site, operation, source, None)?,
             };
             if let Some(item) = iteration.next() {
                 machine.write(site.binding, item);
@@ -433,15 +426,11 @@ fn call(
     call: &CallSite,
 ) -> EvaluationResult<()> {
     let span = site.span;
+    let operation = site.operation.text(program);
     let first = machine.base + first as usize;
     let count = match &call.named {
         Some(named) => {
-            account_data(
-                state,
-                span,
-                site.operation.text(program),
-                data_units(named.parameters, 0),
-            )?;
+            account_data(state, span, operation, data_units(named.parameters, 0))?;
             machine.place_named(first, named);
             named.parameters
         }
@@ -450,13 +439,13 @@ fn call(
     let args = first..first + count;
     let values = &machine.registers[args.clone()];
     let value = match call.target {
-        Target::Builtin(builtin, name) => {
+        Target::Builtin(builtin) => {
             let kinds = argument_kinds(values);
             eval_builtin_values(
                 state,
                 span,
                 builtin,
-                &program.names[name as usize],
+                operation,
                 BuiltinArguments {
                     values,
                     kinds,
@@ -465,19 +454,10 @@ fn call(
             )?
         }
         Target::Conversion(conversion) => finish_conversion(state, conversion, values, span)?,
-        Target::Host(slot, name) => {
-            let slot = slot as usize;
-            let name = &program.names[name as usize];
-            invoke_host(state, slot, values, span, name)?
-        }
-        Target::Function(function, name) => {
+        Target::Host(slot) => invoke_host(state, slot as usize, values, span, operation)?,
+        Target::Function(function) => {
             let function = &program.functions[function as usize];
-            check_arity(
-                span,
-                &program.names[name as usize],
-                function.formals as usize,
-                values.len(),
-            )?;
+            check_arity(span, operation, function.formals as usize, values.len())?;
             machine.returns.push(ReturnAddress {
                 pc: machine.pc,
                 base: machine.base,
@@ -521,7 +501,7 @@ fn invoke_host(
     slot: usize,
     args: &[Value],
     span: Span,
-    operation: &Arc<str>,
+    operation: &str,
 ) -> EvaluationResult<Value> {
     check_arity(
         span,
@@ -575,7 +555,7 @@ fn invoke_host(
         Ok(Diagnostic {
             span,
             code: code.into(),
-            operation: operation.as_ref().into(),
+            operation: operation.into(),
             message: message.into_boxed_str(),
             source_id: None,
             cause: cause.into(),
@@ -605,16 +585,16 @@ fn invoke_host(
 }
 
 fn filter_receiver(
-    site: &SelectionSite,
-    source: &str,
+    span: Span,
+    operation: &str,
     value: Value,
 ) -> EvaluationResult<Option<Collection<Value>>> {
     match value {
         Value::List(items) => Ok(Some(items)),
         Value::Null => Ok(None),
-        _ => Err(filter_reject(
-            site.receiver.span,
-            site.receiver.text(source),
+        _ => Err(subset_stop(
+            span,
+            operation,
             "filtering requires a list receiver",
         )),
     }
@@ -655,11 +635,11 @@ impl FilterRows {
 fn begin_filter(
     machine: &mut Machine,
     site: &FilterSite,
-    source: &str,
+    operation: &str,
     dest: Reg,
     receiver: Value,
 ) -> EvaluationResult<()> {
-    let Some(items) = filter_receiver(&site.selection, source, receiver)? else {
+    let Some(items) = filter_receiver(site.selection.receiver, operation, receiver)? else {
         machine.write(dest, Value::Null);
         machine.pc = site.selection.done;
         return Ok(());
@@ -678,18 +658,14 @@ fn begin_filter(
 fn filter_next(
     machine: &mut Machine,
     site: &FilterSite,
-    source: &str,
+    operation: &str,
     dest: Reg,
     predicate: Value,
 ) -> EvaluationResult<()> {
     let Some(rows) = machine.filters.last_mut() else {
         panic!("open predicate filter");
     };
-    if filter_item_kept(
-        predicate,
-        site.selection.selector.span,
-        site.selection.selector.text(source),
-    )? {
+    if filter_item_kept(predicate, site.selection.selector, operation)? {
         rows.retain(rows.index);
     }
     rows.index += 1;
@@ -705,16 +681,6 @@ fn filter_next(
     Ok(())
 }
 
-pub(super) fn filter_reject(
-    span: Span,
-    operation: &str,
-    reason: &'static str,
-) -> EvaluationFailure {
-    EvaluationFailure::SubsetStop(
-        Diagnostic::new(span, "SUBSET_UNSUPPORTED", reason).at_operation(operation),
-    )
-}
-
 pub(super) fn filter_item_kept(
     value: Value,
     span: Span,
@@ -723,7 +689,7 @@ pub(super) fn filter_item_kept(
     match value {
         Value::Boolean(keep) => Ok(keep),
         Value::Null => Ok(false),
-        _ => Err(filter_reject(
+        _ => Err(subset_stop(
             span,
             operation,
             "a condition accepts only boolean and null values",
@@ -737,7 +703,7 @@ pub(super) fn finish_filter_index(
     items: &Collection<Value>,
     value: Value,
 ) -> EvaluationResult<Value> {
-    let reject = || filter_reject(span, operation, "a list index needs an exact integer");
+    let reject = || subset_stop(span, operation, "a list index needs an exact integer");
     let Value::Number(index) = value else {
         return Err(reject());
     };
@@ -765,50 +731,55 @@ enum IterationResult {
     Predicate((Quantifier, Truth)),
 }
 
+fn endpoint_number(span: Span, operation: &str, value: Value) -> EvaluationResult<Number> {
+    match value {
+        Value::Number(number) => Ok(number),
+        _ => Err(type_error(
+            span,
+            operation,
+            "an iteration endpoint must be a number",
+        )),
+    }
+}
+
 fn open_iteration(
     site: &IterationSite,
-    span: Span,
-    text: &str,
+    operation: &str,
     source: Value,
-    end: Option<(Span, &str, Value)>,
+    end: Option<(Span, Value)>,
 ) -> EvaluationResult<Iteration> {
-    let operation = iteration_operation(site.kind);
-    let cursor = if let Some((end_span, end_operation, end)) = end {
-        let (Value::Number(source), Value::Number(end)) = (source, end) else {
-            return Err(type_error(
-                span,
-                operation,
-                "iteration endpoints must share an integer or date domain",
-            ));
-        };
-        let source = iteration_endpoint(site.source.span, site.source.text(text), source)?;
-        let end = iteration_endpoint(end_span, end_operation, end)?;
-        if source > end {
-            return Err(iteration_subset(
-                end_span,
-                end_operation,
-                "an iteration interval must be ascending",
-            ));
+    let cursor = match end {
+        Some((end_span, end)) => {
+            let source = endpoint_number(site.source, operation, source)?;
+            let end = endpoint_number(end_span, operation, end)?;
+            let source = iteration_endpoint(site.source, operation, source)?;
+            let end = iteration_endpoint(end_span, operation, end)?;
+            if source > end {
+                return Err(subset_stop(
+                    end_span,
+                    operation,
+                    "an iteration interval must be ascending",
+                ));
+            }
+            Cursor::inclusive(source, end)
         }
-        Cursor::inclusive(source, end)
-    } else {
-        match source {
+        None => match source {
             Value::List(items) => Cursor::list(items),
             Value::Null => {
                 return Err(type_error(
-                    span,
+                    site.source,
                     operation,
                     "null is not an iteration source",
                 ));
             }
             _ => {
-                return Err(iteration_subset(
-                    site.source.span,
-                    site.source.text(text),
+                return Err(subset_stop(
+                    site.source,
+                    operation,
                     "iteration source must be a list",
                 ));
             }
-        }
+        },
     };
     let result = match site.kind {
         IterationKind::Some => {
@@ -1153,13 +1124,7 @@ mod numeric_comparison_step_kani {
     unreachable_operation!(index_unreachable(Span, &str, &Collection<Value>, Value) -> Value);
     unreachable_operation!(filter_unreachable(&mut Machine, &FilterSite, &str, Reg, Value) -> ());
     unreachable_operation!(
-        iteration_unreachable(
-            &IterationSite,
-            Span,
-            &str,
-            Value,
-            Option<(Span, &str, Value)>,
-        ) -> Iteration
+        iteration_unreachable(&IterationSite, &str, Value, Option<(Span, Value)>) -> Iteration
     );
 
     fn checked_order(left: Parts, right: Parts) -> i8 {
@@ -1191,7 +1156,6 @@ mod numeric_comparison_step_kani {
         let result = ManuallyDrop::new(step(
             &mut state,
             &program,
-            source,
             &mut machine,
             &mut StepBudget::new(),
         ));
@@ -1316,7 +1280,6 @@ mod numeric_comparison_step_kani {
             let result = ManuallyDrop::new(step(
                 &mut state,
                 &program,
-                source,
                 &mut machine,
                 &mut StepBudget::new(),
             ));

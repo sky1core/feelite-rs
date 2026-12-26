@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
-use feelite::{Environment, EvaluationContext, EvaluationOutcome, RuntimeFailure, Value, compile};
+use feelite::{
+    Environment, EvaluationContext, EvaluationOutcome, RuntimeFailure, SourceRef, Value, compile,
+};
 
 // Prepared and plain expressions share division and list-domain diagnostics
 // and check cancellation at the evaluator boundary.
@@ -173,4 +175,199 @@ fn immutable_program_and_prepared_input_can_be_shared_between_threads() {
 fn evaluation_stops_have_no_nested_error() {
     let error: &dyn std::error::Error = &RuntimeFailure::Cancelled;
     assert!(error.source().is_none());
+}
+
+#[test]
+fn errors_state_their_reason_and_expose_the_error_they_wrap() {
+    use feelite::{
+        BindingError, HostRegistrationError, JsonError, NumberFormatError, ValueBuildError,
+        ValueEvaluationError,
+    };
+    use std::error::Error;
+
+    fn row(error: &dyn Error) -> (String, Option<String>) {
+        (error.to_string(), error.source().map(ToString::to_string))
+    }
+    let plain = |text: &str| (text.to_owned(), None);
+
+    let overflow = Value::new_number("99999999999999999999999999999999999999.9").unwrap_err();
+    let ValueBuildError::InvalidNumber(number) = &overflow else {
+        panic!("expected a number diagnostic");
+    };
+    let number = number.to_string();
+    let wrapped = |text: String| (text, Some(number.clone()));
+    assert_eq!(row(&overflow), wrapped(number.clone()));
+    for (error, text) in [
+        (ValueBuildError::InvalidValue, "invalid FEEL value"),
+        (
+            ValueBuildError::DuplicateContextKey,
+            "duplicate FEEL context key",
+        ),
+        (
+            ValueBuildError::ResourceLimit,
+            "FEEL value resource limit exceeded",
+        ),
+    ] {
+        assert_eq!(row(&error), plain(text));
+    }
+
+    let json = Value::from_json(b"99999999999999999999999999999999999999.9").unwrap_err();
+    assert_eq!(row(&json), wrapped(number.clone()));
+    for (error, text) in [
+        (
+            JsonError::ResourceLimit,
+            "FEEL JSON resource limit exceeded",
+        ),
+        (JsonError::InvalidValue, "invalid FEEL JSON value"),
+        (
+            JsonError::InvalidContextKey,
+            "invalid FEEL JSON context key",
+        ),
+        (JsonError::Malformed, "malformed FEEL JSON"),
+        (JsonError::DuplicateJsonKey, "duplicate JSON object key"),
+        (
+            JsonError::DuplicateContextKey,
+            "duplicate FEEL JSON context key",
+        ),
+        (JsonError::Trailing, "trailing data after FEEL JSON value"),
+        (JsonError::UnsupportedType, "unsupported FEEL JSON type"),
+    ] {
+        assert_eq!(row(&error), plain(text));
+    }
+
+    for (error, text) in [
+        (
+            BindingError::InvalidOptions,
+            "invalid FEEL environment options",
+        ),
+        (BindingError::InvalidDeclaration, "invalid FEEL declaration"),
+        (BindingError::InvalidValue, "invalid FEEL input value"),
+        (
+            BindingError::DuplicateDeclaration,
+            "duplicate FEEL declaration",
+        ),
+        (BindingError::UndeclaredInput, "undeclared FEEL input"),
+        (BindingError::DuplicateInput, "duplicate FEEL input"),
+        (
+            BindingError::ResourceLimit,
+            "FEEL input resource limit exceeded",
+        ),
+    ] {
+        assert_eq!(row(&error), plain(text));
+    }
+    for (error, text) in [
+        (
+            HostRegistrationError::InvalidFunctionName,
+            "invalid FEEL host function name",
+        ),
+        (
+            HostRegistrationError::InvalidParameterName,
+            "invalid FEEL host parameter name",
+        ),
+        (
+            HostRegistrationError::ReservedFunctionName,
+            "reserved FEEL host function name",
+        ),
+        (
+            HostRegistrationError::ReservedParameterName,
+            "reserved FEEL host parameter name",
+        ),
+        (
+            HostRegistrationError::DuplicateParameter,
+            "duplicate FEEL host parameter",
+        ),
+        (
+            HostRegistrationError::DuplicateFunction,
+            "duplicate FEEL host function",
+        ),
+        (
+            HostRegistrationError::ResourceLimit,
+            "FEEL host registration resource limit exceeded",
+        ),
+    ] {
+        assert_eq!(row(&error), plain(text));
+    }
+
+    for (error, text) in [
+        (
+            NumberFormatError::Overflow,
+            "the numeric value is outside the supported range",
+        ),
+        (
+            NumberFormatError::FractionalPrecision,
+            "FEEL number exceeds supported fractional precision",
+        ),
+        (
+            NumberFormatError::Precision,
+            "FEEL number exceeds supported significant precision",
+        ),
+    ] {
+        assert_eq!(row(&error), plain(text));
+    }
+
+    let stop = compile("count(1)").unwrap().evaluate_value().unwrap_err();
+    let ValueEvaluationError::Diagnostic(diagnostic) = &stop else {
+        panic!("expected a diagnostic");
+    };
+    let diagnostic = diagnostic.clone();
+    assert_eq!(
+        row(&stop),
+        (diagnostic.to_string(), Some(diagnostic.to_string()))
+    );
+    let runtime = RuntimeFailure::Diagnostic(diagnostic.clone());
+    assert_eq!(
+        row(&runtime),
+        (diagnostic.to_string(), Some(diagnostic.to_string()))
+    );
+    for (error, expected) in [
+        (
+            RuntimeFailure::EnvironmentMismatch,
+            plain("prepared input belongs to another environment"),
+        ),
+        (
+            RuntimeFailure::Cancelled,
+            plain("FEEL evaluation cancelled"),
+        ),
+        (
+            RuntimeFailure::HostPanic,
+            plain("FEEL host callback panicked"),
+        ),
+        (
+            RuntimeFailure::HostError(std::io::Error::other("no route").into()),
+            (
+                "FEEL host callback failed: no route".to_owned(),
+                Some("no route".to_owned()),
+            ),
+        ),
+        (
+            RuntimeFailure::HostInvalidValue(BindingError::InvalidValue),
+            (
+                "invalid FEEL host return value: invalid FEEL input value".to_owned(),
+                Some("invalid FEEL input value".to_owned()),
+            ),
+        ),
+    ] {
+        assert_eq!(row(&error), expected);
+    }
+    let cancelled = ValueEvaluationError::Runtime(RuntimeFailure::Cancelled);
+    assert_eq!(
+        row(&cancelled),
+        (
+            "FEEL evaluation cancelled".to_owned(),
+            Some("FEEL evaluation cancelled".to_owned())
+        )
+    );
+}
+
+#[test]
+fn source_references_are_equal_only_for_the_same_compilation() {
+    let first = compile("1").unwrap();
+    let again = compile("1").unwrap();
+    assert_eq!(first.source_ref(), first.source_ref());
+    assert_ne!(first.source_ref(), again.source_ref());
+
+    let none = SourceRef::default();
+    assert_eq!(none, SourceRef::default());
+    assert_ne!(none, first.source_ref());
+    assert_eq!((none.text(), none.source_id()), ("", ""));
 }

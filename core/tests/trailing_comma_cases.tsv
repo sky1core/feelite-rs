@@ -50,7 +50,7 @@ order-named	h(b: t(1), a: t(2),)	h(b: t(1), a: t(2))	[2,1]
 error-positional	h(1 + "x", t(2),)	h(1 + "x", t(2))	null+TYPE_MISMATCH
 named-unknown	h(c: 1,)	h(c: 1)	compile+SUBSET_UNSUPPORTED
 named-mixed	h(1, b: 2,)	h(1, b: 2)	compile+SYNTAX_ERROR
-formal-duplicate	{f: function(a, a,) a}	{f: function(a, a) a}	compile+SYNTAX_ERROR
+formal-duplicate	{f: function(a, a,) a}	{f: function(a, a) a}	compile+SUBSET_UNSUPPORTED
 conversion-positional	string(1,)	string(1)	"1"
 conversion-named	string(from: 1,)	string(from: 1)	"1"
 user-named	{f: function(a, b) a, r: f(b: 2, a: 1,)}.r	{f: function(a, b) a, r: f(b: 2, a: 1)}.r	1

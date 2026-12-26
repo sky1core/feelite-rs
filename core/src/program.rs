@@ -149,7 +149,6 @@ impl Program {
         let stamp = |d: Diagnostic| d.at_source(&self.source.source_id);
         match eval::evaluate_host_aware(
             &self.program,
-            &self.source.text,
             input.map(|v| &v.backing),
             self.environment.as_ref(),
             context,

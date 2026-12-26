@@ -26,7 +26,7 @@ fn range_rejects_exact_large_endpoints_before_iteration() {
     let result = compile(source).unwrap().evaluate().unwrap();
     assert!(
         matches!(result, EvaluationOutcome::Invalid { ref error, .. }
-            if error.code == "SUBSET_UNSUPPORTED" && error.operation.as_ref() == "x"),
+            if error.code == "SUBSET_UNSUPPORTED" && error.operation.as_ref() == "for"),
         "{source}: {result:?}"
     );
 }

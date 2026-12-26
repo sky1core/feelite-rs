@@ -153,7 +153,7 @@ pub(crate) enum FilterMode {
 
 pub(crate) enum ExprKind {
     Conversion(Conversion, Arguments),
-    Builtin(Builtin, Arc<str>, Arguments),
+    Builtin(Builtin, Arguments),
     Number(Number),
     Null,
     Text(Arc<str>),
@@ -179,13 +179,4 @@ pub(crate) struct Expr {
     pub(crate) span: Span,
     pub(crate) kind: ExprKind,
     pub(super) height: u32,
-    pub(super) token_start: u32,
-    pub(super) token_end: u32,
-}
-
-impl Expr {
-    /// The parser established these UTF-8 boundaries in the program source.
-    pub(crate) fn operation_range(&self) -> std::ops::Range<usize> {
-        self.token_start as usize..self.token_end as usize
-    }
 }

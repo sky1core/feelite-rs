@@ -39,7 +39,7 @@ fn exponent_length_precedes_syntax_and_excludes_the_source_operator() {
             assert_eq!(literal.code.as_ref(), "INVALID_VALUE");
             assert_eq!(literal.code, conversion.code);
             assert_eq!(literal.message, conversion.message);
-            assert_eq!(literal.operation.as_ref(), &text[start..]);
+            assert_eq!(literal.operation.as_ref(), "");
         } else {
             assert_eq!(literal.code.as_ref(), "SYNTAX_ERROR");
         }

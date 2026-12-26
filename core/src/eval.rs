@@ -19,6 +19,7 @@ use failure::EvaluationFailure;
 use failure::EvaluationResult;
 use failure::arity_error;
 use failure::semantic_stop;
+use failure::subset_stop;
 use failure::type_error;
 mod numeric;
 use numeric::NUMERIC_CAUSE;
@@ -212,7 +213,7 @@ fn eval_builtin_values(
     state: &mut Evaluation<'_>,
     span: Span,
     builtin: Builtin,
-    operation: &Arc<str>,
+    operation: &str,
     args: BuiltinArguments<'_>,
 ) -> EvaluationResult<Value> {
     let builtin = match builtin {
@@ -479,7 +480,7 @@ fn operate_binary(
         };
     };
     match (compatible, &left, &right) {
-        (true, Value::String(a), Value::String(b)) if arithmetic_op == Arithmetic::Plus => {
+        (true, Value::String(a), Value::String(b)) => {
             let len = a.len().saturating_add(b.len());
             if len > crate::limits::MAX_VALUE_STRING_BYTES {
                 return Err(
@@ -616,21 +617,15 @@ fn collection_size_limit(
         .into()
 }
 
-fn iteration_subset(span: Span, operation: &str, reason: &'static str) -> EvaluationFailure {
-    EvaluationFailure::SubsetStop(
-        Diagnostic::new(span, "SUBSET_UNSUPPORTED", reason).at_operation(operation),
-    )
-}
-
 fn iteration_endpoint(span: Span, operation: &str, num: Number) -> EvaluationResult<i64> {
     use feelite_decnum::fixed_index::{IntegerEndpointError, bounded_integer_endpoint};
     bounded_integer_endpoint(num.exact_operand()).map_err(|error| match error {
-        IntegerEndpointError::Fractional => iteration_subset(
+        IntegerEndpointError::Fractional => subset_stop(
             span,
             operation,
             "an iteration endpoint needs an exact integer",
         ),
-        IntegerEndpointError::Magnitude => iteration_subset(
+        IntegerEndpointError::Magnitude => subset_stop(
             span,
             operation,
             "iteration endpoints must satisfy absolute value < 10^18",
@@ -751,7 +746,6 @@ fn project_list(
 
 pub(crate) fn evaluate_host_aware(
     program: &LinearProgram,
-    source: &str,
     input: Option<&Arc<crate::PreparedInputData>>,
     environment: Option<&crate::Environment>,
     context: &EvaluationContext,
@@ -763,7 +757,7 @@ pub(crate) fn evaluate_host_aware(
     state.division_mode =
         environment.map_or(crate::DivisionMode::default(), |env| env.division_mode);
     state.callbacks = environment.map_or(&[], |env| &env.callbacks);
-    let value = source_eval::evaluate(&mut state, program, source);
+    let value = source_eval::evaluate(&mut state, program);
     let result = value.and_then(|value| {
         publication::validate(
             &value,

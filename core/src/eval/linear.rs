@@ -69,24 +69,6 @@ pub(super) struct Site {
     pub(super) operation: Operation,
 }
 
-pub(super) struct TextSite {
-    pub(super) span: Span,
-    token: Range<usize>,
-}
-
-impl TextSite {
-    fn new(expr: &Expr) -> Self {
-        Self {
-            span: expr.span,
-            token: expr.operation_range(),
-        }
-    }
-
-    pub(super) fn text<'a>(&self, source: &'a str) -> &'a str {
-        &source[self.token.clone()]
-    }
-}
-
 pub(super) struct Key {
     pub(super) name: Arc<str>,
     pub(super) span: Span,
@@ -94,10 +76,10 @@ pub(super) struct Key {
 
 #[derive(Clone, Copy)]
 pub(super) enum Target {
-    Builtin(Builtin, u32),
+    Builtin(Builtin),
     Conversion(Conversion),
-    Host(u32, u32),
-    Function(u32, u32),
+    Host(u32),
+    Function(u32),
 }
 
 pub(super) struct CallSite {
@@ -113,8 +95,8 @@ pub(super) struct Function {
 }
 
 pub(super) struct SelectionSite {
-    pub(super) receiver: TextSite,
-    pub(super) selector: TextSite,
+    pub(super) receiver: Span,
+    pub(super) selector: Span,
     pub(super) done: Pc,
 }
 
@@ -126,8 +108,8 @@ pub(super) struct FilterSite {
 
 pub(super) struct IterationSite {
     pub(super) kind: IterationKind,
-    pub(super) source: TextSite,
-    pub(super) end: Option<(TextSite, Operand)>,
+    pub(super) source: Span,
+    pub(super) end: Option<(Span, Operand)>,
     pub(super) binding: Reg,
     pub(super) body: Pc,
     pub(super) done: Pc,
@@ -211,7 +193,7 @@ impl LinearProgram {
             next: 0,
             registers: 0,
         };
-        lower.program.origin.operation = lower.origin_operation(root);
+        lower.program.origin.operation = lower.operation(root);
         let result = lower.allocate(1);
         lower.lower_into(root, result);
         lower.emit(root, Instr::Finish(result));
@@ -254,46 +236,32 @@ impl<'a> Lower<'a> {
         u32::try_from(self.program.code.len()).expect("source is bounded")
     }
 
-    fn operation(&mut self, expr: &Expr) -> Option<Operation> {
-        use ExprKind::*;
-        Some(Operation::Static(match &expr.kind {
-            Call(_, _, name) | Builtin(_, name, _) => {
-                return Some(Operation::Name(append(
-                    &mut self.program.names,
-                    Arc::clone(name),
-                )));
-            }
-            Conversion(conversion, _) => conversion.text(),
-            Iteration(kind, ..) => iteration_operation(*kind),
-            Negate(_) => "-",
-            Binary(op, ..) => op.text(),
-            Membership(..) => "in",
-            List(_) | Filter(..) => "[",
-            _ => return None,
-        }))
-    }
-
-    fn origin_operation(&mut self, expr: &Expr) -> Operation {
+    fn operation(&mut self, expr: &Expr) -> Operation {
         use ExprKind::*;
         Operation::Static(match &expr.kind {
-            Host(_, name) => {
+            Call(_, _, name) => {
                 return Operation::Name(append(&mut self.program.names, Arc::clone(name)));
             }
+            Builtin(builtin, _) => builtin.text(),
+            Conversion(conversion, _) => conversion.text(),
+            Iteration(kind, ..) => iteration_operation(*kind),
             Function(..) => "function",
             If(..) => "if",
+            Negate(_) => "-",
+            Binary(op, ..) => op.text(),
             Logical(LogicalOp::And, ..) => "and",
             Logical(LogicalOp::Or, ..) => "or",
-            Instance(..) => "instance",
+            Membership(..) => "in",
+            Instance(..) => "instance of",
+            List(_) | Filter(..) => "[",
             Context(..) => "{",
             Member(..) => ".",
-            _ => return self.operation(expr).unwrap_or(Operation::Static("")),
+            Number(_) | Null | Text(_) | Boolean(_) | Local(..) | Host(..) => "evaluate",
         })
     }
 
     fn emit(&mut self, expr: &Expr, instr: Instr) -> Pc {
-        let operation = self
-            .operation(expr)
-            .unwrap_or(Operation::Static("evaluate"));
+        let operation = self.operation(expr);
         self.emit_at(
             Site {
                 span: expr.span,
@@ -462,20 +430,18 @@ impl<'a> Lower<'a> {
                 self.scopes.pop();
                 Instr::Context(dest, first, id)
             }
-            Builtin(builtin, spelling, args) => {
-                let name = append(&mut self.program.names, Arc::clone(spelling));
-                self.call(expr, dest, Target::Builtin(*builtin, name), args);
+            Builtin(builtin, args) => {
+                self.call(expr, dest, Target::Builtin(*builtin), args);
                 return self.finish_expr(mark, dest);
             }
             Conversion(conversion, args) => {
                 self.call(expr, dest, Target::Conversion(*conversion), args);
                 return self.finish_expr(mark, dest);
             }
-            Call(callee, args, spelling) => {
-                let name = append(&mut self.program.names, Arc::clone(spelling));
+            Call(callee, args, _) => {
                 let target = match callee {
-                    CalleeKind::Host(slot) => Target::Host(*slot as u32, name),
-                    CalleeKind::Function(function) => Target::Function(*function as u32, name),
+                    CalleeKind::Host(slot) => Target::Host(*slot as u32),
+                    CalleeKind::Function(function) => Target::Function(*function as u32),
                 };
                 self.call(expr, dest, target, args);
                 return self.finish_expr(mark, dest);
@@ -489,7 +455,7 @@ impl<'a> Lower<'a> {
                 let end = match &binding.end {
                     Some(end) => {
                         let operand = self.operand(end);
-                        Some((TextSite::new(end), operand))
+                        Some((end.span, operand))
                     }
                     None => None,
                 };
@@ -498,7 +464,7 @@ impl<'a> Lower<'a> {
                     &mut self.program.iterations,
                     IterationSite {
                         kind: *kind,
-                        source: TextSite::new(&binding.source),
+                        source: binding.source.span,
                         end,
                         binding: reg,
                         body: 0,
@@ -538,8 +504,8 @@ impl<'a> Lower<'a> {
     ) {
         let input = self.operand(receiver);
         let selection = SelectionSite {
-            receiver: TextSite::new(receiver),
-            selector: TextSite::new(selector),
+            receiver: receiver.span,
+            selector: selector.span,
             done: 0,
         };
         match mode {

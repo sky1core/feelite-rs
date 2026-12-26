@@ -466,7 +466,7 @@ impl<'a> Lexer<'a> {
                     let span = self.span(end);
                     return Err(match literal::check_input_width(raw) {
                         Ok(()) => syntax(span, "exponent notation is not supported"),
-                        Err(failure) => failure.diagnostic(span, raw),
+                        Err(failure) => failure.diagnostic(span),
                     });
                 }
                 n = name;

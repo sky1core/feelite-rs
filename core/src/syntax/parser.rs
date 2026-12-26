@@ -16,7 +16,7 @@ const UNKNOWN_PARAMETER: &str = "the function has no parameter with this name";
 impl ReferenceName {
     fn reference(self, span: Span, called: bool) -> Result<ReferenceAction, Diagnostic> {
         match self {
-            Self::Builtin(name) if called => Ok(ReferenceAction::Builtin { name, full: span }),
+            Self::Builtin(builtin) if called => Ok(ReferenceAction::Builtin { span, builtin }),
             Self::Conversion(conversion) if called => {
                 Ok(ReferenceAction::Conversion { span, conversion })
             }
@@ -113,6 +113,10 @@ fn is_identifier_token(token: TokenKind<'_>) -> bool {
 fn primary_exclusion(token: Token<'_>) -> Option<Diagnostic> {
     match token.kind {
         TokenKind::CloseList => Some(excluded_range(token.span)),
+        TokenKind::At => Some(unsupported(
+            token.span,
+            "temporal literals are outside the FEEL subset",
+        )),
         TokenKind::Operator(Op::Eq | Op::Ne | Op::Lt | Op::Le | Op::Gt | Op::Ge) => {
             Some(unsupported(
                 token.span,
@@ -154,7 +158,7 @@ enum TailAction {
 enum ReferenceAction {
     Finished(Expr),
     Conversion { span: Span, conversion: Conversion },
-    Builtin { name: Builtin, full: Span },
+    Builtin { span: Span, builtin: Builtin },
     Invocation(Callee),
 }
 
@@ -190,7 +194,7 @@ struct Parser<'a> {
     functions: Vec<LocalScope<'a>>,
     top_context: Option<usize>,
     leading_groups: bool,
-    expression_stop: Option<(usize, ExpressionStop)>,
+    expression_stop: Option<ExpressionStop>,
     membership_group: Option<(usize, Span)>,
     first_top_function: Option<Span>,
     declarations: &'a [Arc<str>],
@@ -284,7 +288,6 @@ impl<'a> Parser<'a> {
 
         self.finish_node(
             span,
-            start,
             ExprKind::If(condition, when_true, Box::new(otherwise)),
             height,
         )
@@ -353,7 +356,6 @@ impl<'a> Parser<'a> {
             .max(body.height);
         self.finish_node(
             start.join(body.span),
-            start,
             ExprKind::Iteration(kind, IterationBinding { source, end }, body),
             height,
         )
@@ -368,30 +370,18 @@ impl<'a> Parser<'a> {
     }
 
     fn leaf(span: Span, kind: ExprKind) -> Expr {
-        Self::expression_node(span, span, kind, 1)
-    }
-
-    fn finish_node(
-        &self,
-        span: Span,
-        token: Span,
-        kind: ExprKind,
-        height: u32,
-    ) -> Result<Expr, Diagnostic> {
-        if height > MAX_AST_DEPTH {
-            return Err(limit(span, AST_LIMIT_MESSAGE));
-        }
-        Ok(Self::expression_node(span, token, kind, height))
-    }
-
-    fn expression_node(span: Span, token: Span, kind: ExprKind, height: u32) -> Expr {
         Expr {
             span,
             kind,
-            height,
-            token_start: u32::try_from(token.start).expect("source is bounded"),
-            token_end: u32::try_from(token.end).expect("source is bounded"),
+            height: 1,
         }
+    }
+
+    fn finish_node(&self, span: Span, kind: ExprKind, height: u32) -> Result<Expr, Diagnostic> {
+        if height > MAX_AST_DEPTH {
+            return Err(limit(span, AST_LIMIT_MESSAGE));
+        }
+        Ok(Expr { span, kind, height })
     }
 
     fn finish_function_scope(
@@ -405,12 +395,7 @@ impl<'a> Parser<'a> {
 
         let span = start.join(body.span);
         let height = body.height + 1;
-        self.finish_node(
-            span,
-            start,
-            ExprKind::Function(arity, Box::new(body)),
-            height,
-        )
+        self.finish_node(span, ExprKind::Function(arity, Box::new(body)), height)
     }
 
     fn function_formals(&mut self) -> Result<LocalScope<'a>, Diagnostic> {
@@ -443,7 +428,10 @@ impl<'a> Parser<'a> {
 
                 let position = match formals.find(name) {
                     Ok(_) => {
-                        return Err(syntax(span, "a parameter name was declared more than once"));
+                        return Err(unsupported(
+                            span,
+                            "a parameter name was declared more than once",
+                        ));
                     }
                     Err(position) => position,
                 };
@@ -483,13 +471,11 @@ impl<'a> Parser<'a> {
         callee: Callee,
         args: Arguments,
         operation: Arc<str>,
-        token: Span,
         close: Span,
         height: u32,
     ) -> Result<Expr, Diagnostic> {
         self.finish_node(
             callee.span.join(close),
-            token,
             ExprKind::Call(callee.kind, args, operation),
             height,
         )
@@ -657,27 +643,6 @@ impl<'a> Parser<'a> {
         })
     }
 
-    fn start_builtin_call(&self, callee: Span) -> Arc<str> {
-        Arc::from(&self.source[callee.start..callee.end])
-    }
-
-    fn finish_builtin_call(
-        &mut self,
-        name: Builtin,
-        callee: Span,
-        operation: Arc<str>,
-        args: Arguments,
-        close: Span,
-        height: u32,
-    ) -> Result<Expr, Diagnostic> {
-        self.finish_node(
-            callee.join(close),
-            callee,
-            ExprKind::Builtin(name, operation, args),
-            height,
-        )
-    }
-
     fn bare_name_call_suffix(&self) -> Option<Span> {
         let mut last = None;
         for token in self.tokens.tail(self.cursor) {
@@ -704,7 +669,7 @@ impl<'a> Parser<'a> {
             return Err(rule.diagnostic(span));
         }
         let boundary = self.current();
-        let owner = self.expression_stop.map(|(_, owner)| owner);
+        let owner = self.expression_stop;
         if let Some(error) = owner.and_then(|owner| self.owner_stop(owner, boundary)) {
             return Err(error);
         }
@@ -847,7 +812,7 @@ impl<'a> Parser<'a> {
         match token.kind {
             TokenKind::Number(raw) => {
                 let digits = literal::digits(raw, TextStyle::Bare)
-                    .map_err(|failure| failure.diagnostic(token.span, raw))?;
+                    .map_err(|failure| failure.diagnostic(token.span))?;
                 Ok(Self::leaf(
                     token.span,
                     ExprKind::Number(digits.into_number()),
@@ -864,25 +829,12 @@ impl<'a> Parser<'a> {
                 token.span,
                 format!("the parser cannot accept token {name}"),
             )),
-            TokenKind::At => self.temporal_atom(token.span),
             TokenKind::Operator(Op::Plus) => Err(syntax(
                 token.span,
                 "this subset does not define a unary plus operator",
             )),
             _ => Err(self.unexpected_token(token)),
         }
-    }
-
-    fn temporal_atom(&mut self, span: Span) -> Result<Expr, Diagnostic> {
-        let literal = self.bump();
-        if !matches!(literal.kind, TokenKind::Text(_)) {
-            return Err(self.unexpected_token(literal));
-        }
-        Err(Diagnostic::new(
-            span.join(literal.span),
-            "SUBSET_UNSUPPORTED",
-            "temporal literals are outside the FEEL subset",
-        ))
     }
 
     fn tail_action(&mut self, precedence: u8) -> Result<TailAction, Diagnostic> {
@@ -913,7 +865,7 @@ impl<'a> Parser<'a> {
         })
     }
 
-    fn instance_tail(&mut self, left: Expr, token: Span) -> Result<Expr, Diagnostic> {
+    fn instance_tail(&mut self, left: Expr) -> Result<Expr, Diagnostic> {
         self.expect_word("of")?;
         let (source_type, type_span) = self.source_type()?;
 
@@ -922,7 +874,6 @@ impl<'a> Parser<'a> {
 
         self.finish_node(
             span,
-            token,
             ExprKind::Instance(Box::new(left), source_type),
             height,
         )
@@ -932,7 +883,6 @@ impl<'a> Parser<'a> {
         &mut self,
         left: Box<Expr>,
         infix: Infix,
-        token: Span,
         right: Expr,
     ) -> Result<Expr, Diagnostic> {
         let span = left.span.join(right.span);
@@ -944,7 +894,7 @@ impl<'a> Parser<'a> {
             Infix::Membership => ExprKind::Membership(left_child, right_child),
             Infix::Operator(op) => ExprKind::Binary(op, left_child, right_child),
         };
-        self.finish_node(span, token, kind, height)
+        self.finish_node(span, kind, height)
     }
 
     fn member_tail<'shape>(
@@ -952,7 +902,7 @@ impl<'a> Parser<'a> {
         left: Expr,
         mut shape: Option<&'shape crate::Shape>,
     ) -> Result<(Expr, Option<&'shape crate::Shape>), Diagnostic> {
-        let token = self.bump().span;
+        self.bump();
         let name = self.bump();
         let TokenKind::Word(key) = name.kind else {
             return Err(self.unexpected_token(name));
@@ -975,8 +925,7 @@ impl<'a> Parser<'a> {
                 ),
             })?;
         }
-        if Some(left.token_start as usize) == self.top_context
-            && let ExprKind::Context(entries) = &left.kind
+        if let ExprKind::Context(entries) = &left.kind
             && entries.iter().any(|entry| {
                 entry.key.as_ref() == key && matches!(entry.value.kind, ExprKind::Function(..))
             })
@@ -995,7 +944,6 @@ impl<'a> Parser<'a> {
 
         let node = self.finish_node(
             span,
-            token,
             ExprKind::Member(Box::new(left), Arc::from(key)),
             height,
         )?;
@@ -1065,7 +1013,7 @@ impl<'a> Parser<'a> {
                 | ExprKind::Binary(Op::Eq | Op::Ne | Op::Lt | Op::Le | Op::Gt | Op::Ge, _, _) => {
                     true
                 }
-                ExprKind::Builtin(operation, _, _) => matches!(
+                ExprKind::Builtin(operation, _) => matches!(
                     operation,
                     Builtin::Regular(RegularBuiltin::Collection(
                         CollectionBuiltin::CollectionRelation(
@@ -1100,7 +1048,6 @@ impl<'a> Parser<'a> {
         receiver: Box<Expr>,
         selector: Expr,
         uses_item: bool,
-        open: Span,
     ) -> Result<Expr, Diagnostic> {
         if !matches!(self.current().kind, TokenKind::CloseList) {
             return Err(self.unexpected_token(self.current()));
@@ -1121,7 +1068,6 @@ impl<'a> Parser<'a> {
         };
         let node = self.finish_node(
             span,
-            open,
             ExprKind::Filter(receiver, Box::new(selector), mode),
             height,
         )?;
@@ -1371,14 +1317,12 @@ mod comparison_bindings_kani {
         assert_eq!(parser.cursor, 3);
         assert!(matches!(parser.current().kind, TokenKind::Eof));
         assert!(matches!(parser.tail_action(4), Ok(TailAction::Stop)));
-        let result = parser.infix_tail(Box::new(x), infix, token.span, y);
+        let result = parser.infix_tail(Box::new(x), infix, y);
         assert!(result.is_ok());
         if let Ok(root) = result {
             assert!(matches!(parser.tail_action(1), Ok(TailAction::Stop)));
             assert_eq!(parser.cursor, 3);
             assert_eq!(root.span, location(0, end + 2));
-            assert_eq!(root.token_start, 2);
-            assert_eq!(root.token_end, end as u32);
             assert_eq!(root.height, 2);
             assert!(matches!(&root.kind, ExprKind::Binary(actual, _, _) if *actual == op));
             if let ExprKind::Binary(_, left, right) = &root.kind {
@@ -1392,10 +1336,6 @@ mod comparison_bindings_kani {
                 );
                 assert_eq!(left.span, left_span);
                 assert_eq!(right.span, right_span);
-                assert_eq!(left.token_start, 0);
-                assert_eq!(left.token_end, 1);
-                assert_eq!(right.token_start, (end + 1) as u32);
-                assert_eq!(right.token_end, (end + 2) as u32);
                 kani::cover!(
                     matches!(&left.kind, ExprKind::Host(0, _))
                         && matches!(&right.kind, ExprKind::Host(1, _))

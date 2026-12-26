@@ -1,0 +1,2083 @@
+	"1+"	!!SYNTAX_ERROR 2..2
+	"1-"	!!SYNTAX_ERROR 2..2
+	"1- -2"	=3
+	"0.1+0.2"	=0.3
+	".5-0.25"	=0.25
+	"1 - -2"	=3
+	"1*"	!!SYNTAX_ERROR 2..2
+	"1/"	!!SYNTAX_ERROR 2..2
+	"0.1*0.1"	=0.01
+	"3*0.2"	=0.6
+	"2**"	!!SYNTAX_ERROR 3..3
+	"0**0.5"	!INVALID_ARGUMENT 0..6 **
+	"1**0.5"	!INVALID_ARGUMENT 0..6 **
+	"(-1)**0.5"	!INVALID_ARGUMENT 0..9 **
+	"null**0.5"	!INVALID_ARGUMENT 0..9 **
+	"0**1000000000"	!INVALID_ARGUMENT 0..13 **
+	"0**-1000000000"	!INVALID_ARGUMENT 0..14 **
+	"2**1.0"	=2
+	"0 ** 999999999"	=0
+	"1 ** -999999999"	=1
+	"-1 ** 999999999"	=-1
+	"-1 ** 999999998"	=1
+	"0 ** -999999999"	!DIVISION_BY_ZERO 0..15 **
+	"null ** -1000000000"	!INVALID_ARGUMENT 0..19 **
+	"0**0"	!?SUBSET_UNSUPPORTED 0..4 **
+	"0**-1"	!DIVISION_BY_ZERO 0..5 **
+	"0**1"	=0
+	"0**-0"	!?SUBSET_UNSUPPORTED 0..5 **
+	"null**0"	=null
+	"null**null"	=null
+	"-"	!!SYNTAX_ERROR 1..1
+	"--"	!!SYNTAX_ERROR 2..2
+	"--1"	=1
+	"- -1"	=1
+	"-(-1)"	=1
+	"-0.0"	=0
+	"if"	!!SYNTAX_ERROR 2..2
+	"if true then 1"	!!SYNTAX_ERROR 14..14
+	"if true then 1 else"	!!SYNTAX_ERROR 19..19
+	"if null then (1/0) else {z:3,a:1}"	={"z":3,"a":1}
+	"if [] then 0 else [1,null]"	=[1,null]
+	"if 0 then (0**0) else null"	=null
+	"if true then 0 else 1/0"	=0
+	"if false then 1/0 else 2"	=2
+	"if 1/0 then 1 else 2"	!DIVISION_BY_ZERO 3..6 /
+	"true and"	!!SYNTAX_ERROR 8..8
+	"false or"	!!SYNTAX_ERROR 8..8
+	"false and (1/0)"	=false
+	"true or (0**0)"	=true
+	"true and (0**0)"	!?SUBSET_UNSUPPORTED 9..15 **
+	"false or (1/0)"	!DIVISION_BY_ZERO 9..14 /
+	"null and (1/0)"	!DIVISION_BY_ZERO 9..14 /
+	"0 or (0**0)"	!?SUBSET_UNSUPPORTED 5..11 **
+	"\"a\" and false"	=false
+	"[] or true"	=true
+	"1 ="	!!SYNTAX_ERROR 3..3
+	"1 !="	!!SYNTAX_ERROR 4..4
+	"1 <"	!!SYNTAX_ERROR 3..3
+	"1 <="	!!SYNTAX_ERROR 4..4
+	"1 >"	!!SYNTAX_ERROR 3..3
+	"1 >="	!!SYNTAX_ERROR 4..4
+	"1>=1"	=true
+	"1>1"	=false
+	"1<=1"	=true
+	"1<1"	=false
+	"null != null"	=false
+	"null = null"	=true
+	"1 between"	!!SUBSET_UNSUPPORTED 2..9
+	"1 between 2"	!!SUBSET_UNSUPPORTED 2..9
+	"1 between 2 and"	!!SUBSET_UNSUPPORTED 2..9
+	"1 between 0 and 2"	!!SUBSET_UNSUPPORTED 2..9
+	"if true then 1 else (1 between 0 and 2)"	!!SUBSET_UNSUPPORTED 23..30
+	"1 in (1,2)"	!!SUBSET_UNSUPPORTED 2..4
+	"1 in [1..2]"	!!SUBSET_UNSUPPORTED 5..6
+	"1 in <2"	!!SUBSET_UNSUPPORTED 5..6
+	"1 in >=2"	!!SUBSET_UNSUPPORTED 5..7
+	"1 in ?"	!!SUBSET_UNSUPPORTED 5..6
+	"1 in ([1])"	=true
+	"1 in (1)"	!?SUBSET_UNSUPPORTED 0..8 in
+	"1 in"	!!SYNTAX_ERROR 4..4
+	"1 instance of"	!!SYNTAX_ERROR 13..13
+	"1 instance of list<number>"	!!SUBSET_UNSUPPORTED 14..18
+	"1 instance of context<a:number>"	!!SUBSET_UNSUPPORTED 14..21
+	"1 instance of bogus"	!!SUBSET_UNSUPPORTED 14..19
+	"1 instance of Number"	!!SUBSET_UNSUPPORTED 14..20
+	"true = 1 instance of number"	=true
+	"1 + 2 instance of number"	!TYPE_MISMATCH 0..24 +
+	"(1 + 2) instance of number"	=true
+	"-1 instance of number"	!TYPE_MISMATCH 0..21 -
+	"(-1) instance of number"	=true
+	"1 ** 2 instance of number"	!TYPE_MISMATCH 0..25 **
+	"1 in [1] instance of Any"	!?SUBSET_UNSUPPORTED 0..24 in
+	"(1 in [1]) instance of Any"	=true
+	"{a:1}.a instance of number"	=true
+	"[1][1] instance of number"	=true
+	"div(2,2) instance of number"	=true
+	"1 instance of number instance of boolean"	=true
+	"2**3**2"	=64
+	"2**(3**2)"	=512
+	"-4**2"	=16
+	"-(4**2)"	=-16
+	"(-4)**2"	=16
+	"12/2*3"	=18
+	"12/(2*3)"	=2
+	"5-3-1"	=1
+	"5-(3-1)"	=3
+	"2+3*4"	=14
+	"1+2<4 and true or false"	=true
+	"true or false and false"	=true
+	"if false then 1 else 2 + 3"	=5
+	"(if false then 1 else 2) + 3"	=5
+	"1 < 2 = true"	=true
+	"1 = 2 < 3"	!TYPE_MISMATCH 0..9 <
+	"1 + 2 in [3]"	=true
+	"[1,2] = [2,1]"	=false
+	"[1,2] != [1,2]"	=false
+	"[1] = [1,2]"	=false
+	"[null] = [1]"	=false
+	"[[1.0]] = [[1]]"	=true
+	"[[1]] != [[\"a\"]]"	!TYPE_MISMATCH 0..16 !=
+	"[{a:1,b:2}] = [{b:2,a:1}]"	=true
+	"[1] = [true]"	!TYPE_MISMATCH 0..12 =
+	"[true,1] = [1,2]"	!TYPE_MISMATCH 0..16 =
+	"{a:1,b:2} = {b:2,a:1}"	=true
+	"{a:null} = {}"	=false
+	"{a:1,b:0} = {a:\"x\",c:0}"	=false
+	"{a:1,b:0} != {a:\"x\",c:0}"	=true
+	"{z:1,a:1} = {z:\"x\",a:2}"	=false
+	"{a:1,z:1} != {a:2,z:\"x\"}"	=true
+	"{z:1,a:1} = {z:2,a:\"x\"}"	!TYPE_MISMATCH 0..23 =
+	"{a:{q:[1]}} != {a:{q:[true]}}"	!TYPE_MISMATCH 0..29 !=
+	"{𐀀:1,가:1} = {𐀀:\"x\",가:2}"	=false
+	"{z:{a:1},a:2}"	={"z":{"a":1},"a":2}
+	"[{b:2,a:1},{a:1,b:2}]"	=[{"b":2,"a":1},{"a":1,"b":2}]
+	"\"\" < \"a\""	=true
+	"\"a\" < \"a\\u0000\""	=true
+	"\"a\" >= \"a\\u0000\""	=false
+	"\"\\u0000\" > \"\""	=true
+	"\"a\\u0000\" > \"a\""	=true
+	"\"é\" = \"é\""	=false
+	"\"é\" > \"é\""	=true
+	"\"\" < \"𐀀\""	=true
+	"\"가\" > \"a\""	=true
+	"\"\" <= \"\""	=true
+	"\"\" + \"𐀀\""	="𐀀"
+	"\"가\" + \"a\\u0000\""	="가a\u0000"
+	"\"a\" + false"	!TYPE_MISMATCH 0..11 +
+	"\"a\"+null"	=null
+	"null + \"a\""	=null
+	"null + [1]"	!TYPE_MISMATCH 0..10 +
+	"(\"é\" + \"𐀀\") = \"é𐀀\""	=true
+	"not()"	!INVALID_ARITY 0..5 not
+	"not(true,false)"	!INVALID_ARITY 0..15 not
+	"not(true,false,null)"	!INVALID_ARITY 0..20 not
+	"not([true])"	!?SUBSET_UNSUPPORTED 0..11 not
+	"not([null])"	!?SUBSET_UNSUPPORTED 0..11 not
+	"not([1])"	!TYPE_MISMATCH 0..8 not
+	"not(null)"	=null
+	"not(negand: true)"	=false
+	"[1] + 1"	!TYPE_MISMATCH 0..7 +
+	"1 / [1]"	!TYPE_MISMATCH 0..7 /
+	"null * [1]"	!TYPE_MISMATCH 0..10 *
+	"1 > [1]"	!TYPE_MISMATCH 0..7 >
+	"[1] = 1"	!TYPE_MISMATCH 0..7 =
+	"true + true"	!TYPE_MISMATCH 0..11 +
+	"null ** {a:1}"	!TYPE_MISMATCH 0..13 **
+	"1 between 1 and 2"	!!SUBSET_UNSUPPORTED 2..9
+	"1 + @\"2020-01-01\""	!!SUBSET_UNSUPPORTED 4..5
+	"1 in [1, 1/0]"	!DIVISION_BY_ZERO 9..12 /
+	"(1/0) in [0**0]"	!DIVISION_BY_ZERO 0..5 /
+	"[1] in [1/0]"	!DIVISION_BY_ZERO 8..11 /
+	"1 in [true,1/0]"	!DIVISION_BY_ZERO 11..14 /
+	"1 in [0**0,1/0]"	!?SUBSET_UNSUPPORTED 6..10 **
+	"1 in [1,{},1/0]"	!DIVISION_BY_ZERO 11..14 /
+	"1 in [1,true]"	!?SUBSET_UNSUPPORTED 0..13 in
+	"1 in [true,1]"	!?SUBSET_UNSUPPORTED 0..13 in
+	"1 in [null,1,true]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"1 in [1,null,{}]"	!?SUBSET_UNSUPPORTED 0..16 in
+	"null in [null,true,\"a\"]"	!?SUBSET_UNSUPPORTED 0..23 in
+	"null in [true,null]"	=true
+	"1 in [1,[1]]"	!?SUBSET_UNSUPPORTED 0..12 in
+	"true in [true,1]"	!?SUBSET_UNSUPPORTED 0..16 in
+	"1 in [1.0]"	=true
+	"null in [null]"	=true
+	"null in []"	=false
+	"1 in [null]"	=false
+	"\"é\" in [\"é\"]"	=false
+	"\"𐀀\" in [\"𐀀\"]"	=true
+	"false in [true,null,false]"	=true
+	"(1/0) + (0**0)"	!DIVISION_BY_ZERO 0..5 /
+	"(0**0) + (1/0)"	!?SUBSET_UNSUPPORTED 0..6 **
+	"null + (1/0)"	!DIVISION_BY_ZERO 7..12 /
+	"true + (1/0)"	!DIVISION_BY_ZERO 7..12 /
+	"(1/0) ** 0"	!DIVISION_BY_ZERO 0..5 /
+	"true = (1/0)"	!DIVISION_BY_ZERO 7..12 /
+	"if 1/0 then (0**0) else (0**0)"	!DIVISION_BY_ZERO 3..6 /
+	"\"𐀀\" + (2/0)"	!DIVISION_BY_ZERO 9..14 /
+	"if true then 0 else (1+)"	!!SYNTAX_ERROR 23..24
+	"if true then 1 else (false + 1)"	=1
+	"{x:1,y:x+2,z:y*3}"	={"x":1,"y":3,"z":9}
+	"{x:1/0,y:0**0}"	!DIVISION_BY_ZERO 3..6 /
+	"div(divisor: (1/0), dividend: (0**0))"	!!SUBSET_UNSUPPORTED 4..11
+	"div(dividend: (0**0), divisor: (1/0))"	!!SUBSET_UNSUPPORTED 4..12
+	"divround(divisor: 2, dividend: 3)"	!!SUBSET_UNSUPPORTED 9..16
+	"{f:function(a,b) a-b,r:f(b:3,a:2)}.r"	=-1
+	"{f:function(a,b) a+b,r:f(b:(1/0),a:(0**0))}.r"	!DIVISION_BY_ZERO 27..32 /
+	"{f:function(a,b) a+b,r:f(a:(0**0),b:(1/0))}.r"	!?SUBSET_UNSUPPORTED 27..33 **
+	"{f:function(a,b) a+b,r:f((1/0),(0**0))}.r"	!DIVISION_BY_ZERO 25..30 /
+	"{f:function(a,b) a,r:f(a:1,b:(1/0))}.r"	!DIVISION_BY_ZERO 29..34 /
+	"{f:function(a,b) a+b,r:f(a:1)}.r"	=null
+	"{f:function(a,b) a+b,r:f(b:2,a:3)}.r"	=5
+	"{f:function(a,b) a+b,r:f(2,3)}.r"	=5
+	"not(negand: (null or false))"	=null
+	"(false and (0**0)) = false"	=true
+	"true or (1 in [1,true])"	=true
+	"if 0 then (1/0) else (2 in [2])"	=true
+	"if null then 0**0 else 1/0"	!DIVISION_BY_ZERO 23..26 /
+	"false and (1 in [1..2])"	!!SUBSET_UNSUPPORTED 16..17
+	"1 in [1, (0**0)]"	!?SUBSET_UNSUPPORTED 9..15 **
+	"99999999999999999999999999999999999999"	=99999999999999999999999999999999999999
+	"0.00000000000000000000000000000000000001"	=0.00000000000000000000000000000000000001
+	"00000000000000000000000000000000000000"	=0
+	"000000000000000000000000000000000000000"	!!INVALID_VALUE 0..39
+	"1.00000000000000000000000000000000000000"	=1
+	"1.000000000000000000000000000000000000000"	!!INVALID_VALUE 0..41
+	"1.0000000000000000000000000000000000000000"	!!INVALID_VALUE 0..42
+	"1.00000000000000000000000000000000000000000"	!!INVALID_VALUE 0..43
+	"1.00000000000000000000000000000000000001"	!!NUMBER_OVERFLOW 0..40
+	"100000000000000000000000000000000000000"	!!INVALID_VALUE 0..39
+	"0.000000000000000000000000000000000000001"	!!INVALID_VALUE 0..41
+	"(1 + 000000000000000000000000000000000000000)"	!!INVALID_VALUE 5..44
+	"(99999999999999999999999999999999999999 + 99999999999999999999999999999999999999) / 2"	=99999999999999999999999999999999999999
+	"((99999999999999999999999999999999999999*99999999999999999999999999999999999999) / 99999999999999999999999999999999999999)"	=99999999999999999999999999999999999999
+	"(99999999999999999999999999999999999999*99999999999999999999999999999999999999)*2*0"	!NUMBER_OVERFLOW 0..81 *
+	"10**37 * 10**37 * 100 / 100"	!NUMBER_OVERFLOW 0..21 *
+	"(0.00000000000000000000000000000000000001*0.00000000000000000000000000000000000001)*10**37*10"	=0.00000000000000000000000000000000000001
+	"0.00000000000000000000000000000000000001*0.00000000000000000000000000000000000001*0.1*0"	!NUMBER_OVERFLOW 0..85 *
+	"1 + 0.00000000000000000000000000000000000001*0.00000000000000000000000000000000000001"	!NUMBER_OVERFLOW 0..85 +
+	"(1+0.00000000000000000000000000000000000001*0.1)-(0.00000000000000000000000000000000000001*0.1)"	=1
+	"((10**37*10**37)*10)+0.00000000000000000000000000000000000001"	!NUMBER_OVERFLOW 0..61 +
+	"((99999999999999999999999999999999999999*99999999999999999999999999999999999999)-(99999999999999999999999999999999999999*99999999999999999999999999999999999999))"	=0
+	"((99999999999999999999999999999999999999*99999999999999999999999999999999999999) + 1) > 0"	=true
+	"(0.00000000000000000000000000000000000001*0.00000000000000000000000000000000000001) / 0.1 > 0"	=true
+	"0.00000000000000000000000000000000000001*0.00000000000000000000000000000000000001 / 10 * 0"	!NUMBER_OVERFLOW 0..86 /
+	"1/3"	!INVALID_NUMBER 0..3 /
+	"-1/3"	!INVALID_NUMBER 0..4 /
+	"1/6"	!INVALID_NUMBER 0..3 /
+	"1/0"	!DIVISION_BY_ZERO 0..3 /
+	"0/0"	!DIVISION_BY_ZERO 0..3 /
+	"null/0"	=null
+	"0/null"	=null
+	"0/3"	=0
+	"1/8"	=0.125
+	"-1/8"	=-0.125
+	"1.00/2.00"	=0.5
+	"0.1/0.2"	=0.5
+	"2/16"	=0.125
+	"(0.00000000000000000000000000000000000001/2)*2"	=0.00000000000000000000000000000000000001
+	"0.00000000000000000000000000000000000001/2 < 0.00000000000000000000000000000000000001"	=true
+	"div(1,8)"	=0.125
+	"div(1,3)"	!INVALID_NUMBER 0..8 div
+	"99999999999999999999999999999999999999+1"	!NUMBER_OVERFLOW 0..40 +
+	"-(99999999999999999999999999999999999999+1)"	!NUMBER_OVERFLOW 0..43 -
+	"[99999999999999999999999999999999999999+1]"	!NUMBER_OVERFLOW 0..42 [
+	"{a:[0.00000000000000000000000000000000000001*0.5]}"	!NUMBER_OVERFLOW 0..50 {
+	"0.00000000000000000000000000000000000001*0.5"	!NUMBER_OVERFLOW 0..44 *
+	"1 + 0.00000000000000000000000000000000000001"	!NUMBER_OVERFLOW 0..44 +
+	"0.00000000000000000000000000000000000001*1.1"	!NUMBER_OVERFLOW 0..44 *
+	"0.00000000000000000000000000000000000001*10"	=0.0000000000000000000000000000000000001
+	"-(1 + 0.00000000000000000000000000000000000001)"	!NUMBER_OVERFLOW 0..47 -
+	"10**-39"	=0
+	"if true then 99999999999999999999999999999999999999+1 else 0"	!NUMBER_OVERFLOW 0..60 if
+	"{x:99999999999999999999999999999999999999+1,r:x-1}.r"	=99999999999999999999999999999999999999
+	"(99999999999999999999999999999999999999+1) = 10**37*10"	=true
+	"[99999999999999999999999999999999999999+1][1]-1"	=99999999999999999999999999999999999999
+	"(99999999999999999999999999999999999999+1)/2"	=50000000000000000000000000000000000000
+	"1+0.00000000000000000000000000000000000001*0.1"	!NUMBER_OVERFLOW 0..46 +
+	"10**37"	=10000000000000000000000000000000000000
+	"10**38"	!NUMBER_OVERFLOW 0..6 **
+	"10**-38"	=0
+	"3**-1"	=0.3333333333333333333
+	"(-3)**-1"	=-0.3333333333333333333
+	"(10**38)*0"	!NUMBER_OVERFLOW 0..8 **
+	"(10**37*10)**1 *0"	!NUMBER_OVERFLOW 0..14 **
+	"(10**37*10)**0"	=1
+	"(10**37*10)**-1"	=0
+	"(99999999999999999999999999999999999999 + 0.5)**1"	!NUMBER_OVERFLOW 0..49 **
+	"(99999999999999999999999999999999999999 + 1)**1"	!NUMBER_OVERFLOW 0..47 **
+	"(99999999999999999999999999999999999999 - 0.5)**1"	!NUMBER_OVERFLOW 0..49 **
+	"(0.00000000000000000000000000000000000001*0.00000000000000000000000000000000000001)**-1"	!NUMBER_OVERFLOW 0..87 **
+	"2**999999999"	!NUMBER_OVERFLOW 0..12 **
+	"2**-999999999"	=0
+	"(-2)**-999999999"	=0
+	"1.0000000000000000000000000000000000001**999999999"	=1
+	"0.99999999999999999999999999999999999999**999999999"	=1
+	"1.0000001**999999999"	!NUMBER_OVERFLOW 0..20 **
+	"0.99999999**999999999"	=0.0000453999279464877
+	"0.99999999**-999999999"	=22026.4666758653721712317
+	"-5/2"	=-2.5
+	"(10**37*30+1)/3 > 0"	!INVALID_NUMBER 0..15 /
+	"2.5**1"	=2.5
+	"(-2.5)**1"	=-2.5
+	"divround(1,3)"	=0.3333333333333333333
+	"divround(5,2)"	=2.5
+	"divround(divisor:2,dividend:5)"	!!SUBSET_UNSUPPORTED 9..16
+	"div(divisor:8,dividend:1)"	!!SUBSET_UNSUPPORTED 4..11
+	"+"	!!SYNTAX_ERROR 0..1
+	"+ 1"	!!SYNTAX_ERROR 0..1
+	"1 +"	!!SYNTAX_ERROR 3..3
+	"1 + 2 + 3"	=6
+	"null + null"	=null
+	"null + true"	!TYPE_MISMATCH 0..11 +
+	"null + 1"	=null
+	"null + {a:1}"	!TYPE_MISMATCH 0..12 +
+	"true + null"	!TYPE_MISMATCH 0..11 +
+	"true + 1"	!TYPE_MISMATCH 0..8 +
+	"true + \"a\""	!TYPE_MISMATCH 0..10 +
+	"true + [1]"	!TYPE_MISMATCH 0..10 +
+	"true + {a:1}"	!TYPE_MISMATCH 0..12 +
+	"1 + null"	=null
+	"1 + true"	!TYPE_MISMATCH 0..8 +
+	"1 + 1"	=2
+	"1 + \"a\""	!TYPE_MISMATCH 0..7 +
+	"1 + [1]"	!TYPE_MISMATCH 0..7 +
+	"1 + {a:1}"	!TYPE_MISMATCH 0..9 +
+	"\"a\" + null"	=null
+	"\"a\" + true"	!TYPE_MISMATCH 0..10 +
+	"\"a\" + 1"	!TYPE_MISMATCH 0..7 +
+	"\"a\" + \"a\""	="aa"
+	"\"a\" + [1]"	!TYPE_MISMATCH 0..9 +
+	"\"a\" + {a:1}"	!TYPE_MISMATCH 0..11 +
+	"[1] + null"	!TYPE_MISMATCH 0..10 +
+	"[1] + true"	!TYPE_MISMATCH 0..10 +
+	"[1] + \"a\""	!TYPE_MISMATCH 0..9 +
+	"[1] + [1]"	!TYPE_MISMATCH 0..9 +
+	"[1] + {a:1}"	!TYPE_MISMATCH 0..11 +
+	"{a:1} + null"	!TYPE_MISMATCH 0..12 +
+	"{a:1} + true"	!TYPE_MISMATCH 0..12 +
+	"{a:1} + 1"	!TYPE_MISMATCH 0..9 +
+	"{a:1} + \"a\""	!TYPE_MISMATCH 0..11 +
+	"{a:1} + [1]"	!TYPE_MISMATCH 0..11 +
+	"{a:1} + {a:1}"	!TYPE_MISMATCH 0..13 +
+	"{x:null,y:true,r:x + y}.r"	!TYPE_MISMATCH 17..22 +
+	"{x:null,y:1,r:x + y}.r"	=null
+	"{x:1,y:true,r:x + y}.r"	!TYPE_MISMATCH 14..19 +
+	"{f:function(a,b) a + b,r:f(b:true,a:1)}.r"	!TYPE_MISMATCH 17..22 +
+	"{x:1,y:1,r:x + y}.r"	=2
+	"{f:function(a,b) a + b,r:f(b:1,a:1)}.r"	=2
+	"{f:function(a,b) a + b,r:f(b:[1],a:1)}.r"	!TYPE_MISMATCH 17..22 +
+	"- 1"	=-1
+	"1 -"	!!SYNTAX_ERROR 3..3
+	"1 - 2 - 3"	=-4
+	"null - null"	=null
+	"null - true"	!TYPE_MISMATCH 0..11 -
+	"null - 1"	=null
+	"null - \"a\""	!TYPE_MISMATCH 0..10 -
+	"null - [1]"	!TYPE_MISMATCH 0..10 -
+	"null - {a:1}"	!TYPE_MISMATCH 0..12 -
+	"true - null"	!TYPE_MISMATCH 0..11 -
+	"true - true"	!TYPE_MISMATCH 0..11 -
+	"true - 1"	!TYPE_MISMATCH 0..8 -
+	"true - \"a\""	!TYPE_MISMATCH 0..10 -
+	"true - [1]"	!TYPE_MISMATCH 0..10 -
+	"true - {a:1}"	!TYPE_MISMATCH 0..12 -
+	"1 - null"	=null
+	"1 - true"	!TYPE_MISMATCH 0..8 -
+	"1 - 1"	=0
+	"1 - \"a\""	!TYPE_MISMATCH 0..7 -
+	"1 - [1]"	!TYPE_MISMATCH 0..7 -
+	"1 - {a:1}"	!TYPE_MISMATCH 0..9 -
+	"\"a\" - null"	!TYPE_MISMATCH 0..10 -
+	"\"a\" - true"	!TYPE_MISMATCH 0..10 -
+	"\"a\" - 1"	!TYPE_MISMATCH 0..7 -
+	"\"a\" - \"a\""	!TYPE_MISMATCH 0..9 -
+	"\"a\" - [1]"	!TYPE_MISMATCH 0..9 -
+	"\"a\" - {a:1}"	!TYPE_MISMATCH 0..11 -
+	"[1] - null"	!TYPE_MISMATCH 0..10 -
+	"[1] - true"	!TYPE_MISMATCH 0..10 -
+	"[1] - 1"	!TYPE_MISMATCH 0..7 -
+	"[1] - \"a\""	!TYPE_MISMATCH 0..9 -
+	"[1] - [1]"	!TYPE_MISMATCH 0..9 -
+	"[1] - {a:1}"	!TYPE_MISMATCH 0..11 -
+	"{a:1} - null"	!TYPE_MISMATCH 0..12 -
+	"{a:1} - true"	!TYPE_MISMATCH 0..12 -
+	"{a:1} - 1"	!TYPE_MISMATCH 0..9 -
+	"{a:1} - \"a\""	!TYPE_MISMATCH 0..11 -
+	"{a:1} - [1]"	!TYPE_MISMATCH 0..11 -
+	"{a:1} - {a:1}"	!TYPE_MISMATCH 0..13 -
+	"{x:null,y:true,r:x - y}.r"	!TYPE_MISMATCH 17..22 -
+	"{x:null,y:1,r:x - y}.r"	=null
+	"{x:1,y:true,r:x - y}.r"	!TYPE_MISMATCH 14..19 -
+	"{f:function(a,b) a - b,r:f(b:true,a:1)}.r"	!TYPE_MISMATCH 17..22 -
+	"{x:1,y:1,r:x - y}.r"	=0
+	"{f:function(a,b) a - b,r:f(b:1,a:1)}.r"	=0
+	"{f:function(a,b) a - b,r:f(b:[1],a:1)}.r"	!TYPE_MISMATCH 17..22 -
+	"*"	!!SYNTAX_ERROR 0..1
+	"* 1"	!!SYNTAX_ERROR 0..1
+	"1 *"	!!SYNTAX_ERROR 3..3
+	"1 * 2 * 3"	=6
+	"null * null"	=null
+	"null * true"	!TYPE_MISMATCH 0..11 *
+	"null * 1"	=null
+	"null * \"a\""	!TYPE_MISMATCH 0..10 *
+	"null * {a:1}"	!TYPE_MISMATCH 0..12 *
+	"true * null"	!TYPE_MISMATCH 0..11 *
+	"true * true"	!TYPE_MISMATCH 0..11 *
+	"true * 1"	!TYPE_MISMATCH 0..8 *
+	"true * \"a\""	!TYPE_MISMATCH 0..10 *
+	"true * [1]"	!TYPE_MISMATCH 0..10 *
+	"true * {a:1}"	!TYPE_MISMATCH 0..12 *
+	"1 * null"	=null
+	"1 * true"	!TYPE_MISMATCH 0..8 *
+	"1 * 1"	=1
+	"1 * \"a\""	!TYPE_MISMATCH 0..7 *
+	"1 * [1]"	!TYPE_MISMATCH 0..7 *
+	"1 * {a:1}"	!TYPE_MISMATCH 0..9 *
+	"\"a\" * null"	!TYPE_MISMATCH 0..10 *
+	"\"a\" * true"	!TYPE_MISMATCH 0..10 *
+	"\"a\" * 1"	!TYPE_MISMATCH 0..7 *
+	"\"a\" * \"a\""	!TYPE_MISMATCH 0..9 *
+	"\"a\" * [1]"	!TYPE_MISMATCH 0..9 *
+	"\"a\" * {a:1}"	!TYPE_MISMATCH 0..11 *
+	"[1] * null"	!TYPE_MISMATCH 0..10 *
+	"[1] * true"	!TYPE_MISMATCH 0..10 *
+	"[1] * 1"	!TYPE_MISMATCH 0..7 *
+	"[1] * \"a\""	!TYPE_MISMATCH 0..9 *
+	"[1] * [1]"	!TYPE_MISMATCH 0..9 *
+	"[1] * {a:1}"	!TYPE_MISMATCH 0..11 *
+	"{a:1} * null"	!TYPE_MISMATCH 0..12 *
+	"{a:1} * true"	!TYPE_MISMATCH 0..12 *
+	"{a:1} * 1"	!TYPE_MISMATCH 0..9 *
+	"{a:1} * \"a\""	!TYPE_MISMATCH 0..11 *
+	"{a:1} * [1]"	!TYPE_MISMATCH 0..11 *
+	"{a:1} * {a:1}"	!TYPE_MISMATCH 0..13 *
+	"{x:null,y:true,r:x * y}.r"	!TYPE_MISMATCH 17..22 *
+	"{x:null,y:1,r:x * y}.r"	=null
+	"{x:1,y:true,r:x * y}.r"	!TYPE_MISMATCH 14..19 *
+	"{f:function(a,b) a * b,r:f(b:true,a:1)}.r"	!TYPE_MISMATCH 17..22 *
+	"{x:1,y:1,r:x * y}.r"	=1
+	"{f:function(a,b) a * b,r:f(b:1,a:1)}.r"	=1
+	"{f:function(a,b) a * b,r:f(b:[1],a:1)}.r"	!TYPE_MISMATCH 17..22 *
+	"/"	!!SYNTAX_ERROR 0..1
+	"/ 1"	!!SYNTAX_ERROR 0..1
+	"1 /"	!!SYNTAX_ERROR 3..3
+	"1 / 2 / 3"	!INVALID_NUMBER 0..9 /
+	"null / null"	=null
+	"null / true"	!TYPE_MISMATCH 0..11 /
+	"null / 1"	=null
+	"null / \"a\""	!TYPE_MISMATCH 0..10 /
+	"null / [1]"	!TYPE_MISMATCH 0..10 /
+	"null / {a:1}"	!TYPE_MISMATCH 0..12 /
+	"true / null"	!TYPE_MISMATCH 0..11 /
+	"true / true"	!TYPE_MISMATCH 0..11 /
+	"true / 1"	!TYPE_MISMATCH 0..8 /
+	"true / \"a\""	!TYPE_MISMATCH 0..10 /
+	"true / [1]"	!TYPE_MISMATCH 0..10 /
+	"true / {a:1}"	!TYPE_MISMATCH 0..12 /
+	"1 / null"	=null
+	"1 / true"	!TYPE_MISMATCH 0..8 /
+	"1 / 1"	=1
+	"1 / \"a\""	!TYPE_MISMATCH 0..7 /
+	"1 / {a:1}"	!TYPE_MISMATCH 0..9 /
+	"\"a\" / null"	!TYPE_MISMATCH 0..10 /
+	"\"a\" / true"	!TYPE_MISMATCH 0..10 /
+	"\"a\" / 1"	!TYPE_MISMATCH 0..7 /
+	"\"a\" / \"a\""	!TYPE_MISMATCH 0..9 /
+	"\"a\" / [1]"	!TYPE_MISMATCH 0..9 /
+	"\"a\" / {a:1}"	!TYPE_MISMATCH 0..11 /
+	"[1] / null"	!TYPE_MISMATCH 0..10 /
+	"[1] / true"	!TYPE_MISMATCH 0..10 /
+	"[1] / 1"	!TYPE_MISMATCH 0..7 /
+	"[1] / \"a\""	!TYPE_MISMATCH 0..9 /
+	"[1] / [1]"	!TYPE_MISMATCH 0..9 /
+	"[1] / {a:1}"	!TYPE_MISMATCH 0..11 /
+	"{a:1} / null"	!TYPE_MISMATCH 0..12 /
+	"{a:1} / true"	!TYPE_MISMATCH 0..12 /
+	"{a:1} / 1"	!TYPE_MISMATCH 0..9 /
+	"{a:1} / \"a\""	!TYPE_MISMATCH 0..11 /
+	"{a:1} / [1]"	!TYPE_MISMATCH 0..11 /
+	"{a:1} / {a:1}"	!TYPE_MISMATCH 0..13 /
+	"{x:null,y:true,r:x / y}.r"	!TYPE_MISMATCH 17..22 /
+	"{x:null,y:1,r:x / y}.r"	=null
+	"{x:1,y:true,r:x / y}.r"	!TYPE_MISMATCH 14..19 /
+	"{f:function(a,b) a / b,r:f(b:true,a:1)}.r"	!TYPE_MISMATCH 17..22 /
+	"{x:1,y:1,r:x / y}.r"	=1
+	"{f:function(a,b) a / b,r:f(b:1,a:1)}.r"	=1
+	"{f:function(a,b) a / b,r:f(b:[1],a:1)}.r"	!TYPE_MISMATCH 17..22 /
+	"**"	!!SYNTAX_ERROR 0..2
+	"** 1"	!!SYNTAX_ERROR 0..2
+	"1 **"	!!SYNTAX_ERROR 4..4
+	"1 ** 2 ** 3"	=1
+	"null ** null"	=null
+	"null ** true"	!TYPE_MISMATCH 0..12 **
+	"null ** 1"	=null
+	"null ** \"a\""	!TYPE_MISMATCH 0..11 **
+	"null ** [1]"	!TYPE_MISMATCH 0..11 **
+	"true ** null"	!TYPE_MISMATCH 0..12 **
+	"true ** true"	!TYPE_MISMATCH 0..12 **
+	"true ** 1"	!TYPE_MISMATCH 0..9 **
+	"true ** \"a\""	!TYPE_MISMATCH 0..11 **
+	"true ** [1]"	!TYPE_MISMATCH 0..11 **
+	"true ** {a:1}"	!TYPE_MISMATCH 0..13 **
+	"1 ** null"	=null
+	"1 ** true"	!TYPE_MISMATCH 0..9 **
+	"1 ** 1"	=1
+	"1 ** \"a\""	!TYPE_MISMATCH 0..8 **
+	"1 ** [1]"	!TYPE_MISMATCH 0..8 **
+	"1 ** {a:1}"	!TYPE_MISMATCH 0..10 **
+	"\"a\" ** null"	!TYPE_MISMATCH 0..11 **
+	"\"a\" ** true"	!TYPE_MISMATCH 0..11 **
+	"\"a\" ** 1"	!TYPE_MISMATCH 0..8 **
+	"\"a\" ** \"a\""	!TYPE_MISMATCH 0..10 **
+	"\"a\" ** [1]"	!TYPE_MISMATCH 0..10 **
+	"\"a\" ** {a:1}"	!TYPE_MISMATCH 0..12 **
+	"[1] ** null"	!TYPE_MISMATCH 0..11 **
+	"[1] ** true"	!TYPE_MISMATCH 0..11 **
+	"[1] ** 1"	!TYPE_MISMATCH 0..8 **
+	"[1] ** \"a\""	!TYPE_MISMATCH 0..10 **
+	"[1] ** [1]"	!TYPE_MISMATCH 0..10 **
+	"[1] ** {a:1}"	!TYPE_MISMATCH 0..12 **
+	"{a:1} ** null"	!TYPE_MISMATCH 0..13 **
+	"{a:1} ** true"	!TYPE_MISMATCH 0..13 **
+	"{a:1} ** 1"	!TYPE_MISMATCH 0..10 **
+	"{a:1} ** \"a\""	!TYPE_MISMATCH 0..12 **
+	"{a:1} ** [1]"	!TYPE_MISMATCH 0..12 **
+	"{a:1} ** {a:1}"	!TYPE_MISMATCH 0..14 **
+	"{x:null,y:true,r:x ** y}.r"	!TYPE_MISMATCH 17..23 **
+	"{x:null,y:1,r:x ** y}.r"	=null
+	"{x:1,y:true,r:x ** y}.r"	!TYPE_MISMATCH 14..20 **
+	"{f:function(a,b) a ** b,r:f(b:true,a:1)}.r"	!TYPE_MISMATCH 17..23 **
+	"{x:1,y:1,r:x ** y}.r"	=1
+	"{f:function(a,b) a ** b,r:f(b:1,a:1)}.r"	=1
+	"{f:function(a,b) a ** b,r:f(b:[1],a:1)}.r"	!TYPE_MISMATCH 17..23 **
+	"="	!!SUBSET_UNSUPPORTED 0..1
+	"= 1"	!!SUBSET_UNSUPPORTED 0..1
+	"1 = 2 = 3"	!TYPE_MISMATCH 0..9 =
+	"null = true"	=false
+	"null = 1"	=false
+	"null = \"a\""	=false
+	"null = [1]"	=false
+	"null = {a:1}"	=false
+	"true = null"	=false
+	"true = true"	=true
+	"true = 1"	!TYPE_MISMATCH 0..8 =
+	"true = \"a\""	!TYPE_MISMATCH 0..10 =
+	"true = [1]"	!TYPE_MISMATCH 0..10 =
+	"true = {a:1}"	!TYPE_MISMATCH 0..12 =
+	"1 = null"	=false
+	"1 = true"	!TYPE_MISMATCH 0..8 =
+	"1 = 1"	=true
+	"1 = \"a\""	!TYPE_MISMATCH 0..7 =
+	"1 = [1]"	!TYPE_MISMATCH 0..7 =
+	"1 = {a:1}"	!TYPE_MISMATCH 0..9 =
+	"\"a\" = null"	=false
+	"\"a\" = true"	!TYPE_MISMATCH 0..10 =
+	"\"a\" = 1"	!TYPE_MISMATCH 0..7 =
+	"\"a\" = \"a\""	=true
+	"\"a\" = [1]"	!TYPE_MISMATCH 0..9 =
+	"\"a\" = {a:1}"	!TYPE_MISMATCH 0..11 =
+	"[1] = null"	=false
+	"[1] = true"	!TYPE_MISMATCH 0..10 =
+	"[1] = \"a\""	!TYPE_MISMATCH 0..9 =
+	"[1] = [1]"	=true
+	"[1] = {a:1}"	!TYPE_MISMATCH 0..11 =
+	"{a:1} = null"	=false
+	"{a:1} = true"	!TYPE_MISMATCH 0..12 =
+	"{a:1} = 1"	!TYPE_MISMATCH 0..9 =
+	"{a:1} = \"a\""	!TYPE_MISMATCH 0..11 =
+	"{a:1} = [1]"	!TYPE_MISMATCH 0..11 =
+	"{a:1} = {a:1}"	=true
+	"{x:null,y:true,r:x = y}.r"	=false
+	"{x:null,y:1,r:x = y}.r"	=false
+	"{x:1,y:true,r:x = y}.r"	!TYPE_MISMATCH 14..19 =
+	"{f:function(a,b) a = b,r:f(b:true,a:1)}.r"	!TYPE_MISMATCH 17..22 =
+	"{x:1,y:1,r:x = y}.r"	=true
+	"{f:function(a,b) a = b,r:f(b:1,a:1)}.r"	=true
+	"{f:function(a,b) a = b,r:f(b:[1],a:1)}.r"	!TYPE_MISMATCH 17..22 =
+	"!="	!!SUBSET_UNSUPPORTED 0..2
+	"!= 1"	!!SUBSET_UNSUPPORTED 0..2
+	"1 != 2 != 3"	!TYPE_MISMATCH 0..11 !=
+	"null != true"	=true
+	"null != 1"	=true
+	"null != \"a\""	=true
+	"null != [1]"	=true
+	"null != {a:1}"	=true
+	"true != null"	=true
+	"true != true"	=false
+	"true != 1"	!TYPE_MISMATCH 0..9 !=
+	"true != \"a\""	!TYPE_MISMATCH 0..11 !=
+	"true != [1]"	!TYPE_MISMATCH 0..11 !=
+	"true != {a:1}"	!TYPE_MISMATCH 0..13 !=
+	"1 != null"	=true
+	"1 != true"	!TYPE_MISMATCH 0..9 !=
+	"1 != 1"	=false
+	"1 != \"a\""	!TYPE_MISMATCH 0..8 !=
+	"1 != [1]"	!TYPE_MISMATCH 0..8 !=
+	"1 != {a:1}"	!TYPE_MISMATCH 0..10 !=
+	"\"a\" != null"	=true
+	"\"a\" != true"	!TYPE_MISMATCH 0..11 !=
+	"\"a\" != 1"	!TYPE_MISMATCH 0..8 !=
+	"\"a\" != \"a\""	=false
+	"\"a\" != [1]"	!TYPE_MISMATCH 0..10 !=
+	"\"a\" != {a:1}"	!TYPE_MISMATCH 0..12 !=
+	"[1] != null"	=true
+	"[1] != true"	!TYPE_MISMATCH 0..11 !=
+	"[1] != 1"	!TYPE_MISMATCH 0..8 !=
+	"[1] != \"a\""	!TYPE_MISMATCH 0..10 !=
+	"[1] != [1]"	=false
+	"[1] != {a:1}"	!TYPE_MISMATCH 0..12 !=
+	"{a:1} != null"	=true
+	"{a:1} != true"	!TYPE_MISMATCH 0..13 !=
+	"{a:1} != 1"	!TYPE_MISMATCH 0..10 !=
+	"{a:1} != \"a\""	!TYPE_MISMATCH 0..12 !=
+	"{a:1} != [1]"	!TYPE_MISMATCH 0..12 !=
+	"{a:1} != {a:1}"	=false
+	"{x:null,y:true,r:x != y}.r"	=true
+	"{x:null,y:1,r:x != y}.r"	=true
+	"{x:1,y:true,r:x != y}.r"	!TYPE_MISMATCH 14..20 !=
+	"{f:function(a,b) a != b,r:f(b:true,a:1)}.r"	!TYPE_MISMATCH 17..23 !=
+	"{x:1,y:1,r:x != y}.r"	=false
+	"{f:function(a,b) a != b,r:f(b:1,a:1)}.r"	=false
+	"{f:function(a,b) a != b,r:f(b:[1],a:1)}.r"	!TYPE_MISMATCH 17..23 !=
+	"<"	!!SUBSET_UNSUPPORTED 0..1
+	"< 1"	!!SUBSET_UNSUPPORTED 0..1
+	"1 < 2 < 3"	!TYPE_MISMATCH 0..9 <
+	"null < null"	=null
+	"null < true"	!TYPE_MISMATCH 0..11 <
+	"null < 1"	=null
+	"null < \"a\""	=null
+	"null < [1]"	!TYPE_MISMATCH 0..10 <
+	"null < {a:1}"	!TYPE_MISMATCH 0..12 <
+	"true < null"	!TYPE_MISMATCH 0..11 <
+	"true < true"	!TYPE_MISMATCH 0..11 <
+	"true < 1"	!TYPE_MISMATCH 0..8 <
+	"true < \"a\""	!TYPE_MISMATCH 0..10 <
+	"true < [1]"	!TYPE_MISMATCH 0..10 <
+	"true < {a:1}"	!TYPE_MISMATCH 0..12 <
+	"1 < null"	=null
+	"1 < true"	!TYPE_MISMATCH 0..8 <
+	"1 < 1"	=false
+	"1 < \"a\""	!TYPE_MISMATCH 0..7 <
+	"1 < [1]"	!TYPE_MISMATCH 0..7 <
+	"1 < {a:1}"	!TYPE_MISMATCH 0..9 <
+	"\"a\" < null"	=null
+	"\"a\" < true"	!TYPE_MISMATCH 0..10 <
+	"\"a\" < 1"	!TYPE_MISMATCH 0..7 <
+	"\"a\" < \"a\""	=false
+	"\"a\" < [1]"	!TYPE_MISMATCH 0..9 <
+	"\"a\" < {a:1}"	!TYPE_MISMATCH 0..11 <
+	"[1] < null"	!TYPE_MISMATCH 0..10 <
+	"[1] < true"	!TYPE_MISMATCH 0..10 <
+	"[1] < 1"	!TYPE_MISMATCH 0..7 <
+	"[1] < \"a\""	!TYPE_MISMATCH 0..9 <
+	"[1] < [1]"	!TYPE_MISMATCH 0..9 <
+	"[1] < {a:1}"	!TYPE_MISMATCH 0..11 <
+	"{a:1} < null"	!TYPE_MISMATCH 0..12 <
+	"{a:1} < true"	!TYPE_MISMATCH 0..12 <
+	"{a:1} < 1"	!TYPE_MISMATCH 0..9 <
+	"{a:1} < \"a\""	!TYPE_MISMATCH 0..11 <
+	"{a:1} < [1]"	!TYPE_MISMATCH 0..11 <
+	"{a:1} < {a:1}"	!TYPE_MISMATCH 0..13 <
+	"{x:null,y:true,r:x < y}.r"	!TYPE_MISMATCH 17..22 <
+	"{x:null,y:1,r:x < y}.r"	=null
+	"{x:1,y:true,r:x < y}.r"	!TYPE_MISMATCH 14..19 <
+	"{f:function(a,b) a < b,r:f(b:true,a:1)}.r"	!TYPE_MISMATCH 17..22 <
+	"{x:1,y:1,r:x < y}.r"	=false
+	"{f:function(a,b) a < b,r:f(b:1,a:1)}.r"	=false
+	"{f:function(a,b) a < b,r:f(b:[1],a:1)}.r"	!TYPE_MISMATCH 17..22 <
+	"<="	!!SUBSET_UNSUPPORTED 0..2
+	"<= 1"	!!SUBSET_UNSUPPORTED 0..2
+	"1 <= 2 <= 3"	!TYPE_MISMATCH 0..11 <=
+	"null <= null"	=true
+	"null <= true"	!TYPE_MISMATCH 0..12 <=
+	"null <= 1"	=null
+	"null <= \"a\""	=null
+	"null <= [1]"	!TYPE_MISMATCH 0..11 <=
+	"null <= {a:1}"	!TYPE_MISMATCH 0..13 <=
+	"true <= null"	!TYPE_MISMATCH 0..12 <=
+	"true <= true"	!TYPE_MISMATCH 0..12 <=
+	"true <= 1"	!TYPE_MISMATCH 0..9 <=
+	"true <= \"a\""	!TYPE_MISMATCH 0..11 <=
+	"true <= [1]"	!TYPE_MISMATCH 0..11 <=
+	"true <= {a:1}"	!TYPE_MISMATCH 0..13 <=
+	"1 <= null"	=null
+	"1 <= true"	!TYPE_MISMATCH 0..9 <=
+	"1 <= 1"	=true
+	"1 <= \"a\""	!TYPE_MISMATCH 0..8 <=
+	"1 <= [1]"	!TYPE_MISMATCH 0..8 <=
+	"1 <= {a:1}"	!TYPE_MISMATCH 0..10 <=
+	"\"a\" <= null"	=null
+	"\"a\" <= true"	!TYPE_MISMATCH 0..11 <=
+	"\"a\" <= 1"	!TYPE_MISMATCH 0..8 <=
+	"\"a\" <= \"a\""	=true
+	"\"a\" <= [1]"	!TYPE_MISMATCH 0..10 <=
+	"\"a\" <= {a:1}"	!TYPE_MISMATCH 0..12 <=
+	"[1] <= null"	!TYPE_MISMATCH 0..11 <=
+	"[1] <= true"	!TYPE_MISMATCH 0..11 <=
+	"[1] <= 1"	!TYPE_MISMATCH 0..8 <=
+	"[1] <= \"a\""	!TYPE_MISMATCH 0..10 <=
+	"[1] <= [1]"	!TYPE_MISMATCH 0..10 <=
+	"[1] <= {a:1}"	!TYPE_MISMATCH 0..12 <=
+	"{a:1} <= null"	!TYPE_MISMATCH 0..13 <=
+	"{a:1} <= true"	!TYPE_MISMATCH 0..13 <=
+	"{a:1} <= 1"	!TYPE_MISMATCH 0..10 <=
+	"{a:1} <= \"a\""	!TYPE_MISMATCH 0..12 <=
+	"{a:1} <= [1]"	!TYPE_MISMATCH 0..12 <=
+	"{a:1} <= {a:1}"	!TYPE_MISMATCH 0..14 <=
+	"{x:null,y:true,r:x <= y}.r"	!TYPE_MISMATCH 17..23 <=
+	"{x:null,y:1,r:x <= y}.r"	=null
+	"{x:1,y:true,r:x <= y}.r"	!TYPE_MISMATCH 14..20 <=
+	"{f:function(a,b) a <= b,r:f(b:true,a:1)}.r"	!TYPE_MISMATCH 17..23 <=
+	"{x:1,y:1,r:x <= y}.r"	=true
+	"{f:function(a,b) a <= b,r:f(b:1,a:1)}.r"	=true
+	"{f:function(a,b) a <= b,r:f(b:[1],a:1)}.r"	!TYPE_MISMATCH 17..23 <=
+	">"	!!SUBSET_UNSUPPORTED 0..1
+	"> 1"	!!SUBSET_UNSUPPORTED 0..1
+	"1 > 2 > 3"	!TYPE_MISMATCH 0..9 >
+	"null > null"	=null
+	"null > true"	!TYPE_MISMATCH 0..11 >
+	"null > 1"	=null
+	"null > \"a\""	=null
+	"null > [1]"	!TYPE_MISMATCH 0..10 >
+	"null > {a:1}"	!TYPE_MISMATCH 0..12 >
+	"true > null"	!TYPE_MISMATCH 0..11 >
+	"true > true"	!TYPE_MISMATCH 0..11 >
+	"true > 1"	!TYPE_MISMATCH 0..8 >
+	"true > \"a\""	!TYPE_MISMATCH 0..10 >
+	"true > [1]"	!TYPE_MISMATCH 0..10 >
+	"true > {a:1}"	!TYPE_MISMATCH 0..12 >
+	"1 > null"	=null
+	"1 > true"	!TYPE_MISMATCH 0..8 >
+	"1 > 1"	=false
+	"1 > \"a\""	!TYPE_MISMATCH 0..7 >
+	"1 > {a:1}"	!TYPE_MISMATCH 0..9 >
+	"\"a\" > null"	=null
+	"\"a\" > true"	!TYPE_MISMATCH 0..10 >
+	"\"a\" > 1"	!TYPE_MISMATCH 0..7 >
+	"\"a\" > \"a\""	=false
+	"\"a\" > [1]"	!TYPE_MISMATCH 0..9 >
+	"\"a\" > {a:1}"	!TYPE_MISMATCH 0..11 >
+	"[1] > null"	!TYPE_MISMATCH 0..10 >
+	"[1] > true"	!TYPE_MISMATCH 0..10 >
+	"[1] > 1"	!TYPE_MISMATCH 0..7 >
+	"[1] > \"a\""	!TYPE_MISMATCH 0..9 >
+	"[1] > [1]"	!TYPE_MISMATCH 0..9 >
+	"[1] > {a:1}"	!TYPE_MISMATCH 0..11 >
+	"{a:1} > null"	!TYPE_MISMATCH 0..12 >
+	"{a:1} > true"	!TYPE_MISMATCH 0..12 >
+	"{a:1} > 1"	!TYPE_MISMATCH 0..9 >
+	"{a:1} > \"a\""	!TYPE_MISMATCH 0..11 >
+	"{a:1} > [1]"	!TYPE_MISMATCH 0..11 >
+	"{a:1} > {a:1}"	!TYPE_MISMATCH 0..13 >
+	"{x:null,y:true,r:x > y}.r"	!TYPE_MISMATCH 17..22 >
+	"{x:null,y:1,r:x > y}.r"	=null
+	"{x:1,y:true,r:x > y}.r"	!TYPE_MISMATCH 14..19 >
+	"{f:function(a,b) a > b,r:f(b:true,a:1)}.r"	!TYPE_MISMATCH 17..22 >
+	"{x:1,y:1,r:x > y}.r"	=false
+	"{f:function(a,b) a > b,r:f(b:1,a:1)}.r"	=false
+	"{f:function(a,b) a > b,r:f(b:[1],a:1)}.r"	!TYPE_MISMATCH 17..22 >
+	">="	!!SUBSET_UNSUPPORTED 0..2
+	">= 1"	!!SUBSET_UNSUPPORTED 0..2
+	"1 >= 2 >= 3"	!TYPE_MISMATCH 0..11 >=
+	"null >= null"	=true
+	"null >= true"	!TYPE_MISMATCH 0..12 >=
+	"null >= 1"	=null
+	"null >= \"a\""	=null
+	"null >= [1]"	!TYPE_MISMATCH 0..11 >=
+	"null >= {a:1}"	!TYPE_MISMATCH 0..13 >=
+	"true >= null"	!TYPE_MISMATCH 0..12 >=
+	"true >= true"	!TYPE_MISMATCH 0..12 >=
+	"true >= 1"	!TYPE_MISMATCH 0..9 >=
+	"true >= \"a\""	!TYPE_MISMATCH 0..11 >=
+	"true >= [1]"	!TYPE_MISMATCH 0..11 >=
+	"true >= {a:1}"	!TYPE_MISMATCH 0..13 >=
+	"1 >= null"	=null
+	"1 >= true"	!TYPE_MISMATCH 0..9 >=
+	"1 >= 1"	=true
+	"1 >= \"a\""	!TYPE_MISMATCH 0..8 >=
+	"1 >= [1]"	!TYPE_MISMATCH 0..8 >=
+	"1 >= {a:1}"	!TYPE_MISMATCH 0..10 >=
+	"\"a\" >= null"	=null
+	"\"a\" >= true"	!TYPE_MISMATCH 0..11 >=
+	"\"a\" >= 1"	!TYPE_MISMATCH 0..8 >=
+	"\"a\" >= \"a\""	=true
+	"\"a\" >= [1]"	!TYPE_MISMATCH 0..10 >=
+	"\"a\" >= {a:1}"	!TYPE_MISMATCH 0..12 >=
+	"[1] >= null"	!TYPE_MISMATCH 0..11 >=
+	"[1] >= true"	!TYPE_MISMATCH 0..11 >=
+	"[1] >= 1"	!TYPE_MISMATCH 0..8 >=
+	"[1] >= \"a\""	!TYPE_MISMATCH 0..10 >=
+	"[1] >= [1]"	!TYPE_MISMATCH 0..10 >=
+	"[1] >= {a:1}"	!TYPE_MISMATCH 0..12 >=
+	"{a:1} >= null"	!TYPE_MISMATCH 0..13 >=
+	"{a:1} >= true"	!TYPE_MISMATCH 0..13 >=
+	"{a:1} >= 1"	!TYPE_MISMATCH 0..10 >=
+	"{a:1} >= \"a\""	!TYPE_MISMATCH 0..12 >=
+	"{a:1} >= [1]"	!TYPE_MISMATCH 0..12 >=
+	"{a:1} >= {a:1}"	!TYPE_MISMATCH 0..14 >=
+	"{x:null,y:true,r:x >= y}.r"	!TYPE_MISMATCH 17..23 >=
+	"{x:null,y:1,r:x >= y}.r"	=null
+	"{x:1,y:true,r:x >= y}.r"	!TYPE_MISMATCH 14..20 >=
+	"{f:function(a,b) a >= b,r:f(b:true,a:1)}.r"	!TYPE_MISMATCH 17..23 >=
+	"{x:1,y:1,r:x >= y}.r"	=true
+	"{f:function(a,b) a >= b,r:f(b:1,a:1)}.r"	=true
+	"{f:function(a,b) a >= b,r:f(b:[1],a:1)}.r"	!TYPE_MISMATCH 17..23 >=
+	"and"	!!SYNTAX_ERROR 0..3
+	"and 1"	!!SYNTAX_ERROR 0..3
+	"1 and"	!!SYNTAX_ERROR 5..5
+	"1 and 2 and 3"	=null
+	"null and null"	=null
+	"null and true"	=null
+	"null and 1"	=null
+	"null and \"a\""	=null
+	"null and [1]"	=null
+	"null and {a:1}"	=null
+	"true and null"	=null
+	"true and true"	=true
+	"true and 1"	=null
+	"true and \"a\""	=null
+	"true and [1]"	=null
+	"true and {a:1}"	=null
+	"1 and null"	=null
+	"1 and true"	=null
+	"1 and 1"	=null
+	"1 and \"a\""	=null
+	"1 and [1]"	=null
+	"1 and {a:1}"	=null
+	"\"a\" and null"	=null
+	"\"a\" and true"	=null
+	"\"a\" and 1"	=null
+	"\"a\" and \"a\""	=null
+	"\"a\" and [1]"	=null
+	"\"a\" and {a:1}"	=null
+	"[1] and null"	=null
+	"[1] and true"	=null
+	"[1] and 1"	=null
+	"[1] and \"a\""	=null
+	"[1] and [1]"	=null
+	"[1] and {a:1}"	=null
+	"{a:1} and null"	=null
+	"{a:1} and true"	=null
+	"{a:1} and 1"	=null
+	"{a:1} and \"a\""	=null
+	"{a:1} and [1]"	=null
+	"{a:1} and {a:1}"	=null
+	"{x:null,y:true,r:x and y}.r"	=null
+	"{x:null,y:1,r:x and y}.r"	=null
+	"{x:1,y:true,r:x and y}.r"	=null
+	"{f:function(a,b) a and b,r:f(b:true,a:1)}.r"	=null
+	"{x:1,y:1,r:x and y}.r"	=null
+	"{f:function(a,b) a and b,r:f(b:1,a:1)}.r"	=null
+	"{f:function(a,b) a and b,r:f(b:[1],a:1)}.r"	=null
+	"or"	!!SYNTAX_ERROR 0..2
+	"or 1"	!!SYNTAX_ERROR 0..2
+	"1 or"	!!SYNTAX_ERROR 4..4
+	"1 or 2 or 3"	=null
+	"null or null"	=null
+	"null or true"	=true
+	"null or 1"	=null
+	"null or \"a\""	=null
+	"null or [1]"	=null
+	"null or {a:1}"	=null
+	"true or null"	=true
+	"true or true"	=true
+	"true or 1"	=true
+	"true or \"a\""	=true
+	"true or [1]"	=true
+	"true or {a:1}"	=true
+	"1 or null"	=null
+	"1 or true"	=true
+	"1 or 1"	=null
+	"1 or \"a\""	=null
+	"1 or [1]"	=null
+	"1 or {a:1}"	=null
+	"\"a\" or null"	=null
+	"\"a\" or true"	=true
+	"\"a\" or 1"	=null
+	"\"a\" or \"a\""	=null
+	"\"a\" or [1]"	=null
+	"\"a\" or {a:1}"	=null
+	"[1] or null"	=null
+	"[1] or true"	=true
+	"[1] or 1"	=null
+	"[1] or \"a\""	=null
+	"[1] or [1]"	=null
+	"[1] or {a:1}"	=null
+	"{a:1} or null"	=null
+	"{a:1} or true"	=true
+	"{a:1} or 1"	=null
+	"{a:1} or \"a\""	=null
+	"{a:1} or [1]"	=null
+	"{a:1} or {a:1}"	=null
+	"{x:null,y:true,r:x or y}.r"	=true
+	"{x:null,y:1,r:x or y}.r"	=null
+	"{x:1,y:true,r:x or y}.r"	=true
+	"{f:function(a,b) a or b,r:f(b:true,a:1)}.r"	=true
+	"{x:1,y:1,r:x or y}.r"	=null
+	"{f:function(a,b) a or b,r:f(b:1,a:1)}.r"	=null
+	"{f:function(a,b) a or b,r:f(b:[1],a:1)}.r"	=null
+	"in"	!!SYNTAX_ERROR 0..2
+	"in 1"	!!SYNTAX_ERROR 0..2
+	"1 in 2 in 3"	!?SUBSET_UNSUPPORTED 0..6 in
+	"null in null"	!?SUBSET_UNSUPPORTED 0..12 in
+	"null in true"	!?SUBSET_UNSUPPORTED 0..12 in
+	"null in 1"	!?SUBSET_UNSUPPORTED 0..9 in
+	"null in \"a\""	!?SUBSET_UNSUPPORTED 0..11 in
+	"null in [1]"	=false
+	"null in {a:1}"	!?SUBSET_UNSUPPORTED 0..13 in
+	"true in null"	!?SUBSET_UNSUPPORTED 0..12 in
+	"true in true"	!?SUBSET_UNSUPPORTED 0..12 in
+	"true in 1"	!?SUBSET_UNSUPPORTED 0..9 in
+	"true in \"a\""	!?SUBSET_UNSUPPORTED 0..11 in
+	"true in [1]"	!?SUBSET_UNSUPPORTED 0..11 in
+	"true in {a:1}"	!?SUBSET_UNSUPPORTED 0..13 in
+	"1 in null"	!?SUBSET_UNSUPPORTED 0..9 in
+	"1 in true"	!?SUBSET_UNSUPPORTED 0..9 in
+	"1 in 1"	!?SUBSET_UNSUPPORTED 0..6 in
+	"1 in \"a\""	!?SUBSET_UNSUPPORTED 0..8 in
+	"1 in [1]"	=true
+	"1 in {a:1}"	!?SUBSET_UNSUPPORTED 0..10 in
+	"\"a\" in null"	!?SUBSET_UNSUPPORTED 0..11 in
+	"\"a\" in true"	!?SUBSET_UNSUPPORTED 0..11 in
+	"\"a\" in 1"	!?SUBSET_UNSUPPORTED 0..8 in
+	"\"a\" in \"a\""	!?SUBSET_UNSUPPORTED 0..10 in
+	"\"a\" in [1]"	!?SUBSET_UNSUPPORTED 0..10 in
+	"\"a\" in {a:1}"	!?SUBSET_UNSUPPORTED 0..12 in
+	"[1] in null"	!?SUBSET_UNSUPPORTED 0..11 in
+	"[1] in true"	!?SUBSET_UNSUPPORTED 0..11 in
+	"[1] in 1"	!?SUBSET_UNSUPPORTED 0..8 in
+	"[1] in \"a\""	!?SUBSET_UNSUPPORTED 0..10 in
+	"[1] in [1]"	!?SUBSET_UNSUPPORTED 0..10 in
+	"[1] in {a:1}"	!?SUBSET_UNSUPPORTED 0..12 in
+	"{a:1} in null"	!?SUBSET_UNSUPPORTED 0..13 in
+	"{a:1} in true"	!?SUBSET_UNSUPPORTED 0..13 in
+	"{a:1} in 1"	!?SUBSET_UNSUPPORTED 0..10 in
+	"{a:1} in \"a\""	!?SUBSET_UNSUPPORTED 0..12 in
+	"{a:1} in [1]"	!?SUBSET_UNSUPPORTED 0..12 in
+	"{a:1} in {a:1}"	!?SUBSET_UNSUPPORTED 0..14 in
+	"{x:null,y:true,r:x in y}.r"	!?SUBSET_UNSUPPORTED 17..23 in
+	"{x:null,y:1,r:x in y}.r"	!?SUBSET_UNSUPPORTED 14..20 in
+	"{x:1,y:true,r:x in y}.r"	!?SUBSET_UNSUPPORTED 14..20 in
+	"{f:function(a,b) a in b,r:f(b:true,a:1)}.r"	!?SUBSET_UNSUPPORTED 17..23 in
+	"{x:1,y:1,r:x in y}.r"	!?SUBSET_UNSUPPORTED 11..17 in
+	"{f:function(a,b) a in b,r:f(b:1,a:1)}.r"	!?SUBSET_UNSUPPORTED 17..23 in
+	"{f:function(a,b) a in b,r:f(b:[1],a:1)}.r"	=true
+	"-(null)"	=null
+	"not(negand: (null))"	=null
+	"null instance of number"	=false
+	"null instance of string"	=false
+	"null instance of boolean"	=false
+	"null instance of Any"	=false
+	"null instance of Null"	=true
+	"-(true)"	!TYPE_MISMATCH 0..7 -
+	"not(true)"	=false
+	"not(negand: (true))"	=false
+	"true instance of number"	=false
+	"true instance of string"	=false
+	"true instance of boolean"	=true
+	"true instance of Any"	=true
+	"true instance of Null"	=false
+	"-(false)"	!TYPE_MISMATCH 0..8 -
+	"not(false)"	=true
+	"not(negand: (false))"	=true
+	"false instance of number"	=false
+	"false instance of string"	=false
+	"false instance of boolean"	=true
+	"false instance of Any"	=true
+	"false instance of Null"	=false
+	"-(0)"	=0
+	"not(0)"	!TYPE_MISMATCH 0..6 not
+	"not(negand: (0))"	!TYPE_MISMATCH 0..16 not
+	"0 instance of number"	=true
+	"0 instance of string"	=false
+	"0 instance of boolean"	=false
+	"0 instance of Any"	=true
+	"0 instance of Null"	=false
+	"-(1)"	=-1
+	"not(1)"	!TYPE_MISMATCH 0..6 not
+	"not(negand: (1))"	!TYPE_MISMATCH 0..16 not
+	"1 instance of number"	=true
+	"1 instance of string"	=false
+	"1 instance of boolean"	=false
+	"1 instance of Any"	=true
+	"1 instance of Null"	=false
+	"not(-1)"	!TYPE_MISMATCH 0..7 not
+	"not(negand: (-1))"	!TYPE_MISMATCH 0..17 not
+	"-1 instance of string"	!TYPE_MISMATCH 0..21 -
+	"-1 instance of boolean"	!TYPE_MISMATCH 0..22 -
+	"-1 instance of Any"	!TYPE_MISMATCH 0..18 -
+	"-1 instance of Null"	!TYPE_MISMATCH 0..19 -
+	"-(2)"	=-2
+	"not(2)"	!TYPE_MISMATCH 0..6 not
+	"not(negand: (2))"	!TYPE_MISMATCH 0..16 not
+	"2 instance of number"	=true
+	"2 instance of string"	=false
+	"2 instance of boolean"	=false
+	"2 instance of Any"	=true
+	"2 instance of Null"	=false
+	"-(0.5)"	=-0.5
+	"not(0.5)"	!TYPE_MISMATCH 0..8 not
+	"not(negand: (0.5))"	!TYPE_MISMATCH 0..18 not
+	"0.5 instance of number"	=true
+	"0.5 instance of string"	=false
+	"0.5 instance of boolean"	=false
+	"0.5 instance of Any"	=true
+	"0.5 instance of Null"	=false
+	"-(2.00)"	=-2
+	"not(2.00)"	!TYPE_MISMATCH 0..9 not
+	"not(negand: (2.00))"	!TYPE_MISMATCH 0..19 not
+	"2.00 instance of number"	=true
+	"2.00 instance of string"	=false
+	"2.00 instance of boolean"	=false
+	"2.00 instance of Any"	=true
+	"2.00 instance of Null"	=false
+	"-(-2.5)"	=2.5
+	"not(-2.5)"	!TYPE_MISMATCH 0..9 not
+	"not(negand: (-2.5))"	!TYPE_MISMATCH 0..19 not
+	"-2.5 instance of number"	!TYPE_MISMATCH 0..23 -
+	"-2.5 instance of string"	!TYPE_MISMATCH 0..23 -
+	"-2.5 instance of boolean"	!TYPE_MISMATCH 0..24 -
+	"-2.5 instance of Any"	!TYPE_MISMATCH 0..20 -
+	"-2.5 instance of Null"	!TYPE_MISMATCH 0..21 -
+	"-(999999999)"	=-999999999
+	"not(999999999)"	!TYPE_MISMATCH 0..14 not
+	"not(negand: (999999999))"	!TYPE_MISMATCH 0..24 not
+	"999999999 instance of number"	=true
+	"999999999 instance of string"	=false
+	"999999999 instance of boolean"	=false
+	"999999999 instance of Any"	=true
+	"999999999 instance of Null"	=false
+	"-(1000000000)"	=-1000000000
+	"not(1000000000)"	!TYPE_MISMATCH 0..15 not
+	"not(negand: (1000000000))"	!TYPE_MISMATCH 0..25 not
+	"1000000000 instance of number"	=true
+	"1000000000 instance of string"	=false
+	"1000000000 instance of boolean"	=false
+	"1000000000 instance of Any"	=true
+	"1000000000 instance of Null"	=false
+	"-(99999999999999999999999999999999999999)"	=-99999999999999999999999999999999999999
+	"not(99999999999999999999999999999999999999)"	!TYPE_MISMATCH 0..43 not
+	"not(negand: (99999999999999999999999999999999999999))"	!TYPE_MISMATCH 0..53 not
+	"99999999999999999999999999999999999999 instance of number"	=true
+	"99999999999999999999999999999999999999 instance of string"	=false
+	"99999999999999999999999999999999999999 instance of boolean"	=false
+	"99999999999999999999999999999999999999 instance of Any"	=true
+	"99999999999999999999999999999999999999 instance of Null"	=false
+	"-(0.00000000000000000000000000000000000001)"	=-0.00000000000000000000000000000000000001
+	"not(0.00000000000000000000000000000000000001)"	!TYPE_MISMATCH 0..45 not
+	"not(negand: (0.00000000000000000000000000000000000001))"	!TYPE_MISMATCH 0..55 not
+	"0.00000000000000000000000000000000000001 instance of number"	=true
+	"0.00000000000000000000000000000000000001 instance of string"	=false
+	"0.00000000000000000000000000000000000001 instance of boolean"	=false
+	"0.00000000000000000000000000000000000001 instance of Any"	=true
+	"0.00000000000000000000000000000000000001 instance of Null"	=false
+	"-(\"\")"	!TYPE_MISMATCH 0..5 -
+	"not(\"\")"	!TYPE_MISMATCH 0..7 not
+	"not(negand: (\"\"))"	!TYPE_MISMATCH 0..17 not
+	"\"\" instance of number"	=false
+	"\"\" instance of string"	=true
+	"\"\" instance of boolean"	=false
+	"\"\" instance of Any"	=true
+	"\"\" instance of Null"	=false
+	"-(\"a\")"	!TYPE_MISMATCH 0..6 -
+	"not(\"a\")"	!TYPE_MISMATCH 0..8 not
+	"not(negand: (\"a\"))"	!TYPE_MISMATCH 0..18 not
+	"\"a\" instance of number"	=false
+	"\"a\" instance of string"	=true
+	"\"a\" instance of boolean"	=false
+	"\"a\" instance of Any"	=true
+	"\"a\" instance of Null"	=false
+	"-(\"é\")"	!TYPE_MISMATCH 0..7 -
+	"not(\"é\")"	!TYPE_MISMATCH 0..9 not
+	"not(negand: (\"é\"))"	!TYPE_MISMATCH 0..19 not
+	"\"é\" instance of number"	=false
+	"\"é\" instance of string"	=true
+	"\"é\" instance of boolean"	=false
+	"\"é\" instance of Any"	=true
+	"\"é\" instance of Null"	=false
+	"-(\"é\")"	!TYPE_MISMATCH 0..8 -
+	"not(\"é\")"	!TYPE_MISMATCH 0..10 not
+	"not(negand: (\"é\"))"	!TYPE_MISMATCH 0..20 not
+	"\"é\" instance of number"	=false
+	"\"é\" instance of string"	=true
+	"\"é\" instance of boolean"	=false
+	"\"é\" instance of Any"	=true
+	"\"é\" instance of Null"	=false
+	"-(\"가\")"	!TYPE_MISMATCH 0..8 -
+	"not(\"가\")"	!TYPE_MISMATCH 0..10 not
+	"not(negand: (\"가\"))"	!TYPE_MISMATCH 0..20 not
+	"\"가\" instance of number"	=false
+	"\"가\" instance of string"	=true
+	"\"가\" instance of boolean"	=false
+	"\"가\" instance of Any"	=true
+	"\"가\" instance of Null"	=false
+	"-(\"𐀀\")"	!TYPE_MISMATCH 0..9 -
+	"not(\"𐀀\")"	!TYPE_MISMATCH 0..11 not
+	"not(negand: (\"𐀀\"))"	!TYPE_MISMATCH 0..21 not
+	"\"𐀀\" instance of number"	=false
+	"\"𐀀\" instance of string"	=true
+	"\"𐀀\" instance of boolean"	=false
+	"\"𐀀\" instance of Any"	=true
+	"\"𐀀\" instance of Null"	=false
+	"-(\"a\\u0000\")"	!TYPE_MISMATCH 0..12 -
+	"not(\"a\\u0000\")"	!TYPE_MISMATCH 0..14 not
+	"not(negand: (\"a\\u0000\"))"	!TYPE_MISMATCH 0..24 not
+	"\"a\\u0000\" instance of number"	=false
+	"\"a\\u0000\" instance of string"	=true
+	"\"a\\u0000\" instance of boolean"	=false
+	"\"a\\u0000\" instance of Any"	=true
+	"\"a\\u0000\" instance of Null"	=false
+	"-(\"\")"	!TYPE_MISMATCH 0..8 -
+	"not(\"\")"	!TYPE_MISMATCH 0..10 not
+	"not(negand: (\"\"))"	!TYPE_MISMATCH 0..20 not
+	"\"\" instance of number"	=false
+	"\"\" instance of string"	=true
+	"\"\" instance of boolean"	=false
+	"\"\" instance of Any"	=true
+	"\"\" instance of Null"	=false
+	"-([])"	!TYPE_MISMATCH 0..5 -
+	"not([])"	!TYPE_MISMATCH 0..7 not
+	"not(negand: ([]))"	!TYPE_MISMATCH 0..17 not
+	"[] instance of number"	=false
+	"[] instance of string"	=false
+	"[] instance of boolean"	=false
+	"[] instance of Any"	=true
+	"[] instance of Null"	=false
+	"-([null])"	!TYPE_MISMATCH 0..9 -
+	"not(negand: ([null]))"	!?SUBSET_UNSUPPORTED 0..21 not
+	"[null] instance of number"	=false
+	"[null] instance of string"	=false
+	"[null] instance of boolean"	=false
+	"[null] instance of Any"	=true
+	"[null] instance of Null"	=false
+	"-([1])"	!TYPE_MISMATCH 0..6 -
+	"not(negand: ([1]))"	!TYPE_MISMATCH 0..18 not
+	"[1] instance of number"	=false
+	"[1] instance of string"	=false
+	"[1] instance of boolean"	=false
+	"[1] instance of Any"	=true
+	"[1] instance of Null"	=false
+	"-([[1]])"	!TYPE_MISMATCH 0..8 -
+	"not([[1]])"	!TYPE_MISMATCH 0..10 not
+	"not(negand: ([[1]]))"	!TYPE_MISMATCH 0..20 not
+	"[[1]] instance of number"	=false
+	"[[1]] instance of string"	=false
+	"[[1]] instance of boolean"	=false
+	"[[1]] instance of Any"	=true
+	"[[1]] instance of Null"	=false
+	"-([1,true,\"a\"])"	!TYPE_MISMATCH 0..15 -
+	"not([1,true,\"a\"])"	!TYPE_MISMATCH 0..17 not
+	"not(negand: ([1,true,\"a\"]))"	!TYPE_MISMATCH 0..27 not
+	"[1,true,\"a\"] instance of number"	=false
+	"[1,true,\"a\"] instance of string"	=false
+	"[1,true,\"a\"] instance of boolean"	=false
+	"[1,true,\"a\"] instance of Any"	=true
+	"[1,true,\"a\"] instance of Null"	=false
+	"-({})"	!TYPE_MISMATCH 0..5 -
+	"not({})"	!TYPE_MISMATCH 0..7 not
+	"not(negand: ({}))"	!TYPE_MISMATCH 0..17 not
+	"{} instance of number"	=false
+	"{} instance of string"	=false
+	"{} instance of boolean"	=false
+	"{} instance of Any"	=true
+	"{} instance of Null"	=false
+	"-({a:1})"	!TYPE_MISMATCH 0..8 -
+	"not({a:1})"	!TYPE_MISMATCH 0..10 not
+	"not(negand: ({a:1}))"	!TYPE_MISMATCH 0..20 not
+	"{a:1} instance of number"	=false
+	"{a:1} instance of string"	=false
+	"{a:1} instance of boolean"	=false
+	"{a:1} instance of Any"	=true
+	"{a:1} instance of Null"	=false
+	"-({a:{b:[1]}})"	!TYPE_MISMATCH 0..14 -
+	"not({a:{b:[1]}})"	!TYPE_MISMATCH 0..16 not
+	"not(negand: ({a:{b:[1]}}))"	!TYPE_MISMATCH 0..26 not
+	"{a:{b:[1]}} instance of number"	=false
+	"{a:{b:[1]}} instance of string"	=false
+	"{a:{b:[1]}} instance of boolean"	=false
+	"{a:{b:[1]}} instance of Any"	=true
+	"{a:{b:[1]}} instance of Null"	=false
+	"if null then null else null"	=null
+	"if null then null else true"	=true
+	"if null then null else 1"	=1
+	"if null then null else \"a\""	="a"
+	"if null then null else [1]"	=[1]
+	"if null then null else {a:1}"	={"a":1}
+	"if null then true else null"	=null
+	"if null then true else true"	=true
+	"if null then true else 1"	=1
+	"if null then true else \"a\""	="a"
+	"if null then true else [1]"	=[1]
+	"if null then true else {a:1}"	={"a":1}
+	"if null then 1 else null"	=null
+	"if null then 1 else true"	=true
+	"if null then 1 else 1"	=1
+	"if null then 1 else \"a\""	="a"
+	"if null then 1 else [1]"	=[1]
+	"if null then 1 else {a:1}"	={"a":1}
+	"if null then \"a\" else null"	=null
+	"if null then \"a\" else true"	=true
+	"if null then \"a\" else 1"	=1
+	"if null then \"a\" else \"a\""	="a"
+	"if null then \"a\" else [1]"	=[1]
+	"if null then \"a\" else {a:1}"	={"a":1}
+	"if null then [1] else null"	=null
+	"if null then [1] else true"	=true
+	"if null then [1] else 1"	=1
+	"if null then [1] else \"a\""	="a"
+	"if null then [1] else [1]"	=[1]
+	"if null then [1] else {a:1}"	={"a":1}
+	"if null then {a:1} else null"	=null
+	"if null then {a:1} else true"	=true
+	"if null then {a:1} else 1"	=1
+	"if null then {a:1} else \"a\""	="a"
+	"if null then {a:1} else [1]"	=[1]
+	"if null then {a:1} else {a:1}"	={"a":1}
+	"if true then null else null"	=null
+	"if true then null else true"	=null
+	"if true then null else 1"	=null
+	"if true then null else \"a\""	=null
+	"if true then null else [1]"	=null
+	"if true then null else {a:1}"	=null
+	"if true then true else null"	=true
+	"if true then true else true"	=true
+	"if true then true else 1"	=true
+	"if true then true else \"a\""	=true
+	"if true then true else [1]"	=true
+	"if true then true else {a:1}"	=true
+	"if true then 1 else null"	=1
+	"if true then 1 else true"	=1
+	"if true then 1 else 1"	=1
+	"if true then 1 else \"a\""	=1
+	"if true then 1 else [1]"	=1
+	"if true then 1 else {a:1}"	=1
+	"if true then \"a\" else null"	="a"
+	"if true then \"a\" else true"	="a"
+	"if true then \"a\" else 1"	="a"
+	"if true then \"a\" else \"a\""	="a"
+	"if true then \"a\" else [1]"	="a"
+	"if true then \"a\" else {a:1}"	="a"
+	"if true then [1] else null"	=[1]
+	"if true then [1] else true"	=[1]
+	"if true then [1] else 1"	=[1]
+	"if true then [1] else \"a\""	=[1]
+	"if true then [1] else [1]"	=[1]
+	"if true then [1] else {a:1}"	=[1]
+	"if true then {a:1} else null"	={"a":1}
+	"if true then {a:1} else true"	={"a":1}
+	"if true then {a:1} else 1"	={"a":1}
+	"if true then {a:1} else \"a\""	={"a":1}
+	"if true then {a:1} else [1]"	={"a":1}
+	"if true then {a:1} else {a:1}"	={"a":1}
+	"if 1 then null else null"	=null
+	"if 1 then null else true"	=true
+	"if 1 then null else 1"	=1
+	"if 1 then null else \"a\""	="a"
+	"if 1 then null else [1]"	=[1]
+	"if 1 then null else {a:1}"	={"a":1}
+	"if 1 then true else null"	=null
+	"if 1 then true else true"	=true
+	"if 1 then true else 1"	=1
+	"if 1 then true else \"a\""	="a"
+	"if 1 then true else [1]"	=[1]
+	"if 1 then true else {a:1}"	={"a":1}
+	"if 1 then 1 else null"	=null
+	"if 1 then 1 else true"	=true
+	"if 1 then 1 else 1"	=1
+	"if 1 then 1 else \"a\""	="a"
+	"if 1 then 1 else [1]"	=[1]
+	"if 1 then 1 else {a:1}"	={"a":1}
+	"if 1 then \"a\" else null"	=null
+	"if 1 then \"a\" else true"	=true
+	"if 1 then \"a\" else 1"	=1
+	"if 1 then \"a\" else \"a\""	="a"
+	"if 1 then \"a\" else [1]"	=[1]
+	"if 1 then \"a\" else {a:1}"	={"a":1}
+	"if 1 then [1] else null"	=null
+	"if 1 then [1] else true"	=true
+	"if 1 then [1] else 1"	=1
+	"if 1 then [1] else \"a\""	="a"
+	"if 1 then [1] else [1]"	=[1]
+	"if 1 then [1] else {a:1}"	={"a":1}
+	"if 1 then {a:1} else null"	=null
+	"if 1 then {a:1} else true"	=true
+	"if 1 then {a:1} else 1"	=1
+	"if 1 then {a:1} else \"a\""	="a"
+	"if 1 then {a:1} else [1]"	=[1]
+	"if 1 then {a:1} else {a:1}"	={"a":1}
+	"if \"a\" then null else null"	=null
+	"if \"a\" then null else true"	=true
+	"if \"a\" then null else 1"	=1
+	"if \"a\" then null else \"a\""	="a"
+	"if \"a\" then null else [1]"	=[1]
+	"if \"a\" then null else {a:1}"	={"a":1}
+	"if \"a\" then true else null"	=null
+	"if \"a\" then true else true"	=true
+	"if \"a\" then true else 1"	=1
+	"if \"a\" then true else \"a\""	="a"
+	"if \"a\" then true else [1]"	=[1]
+	"if \"a\" then true else {a:1}"	={"a":1}
+	"if \"a\" then 1 else null"	=null
+	"if \"a\" then 1 else true"	=true
+	"if \"a\" then 1 else 1"	=1
+	"if \"a\" then 1 else \"a\""	="a"
+	"if \"a\" then 1 else [1]"	=[1]
+	"if \"a\" then 1 else {a:1}"	={"a":1}
+	"if \"a\" then \"a\" else null"	=null
+	"if \"a\" then \"a\" else true"	=true
+	"if \"a\" then \"a\" else 1"	=1
+	"if \"a\" then \"a\" else \"a\""	="a"
+	"if \"a\" then \"a\" else [1]"	=[1]
+	"if \"a\" then \"a\" else {a:1}"	={"a":1}
+	"if \"a\" then [1] else null"	=null
+	"if \"a\" then [1] else true"	=true
+	"if \"a\" then [1] else 1"	=1
+	"if \"a\" then [1] else \"a\""	="a"
+	"if \"a\" then [1] else [1]"	=[1]
+	"if \"a\" then [1] else {a:1}"	={"a":1}
+	"if \"a\" then {a:1} else null"	=null
+	"if \"a\" then {a:1} else true"	=true
+	"if \"a\" then {a:1} else 1"	=1
+	"if \"a\" then {a:1} else \"a\""	="a"
+	"if \"a\" then {a:1} else [1]"	=[1]
+	"if \"a\" then {a:1} else {a:1}"	={"a":1}
+	"if [1] then null else null"	=null
+	"if [1] then null else true"	=true
+	"if [1] then null else 1"	=1
+	"if [1] then null else \"a\""	="a"
+	"if [1] then null else [1]"	=[1]
+	"if [1] then null else {a:1}"	={"a":1}
+	"if [1] then true else null"	=null
+	"if [1] then true else true"	=true
+	"if [1] then true else 1"	=1
+	"if [1] then true else \"a\""	="a"
+	"if [1] then true else [1]"	=[1]
+	"if [1] then true else {a:1}"	={"a":1}
+	"if [1] then 1 else null"	=null
+	"if [1] then 1 else true"	=true
+	"if [1] then 1 else 1"	=1
+	"if [1] then 1 else \"a\""	="a"
+	"if [1] then 1 else [1]"	=[1]
+	"if [1] then 1 else {a:1}"	={"a":1}
+	"if [1] then \"a\" else null"	=null
+	"if [1] then \"a\" else true"	=true
+	"if [1] then \"a\" else 1"	=1
+	"if [1] then \"a\" else \"a\""	="a"
+	"if [1] then \"a\" else [1]"	=[1]
+	"if [1] then \"a\" else {a:1}"	={"a":1}
+	"if [1] then [1] else null"	=null
+	"if [1] then [1] else true"	=true
+	"if [1] then [1] else 1"	=1
+	"if [1] then [1] else \"a\""	="a"
+	"if [1] then [1] else [1]"	=[1]
+	"if [1] then [1] else {a:1}"	={"a":1}
+	"if [1] then {a:1} else null"	=null
+	"if [1] then {a:1} else true"	=true
+	"if [1] then {a:1} else 1"	=1
+	"if [1] then {a:1} else \"a\""	="a"
+	"if [1] then {a:1} else [1]"	=[1]
+	"if [1] then {a:1} else {a:1}"	={"a":1}
+	"if {a:1} then null else null"	=null
+	"if {a:1} then null else true"	=true
+	"if {a:1} then null else 1"	=1
+	"if {a:1} then null else \"a\""	="a"
+	"if {a:1} then null else [1]"	=[1]
+	"if {a:1} then null else {a:1}"	={"a":1}
+	"if {a:1} then true else null"	=null
+	"if {a:1} then true else true"	=true
+	"if {a:1} then true else 1"	=1
+	"if {a:1} then true else \"a\""	="a"
+	"if {a:1} then true else [1]"	=[1]
+	"if {a:1} then true else {a:1}"	={"a":1}
+	"if {a:1} then 1 else null"	=null
+	"if {a:1} then 1 else true"	=true
+	"if {a:1} then 1 else 1"	=1
+	"if {a:1} then 1 else \"a\""	="a"
+	"if {a:1} then 1 else [1]"	=[1]
+	"if {a:1} then 1 else {a:1}"	={"a":1}
+	"if {a:1} then \"a\" else null"	=null
+	"if {a:1} then \"a\" else true"	=true
+	"if {a:1} then \"a\" else 1"	=1
+	"if {a:1} then \"a\" else \"a\""	="a"
+	"if {a:1} then \"a\" else [1]"	=[1]
+	"if {a:1} then \"a\" else {a:1}"	={"a":1}
+	"if {a:1} then [1] else null"	=null
+	"if {a:1} then [1] else true"	=true
+	"if {a:1} then [1] else 1"	=1
+	"if {a:1} then [1] else \"a\""	="a"
+	"if {a:1} then [1] else [1]"	=[1]
+	"if {a:1} then [1] else {a:1}"	={"a":1}
+	"if {a:1} then {a:1} else null"	=null
+	"if {a:1} then {a:1} else true"	=true
+	"if {a:1} then {a:1} else 1"	=1
+	"if {a:1} then {a:1} else \"a\""	="a"
+	"if {a:1} then {a:1} else [1]"	=[1]
+	"if {a:1} then {a:1} else {a:1}"	={"a":1}
+	"null in [true]"	=false
+	"null in [\"a\"]"	=false
+	"null in [[1]]"	!?SUBSET_UNSUPPORTED 0..13 in
+	"null in [{a:1}]"	!?SUBSET_UNSUPPORTED 0..15 in
+	"null in [null,null]"	=true
+	"null in [null,true]"	=true
+	"null in [null,1]"	=true
+	"null in [null,\"a\"]"	=true
+	"null in [null,[1]]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"null in [null,{a:1}]"	!?SUBSET_UNSUPPORTED 0..20 in
+	"null in [true,true]"	=false
+	"null in [true,1]"	!?SUBSET_UNSUPPORTED 0..16 in
+	"null in [true,\"a\"]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"null in [true,[1]]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"null in [true,{a:1}]"	!?SUBSET_UNSUPPORTED 0..20 in
+	"null in [1,null]"	=true
+	"null in [1,true]"	!?SUBSET_UNSUPPORTED 0..16 in
+	"null in [1,1]"	=false
+	"null in [1,\"a\"]"	!?SUBSET_UNSUPPORTED 0..15 in
+	"null in [1,[1]]"	!?SUBSET_UNSUPPORTED 0..15 in
+	"null in [1,{a:1}]"	!?SUBSET_UNSUPPORTED 0..17 in
+	"null in [\"a\",null]"	=true
+	"null in [\"a\",true]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"null in [\"a\",1]"	!?SUBSET_UNSUPPORTED 0..15 in
+	"null in [\"a\",\"a\"]"	=false
+	"null in [\"a\",[1]]"	!?SUBSET_UNSUPPORTED 0..17 in
+	"null in [\"a\",{a:1}]"	!?SUBSET_UNSUPPORTED 0..19 in
+	"null in [[1],null]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"null in [[1],true]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"null in [[1],1]"	!?SUBSET_UNSUPPORTED 0..15 in
+	"null in [[1],\"a\"]"	!?SUBSET_UNSUPPORTED 0..17 in
+	"null in [[1],[1]]"	!?SUBSET_UNSUPPORTED 0..17 in
+	"null in [[1],{a:1}]"	!?SUBSET_UNSUPPORTED 0..19 in
+	"null in [{a:1},null]"	!?SUBSET_UNSUPPORTED 0..20 in
+	"null in [{a:1},true]"	!?SUBSET_UNSUPPORTED 0..20 in
+	"null in [{a:1},1]"	!?SUBSET_UNSUPPORTED 0..17 in
+	"null in [{a:1},\"a\"]"	!?SUBSET_UNSUPPORTED 0..19 in
+	"null in [{a:1},[1]]"	!?SUBSET_UNSUPPORTED 0..19 in
+	"null in [{a:1},{a:1}]"	!?SUBSET_UNSUPPORTED 0..21 in
+	"true in []"	=false
+	"true in [null]"	=false
+	"true in [true]"	=true
+	"true in [\"a\"]"	!?SUBSET_UNSUPPORTED 0..13 in
+	"true in [[1]]"	!?SUBSET_UNSUPPORTED 0..13 in
+	"true in [{a:1}]"	!?SUBSET_UNSUPPORTED 0..15 in
+	"true in [null,null]"	=false
+	"true in [null,true]"	=true
+	"true in [null,1]"	!?SUBSET_UNSUPPORTED 0..16 in
+	"true in [null,\"a\"]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"true in [null,[1]]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"true in [null,{a:1}]"	!?SUBSET_UNSUPPORTED 0..20 in
+	"true in [true,null]"	=true
+	"true in [true,true]"	=true
+	"true in [true,\"a\"]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"true in [true,[1]]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"true in [true,{a:1}]"	!?SUBSET_UNSUPPORTED 0..20 in
+	"true in [1,null]"	!?SUBSET_UNSUPPORTED 0..16 in
+	"true in [1,true]"	!?SUBSET_UNSUPPORTED 0..16 in
+	"true in [1,1]"	!?SUBSET_UNSUPPORTED 0..13 in
+	"true in [1,\"a\"]"	!?SUBSET_UNSUPPORTED 0..15 in
+	"true in [1,[1]]"	!?SUBSET_UNSUPPORTED 0..15 in
+	"true in [1,{a:1}]"	!?SUBSET_UNSUPPORTED 0..17 in
+	"true in [\"a\",null]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"true in [\"a\",true]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"true in [\"a\",1]"	!?SUBSET_UNSUPPORTED 0..15 in
+	"true in [\"a\",\"a\"]"	!?SUBSET_UNSUPPORTED 0..17 in
+	"true in [\"a\",[1]]"	!?SUBSET_UNSUPPORTED 0..17 in
+	"true in [\"a\",{a:1}]"	!?SUBSET_UNSUPPORTED 0..19 in
+	"true in [[1],null]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"true in [[1],true]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"true in [[1],1]"	!?SUBSET_UNSUPPORTED 0..15 in
+	"true in [[1],\"a\"]"	!?SUBSET_UNSUPPORTED 0..17 in
+	"true in [[1],[1]]"	!?SUBSET_UNSUPPORTED 0..17 in
+	"true in [[1],{a:1}]"	!?SUBSET_UNSUPPORTED 0..19 in
+	"true in [{a:1},null]"	!?SUBSET_UNSUPPORTED 0..20 in
+	"true in [{a:1},true]"	!?SUBSET_UNSUPPORTED 0..20 in
+	"true in [{a:1},1]"	!?SUBSET_UNSUPPORTED 0..17 in
+	"true in [{a:1},\"a\"]"	!?SUBSET_UNSUPPORTED 0..19 in
+	"true in [{a:1},[1]]"	!?SUBSET_UNSUPPORTED 0..19 in
+	"true in [{a:1},{a:1}]"	!?SUBSET_UNSUPPORTED 0..21 in
+	"1 in []"	=false
+	"1 in [true]"	!?SUBSET_UNSUPPORTED 0..11 in
+	"1 in [\"a\"]"	!?SUBSET_UNSUPPORTED 0..10 in
+	"1 in [[1]]"	!?SUBSET_UNSUPPORTED 0..10 in
+	"1 in [{a:1}]"	!?SUBSET_UNSUPPORTED 0..12 in
+	"1 in [null,null]"	=false
+	"1 in [null,true]"	!?SUBSET_UNSUPPORTED 0..16 in
+	"1 in [null,1]"	=true
+	"1 in [null,\"a\"]"	!?SUBSET_UNSUPPORTED 0..15 in
+	"1 in [null,[1]]"	!?SUBSET_UNSUPPORTED 0..15 in
+	"1 in [null,{a:1}]"	!?SUBSET_UNSUPPORTED 0..17 in
+	"1 in [true,null]"	!?SUBSET_UNSUPPORTED 0..16 in
+	"1 in [true,true]"	!?SUBSET_UNSUPPORTED 0..16 in
+	"1 in [true,\"a\"]"	!?SUBSET_UNSUPPORTED 0..15 in
+	"1 in [true,[1]]"	!?SUBSET_UNSUPPORTED 0..15 in
+	"1 in [true,{a:1}]"	!?SUBSET_UNSUPPORTED 0..17 in
+	"1 in [1,null]"	=true
+	"1 in [1,1]"	=true
+	"1 in [1,\"a\"]"	!?SUBSET_UNSUPPORTED 0..12 in
+	"1 in [1,{a:1}]"	!?SUBSET_UNSUPPORTED 0..14 in
+	"1 in [\"a\",null]"	!?SUBSET_UNSUPPORTED 0..15 in
+	"1 in [\"a\",true]"	!?SUBSET_UNSUPPORTED 0..15 in
+	"1 in [\"a\",1]"	!?SUBSET_UNSUPPORTED 0..12 in
+	"1 in [\"a\",\"a\"]"	!?SUBSET_UNSUPPORTED 0..14 in
+	"1 in [\"a\",[1]]"	!?SUBSET_UNSUPPORTED 0..14 in
+	"1 in [\"a\",{a:1}]"	!?SUBSET_UNSUPPORTED 0..16 in
+	"1 in [[1],null]"	!?SUBSET_UNSUPPORTED 0..15 in
+	"1 in [[1],true]"	!?SUBSET_UNSUPPORTED 0..15 in
+	"1 in [[1],1]"	!?SUBSET_UNSUPPORTED 0..12 in
+	"1 in [[1],\"a\"]"	!?SUBSET_UNSUPPORTED 0..14 in
+	"1 in [[1],[1]]"	!?SUBSET_UNSUPPORTED 0..14 in
+	"1 in [[1],{a:1}]"	!?SUBSET_UNSUPPORTED 0..16 in
+	"1 in [{a:1},null]"	!?SUBSET_UNSUPPORTED 0..17 in
+	"1 in [{a:1},true]"	!?SUBSET_UNSUPPORTED 0..17 in
+	"1 in [{a:1},1]"	!?SUBSET_UNSUPPORTED 0..14 in
+	"1 in [{a:1},\"a\"]"	!?SUBSET_UNSUPPORTED 0..16 in
+	"1 in [{a:1},[1]]"	!?SUBSET_UNSUPPORTED 0..16 in
+	"1 in [{a:1},{a:1}]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"\"a\" in []"	=false
+	"\"a\" in [null]"	=false
+	"\"a\" in [true]"	!?SUBSET_UNSUPPORTED 0..13 in
+	"\"a\" in [\"a\"]"	=true
+	"\"a\" in [[1]]"	!?SUBSET_UNSUPPORTED 0..12 in
+	"\"a\" in [{a:1}]"	!?SUBSET_UNSUPPORTED 0..14 in
+	"\"a\" in [null,null]"	=false
+	"\"a\" in [null,true]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"\"a\" in [null,1]"	!?SUBSET_UNSUPPORTED 0..15 in
+	"\"a\" in [null,\"a\"]"	=true
+	"\"a\" in [null,[1]]"	!?SUBSET_UNSUPPORTED 0..17 in
+	"\"a\" in [null,{a:1}]"	!?SUBSET_UNSUPPORTED 0..19 in
+	"\"a\" in [true,null]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"\"a\" in [true,true]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"\"a\" in [true,1]"	!?SUBSET_UNSUPPORTED 0..15 in
+	"\"a\" in [true,\"a\"]"	!?SUBSET_UNSUPPORTED 0..17 in
+	"\"a\" in [true,[1]]"	!?SUBSET_UNSUPPORTED 0..17 in
+	"\"a\" in [true,{a:1}]"	!?SUBSET_UNSUPPORTED 0..19 in
+	"\"a\" in [1,null]"	!?SUBSET_UNSUPPORTED 0..15 in
+	"\"a\" in [1,true]"	!?SUBSET_UNSUPPORTED 0..15 in
+	"\"a\" in [1,1]"	!?SUBSET_UNSUPPORTED 0..12 in
+	"\"a\" in [1,\"a\"]"	!?SUBSET_UNSUPPORTED 0..14 in
+	"\"a\" in [1,[1]]"	!?SUBSET_UNSUPPORTED 0..14 in
+	"\"a\" in [1,{a:1}]"	!?SUBSET_UNSUPPORTED 0..16 in
+	"\"a\" in [\"a\",null]"	=true
+	"\"a\" in [\"a\",true]"	!?SUBSET_UNSUPPORTED 0..17 in
+	"\"a\" in [\"a\",1]"	!?SUBSET_UNSUPPORTED 0..14 in
+	"\"a\" in [\"a\",\"a\"]"	=true
+	"\"a\" in [\"a\",[1]]"	!?SUBSET_UNSUPPORTED 0..16 in
+	"\"a\" in [\"a\",{a:1}]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"\"a\" in [[1],null]"	!?SUBSET_UNSUPPORTED 0..17 in
+	"\"a\" in [[1],true]"	!?SUBSET_UNSUPPORTED 0..17 in
+	"\"a\" in [[1],1]"	!?SUBSET_UNSUPPORTED 0..14 in
+	"\"a\" in [[1],\"a\"]"	!?SUBSET_UNSUPPORTED 0..16 in
+	"\"a\" in [[1],[1]]"	!?SUBSET_UNSUPPORTED 0..16 in
+	"\"a\" in [[1],{a:1}]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"\"a\" in [{a:1},null]"	!?SUBSET_UNSUPPORTED 0..19 in
+	"\"a\" in [{a:1},true]"	!?SUBSET_UNSUPPORTED 0..19 in
+	"\"a\" in [{a:1},1]"	!?SUBSET_UNSUPPORTED 0..16 in
+	"\"a\" in [{a:1},\"a\"]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"\"a\" in [{a:1},[1]]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"\"a\" in [{a:1},{a:1}]"	!?SUBSET_UNSUPPORTED 0..20 in
+	"[1] in []"	!?SUBSET_UNSUPPORTED 0..9 in
+	"[1] in [null]"	!?SUBSET_UNSUPPORTED 0..13 in
+	"[1] in [true]"	!?SUBSET_UNSUPPORTED 0..13 in
+	"[1] in [\"a\"]"	!?SUBSET_UNSUPPORTED 0..12 in
+	"[1] in [[1]]"	!?SUBSET_UNSUPPORTED 0..12 in
+	"[1] in [{a:1}]"	!?SUBSET_UNSUPPORTED 0..14 in
+	"[1] in [null,null]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"[1] in [null,true]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"[1] in [null,1]"	!?SUBSET_UNSUPPORTED 0..15 in
+	"[1] in [null,\"a\"]"	!?SUBSET_UNSUPPORTED 0..17 in
+	"[1] in [null,[1]]"	!?SUBSET_UNSUPPORTED 0..17 in
+	"[1] in [null,{a:1}]"	!?SUBSET_UNSUPPORTED 0..19 in
+	"[1] in [true,null]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"[1] in [true,true]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"[1] in [true,1]"	!?SUBSET_UNSUPPORTED 0..15 in
+	"[1] in [true,\"a\"]"	!?SUBSET_UNSUPPORTED 0..17 in
+	"[1] in [true,[1]]"	!?SUBSET_UNSUPPORTED 0..17 in
+	"[1] in [true,{a:1}]"	!?SUBSET_UNSUPPORTED 0..19 in
+	"[1] in [1,null]"	!?SUBSET_UNSUPPORTED 0..15 in
+	"[1] in [1,true]"	!?SUBSET_UNSUPPORTED 0..15 in
+	"[1] in [1,1]"	!?SUBSET_UNSUPPORTED 0..12 in
+	"[1] in [1,\"a\"]"	!?SUBSET_UNSUPPORTED 0..14 in
+	"[1] in [1,[1]]"	!?SUBSET_UNSUPPORTED 0..14 in
+	"[1] in [1,{a:1}]"	!?SUBSET_UNSUPPORTED 0..16 in
+	"[1] in [\"a\",null]"	!?SUBSET_UNSUPPORTED 0..17 in
+	"[1] in [\"a\",true]"	!?SUBSET_UNSUPPORTED 0..17 in
+	"[1] in [\"a\",1]"	!?SUBSET_UNSUPPORTED 0..14 in
+	"[1] in [\"a\",\"a\"]"	!?SUBSET_UNSUPPORTED 0..16 in
+	"[1] in [\"a\",[1]]"	!?SUBSET_UNSUPPORTED 0..16 in
+	"[1] in [\"a\",{a:1}]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"[1] in [[1],null]"	!?SUBSET_UNSUPPORTED 0..17 in
+	"[1] in [[1],true]"	!?SUBSET_UNSUPPORTED 0..17 in
+	"[1] in [[1],1]"	!?SUBSET_UNSUPPORTED 0..14 in
+	"[1] in [[1],\"a\"]"	!?SUBSET_UNSUPPORTED 0..16 in
+	"[1] in [[1],[1]]"	!?SUBSET_UNSUPPORTED 0..16 in
+	"[1] in [[1],{a:1}]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"[1] in [{a:1},null]"	!?SUBSET_UNSUPPORTED 0..19 in
+	"[1] in [{a:1},true]"	!?SUBSET_UNSUPPORTED 0..19 in
+	"[1] in [{a:1},1]"	!?SUBSET_UNSUPPORTED 0..16 in
+	"[1] in [{a:1},\"a\"]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"[1] in [{a:1},[1]]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"[1] in [{a:1},{a:1}]"	!?SUBSET_UNSUPPORTED 0..20 in
+	"{a:1} in []"	!?SUBSET_UNSUPPORTED 0..11 in
+	"{a:1} in [null]"	!?SUBSET_UNSUPPORTED 0..15 in
+	"{a:1} in [true]"	!?SUBSET_UNSUPPORTED 0..15 in
+	"{a:1} in [\"a\"]"	!?SUBSET_UNSUPPORTED 0..14 in
+	"{a:1} in [[1]]"	!?SUBSET_UNSUPPORTED 0..14 in
+	"{a:1} in [{a:1}]"	!?SUBSET_UNSUPPORTED 0..16 in
+	"{a:1} in [null,null]"	!?SUBSET_UNSUPPORTED 0..20 in
+	"{a:1} in [null,true]"	!?SUBSET_UNSUPPORTED 0..20 in
+	"{a:1} in [null,1]"	!?SUBSET_UNSUPPORTED 0..17 in
+	"{a:1} in [null,\"a\"]"	!?SUBSET_UNSUPPORTED 0..19 in
+	"{a:1} in [null,[1]]"	!?SUBSET_UNSUPPORTED 0..19 in
+	"{a:1} in [null,{a:1}]"	!?SUBSET_UNSUPPORTED 0..21 in
+	"{a:1} in [true,null]"	!?SUBSET_UNSUPPORTED 0..20 in
+	"{a:1} in [true,true]"	!?SUBSET_UNSUPPORTED 0..20 in
+	"{a:1} in [true,1]"	!?SUBSET_UNSUPPORTED 0..17 in
+	"{a:1} in [true,\"a\"]"	!?SUBSET_UNSUPPORTED 0..19 in
+	"{a:1} in [true,[1]]"	!?SUBSET_UNSUPPORTED 0..19 in
+	"{a:1} in [true,{a:1}]"	!?SUBSET_UNSUPPORTED 0..21 in
+	"{a:1} in [1,null]"	!?SUBSET_UNSUPPORTED 0..17 in
+	"{a:1} in [1,true]"	!?SUBSET_UNSUPPORTED 0..17 in
+	"{a:1} in [1,1]"	!?SUBSET_UNSUPPORTED 0..14 in
+	"{a:1} in [1,\"a\"]"	!?SUBSET_UNSUPPORTED 0..16 in
+	"{a:1} in [1,[1]]"	!?SUBSET_UNSUPPORTED 0..16 in
+	"{a:1} in [1,{a:1}]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"{a:1} in [\"a\",null]"	!?SUBSET_UNSUPPORTED 0..19 in
+	"{a:1} in [\"a\",true]"	!?SUBSET_UNSUPPORTED 0..19 in
+	"{a:1} in [\"a\",1]"	!?SUBSET_UNSUPPORTED 0..16 in
+	"{a:1} in [\"a\",\"a\"]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"{a:1} in [\"a\",[1]]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"{a:1} in [\"a\",{a:1}]"	!?SUBSET_UNSUPPORTED 0..20 in
+	"{a:1} in [[1],null]"	!?SUBSET_UNSUPPORTED 0..19 in
+	"{a:1} in [[1],true]"	!?SUBSET_UNSUPPORTED 0..19 in
+	"{a:1} in [[1],1]"	!?SUBSET_UNSUPPORTED 0..16 in
+	"{a:1} in [[1],\"a\"]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"{a:1} in [[1],[1]]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"{a:1} in [[1],{a:1}]"	!?SUBSET_UNSUPPORTED 0..20 in
+	"{a:1} in [{a:1},null]"	!?SUBSET_UNSUPPORTED 0..21 in
+	"{a:1} in [{a:1},true]"	!?SUBSET_UNSUPPORTED 0..21 in
+	"{a:1} in [{a:1},1]"	!?SUBSET_UNSUPPORTED 0..18 in
+	"{a:1} in [{a:1},\"a\"]"	!?SUBSET_UNSUPPORTED 0..20 in
+	"{a:1} in [{a:1},[1]]"	!?SUBSET_UNSUPPORTED 0..20 in
+	"{a:1} in [{a:1},{a:1}]"	!?SUBSET_UNSUPPORTED 0..22 in
+	"null between null and null"	!!SUBSET_UNSUPPORTED 5..12
+	"null between null and true"	!!SUBSET_UNSUPPORTED 5..12
+	"null between null and 1"	!!SUBSET_UNSUPPORTED 5..12
+	"null between null and \"a\""	!!SUBSET_UNSUPPORTED 5..12
+	"null between null and [1]"	!!SUBSET_UNSUPPORTED 5..12
+	"null between null and {a:1}"	!!SUBSET_UNSUPPORTED 5..12
+	"null between true and null"	!!SUBSET_UNSUPPORTED 5..12
+	"null between true and true"	!!SUBSET_UNSUPPORTED 5..12
+	"null between true and 1"	!!SUBSET_UNSUPPORTED 5..12
+	"null between true and \"a\""	!!SUBSET_UNSUPPORTED 5..12
+	"null between true and [1]"	!!SUBSET_UNSUPPORTED 5..12
+	"null between true and {a:1}"	!!SUBSET_UNSUPPORTED 5..12
+	"null between 1 and null"	!!SUBSET_UNSUPPORTED 5..12
+	"null between 1 and true"	!!SUBSET_UNSUPPORTED 5..12
+	"null between 1 and 1"	!!SUBSET_UNSUPPORTED 5..12
+	"null between 1 and \"a\""	!!SUBSET_UNSUPPORTED 5..12
+	"null between 1 and [1]"	!!SUBSET_UNSUPPORTED 5..12
+	"null between 1 and {a:1}"	!!SUBSET_UNSUPPORTED 5..12
+	"null between \"a\" and null"	!!SUBSET_UNSUPPORTED 5..12
+	"null between \"a\" and true"	!!SUBSET_UNSUPPORTED 5..12
+	"null between \"a\" and 1"	!!SUBSET_UNSUPPORTED 5..12
+	"null between \"a\" and \"a\""	!!SUBSET_UNSUPPORTED 5..12
+	"null between \"a\" and [1]"	!!SUBSET_UNSUPPORTED 5..12
+	"null between \"a\" and {a:1}"	!!SUBSET_UNSUPPORTED 5..12
+	"null between [1] and null"	!!SUBSET_UNSUPPORTED 5..12
+	"null between [1] and true"	!!SUBSET_UNSUPPORTED 5..12
+	"null between [1] and 1"	!!SUBSET_UNSUPPORTED 5..12
+	"null between [1] and \"a\""	!!SUBSET_UNSUPPORTED 5..12
+	"null between [1] and [1]"	!!SUBSET_UNSUPPORTED 5..12
+	"null between [1] and {a:1}"	!!SUBSET_UNSUPPORTED 5..12
+	"null between {a:1} and null"	!!SUBSET_UNSUPPORTED 5..12
+	"null between {a:1} and true"	!!SUBSET_UNSUPPORTED 5..12
+	"null between {a:1} and 1"	!!SUBSET_UNSUPPORTED 5..12
+	"null between {a:1} and \"a\""	!!SUBSET_UNSUPPORTED 5..12
+	"null between {a:1} and [1]"	!!SUBSET_UNSUPPORTED 5..12
+	"null between {a:1} and {a:1}"	!!SUBSET_UNSUPPORTED 5..12
+	"true between null and null"	!!SUBSET_UNSUPPORTED 5..12
+	"true between null and true"	!!SUBSET_UNSUPPORTED 5..12
+	"true between null and 1"	!!SUBSET_UNSUPPORTED 5..12
+	"true between null and \"a\""	!!SUBSET_UNSUPPORTED 5..12
+	"true between null and [1]"	!!SUBSET_UNSUPPORTED 5..12
+	"true between null and {a:1}"	!!SUBSET_UNSUPPORTED 5..12
+	"true between true and null"	!!SUBSET_UNSUPPORTED 5..12
+	"true between true and true"	!!SUBSET_UNSUPPORTED 5..12
+	"true between true and 1"	!!SUBSET_UNSUPPORTED 5..12
+	"true between true and \"a\""	!!SUBSET_UNSUPPORTED 5..12
+	"true between true and [1]"	!!SUBSET_UNSUPPORTED 5..12
+	"true between true and {a:1}"	!!SUBSET_UNSUPPORTED 5..12
+	"true between 1 and null"	!!SUBSET_UNSUPPORTED 5..12
+	"true between 1 and true"	!!SUBSET_UNSUPPORTED 5..12
+	"true between 1 and 1"	!!SUBSET_UNSUPPORTED 5..12
+	"true between 1 and \"a\""	!!SUBSET_UNSUPPORTED 5..12
+	"true between 1 and [1]"	!!SUBSET_UNSUPPORTED 5..12
+	"true between 1 and {a:1}"	!!SUBSET_UNSUPPORTED 5..12
+	"true between \"a\" and null"	!!SUBSET_UNSUPPORTED 5..12
+	"true between \"a\" and true"	!!SUBSET_UNSUPPORTED 5..12
+	"true between \"a\" and 1"	!!SUBSET_UNSUPPORTED 5..12
+	"true between \"a\" and \"a\""	!!SUBSET_UNSUPPORTED 5..12
+	"true between \"a\" and [1]"	!!SUBSET_UNSUPPORTED 5..12
+	"true between \"a\" and {a:1}"	!!SUBSET_UNSUPPORTED 5..12
+	"true between [1] and null"	!!SUBSET_UNSUPPORTED 5..12
+	"true between [1] and true"	!!SUBSET_UNSUPPORTED 5..12
+	"true between [1] and 1"	!!SUBSET_UNSUPPORTED 5..12
+	"true between [1] and \"a\""	!!SUBSET_UNSUPPORTED 5..12
+	"true between [1] and [1]"	!!SUBSET_UNSUPPORTED 5..12
+	"true between [1] and {a:1}"	!!SUBSET_UNSUPPORTED 5..12
+	"true between {a:1} and null"	!!SUBSET_UNSUPPORTED 5..12
+	"true between {a:1} and true"	!!SUBSET_UNSUPPORTED 5..12
+	"true between {a:1} and 1"	!!SUBSET_UNSUPPORTED 5..12
+	"true between {a:1} and \"a\""	!!SUBSET_UNSUPPORTED 5..12
+	"true between {a:1} and [1]"	!!SUBSET_UNSUPPORTED 5..12
+	"true between {a:1} and {a:1}"	!!SUBSET_UNSUPPORTED 5..12
+	"1 between null and null"	!!SUBSET_UNSUPPORTED 2..9
+	"1 between null and true"	!!SUBSET_UNSUPPORTED 2..9
+	"1 between null and 1"	!!SUBSET_UNSUPPORTED 2..9
+	"1 between null and \"a\""	!!SUBSET_UNSUPPORTED 2..9
+	"1 between null and [1]"	!!SUBSET_UNSUPPORTED 2..9
+	"1 between null and {a:1}"	!!SUBSET_UNSUPPORTED 2..9
+	"1 between true and null"	!!SUBSET_UNSUPPORTED 2..9
+	"1 between true and true"	!!SUBSET_UNSUPPORTED 2..9
+	"1 between true and 1"	!!SUBSET_UNSUPPORTED 2..9
+	"1 between true and \"a\""	!!SUBSET_UNSUPPORTED 2..9
+	"1 between true and [1]"	!!SUBSET_UNSUPPORTED 2..9
+	"1 between true and {a:1}"	!!SUBSET_UNSUPPORTED 2..9
+	"1 between 1 and null"	!!SUBSET_UNSUPPORTED 2..9
+	"1 between 1 and true"	!!SUBSET_UNSUPPORTED 2..9
+	"1 between 1 and 1"	!!SUBSET_UNSUPPORTED 2..9
+	"1 between 1 and \"a\""	!!SUBSET_UNSUPPORTED 2..9
+	"1 between 1 and [1]"	!!SUBSET_UNSUPPORTED 2..9
+	"1 between 1 and {a:1}"	!!SUBSET_UNSUPPORTED 2..9
+	"1 between \"a\" and null"	!!SUBSET_UNSUPPORTED 2..9
+	"1 between \"a\" and true"	!!SUBSET_UNSUPPORTED 2..9
+	"1 between \"a\" and 1"	!!SUBSET_UNSUPPORTED 2..9
+	"1 between \"a\" and \"a\""	!!SUBSET_UNSUPPORTED 2..9
+	"1 between \"a\" and [1]"	!!SUBSET_UNSUPPORTED 2..9
+	"1 between \"a\" and {a:1}"	!!SUBSET_UNSUPPORTED 2..9
+	"1 between [1] and null"	!!SUBSET_UNSUPPORTED 2..9
+	"1 between [1] and true"	!!SUBSET_UNSUPPORTED 2..9
+	"1 between [1] and 1"	!!SUBSET_UNSUPPORTED 2..9
+	"1 between [1] and \"a\""	!!SUBSET_UNSUPPORTED 2..9
+	"1 between [1] and [1]"	!!SUBSET_UNSUPPORTED 2..9
+	"1 between [1] and {a:1}"	!!SUBSET_UNSUPPORTED 2..9
+	"1 between {a:1} and null"	!!SUBSET_UNSUPPORTED 2..9
+	"1 between {a:1} and true"	!!SUBSET_UNSUPPORTED 2..9
+	"1 between {a:1} and 1"	!!SUBSET_UNSUPPORTED 2..9
+	"1 between {a:1} and \"a\""	!!SUBSET_UNSUPPORTED 2..9
+	"1 between {a:1} and [1]"	!!SUBSET_UNSUPPORTED 2..9
+	"1 between {a:1} and {a:1}"	!!SUBSET_UNSUPPORTED 2..9
+	"\"a\" between null and null"	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between null and true"	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between null and 1"	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between null and \"a\""	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between null and [1]"	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between null and {a:1}"	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between true and null"	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between true and true"	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between true and 1"	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between true and \"a\""	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between true and [1]"	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between true and {a:1}"	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between 1 and null"	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between 1 and true"	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between 1 and 1"	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between 1 and \"a\""	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between 1 and [1]"	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between 1 and {a:1}"	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between \"a\" and null"	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between \"a\" and true"	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between \"a\" and 1"	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between \"a\" and \"a\""	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between \"a\" and [1]"	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between \"a\" and {a:1}"	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between [1] and null"	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between [1] and true"	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between [1] and 1"	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between [1] and \"a\""	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between [1] and [1]"	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between [1] and {a:1}"	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between {a:1} and null"	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between {a:1} and true"	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between {a:1} and 1"	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between {a:1} and \"a\""	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between {a:1} and [1]"	!!SUBSET_UNSUPPORTED 4..11
+	"\"a\" between {a:1} and {a:1}"	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between null and null"	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between null and true"	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between null and 1"	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between null and \"a\""	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between null and [1]"	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between null and {a:1}"	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between true and null"	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between true and true"	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between true and 1"	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between true and \"a\""	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between true and [1]"	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between true and {a:1}"	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between 1 and null"	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between 1 and true"	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between 1 and 1"	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between 1 and \"a\""	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between 1 and [1]"	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between 1 and {a:1}"	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between \"a\" and null"	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between \"a\" and true"	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between \"a\" and 1"	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between \"a\" and \"a\""	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between \"a\" and [1]"	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between \"a\" and {a:1}"	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between [1] and null"	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between [1] and true"	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between [1] and 1"	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between [1] and \"a\""	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between [1] and [1]"	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between [1] and {a:1}"	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between {a:1} and null"	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between {a:1} and true"	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between {a:1} and 1"	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between {a:1} and \"a\""	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between {a:1} and [1]"	!!SUBSET_UNSUPPORTED 4..11
+	"[1] between {a:1} and {a:1}"	!!SUBSET_UNSUPPORTED 4..11
+	"{a:1} between null and null"	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between null and true"	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between null and 1"	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between null and \"a\""	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between null and [1]"	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between null and {a:1}"	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between true and null"	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between true and true"	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between true and 1"	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between true and \"a\""	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between true and [1]"	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between true and {a:1}"	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between 1 and null"	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between 1 and true"	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between 1 and 1"	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between 1 and \"a\""	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between 1 and [1]"	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between 1 and {a:1}"	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between \"a\" and null"	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between \"a\" and true"	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between \"a\" and 1"	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between \"a\" and \"a\""	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between \"a\" and [1]"	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between \"a\" and {a:1}"	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between [1] and null"	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between [1] and true"	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between [1] and 1"	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between [1] and \"a\""	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between [1] and [1]"	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between [1] and {a:1}"	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between {a:1} and null"	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between {a:1} and true"	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between {a:1} and 1"	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between {a:1} and \"a\""	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between {a:1} and [1]"	!!SUBSET_UNSUPPORTED 6..13
+	"{a:1} between {a:1} and {a:1}"	!!SUBSET_UNSUPPORTED 6..13
+	"if (1+2) then 1 else 2"	=2
+	"if true then (1+2) else 0"	=3
+	"if false then 0 else (1+2)"	=3
+	"if false then (1+2) else 1"	=1
+	"if true then 1 else (1+2)"	=1
+	"-(1+2)"	=-3
+	"(1+2) instance of Any"	=true
+	"1 in [1, (1+2)]"	=true
+	"not(negand: (1+2))"	!TYPE_MISMATCH 0..18 not
+	"not((1+2))"	!TYPE_MISMATCH 0..10 not
+	"{a:(1+2),b:a,r:b}.r"	=3
+	"if (3-2) then 1 else 2"	=2
+	"if true then (3-2) else 0"	=1
+	"if false then 0 else (3-2)"	=1
+	"if false then (3-2) else 1"	=1
+	"if true then 1 else (3-2)"	=1
+	"-(3-2)"	=-1
+	"(3-2) instance of Any"	=true
+	"1 in [1, (3-2)]"	=true
+	"not(negand: (3-2))"	!TYPE_MISMATCH 0..18 not
+	"not((3-2))"	!TYPE_MISMATCH 0..10 not
+	"{a:(3-2),b:a,r:b}.r"	=1
+	"if (1*2) then 1 else 2"	=2
+	"if true then (1*2) else 0"	=2
+	"if false then 0 else (1*2)"	=2
+	"if false then (1*2) else 1"	=1
+	"if true then 1 else (1*2)"	=1
+	"-(1*2)"	=-2
+	"(1*2) instance of Any"	=true
+	"1 in [1, (1*2)]"	=true
+	"not(negand: (1*2))"	!TYPE_MISMATCH 0..18 not
+	"not((1*2))"	!TYPE_MISMATCH 0..10 not
+	"{a:(1*2),b:a,r:b}.r"	=2
+	"if (1/2) then 1 else 2"	=2
+	"if true then (1/2) else 0"	=0.5
+	"if false then 0 else (1/2)"	=0.5
+	"if false then (1/2) else 1"	=1
+	"if true then 1 else (1/2)"	=1
+	"-(1/2)"	=-0.5
+	"(1/2) instance of Any"	=true
+	"1 in [1, (1/2)]"	=true
+	"not(negand: (1/2))"	!TYPE_MISMATCH 0..18 not
+	"not((1/2))"	!TYPE_MISMATCH 0..10 not
+	"{a:(1/2),b:a,r:b}.r"	=0.5
+	"if (2**3) then 1 else 2"	=2
+	"if true then (2**3) else 0"	=8
+	"if false then 0 else (2**3)"	=8
+	"if false then (2**3) else 1"	=1
+	"if true then 1 else (2**3)"	=1
+	"-(2**3)"	=-8
+	"(2**3) instance of Any"	=true
+	"1 in [1, (2**3)]"	=true
+	"not(negand: (2**3))"	!TYPE_MISMATCH 0..19 not
+	"not((2**3))"	!TYPE_MISMATCH 0..11 not
+	"{a:(2**3),b:a,r:b}.r"	=8
+	"if (-1) then 1 else 2"	=2
+	"if true then (-1) else 0"	=-1
+	"if false then 0 else (-1)"	=-1
+	"if false then (-1) else 1"	=1
+	"if true then 1 else (-1)"	=1
+	"(-1) instance of Any"	=true
+	"1 in [1, (-1)]"	=true
+	"not((-1))"	!TYPE_MISMATCH 0..9 not
+	"{a:(-1),b:a,r:b}.r"	=-1
+	"if (1=1) then 1 else 2"	=1
+	"if true then (1=1) else 0"	=true
+	"if false then 0 else (1=1)"	=true
+	"if false then (1=1) else 1"	=1
+	"if true then 1 else (1=1)"	=1
+	"-(1=1)"	!TYPE_MISMATCH 0..6 -
+	"(1=1) instance of Any"	=true
+	"1 in [1, (1=1)]"	!?SUBSET_UNSUPPORTED 0..15 in
+	"not(negand: (1=1))"	=false
+	"not((1=1))"	=false
+	"{a:(1=1),b:a,r:b}.r"	=true
+	"if (1!=2) then 1 else 2"	=1
+	"if true then (1!=2) else 0"	=true
+	"if false then 0 else (1!=2)"	=true
+	"if false then (1!=2) else 1"	=1
+	"if true then 1 else (1!=2)"	=1
+	"-(1!=2)"	!TYPE_MISMATCH 0..7 -
+	"(1!=2) instance of Any"	=true
+	"1 in [1, (1!=2)]"	!?SUBSET_UNSUPPORTED 0..16 in
+	"not(negand: (1!=2))"	=false
+	"not((1!=2))"	=false
+	"{a:(1!=2),b:a,r:b}.r"	=true
+	"if (1<2) then 1 else 2"	=1
+	"if true then (1<2) else 0"	=true
+	"if false then 0 else (1<2)"	=true
+	"if false then (1<2) else 1"	=1
+	"if true then 1 else (1<2)"	=1
+	"-(1<2)"	!TYPE_MISMATCH 0..6 -
+	"(1<2) instance of Any"	=true
+	"1 in [1, (1<2)]"	!?SUBSET_UNSUPPORTED 0..15 in
+	"not(negand: (1<2))"	=false
+	"not((1<2))"	=false
+	"{a:(1<2),b:a,r:b}.r"	=true
+	"if (1<=1) then 1 else 2"	=1
+	"if true then (1<=1) else 0"	=true
+	"if false then 0 else (1<=1)"	=true
+	"if false then (1<=1) else 1"	=1
+	"if true then 1 else (1<=1)"	=1
+	"-(1<=1)"	!TYPE_MISMATCH 0..7 -
+	"(1<=1) instance of Any"	=true
+	"1 in [1, (1<=1)]"	!?SUBSET_UNSUPPORTED 0..16 in
+	"not(negand: (1<=1))"	=false
+	"not((1<=1))"	=false
+	"{a:(1<=1),b:a,r:b}.r"	=true
+	"if (2>1) then 1 else 2"	=1
+	"if true then (2>1) else 0"	=true
+	"if false then 0 else (2>1)"	=true
+	"if false then (2>1) else 1"	=1
+	"if true then 1 else (2>1)"	=1
+	"-(2>1)"	!TYPE_MISMATCH 0..6 -
+	"(2>1) instance of Any"	=true
+	"1 in [1, (2>1)]"	!?SUBSET_UNSUPPORTED 0..15 in
+	"not(negand: (2>1))"	=false
+	"not((2>1))"	=false
+	"{a:(2>1),b:a,r:b}.r"	=true
+	"if (2>=2) then 1 else 2"	=1
+	"if true then (2>=2) else 0"	=true
+	"if false then 0 else (2>=2)"	=true
+	"if false then (2>=2) else 1"	=1
+	"if true then 1 else (2>=2)"	=1
+	"-(2>=2)"	!TYPE_MISMATCH 0..7 -
+	"(2>=2) instance of Any"	=true
+	"1 in [1, (2>=2)]"	!?SUBSET_UNSUPPORTED 0..16 in
+	"not(negand: (2>=2))"	=false
+	"not((2>=2))"	=false
+	"{a:(2>=2),b:a,r:b}.r"	=true
+	"if (true and null) then 1 else 2"	=2
+	"if true then (true and null) else 0"	=null
+	"if false then 0 else (true and null)"	=null
+	"if false then (true and null) else 1"	=1
+	"if true then 1 else (true and null)"	=1
+	"-(true and null)"	=null
+	"(true and null) instance of Any"	=false
+	"1 in [1, (true and null)]"	=true
+	"not(negand: (true and null))"	=null
+	"not((true and null))"	=null
+	"{a:(true and null),b:a,r:b}.r"	=null
+	"if (false or true) then 1 else 2"	=1
+	"if true then (false or true) else 0"	=true
+	"if false then 0 else (false or true)"	=true
+	"if false then (false or true) else 1"	=1
+	"if true then 1 else (false or true)"	=1
+	"-(false or true)"	!TYPE_MISMATCH 0..16 -
+	"(false or true) instance of Any"	=true
+	"1 in [1, (false or true)]"	!?SUBSET_UNSUPPORTED 0..25 in
+	"not(negand: (false or true))"	=false
+	"not((false or true))"	=false
+	"{a:(false or true),b:a,r:b}.r"	=true
+	"if (1 in [1]) then 1 else 2"	=1
+	"if true then (1 in [1]) else 0"	=true
+	"if false then 0 else (1 in [1])"	=true
+	"if false then (1 in [1]) else 1"	=1
+	"if true then 1 else (1 in [1])"	=1
+	"-(1 in [1])"	!TYPE_MISMATCH 0..11 -
+	"1 in [1, (1 in [1])]"	!?SUBSET_UNSUPPORTED 0..20 in
+	"not(negand: (1 in [1]))"	=false
+	"not((1 in [1]))"	=false
+	"{a:(1 in [1]),b:a,r:b}.r"	=true
+	"if (true instance of boolean) then 1 else 2"	=1
+	"if true then (true instance of boolean) else 0"	=true
+	"if false then 0 else (true instance of boolean)"	=true
+	"if false then (true instance of boolean) else 1"	=1
+	"if true then 1 else (true instance of boolean)"	=1
+	"-(true instance of boolean)"	!TYPE_MISMATCH 0..27 -
+	"(true instance of boolean) instance of Any"	=true
+	"1 in [1, (true instance of boolean)]"	!?SUBSET_UNSUPPORTED 0..36 in
+	"not(negand: (true instance of boolean))"	=false
+	"not((true instance of boolean))"	=false
+	"{a:(true instance of boolean),b:a,r:b}.r"	=true
+	"if (if 1 then 0 else 1) then 1 else 2"	=2
+	"if true then (if 1 then 0 else 1) else 0"	=1
+	"if false then 0 else (if 1 then 0 else 1)"	=1
+	"if false then (if 1 then 0 else 1) else 1"	=1
+	"if true then 1 else (if 1 then 0 else 1)"	=1
+	"-(if 1 then 0 else 1)"	=-1
+	"(if 1 then 0 else 1) instance of Any"	=true
+	"1 in [1, (if 1 then 0 else 1)]"	=true
+	"not(negand: (if 1 then 0 else 1))"	!TYPE_MISMATCH 0..33 not
+	"not((if 1 then 0 else 1))"	!TYPE_MISMATCH 0..25 not
+	"{a:(if 1 then 0 else 1),b:a,r:b}.r"	=1
+	"if (1/0) then 1 else 2"	!DIVISION_BY_ZERO 3..8 /
+	"if true then (1/0) else 0"	!DIVISION_BY_ZERO 13..18 /
+	"if false then 0 else (1/0)"	!DIVISION_BY_ZERO 21..26 /
+	"if false then (1/0) else 1"	=1
+	"if true then 1 else (1/0)"	=1
+	"-(1/0)"	!DIVISION_BY_ZERO 1..6 /
+	"(1/0) instance of Any"	!DIVISION_BY_ZERO 0..5 /
+	"1 in [1, (1/0)]"	!DIVISION_BY_ZERO 9..14 /
+	"not(negand: (1/0))"	!DIVISION_BY_ZERO 12..17 /
+	"not((1/0))"	!DIVISION_BY_ZERO 4..9 /
+	"{a:(1/0),b:a,r:b}.r"	!DIVISION_BY_ZERO 3..8 /
+	"if (0**0) then 1 else 2"	!?SUBSET_UNSUPPORTED 3..9 **
+	"if true then (0**0) else 0"	!?SUBSET_UNSUPPORTED 13..19 **
+	"if false then 0 else (0**0)"	!?SUBSET_UNSUPPORTED 21..27 **
+	"if false then (0**0) else 1"	=1
+	"if true then 1 else (0**0)"	=1
+	"-(0**0)"	!?SUBSET_UNSUPPORTED 1..7 **
+	"(0**0) instance of Any"	!?SUBSET_UNSUPPORTED 0..6 **
+	"not(negand: (0**0))"	!?SUBSET_UNSUPPORTED 12..18 **
+	"not((0**0))"	!?SUBSET_UNSUPPORTED 4..10 **
+	"{a:(0**0),b:a,r:b}.r"	!?SUBSET_UNSUPPORTED 3..9 **
+	"if (false+1) then 1 else 2"	!TYPE_MISMATCH 3..12 +
+	"if true then (false+1) else 0"	!TYPE_MISMATCH 13..22 +
+	"if false then 0 else (false+1)"	!TYPE_MISMATCH 21..30 +
+	"if false then (false+1) else 1"	=1
+	"if true then 1 else (false+1)"	=1
+	"-(false+1)"	!TYPE_MISMATCH 1..10 +
+	"(false+1) instance of Any"	!TYPE_MISMATCH 0..9 +
+	"1 in [1, (false+1)]"	!TYPE_MISMATCH 9..18 +
+	"not(negand: (false+1))"	!TYPE_MISMATCH 12..21 +
+	"not((false+1))"	!TYPE_MISMATCH 4..13 +
+	"{a:(false+1),b:a,r:b}.r"	!TYPE_MISMATCH 3..12 +
+	"if (\"가\" + \"𐀀\") then 1 else 2"	=2
+	"if true then (\"가\" + \"𐀀\") else 0"	="가𐀀"
+	"if false then 0 else (\"가\" + \"𐀀\")"	="가𐀀"
+	"if false then (\"가\" + \"𐀀\") else 1"	=1
+	"if true then 1 else (\"가\" + \"𐀀\")"	=1
+	"-(\"가\" + \"𐀀\")"	!TYPE_MISMATCH 0..17 -
+	"(\"가\" + \"𐀀\") instance of Any"	=true
+	"1 in [1, (\"가\" + \"𐀀\")]"	!?SUBSET_UNSUPPORTED 0..26 in
+	"not(negand: (\"가\" + \"𐀀\"))"	!TYPE_MISMATCH 0..29 not
+	"not((\"가\" + \"𐀀\"))"	!TYPE_MISMATCH 0..21 not
+	"{a:(\"가\" + \"𐀀\"),b:a,r:b}.r"	="가𐀀"

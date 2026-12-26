@@ -43,7 +43,7 @@ fn literal_leaves_have_unit_height() {
 }
 
 #[test]
-fn compiled_builtin_variants_preserve_values_and_diagnostic_spelling() {
+fn each_builtin_family_returns_its_value_and_names_itself_in_a_diagnostic() {
     // Evaluate one independently stated result per dispatch family.
     for (source, expected) in [
         ("insert before([1,3],2,2)", b"[1,2,3]" as &[u8]),
@@ -60,7 +60,6 @@ fn compiled_builtin_variants_preserve_values_and_diagnostic_spelling() {
     }
 
     // String length requires a nonnull string (DMN 1.6 Table 75).
-    // The diagnostic keeps the compiled source spelling during enum dispatch.
     let crate::ValueEvaluationError::Diagnostic(error) = crate::compile("string  length(null)")
         .unwrap()
         .evaluate_value()
@@ -69,7 +68,7 @@ fn compiled_builtin_variants_preserve_values_and_diagnostic_spelling() {
         panic!("expected a semantic error")
     };
     assert_eq!(error.code, "INVALID_ARGUMENT");
-    assert_eq!(error.operation.as_ref(), "string  length");
+    assert_eq!(error.operation.as_ref(), "string length");
 }
 
 #[test]

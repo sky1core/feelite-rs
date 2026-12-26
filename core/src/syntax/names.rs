@@ -138,6 +138,12 @@ macro_rules! aggregate_names {
             const NAMES: &'static [(&'static str, ReferenceName)] = &[
                 $(($name, ReferenceName::Builtin(Builtin::Regular(RegularBuiltin::Aggregate(Self::$kind($variant))))),)+
             ];
+
+            fn text(self) -> &'static str {
+                match self {
+                    $(Self::$kind($variant) => $name,)+
+                }
+            }
         }
     };
 }
@@ -181,6 +187,12 @@ macro_rules! named_builtin {
             const NAMES: &'static [(&'static str, ReferenceName)] = &[
                 $(($name, ReferenceName::Builtin(registry_builtin!(Self::$variant, $lane))),)+
             ];
+
+            fn text(self) -> &'static str {
+                match self {
+                    $(Self::$variant => $name,)+
+                }
+            }
         }
     };
 }
@@ -279,10 +291,33 @@ pub(crate) enum CollectionBuiltin {
     CollectionRelation(CollectionRelation),
 }
 
+impl CollectionBuiltin {
+    fn text(self) -> &'static str {
+        match self {
+            Self::List(builtin) => builtin.text(),
+            Self::BulkList(builtin) => builtin.text(),
+            Self::String(builtin) => builtin.text(),
+            Self::Context(builtin) => builtin.text(),
+            Self::Regex(builtin) => builtin.text(),
+            Self::Relation(builtin) => builtin.text(),
+            Self::CollectionRelation(builtin) => builtin.text(),
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(crate) enum Builtin {
     BooleanList(BooleanListBuiltin),
     Regular(RegularBuiltin),
+}
+
+impl Builtin {
+    pub(crate) fn text(self) -> &'static str {
+        match self {
+            Self::BooleanList(builtin) => builtin.text(),
+            Self::Regular(builtin) => builtin.text(),
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -291,6 +326,17 @@ pub(crate) enum RegularBuiltin {
     Transcendental(TranscendentalBuiltin),
     Aggregate(Aggregate),
     Collection(CollectionBuiltin),
+}
+
+impl RegularBuiltin {
+    fn text(self) -> &'static str {
+        match self {
+            Self::Scalar(builtin) => builtin.text(),
+            Self::Transcendental(builtin) => builtin.text(),
+            Self::Aggregate(builtin) => builtin.text(),
+            Self::Collection(builtin) => builtin.text(),
+        }
+    }
 }
 
 #[derive(Clone, Copy)]

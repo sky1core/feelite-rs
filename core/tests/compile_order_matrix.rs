@@ -761,7 +761,7 @@ fn admitted_grammar_and_lexical_failures_have_source_locations() {
         ),
         (
             "{f:function(x,x)x}",
-            "SYNTAX_ERROR",
+            "SUBSET_UNSUPPORTED",
             "duplicate formal parameter (FEEL 2.13.2)",
             (14, 15),
         ),
@@ -833,7 +833,7 @@ fn admitted_grammar_and_lexical_failures_have_source_locations() {
             r#"@"2020""#,
             "SUBSET_UNSUPPORTED",
             "temporal literal",
-            (0, 7),
+            (0, 1),
         ),
         (
             "{f:function() external}",

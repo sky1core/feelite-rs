@@ -46,13 +46,9 @@ enum ConditionalPhase {
 }
 
 enum CallHead {
-    Builtin(Builtin, Arc<str>),
+    Builtin(Builtin),
     Conversion(Conversion),
-    Invocation {
-        callee: Callee,
-        operation: Arc<str>,
-        token: Span,
-    },
+    Invocation { callee: Callee, operation: Arc<str> },
 }
 
 enum IterationPhase<'a> {
@@ -66,12 +62,11 @@ enum PendingHead<'a> {
         start: Span,
         arity: usize,
     },
-    Filter(Box<Expr>, Span, FilterItems),
+    Filter(Box<Expr>, FilterItems),
     Conditional(Span, ConditionalPhase),
     Infix {
         left: Box<Expr>,
         infix: Infix,
-        token: Span,
         previous: Option<(usize, Span)>,
     },
     Context(ContextFrame<'a>),
@@ -103,7 +98,7 @@ enum Resume<'a> {
 struct ExpressionFrame<'a> {
     head: PendingHead<'a>,
     precedence: u8,
-    previous_stop: Option<(usize, ExpressionStop)>,
+    previous_stop: Option<ExpressionStop>,
 }
 
 impl<'a> Parser<'a> {
@@ -121,9 +116,7 @@ impl<'a> Parser<'a> {
                         self.finish_call_head(callee, head, Vec::new(), &[], close, 1)?
                     } else {
                         let labels = self.argument_label().into_iter().collect();
-                        let previous_stop = self
-                            .expression_stop
-                            .replace((pending.len() + 1, ExpressionStop::Nested));
+                        let previous_stop = self.expression_stop.replace(ExpressionStop::Nested);
                         pending.push(ExpressionFrame {
                             head: PendingHead::Arguments {
                                 span: callee,
@@ -161,9 +154,7 @@ impl<'a> Parser<'a> {
                     continue 'next;
                 }
                 Head::Conditional(start) => {
-                    let previous_stop = self
-                        .expression_stop
-                        .replace((pending.len() + 1, ExpressionStop::Nested));
+                    let previous_stop = self.expression_stop.replace(ExpressionStop::Nested);
                     pending.push(ExpressionFrame {
                         head: PendingHead::Conditional(start, ConditionalPhase::Condition),
                         precedence,
@@ -178,9 +169,7 @@ impl<'a> Parser<'a> {
                         self.finish_context_frame(open, Vec::new(), 1)?
                     } else {
                         let key = self.context_key()?;
-                        let previous_stop = self
-                            .expression_stop
-                            .replace((pending.len() + 1, ExpressionStop::Nested));
+                        let previous_stop = self.expression_stop.replace(ExpressionStop::Nested);
                         pending.push(ExpressionFrame {
                             head: PendingHead::Context(ContextFrame {
                                 open,
@@ -198,16 +187,10 @@ impl<'a> Parser<'a> {
                 Head::List(open) => {
                     if matches!(self.current().kind, TokenKind::CloseList) {
                         let close = self.bump();
-                        self.finish_node(
-                            open.join(close.span),
-                            open,
-                            ExprKind::List(Vec::new()),
-                            1,
-                        )?
+                        self.finish_node(open.join(close.span), ExprKind::List(Vec::new()), 1)?
                     } else {
-                        let previous_stop = self
-                            .expression_stop
-                            .replace((pending.len() + 1, ExpressionStop::Range(open)));
+                        let previous_stop =
+                            self.expression_stop.replace(ExpressionStop::Range(open));
                         pending.push(ExpressionFrame {
                             head: PendingHead::List {
                                 open,
@@ -222,9 +205,7 @@ impl<'a> Parser<'a> {
                     }
                 }
                 Head::Iteration(start, kind, name) => {
-                    let previous_stop = self
-                        .expression_stop
-                        .replace((pending.len() + 1, ExpressionStop::Iterator));
+                    let previous_stop = self.expression_stop.replace(ExpressionStop::Iterator);
                     pending.push(ExpressionFrame {
                         head: PendingHead::Iteration(start, kind, IterationPhase::Source(name)),
                         precedence,
@@ -234,7 +215,7 @@ impl<'a> Parser<'a> {
                     continue 'next;
                 }
                 Head::Group(span, role) => {
-                    let previous_stop = self.expression_stop.replace((pending.len() + 1, role));
+                    let previous_stop = self.expression_stop.replace(role);
                     pending.push(ExpressionFrame {
                         head: PendingHead::Group(span, role),
                         precedence,
@@ -275,7 +256,6 @@ impl<'a> Parser<'a> {
                             head: PendingHead::Infix {
                                 left: Box::new(left),
                                 infix,
-                                token,
                                 previous,
                             },
                             precedence,
@@ -285,15 +265,13 @@ impl<'a> Parser<'a> {
                         continue 'next;
                     }
                     TailProgress::Filter(receiver) => {
-                        let open = self.bump().span;
+                        self.bump();
                         self.push_scope(LocalScope::default());
                         let previous_items = self.filter_items.enter(self.scopes.len());
-                        let previous_stop = self
-                            .expression_stop
-                            .replace((pending.len() + 1, ExpressionStop::Nested));
+                        let previous_stop = self.expression_stop.replace(ExpressionStop::Nested);
 
                         pending.push(ExpressionFrame {
-                            head: PendingHead::Filter(Box::new(receiver), open, previous_items),
+                            head: PendingHead::Filter(Box::new(receiver), previous_items),
                             precedence,
                             previous_stop,
                         });
@@ -319,8 +297,8 @@ impl<'a> Parser<'a> {
                             previous_stop: frame.previous_stop,
                         });
                         precedence = 1;
-                        if let Some(stop) = stop {
-                            self.expression_stop = Some((pending.len(), stop));
+                        if stop.is_some() {
+                            self.expression_stop = stop;
                         }
                         continue 'next;
                     }
@@ -439,7 +417,6 @@ impl<'a> Parser<'a> {
                     }
                     Complete(self.finish_node(
                         open.join(close.span),
-                        open,
                         ExprKind::List(items),
                         height,
                     )?)
@@ -495,29 +472,23 @@ impl<'a> Parser<'a> {
             PendingHead::Negate(start) => {
                 let span = start.join(complete.span);
                 let height = complete.height + 1;
-                Complete(self.finish_node(
-                    span,
-                    start,
-                    ExprKind::Negate(Box::new(complete)),
-                    height,
-                )?)
+                Complete(self.finish_node(span, ExprKind::Negate(Box::new(complete)), height)?)
             }
             PendingHead::Function { start, arity } => {
                 Complete(self.finish_function_scope(start, arity, complete)?)
             }
-            PendingHead::Filter(receiver, open, previous_items) => {
+            PendingHead::Filter(receiver, previous_items) => {
                 self.scopes.pop();
                 let uses_item = std::mem::replace(&mut self.filter_items, previous_items).used();
-                Complete(self.finish_filter(receiver, complete, uses_item, open)?)
+                Complete(self.finish_filter(receiver, complete, uses_item)?)
             }
             PendingHead::Infix {
                 left,
                 infix,
-                token,
                 previous,
             } => {
                 self.membership_group = previous;
-                Complete(self.infix_tail(left, infix, token, complete)?)
+                Complete(self.infix_tail(left, infix, complete)?)
             }
         };
         Ok(step)
@@ -534,20 +505,21 @@ impl<'a> Parser<'a> {
         };
         loop {
             let action = self.tail_action(precedence)?;
-            if matches!(left.kind, ExprKind::Function(..)) && !matches!(action, TailAction::Stop) {
+            let extended = !matches!(action, TailAction::Stop);
+            if extended && matches!(left.kind, ExprKind::Function(..)) {
                 return Err(FunctionRestriction::OutermostEntry.diagnostic(left.span));
             }
             // A leading context is allowed alone or beneath one member
             // selection. Only an actual suffix can invalidate that position.
-            if let Some(span) = self.first_top_function {
+            if extended && let Some(span) = self.first_top_function {
                 let is_top = |node: &Expr| {
-                    Some(node.token_start as usize) == self.top_context
-                        && matches!(node.kind, ExprKind::Context(..))
+                    matches!(&node.kind, ExprKind::Context(entries)
+                        if entries
+                            .iter()
+                            .any(|entry| matches!(entry.value.kind, ExprKind::Function(..))))
                 };
                 let top_member = matches!(&left.kind, ExprKind::Member(base, _) if is_top(base));
-                if !matches!(action, TailAction::Stop)
-                    && (top_member || is_top(&left) && !matches!(action, TailAction::Member))
-                {
+                if top_member || is_top(&left) && !matches!(action, TailAction::Member) {
                     return Err(FunctionRestriction::OutermostEntry.diagnostic(span));
                 }
             }
@@ -567,8 +539,8 @@ impl<'a> Parser<'a> {
                 }
                 TailAction::Instance => {
                     shape = None;
-                    let token = self.bump().span;
-                    left = self.instance_tail(left, token)?;
+                    self.bump();
+                    left = self.instance_tail(left)?;
                 }
                 TailAction::Infix(infix, binding) => {
                     let token = self.bump().span;
@@ -633,22 +605,13 @@ impl<'a> Parser<'a> {
                 ReferenceAction::Invocation(callee) => {
                     let span = callee.span;
                     let operation = Arc::from(&self.source[span.start..span.end]);
-                    let token = self.current().span;
-                    Ok(Head::Call(
-                        span,
-                        CallHead::Invocation {
-                            callee,
-                            operation,
-                            token,
-                        },
-                    ))
+                    Ok(Head::Call(span, CallHead::Invocation { callee, operation }))
                 }
                 ReferenceAction::Conversion { span, conversion } => {
                     Ok(Head::Call(span, CallHead::Conversion(conversion)))
                 }
-                ReferenceAction::Builtin { name, full } => {
-                    let operation = self.start_builtin_call(full);
-                    Ok(Head::Call(full, CallHead::Builtin(name, operation)))
+                ReferenceAction::Builtin { span, builtin } => {
+                    Ok(Head::Call(span, CallHead::Builtin(builtin)))
                 }
             }
         } else {
@@ -669,8 +632,8 @@ impl<'a> Parser<'a> {
             None
         } else {
             Some(Box::new(match &head {
-                CallHead::Builtin(name, _) => {
-                    self.builtin_arguments(labels, NamedForms::of_builtin(*name))?
+                CallHead::Builtin(builtin) => {
+                    self.builtin_arguments(labels, NamedForms::of_builtin(*builtin))?
                 }
                 CallHead::Conversion(conversion) => {
                     self.builtin_arguments(labels, NamedForms::of_conversion(*conversion))?
@@ -696,17 +659,14 @@ impl<'a> Parser<'a> {
             named,
         };
         match head {
-            CallHead::Invocation {
-                callee,
-                operation,
-                token,
-            } => self.finish_invocation(callee, args, operation, token, close, height.max(2)),
-            CallHead::Builtin(name, operation) => {
-                self.finish_builtin_call(name, span, operation, args, close, height)
+            CallHead::Invocation { callee, operation } => {
+                self.finish_invocation(callee, args, operation, close, height.max(2))
+            }
+            CallHead::Builtin(builtin) => {
+                self.finish_node(span.join(close), ExprKind::Builtin(builtin, args), height)
             }
             CallHead::Conversion(conversion) => self.finish_node(
                 span.join(close),
-                span,
                 ExprKind::Conversion(conversion, args),
                 height,
             ),
@@ -762,12 +722,7 @@ impl<'a> Parser<'a> {
         if !matches!(close.kind, TokenKind::CloseContext) {
             return Err(self.unexpected_token(close));
         }
-        let result = self.finish_node(
-            open.join(close.span),
-            open,
-            ExprKind::Context(entries),
-            height,
-        );
+        let result = self.finish_node(open.join(close.span), ExprKind::Context(entries), height);
         self.scopes.pop();
         result
     }

@@ -1,0 +1,2174 @@
+	"not(negand: null)"	=null
+	"not(negand: false)"	=true
+	"not(negand: 0)"	!TYPE_MISMATCH 0..14 not
+	"not(negand: \"a\")"	!TYPE_MISMATCH 0..16 not
+	"not(negand: [])"	!TYPE_MISMATCH 0..15 not
+	"not(negand: {})"	!TYPE_MISMATCH 0..15 not
+	"not((null))"	=null
+	"[not(true),]"	=[false]
+	"not([true][1])"	=false
+	"not({r:true}.r)"	=false
+	"[not(true),42][-2]"	=false
+	"{r:not(true),s:r}.s"	=false
+	"not((0))"	!TYPE_MISMATCH 0..8 not
+	"[not(true),count([1,2])][2]"	=2
+	"is(not(true),(not(true)))"	=true
+	"{p0:null,out:not(p0)}.out"	=null
+	"{p0:null,out:not(negand: p0)}.out"	=null
+	"not(([null]))"	!?SUBSET_UNSUPPORTED 0..13 not
+	"is([not(true),not(true)][1],not(true))"	=true
+	"if true then not(true) else {}.missing"	=false
+	"for x in [1,2] return not(true)"	=[false,false]
+	"if false then {}.missing else not(true)"	=false
+	"not(if false then {}.missing else true)"	=false
+	"not(negand: [null])"	!?SUBSET_UNSUPPORTED 0..19 not
+	"{p0:0,out:not(negand: p0)}.out"	!TYPE_MISMATCH 10..25 not
+	"{p0:[null],out:not(p0)}.out"	!?SUBSET_UNSUPPORTED 15..22 not
+	"{p0:[null],out:not(negand: p0)}.out"	!?SUBSET_UNSUPPORTED 15..30 not
+{"p0":null}	"not(p0)"	=null
+	"not((false))"	=true
+	"not((for x in [true] return x)[-1])"	=false
+	"not({r:true,s:r}.s)"	=false
+	"not((1))"	!TYPE_MISMATCH 0..8 not
+	"[not(true),not(true)][2]"	=false
+	"{p0:false,out:not(p0)}.out"	=true
+	"not(negand: 1)"	!TYPE_MISMATCH 0..14 not
+	"{p0:false,out:not(negand: p0)}.out"	=true
+	"not(([true]))"	!?SUBSET_UNSUPPORTED 0..13 not
+	"is([not(true),count([1,2])][1],not(true))"	=true
+	"not(negand: [true])"	!?SUBSET_UNSUPPORTED 0..19 not
+	"{p0:1,out:not(negand: p0)}.out"	!TYPE_MISMATCH 10..25 not
+	"{p0:[true],out:not(p0)}.out"	!?SUBSET_UNSUPPORTED 15..22 not
+	"{p0:[true],out:not(negand: p0)}.out"	!?SUBSET_UNSUPPORTED 15..30 not
+{"p0":false}	"not(p0)"	=true
+	"not((true))"	=false
+	"not({a:{b:2}})"	!TYPE_MISMATCH 0..14 not
+	"not((2))"	!TYPE_MISMATCH 0..8 not
+	"[not(true),append([1],2,3)][2]"	=[1,2,3]
+	"{p0:true,out:not(p0)}.out"	=false
+	"list contains(null,1)"	!INVALID_ARGUMENT 0..21 list contains
+	"list contains(false,1)"	!?SUBSET_UNSUPPORTED 0..22 list contains
+	"list contains(0,1)"	!?SUBSET_UNSUPPORTED 0..18 list contains
+	"list contains(\"a\",1)"	!?SUBSET_UNSUPPORTED 0..20 list contains
+	"list contains([],1)"	=false
+	"list contains({},1)"	!?SUBSET_UNSUPPORTED 0..19 list contains
+	"list contains([1,null],null)"	=true
+	"list contains([1,null],false)"	=false
+	"list contains([1,null],0)"	=false
+	"list contains([1,null],\"a\")"	=false
+	"list contains([1,null],[])"	=false
+	"list contains([1,null],{})"	=false
+	"list contains(list: null,element: 1)"	!INVALID_ARGUMENT 0..36 list contains
+	"list contains(list: false,element: 1)"	!?SUBSET_UNSUPPORTED 0..37 list contains
+	"list contains(list: 0,element: 1)"	!?SUBSET_UNSUPPORTED 0..33 list contains
+	"list contains(list: \"a\",element: 1)"	!?SUBSET_UNSUPPORTED 0..35 list contains
+	"list contains(list: [],element: 1)"	=false
+	"list contains(list: {},element: 1)"	!?SUBSET_UNSUPPORTED 0..34 list contains
+	"list contains(list: [1,null],element: null)"	=true
+	"list contains(list: [1,null],element: false)"	=false
+	"list contains(list: [1,null],element: 0)"	=false
+	"list contains(list: [1,null],element: \"a\")"	=false
+	"list contains(list: [1,null],element: [])"	=false
+	"list contains(list: [1,null],element: {})"	=false
+	"list contains([],0)"	=false
+	"list contains([],[])"	=false
+	"list contains([],{})"	=false
+	"list contains([],\"\")"	=false
+	"list contains([],null)"	=false
+	"list contains([],true)"	=false
+	"list contains(([1]),(1))"	=true
+	"[list contains([1,null],1),]"	=[true]
+	"list contains([1,null],[1][1])"	=true
+	"list contains([[1,null]][1],1)"	=true
+	"list contains([1,null],{r:1}.r)"	=true
+	"list contains({r:[1,null]}.r,1)"	=true
+	"[list contains([1,null],1),42][-2]"	=true
+	"{r:list contains([1,null],1),s:r}.s"	=true
+	"list contains(0,0)"	!?SUBSET_UNSUPPORTED 0..18 list contains
+	"list contains(null,0)"	!INVALID_ARGUMENT 0..21 list contains
+	"[list contains([1,null],1),count([1,2])][2]"	=2
+	"list contains(0,[])"	!?SUBSET_UNSUPPORTED 0..19 list contains
+	"list contains(0,{})"	!?SUBSET_UNSUPPORTED 0..19 list contains
+	"list contains(element: 1,list: [1,null])"	=true
+	"list contains(null,[])"	!INVALID_ARGUMENT 0..22 list contains
+	"list contains(null,{})"	!INVALID_ARGUMENT 0..22 list contains
+	"list contains({},0)"	!?SUBSET_UNSUPPORTED 0..19 list contains
+	"list contains({},[])"	!?SUBSET_UNSUPPORTED 0..20 list contains
+	"list contains({},{})"	!?SUBSET_UNSUPPORTED 0..20 list contains
+	"list contains(0,\"\")"	!?SUBSET_UNSUPPORTED 0..19 list contains
+	"list contains(0,null)"	!?SUBSET_UNSUPPORTED 0..21 list contains
+	"list contains(0,true)"	!?SUBSET_UNSUPPORTED 0..21 list contains
+	"list contains(\"\",0)"	!?SUBSET_UNSUPPORTED 0..19 list contains
+	"list contains(null,\"\")"	!INVALID_ARGUMENT 0..22 list contains
+	"list contains(null,null)"	!INVALID_ARGUMENT 0..24 list contains
+	"list contains(null,true)"	!INVALID_ARGUMENT 0..24 list contains
+	"list contains(true,0)"	!?SUBSET_UNSUPPORTED 0..21 list contains
+	"{p0:[1],p1:1,out:list contains(p0,p1)}.out"	=true
+	"list contains((0),(1))"	!?SUBSET_UNSUPPORTED 0..22 list contains
+	"list contains((null),(1))"	!INVALID_ARGUMENT 0..25 list contains
+	"list contains(\"\",[])"	!?SUBSET_UNSUPPORTED 0..20 list contains
+	"list contains(\"\",{})"	!?SUBSET_UNSUPPORTED 0..20 list contains
+	"list contains(true,[])"	!?SUBSET_UNSUPPORTED 0..22 list contains
+	"list contains(true,{})"	!?SUBSET_UNSUPPORTED 0..22 list contains
+	"list contains({},\"\")"	!?SUBSET_UNSUPPORTED 0..20 list contains
+	"count(list: null)"	!INVALID_ARGUMENT 0..17 count
+	"count(list: false)"	!?SUBSET_UNSUPPORTED 0..18 count
+	"count(list: 0)"	!?SUBSET_UNSUPPORTED 0..14 count
+	"count(list: \"a\")"	!?SUBSET_UNSUPPORTED 0..16 count
+	"count(list: [])"	=0
+	"count(list: {})"	!?SUBSET_UNSUPPORTED 0..15 count
+	"count(([]))"	=0
+	"[count([1,2]),]"	=[2]
+	"count([[1,2]][1])"	=2
+	"count({r:[1,2]}.r)"	=2
+	"[count([1,2]),42][-2]"	=2
+	"{r:count([1,2]),s:r}.s"	=2
+	"{p0:[],out:count(p0)}.out"	=0
+	"[count([1,2]),count([1,2])][2]"	=2
+	"{p0:[],out:count(list: p0)}.out"	=0
+	"count((0))"	!?SUBSET_UNSUPPORTED 0..10 count
+	"count((null))"	!INVALID_ARGUMENT 0..13 count
+	"is(count([1,2]),(count([1,2])))"	=true
+	"for x in [1,2] return count([1,2])"	=[2,2]
+	"if true then count([1,2]) else {}.missing"	=2
+	"count(if false then {}.missing else [1,2])"	=2
+	"if false then {}.missing else count([1,2])"	=2
+	"is([count([1,2]),not(true)][1],count([1,2]))"	=true
+	"{p0:null,out:count(p0)}.out"	!INVALID_ARGUMENT 13..22 count
+	"{p0:0,out:count(list: p0)}.out"	!?SUBSET_UNSUPPORTED 10..25 count
+	"{p0:null,out:count(list: p0)}.out"	!INVALID_ARGUMENT 13..28 count
+	"count(([1]))"	=1
+	"count(list: [1])"	=1
+	"count((for x in [[1,2]] return x)[-1])"	=2
+	"count({r:[1,2],s:r}.s)"	=2
+	"{p0:[1],out:count(p0)}.out"	=1
+	"[count([1,2]),not(true)][2]"	=false
+	"{p0:[1],out:count(list: p0)}.out"	=1
+{"p0":null}	"count(p0)"	!INVALID_ARGUMENT 0..9 count
+	"count((1))"	!?SUBSET_UNSUPPORTED 0..10 count
+	"count(list: (null))"	!INVALID_ARGUMENT 0..19 count
+	"is([count([1,2]),count([1,2])][1],count([1,2]))"	=true
+	"{p0:1,out:count(list: p0)}.out"	!?SUBSET_UNSUPPORTED 10..25 count
+	"count(([[1]]))"	=1
+	"count(list: ([]))"	=0
+	"{p0:[[1]],out:count(p0)}.out"	=1
+	"[count([1,2]),append([1],2,3)][2]"	=[1,2,3]
+	"{p0:[[1]],out:count(list: p0)}.out"	=1
+	"count((2))"	!?SUBSET_UNSUPPORTED 0..10 count
+{"p0":true}	"count(p0)"	!?SUBSET_UNSUPPORTED 0..9 count
+	"count(list: true)"	!?SUBSET_UNSUPPORTED 0..17 count
+{"p0":null}	"count(list: p0)"	!INVALID_ARGUMENT 0..15 count
+	"is([count([1,2]),append([1],2,3)][1],count([1,2]))"	=true
+	"{p0:2,out:count(list: p0)}.out"	!?SUBSET_UNSUPPORTED 10..25 count
+	"append(null,2,3)"	!INVALID_ARGUMENT 0..16 append
+	"append(false,2,3)"	!?SUBSET_UNSUPPORTED 0..17 append
+	"append(0,2,3)"	!?SUBSET_UNSUPPORTED 0..13 append
+	"append(\"a\",2,3)"	!?SUBSET_UNSUPPORTED 0..15 append
+	"append([],2,3)"	=[2,3]
+	"append({},2,3)"	!?SUBSET_UNSUPPORTED 0..14 append
+	"append([1],null,3)"	=[1,null,3]
+	"append([1],false,3)"	=[1,false,3]
+	"append([1],0,3)"	=[1,0,3]
+	"append([1],\"a\",3)"	=[1,"a",3]
+	"append([1],[],3)"	=[1,[],3]
+	"append([1],{},3)"	=[1,{},3]
+	"append([1],2,null)"	=[1,2,null]
+	"append([1],2,false)"	=[1,2,false]
+	"append([1],2,0)"	=[1,2,0]
+	"append([1],2,\"a\")"	=[1,2,"a"]
+	"append([1],2,[])"	=[1,2,[]]
+	"append([1],2,{})"	=[1,2,{}]
+	"append(null,2)"	!INVALID_ARGUMENT 0..14 append
+	"append(false,2)"	!?SUBSET_UNSUPPORTED 0..15 append
+	"append(0,2)"	!?SUBSET_UNSUPPORTED 0..11 append
+	"append(\"a\",2)"	!?SUBSET_UNSUPPORTED 0..13 append
+	"append([],2)"	=[2]
+	"append({},2)"	!?SUBSET_UNSUPPORTED 0..12 append
+	"append([1],null)"	=[1,null]
+	"append([1],false)"	=[1,false]
+	"append([1],0)"	=[1,0]
+	"append([1],\"a\")"	=[1,"a"]
+	"append([1],[])"	=[1,[]]
+	"append([1],{})"	=[1,{}]
+	"append(null)"	!INVALID_ARGUMENT 0..12 append
+	"append(false)"	!?SUBSET_UNSUPPORTED 0..13 append
+	"append(0)"	!?SUBSET_UNSUPPORTED 0..9 append
+	"append(\"a\")"	!?SUBSET_UNSUPPORTED 0..11 append
+	"append([])"	=[]
+	"append({})"	!?SUBSET_UNSUPPORTED 0..10 append
+	"append([],0)"	=[0]
+	"append([],[])"	=[[]]
+	"append([],{})"	=[{}]
+	"append([],0,0)"	=[0,0]
+	"append([],\"\")"	=[""]
+	"append([],0,[])"	=[0,[]]
+	"append([],0,{})"	=[0,{}]
+	"append([],[],0)"	=[[],0]
+	"append([],null)"	=[null]
+	"append([],true)"	=[true]
+	"append([],{},0)"	=[{},0]
+	"append([],0,\"\")"	=[0,""]
+	"append([],[],[])"	=[[],[]]
+	"append([],[],{})"	=[[],{}]
+	"append([],\"\",0)"	=["",0]
+	"append([],{},[])"	=[{},[]]
+	"append([],{},{})"	=[{},{}]
+	"append(([]),(2),(3))"	=[2,3]
+	"append([],0,null)"	=[0,null]
+	"append([],0,true)"	=[0,true]
+	"append([],[],\"\")"	=[[],""]
+	"append([],\"\",[])"	=["",[]]
+	"append([],\"\",{})"	=["",{}]
+	"append([],null,0)"	=[null,0]
+	"append([],true,0)"	=[true,0]
+	"append([],{},\"\")"	=[{},""]
+	"[append([1],2,3),]"	=[[1,2,3]]
+	"append([1],2,[3][1])"	=[1,2,3]
+	"append([1],[2][1],3)"	=[1,2,3]
+	"concatenate(null,[2],[3])"	!INVALID_ARGUMENT 0..25 concatenate
+	"concatenate(false,[2],[3])"	!?SUBSET_UNSUPPORTED 0..26 concatenate
+	"concatenate(0,[2],[3])"	!?SUBSET_UNSUPPORTED 0..22 concatenate
+	"concatenate(\"a\",[2],[3])"	!?SUBSET_UNSUPPORTED 0..24 concatenate
+	"concatenate([],[2],[3])"	=[2,3]
+	"concatenate({},[2],[3])"	!?SUBSET_UNSUPPORTED 0..23 concatenate
+	"concatenate([1],null,[3])"	!INVALID_ARGUMENT 0..25 concatenate
+	"concatenate([1],false,[3])"	!?SUBSET_UNSUPPORTED 0..26 concatenate
+	"concatenate([1],0,[3])"	!?SUBSET_UNSUPPORTED 0..22 concatenate
+	"concatenate([1],\"a\",[3])"	!?SUBSET_UNSUPPORTED 0..24 concatenate
+	"concatenate([1],[],[3])"	=[1,3]
+	"concatenate([1],{},[3])"	!?SUBSET_UNSUPPORTED 0..23 concatenate
+	"concatenate([1],[2],null)"	!INVALID_ARGUMENT 0..25 concatenate
+	"concatenate([1],[2],false)"	!?SUBSET_UNSUPPORTED 0..26 concatenate
+	"concatenate([1],[2],0)"	!?SUBSET_UNSUPPORTED 0..22 concatenate
+	"concatenate([1],[2],\"a\")"	!?SUBSET_UNSUPPORTED 0..24 concatenate
+	"concatenate([1],[2],[])"	=[1,2]
+	"concatenate([1],[2],{})"	!?SUBSET_UNSUPPORTED 0..23 concatenate
+	"concatenate(null,[2])"	!INVALID_ARGUMENT 0..21 concatenate
+	"concatenate(false,[2])"	!?SUBSET_UNSUPPORTED 0..22 concatenate
+	"concatenate(0,[2])"	!?SUBSET_UNSUPPORTED 0..18 concatenate
+	"concatenate(\"a\",[2])"	!?SUBSET_UNSUPPORTED 0..20 concatenate
+	"concatenate([],[2])"	=[2]
+	"concatenate({},[2])"	!?SUBSET_UNSUPPORTED 0..19 concatenate
+	"concatenate([1],null)"	!INVALID_ARGUMENT 0..21 concatenate
+	"concatenate([1],false)"	!?SUBSET_UNSUPPORTED 0..22 concatenate
+	"concatenate([1],0)"	!?SUBSET_UNSUPPORTED 0..18 concatenate
+	"concatenate([1],\"a\")"	!?SUBSET_UNSUPPORTED 0..20 concatenate
+	"concatenate([1],[])"	=[1]
+	"concatenate([1],{})"	!?SUBSET_UNSUPPORTED 0..19 concatenate
+	"concatenate(null)"	!INVALID_ARGUMENT 0..17 concatenate
+	"concatenate(false)"	!?SUBSET_UNSUPPORTED 0..18 concatenate
+	"concatenate(0)"	!?SUBSET_UNSUPPORTED 0..14 concatenate
+	"concatenate(\"a\")"	!?SUBSET_UNSUPPORTED 0..16 concatenate
+	"concatenate([])"	=[]
+	"concatenate({})"	!?SUBSET_UNSUPPORTED 0..15 concatenate
+	"concatenate([],[])"	=[]
+	"concatenate([],[],[])"	=[]
+	"concatenate(([]),([2]),([3]))"	=[2,3]
+	"[concatenate([1],[2],[3]),]"	=[[1,2,3]]
+	"concatenate([1],[2],[[3]][1])"	=[1,2,3]
+	"concatenate([1],[[2]][1],[3])"	=[1,2,3]
+	"concatenate([[1]][1],[2],[3])"	=[1,2,3]
+	"concatenate([1],[2],{r:[3]}.r)"	=[1,2,3]
+	"concatenate([1],{r:[2]}.r,[3])"	=[1,2,3]
+	"concatenate({r:[1]}.r,[2],[3])"	=[1,2,3]
+	"[concatenate([1],[2],[3]),42][-2]"	=[1,2,3]
+	"concatenate(0,0)"	!?SUBSET_UNSUPPORTED 0..16 concatenate
+	"{r:concatenate([1],[2],[3]),s:r}.s"	=[1,2,3]
+	"concatenate(0,[])"	!?SUBSET_UNSUPPORTED 0..17 concatenate
+	"concatenate(0,{})"	!?SUBSET_UNSUPPORTED 0..17 concatenate
+	"concatenate([],0)"	!?SUBSET_UNSUPPORTED 0..17 concatenate
+	"concatenate([],null)"	!INVALID_ARGUMENT 0..20 concatenate
+	"concatenate(\"\")"	!?SUBSET_UNSUPPORTED 0..15 concatenate
+	"concatenate(null,[])"	!INVALID_ARGUMENT 0..20 concatenate
+	"concatenate(true)"	!?SUBSET_UNSUPPORTED 0..17 concatenate
+	"concatenate({},0)"	!?SUBSET_UNSUPPORTED 0..17 concatenate
+	"[concatenate([1],[2],[3]),count([1,2])][2]"	=2
+	"concatenate(0,0,0)"	!?SUBSET_UNSUPPORTED 0..18 concatenate
+	"concatenate([],{})"	!?SUBSET_UNSUPPORTED 0..18 concatenate
+	"concatenate({},[])"	!?SUBSET_UNSUPPORTED 0..18 concatenate
+	"concatenate({},{})"	!?SUBSET_UNSUPPORTED 0..18 concatenate
+	"concatenate(0,0,[])"	!?SUBSET_UNSUPPORTED 0..19 concatenate
+	"concatenate(0,0,{})"	!?SUBSET_UNSUPPORTED 0..19 concatenate
+	"concatenate(0,[],0)"	!?SUBSET_UNSUPPORTED 0..19 concatenate
+	"distinct values(null)"	!INVALID_ARGUMENT 0..21 distinct values
+	"distinct values(false)"	!?SUBSET_UNSUPPORTED 0..22 distinct values
+	"distinct values(0)"	!?SUBSET_UNSUPPORTED 0..18 distinct values
+	"distinct values(\"a\")"	!?SUBSET_UNSUPPORTED 0..20 distinct values
+	"distinct values([])"	=[]
+	"distinct values({})"	!?SUBSET_UNSUPPORTED 0..19 distinct values
+	"distinct values(list: null)"	!INVALID_ARGUMENT 0..27 distinct values
+	"distinct values(list: false)"	!?SUBSET_UNSUPPORTED 0..28 distinct values
+	"distinct values(list: 0)"	!?SUBSET_UNSUPPORTED 0..24 distinct values
+	"distinct values(list: \"a\")"	!?SUBSET_UNSUPPORTED 0..26 distinct values
+	"distinct values(list: [])"	=[]
+	"distinct values(list: {})"	!?SUBSET_UNSUPPORTED 0..25 distinct values
+	"distinct values(([]))"	=[]
+	"[distinct values([1,1,2]),]"	=[[1,2]]
+	"distinct values([[1,1,2]][1])"	=[1,2]
+	"distinct values({r:[1,1,2]}.r)"	=[1,2]
+	"{p0:[],out:distinct values(p0)}.out"	=[]
+	"[distinct values([1,1,2]),42][-2]"	=[1,2]
+	"{r:distinct values([1,1,2]),s:r}.s"	=[1,2]
+	"[distinct values([1,1,2]),count([1,2])][2]"	=2
+	"{p0:[],out:distinct values(list: p0)}.out"	=[]
+	"distinct values((0))"	!?SUBSET_UNSUPPORTED 0..20 distinct values
+	"distinct values((null))"	!INVALID_ARGUMENT 0..23 distinct values
+	"distinct values(\"\")"	!?SUBSET_UNSUPPORTED 0..19 distinct values
+	"distinct values(true)"	!?SUBSET_UNSUPPORTED 0..21 distinct values
+	"if true then distinct values([1,1,2]) else {}.missing"	=[1,2]
+	"distinct values(if false then {}.missing else [1,1,2])"	=[1,2]
+	"for x in [1,2] return distinct values([1,1,2])"	=[[1,2],[1,2]]
+	"if false then {}.missing else distinct values([1,1,2])"	=[1,2]
+	"is(distinct values([1,1,2]),(distinct values([1,1,2])))"	=true
+	"{p0:null,out:distinct values(p0)}.out"	!INVALID_ARGUMENT 13..32 distinct values
+	"{p0:0,out:distinct values(list: p0)}.out"	!?SUBSET_UNSUPPORTED 10..35 distinct values
+	"{p0:null,out:distinct values(list: p0)}.out"	!INVALID_ARGUMENT 13..38 distinct values
+	"is([distinct values([1,1,2]),not(true)][1],distinct values([1,1,2]))"	=true
+	"distinct values([1])"	=[1]
+	"distinct values(([1]))"	=[1]
+	"distinct values(list: ([]))"	=[]
+	"distinct values((for x in [[1,1,2]] return x)[-1])"	=[1,2]
+	"distinct values({r:[1,1,2],s:r}.s)"	=[1,2]
+	"{p0:[1],out:distinct values(p0)}.out"	=[1]
+	"[distinct values([1,1,2]),not(true)][2]"	=false
+	"distinct values(1)"	!?SUBSET_UNSUPPORTED 0..18 distinct values
+{"p0":null}	"distinct values(p0)"	!INVALID_ARGUMENT 0..19 distinct values
+	"{p0:[1],out:distinct values(list: p0)}.out"	=[1]
+	"distinct values({a:1})"	!?SUBSET_UNSUPPORTED 0..22 distinct values
+	"distinct values((1))"	!?SUBSET_UNSUPPORTED 0..20 distinct values
+	"distinct values(list: (null))"	!INVALID_ARGUMENT 0..29 distinct values
+	"{p0:1,out:distinct values(list: p0)}.out"	!?SUBSET_UNSUPPORTED 10..35 distinct values
+	"is([distinct values([1,1,2]),count([1,2])][1],distinct values([1,1,2]))"	=true
+	"distinct values([null])"	=[null]
+	"distinct values(([[1]]))"	=[[1]]
+	"distinct values(list: [1])"	=[1]
+	"{p0:[[1]],out:distinct values(p0)}.out"	=[[1]]
+	"[distinct values([1,1,2]),append([1],2,3)][2]"	=[1,2,3]
+	"distinct values(2)"	!?SUBSET_UNSUPPORTED 0..18 distinct values
+	"{p0:[[1]],out:distinct values(list: p0)}.out"	=[[1]]
+	"distinct values({a:{b:2}})"	!?SUBSET_UNSUPPORTED 0..26 distinct values
+	"distinct values((2))"	!?SUBSET_UNSUPPORTED 0..20 distinct values
+	"distinct values(\"가\")"	!?SUBSET_UNSUPPORTED 0..22 distinct values
+{"p0":true}	"distinct values(p0)"	!?SUBSET_UNSUPPORTED 0..19 distinct values
+	"distinct values(list: true)"	!?SUBSET_UNSUPPORTED 0..27 distinct values
+{"p0":null}	"distinct values(list: p0)"	!INVALID_ARGUMENT 0..25 distinct values
+	"{p0:2,out:distinct values(list: p0)}.out"	!?SUBSET_UNSUPPORTED 10..35 distinct values
+	"is([distinct values([1,1,2]),append([1],2,3)][1],distinct values([1,1,2]))"	=true
+	"distinct values([{é:2},{é:2}])"	=[{"é":2}]
+	"all(null,false,true)"	=false
+	"all(false,false,true)"	=false
+	"all(0,false,true)"	!TYPE_MISMATCH 0..17 all
+	"all(\"a\",false,true)"	!TYPE_MISMATCH 0..19 all
+	"all([],false,true)"	!TYPE_MISMATCH 0..18 all
+	"all({},false,true)"	!TYPE_MISMATCH 0..18 all
+	"all(true,null,true)"	=null
+	"all(true,0,true)"	!TYPE_MISMATCH 0..16 all
+	"all(true,\"a\",true)"	!TYPE_MISMATCH 0..18 all
+	"all(true,[],true)"	!TYPE_MISMATCH 0..17 all
+	"all(true,{},true)"	!TYPE_MISMATCH 0..17 all
+	"all(true,false,null)"	=false
+	"all(true,false,false)"	=false
+	"all(true,false,0)"	!TYPE_MISMATCH 0..17 all
+	"all(true,false,\"a\")"	!TYPE_MISMATCH 0..19 all
+	"all(true,false,[])"	!TYPE_MISMATCH 0..18 all
+	"all(true,false,{})"	!TYPE_MISMATCH 0..18 all
+	"all(null,false)"	=false
+	"all(false,false)"	=false
+	"all(0,false)"	!TYPE_MISMATCH 0..12 all
+	"all(\"a\",false)"	!TYPE_MISMATCH 0..14 all
+	"all([],false)"	!TYPE_MISMATCH 0..13 all
+	"all({},false)"	!TYPE_MISMATCH 0..13 all
+	"all(true,null)"	=null
+	"all(true,0)"	!TYPE_MISMATCH 0..11 all
+	"all(true,\"a\")"	!TYPE_MISMATCH 0..13 all
+	"all(true,[])"	!TYPE_MISMATCH 0..12 all
+	"all(true,{})"	!TYPE_MISMATCH 0..12 all
+	"all(null)"	!INVALID_ARGUMENT 0..9 all
+	"all(false)"	=false
+	"all(0)"	!TYPE_MISMATCH 0..6 all
+	"all(\"a\")"	!TYPE_MISMATCH 0..8 all
+	"all([])"	=true
+	"all({})"	!TYPE_MISMATCH 0..7 all
+	"all(list: null)"	!INVALID_ARGUMENT 0..15 all
+	"all(list: false)"	!?SUBSET_UNSUPPORTED 0..16 all
+	"all(list: 0)"	!TYPE_MISMATCH 0..12 all
+	"all(list: \"a\")"	!TYPE_MISMATCH 0..14 all
+	"all(list: [])"	=true
+	"all(list: {})"	!TYPE_MISMATCH 0..13 all
+	"all(null,null)"	=null
+	"all(null,true)"	=null
+	"all(true,true)"	=true
+	"all(null,null,null)"	=null
+	"all(null,null,true)"	=null
+	"all(null,true,null)"	=null
+	"all(null,true,true)"	=null
+	"all(true,null,null)"	=null
+	"all(true,true,null)"	=null
+	"all(true,true,true)"	=true
+	"all(0,0)"	!TYPE_MISMATCH 0..8 all
+	"all(0,[])"	!TYPE_MISMATCH 0..9 all
+	"all(0,{})"	!TYPE_MISMATCH 0..9 all
+	"all([],0)"	!TYPE_MISMATCH 0..9 all
+	"all(\"\")"	!TYPE_MISMATCH 0..7 all
+	"all({},0)"	!TYPE_MISMATCH 0..9 all
+	"all((true),(null),(true))"	=null
+	"all(0,0,0)"	!TYPE_MISMATCH 0..10 all
+	"all(0,\"\")"	!TYPE_MISMATCH 0..9 all
+	"all([],[])"	!TYPE_MISMATCH 0..10 all
+	"all([],{})"	!TYPE_MISMATCH 0..10 all
+	"all(\"\",0)"	!TYPE_MISMATCH 0..9 all
+	"any(null,true,false)"	=true
+	"any(0,true,false)"	!TYPE_MISMATCH 0..17 any
+	"any(\"a\",true,false)"	!TYPE_MISMATCH 0..19 any
+	"any([],true,false)"	!TYPE_MISMATCH 0..18 any
+	"any({},true,false)"	!TYPE_MISMATCH 0..18 any
+	"any(false,null,false)"	=null
+	"any(false,false,false)"	=false
+	"any(false,0,false)"	!TYPE_MISMATCH 0..18 any
+	"any(false,\"a\",false)"	!TYPE_MISMATCH 0..20 any
+	"any(false,[],false)"	!TYPE_MISMATCH 0..19 any
+	"any(false,{},false)"	!TYPE_MISMATCH 0..19 any
+	"any(false,true,null)"	=true
+	"any(false,true,0)"	!TYPE_MISMATCH 0..17 any
+	"any(false,true,\"a\")"	!TYPE_MISMATCH 0..19 any
+	"any(false,true,[])"	!TYPE_MISMATCH 0..18 any
+	"any(false,true,{})"	!TYPE_MISMATCH 0..18 any
+	"any(null,true)"	=true
+	"any(0,true)"	!TYPE_MISMATCH 0..11 any
+	"any(\"a\",true)"	!TYPE_MISMATCH 0..13 any
+	"any([],true)"	!TYPE_MISMATCH 0..12 any
+	"any({},true)"	!TYPE_MISMATCH 0..12 any
+	"any(false,null)"	=null
+	"any(false,false)"	=false
+	"any(false,0)"	!TYPE_MISMATCH 0..12 any
+	"any(false,\"a\")"	!TYPE_MISMATCH 0..14 any
+	"any(false,[])"	!TYPE_MISMATCH 0..13 any
+	"any(false,{})"	!TYPE_MISMATCH 0..13 any
+	"any(null)"	!INVALID_ARGUMENT 0..9 any
+	"any(0)"	!TYPE_MISMATCH 0..6 any
+	"any(\"a\")"	!TYPE_MISMATCH 0..8 any
+	"any([])"	=false
+	"any({})"	!TYPE_MISMATCH 0..7 any
+	"any(list: null)"	!INVALID_ARGUMENT 0..15 any
+	"any(list: false)"	!?SUBSET_UNSUPPORTED 0..16 any
+	"any(list: 0)"	!TYPE_MISMATCH 0..12 any
+	"any(list: \"a\")"	!TYPE_MISMATCH 0..14 any
+	"any(list: [])"	=false
+	"any(list: {})"	!TYPE_MISMATCH 0..13 any
+	"any(true)"	=true
+	"any(null,null)"	=null
+	"any(true,null)"	=true
+	"any(true,true)"	=true
+	"any(null,null,null)"	=null
+	"any(null,null,true)"	=true
+	"any(null,true,null)"	=true
+	"any(null,true,true)"	=true
+	"any(true,null,null)"	=true
+	"any(true,null,true)"	=true
+	"any(true,true,null)"	=true
+	"any(true,true,true)"	=true
+	"any(0,0)"	!TYPE_MISMATCH 0..8 any
+	"any(0,[])"	!TYPE_MISMATCH 0..9 any
+	"any(0,{})"	!TYPE_MISMATCH 0..9 any
+	"any([],0)"	!TYPE_MISMATCH 0..9 any
+	"any(\"\")"	!TYPE_MISMATCH 0..7 any
+	"any({},0)"	!TYPE_MISMATCH 0..9 any
+	"any(0,0,0)"	!TYPE_MISMATCH 0..10 any
+	"any(0,\"\")"	!TYPE_MISMATCH 0..9 any
+	"any([],[])"	!TYPE_MISMATCH 0..10 any
+	"any([],{})"	!TYPE_MISMATCH 0..10 any
+	"any(\"\",0)"	!TYPE_MISMATCH 0..9 any
+	"any({},[])"	!TYPE_MISMATCH 0..10 any
+	"sublist(null,1)"	!INVALID_ARGUMENT 0..15 sublist
+	"sublist(false,1)"	!?SUBSET_UNSUPPORTED 0..16 sublist
+	"sublist(0,1)"	!?SUBSET_UNSUPPORTED 0..12 sublist
+	"sublist(\"a\",1)"	!?SUBSET_UNSUPPORTED 0..14 sublist
+	"sublist([],1)"	!INVALID_ARGUMENT 0..13 sublist
+	"sublist({},1)"	!?SUBSET_UNSUPPORTED 0..13 sublist
+	"sublist([1,2,3],null)"	!INVALID_ARGUMENT 0..21 sublist
+	"sublist([1,2,3],false)"	!TYPE_MISMATCH 0..22 sublist
+	"sublist([1,2,3],0)"	!INVALID_ARGUMENT 0..18 sublist
+	"sublist([1,2,3],\"a\")"	!TYPE_MISMATCH 0..20 sublist
+	"sublist([1,2,3],[])"	!TYPE_MISMATCH 0..19 sublist
+	"sublist([1,2,3],{})"	!TYPE_MISMATCH 0..19 sublist
+	"sublist(list: null,start position: 1)"	!INVALID_ARGUMENT 0..37 sublist
+	"sublist(list: false,start position: 1)"	!?SUBSET_UNSUPPORTED 0..38 sublist
+	"sublist(list: 0,start position: 1)"	!?SUBSET_UNSUPPORTED 0..34 sublist
+	"sublist(list: \"a\",start position: 1)"	!?SUBSET_UNSUPPORTED 0..36 sublist
+	"sublist(list: [],start position: 1)"	!INVALID_ARGUMENT 0..35 sublist
+	"sublist(list: {},start position: 1)"	!?SUBSET_UNSUPPORTED 0..35 sublist
+	"sublist(list: [1,2,3],start position: null)"	!INVALID_ARGUMENT 0..43 sublist
+	"sublist(list: [1,2,3],start position: false)"	!TYPE_MISMATCH 0..44 sublist
+	"sublist(list: [1,2,3],start position: 0)"	!INVALID_ARGUMENT 0..40 sublist
+	"sublist(list: [1,2,3],start position: \"a\")"	!TYPE_MISMATCH 0..42 sublist
+	"sublist(list: [1,2,3],start position: [])"	!TYPE_MISMATCH 0..41 sublist
+	"sublist(list: [1,2,3],start position: {})"	!TYPE_MISMATCH 0..41 sublist
+	"sublist([1],1)"	=[1]
+	"sublist(0,[])"	!TYPE_MISMATCH 0..13 sublist
+	"sublist(0,{})"	!TYPE_MISMATCH 0..13 sublist
+	"sublist([],[])"	!TYPE_MISMATCH 0..14 sublist
+	"sublist([],{})"	!TYPE_MISMATCH 0..14 sublist
+	"sublist({},[])"	!TYPE_MISMATCH 0..14 sublist
+	"sublist({},{})"	!TYPE_MISMATCH 0..14 sublist
+	"sublist(0,\"\")"	!TYPE_MISMATCH 0..13 sublist
+	"sublist(0,true)"	!TYPE_MISMATCH 0..15 sublist
+	"sublist([],0)"	!INVALID_ARGUMENT 0..13 sublist
+	"sublist([],\"\")"	!TYPE_MISMATCH 0..14 sublist
+	"sublist([],true)"	!TYPE_MISMATCH 0..16 sublist
+	"sublist(\"\",[])"	!TYPE_MISMATCH 0..14 sublist
+	"sublist(\"\",{})"	!TYPE_MISMATCH 0..14 sublist
+	"sublist(null,[])"	!TYPE_MISMATCH 0..16 sublist
+	"sublist(null,{})"	!TYPE_MISMATCH 0..16 sublist
+	"sublist(true,[])"	!TYPE_MISMATCH 0..16 sublist
+	"sublist(true,{})"	!TYPE_MISMATCH 0..16 sublist
+	"sublist({},\"\")"	!TYPE_MISMATCH 0..14 sublist
+	"sublist({},true)"	!TYPE_MISMATCH 0..16 sublist
+	"sublist(0,0)"	!?SUBSET_UNSUPPORTED 0..12 sublist
+	"sublist(\"\",\"\")"	!TYPE_MISMATCH 0..14 sublist
+	"sublist(\"\",true)"	!TYPE_MISMATCH 0..16 sublist
+	"sublist(null,0)"	!INVALID_ARGUMENT 0..15 sublist
+	"sublist(null,\"\")"	!TYPE_MISMATCH 0..16 sublist
+	"sublist(null,true)"	!TYPE_MISMATCH 0..18 sublist
+	"sublist(true,\"\")"	!TYPE_MISMATCH 0..16 sublist
+	"sublist(true,true)"	!TYPE_MISMATCH 0..18 sublist
+	"sublist([],null)"	!INVALID_ARGUMENT 0..16 sublist
+	"sublist({},0)"	!?SUBSET_UNSUPPORTED 0..13 sublist
+	"sublist(0,[1])"	!?SUBSET_UNSUPPORTED 0..14 sublist
+	"sublist(list: [1],start position: 1)"	=[1]
+	"sublist(0,null)"	!?SUBSET_UNSUPPORTED 0..15 sublist
+	"sublist([],0.5)"	!?SUBSET_UNSUPPORTED 0..15 sublist
+	"sublist([],[1])"	!?SUBSET_UNSUPPORTED 0..15 sublist
+	"sublist(\"\",0)"	!?SUBSET_UNSUPPORTED 0..13 sublist
+	"sublist(null,null)"	!INVALID_ARGUMENT 0..18 sublist
+	"sublist(true,0)"	!?SUBSET_UNSUPPORTED 0..15 sublist
+	"sublist({},[1])"	!?SUBSET_UNSUPPORTED 0..15 sublist
+	"sublist({},null)"	!?SUBSET_UNSUPPORTED 0..16 sublist
+	"sublist(\"\",[1])"	!?SUBSET_UNSUPPORTED 0..15 sublist
+	"sublist([1,2,3],4)"	!INVALID_ARGUMENT 0..18 sublist
+	"sublist([1,2,3],-4)"	!INVALID_ARGUMENT 0..19 sublist
+	"sublist(null,1,2)"	!INVALID_ARGUMENT 0..17 sublist
+	"sublist(false,1,2)"	!?SUBSET_UNSUPPORTED 0..18 sublist
+	"sublist(0,1,2)"	!?SUBSET_UNSUPPORTED 0..14 sublist
+	"sublist(\"a\",1,2)"	!?SUBSET_UNSUPPORTED 0..16 sublist
+	"sublist([],1,2)"	!INVALID_ARGUMENT 0..15 sublist
+	"sublist({},1,2)"	!?SUBSET_UNSUPPORTED 0..15 sublist
+	"sublist([1,2,3],null,2)"	!INVALID_ARGUMENT 0..23 sublist
+	"sublist([1,2,3],false,2)"	!TYPE_MISMATCH 0..24 sublist
+	"sublist([1,2,3],0,2)"	!INVALID_ARGUMENT 0..20 sublist
+	"sublist([1,2,3],\"a\",2)"	!TYPE_MISMATCH 0..22 sublist
+	"sublist([1,2,3],[],2)"	!TYPE_MISMATCH 0..21 sublist
+	"sublist([1,2,3],{},2)"	!TYPE_MISMATCH 0..21 sublist
+	"sublist([1,2,3],1,null)"	!INVALID_ARGUMENT 0..23 sublist
+	"sublist([1,2,3],1,false)"	!TYPE_MISMATCH 0..24 sublist
+	"sublist([1,2,3],1,0)"	!INVALID_ARGUMENT 0..20 sublist
+	"sublist([1,2,3],1,\"a\")"	!TYPE_MISMATCH 0..22 sublist
+	"sublist([1,2,3],1,[])"	!TYPE_MISMATCH 0..21 sublist
+	"sublist([1,2,3],1,{})"	!TYPE_MISMATCH 0..21 sublist
+	"sublist(list: null,start position: 1,length: 2)"	!INVALID_ARGUMENT 0..47 sublist
+	"sublist(list: false,start position: 1,length: 2)"	!?SUBSET_UNSUPPORTED 0..48 sublist
+	"sublist(list: 0,start position: 1,length: 2)"	!?SUBSET_UNSUPPORTED 0..44 sublist
+	"sublist(list: \"a\",start position: 1,length: 2)"	!?SUBSET_UNSUPPORTED 0..46 sublist
+	"sublist(list: [],start position: 1,length: 2)"	!INVALID_ARGUMENT 0..45 sublist
+	"sublist(list: {},start position: 1,length: 2)"	!?SUBSET_UNSUPPORTED 0..45 sublist
+	"sublist(list: [1,2,3],start position: null,length: 2)"	!INVALID_ARGUMENT 0..53 sublist
+	"sublist(list: [1,2,3],start position: false,length: 2)"	!TYPE_MISMATCH 0..54 sublist
+	"sublist(list: [1,2,3],start position: 0,length: 2)"	!INVALID_ARGUMENT 0..50 sublist
+	"sublist(list: [1,2,3],start position: \"a\",length: 2)"	!TYPE_MISMATCH 0..52 sublist
+	"sublist(list: [1,2,3],start position: [],length: 2)"	!TYPE_MISMATCH 0..51 sublist
+	"sublist(list: [1,2,3],start position: {},length: 2)"	!TYPE_MISMATCH 0..51 sublist
+	"sublist(list: [1,2,3],start position: 1,length: null)"	!INVALID_ARGUMENT 0..53 sublist
+	"sublist(list: [1,2,3],start position: 1,length: false)"	!TYPE_MISMATCH 0..54 sublist
+	"sublist(list: [1,2,3],start position: 1,length: 0)"	!INVALID_ARGUMENT 0..50 sublist
+	"sublist(list: [1,2,3],start position: 1,length: \"a\")"	!TYPE_MISMATCH 0..52 sublist
+	"sublist(list: [1,2,3],start position: 1,length: [])"	!TYPE_MISMATCH 0..51 sublist
+	"sublist(list: [1,2,3],start position: 1,length: {})"	!TYPE_MISMATCH 0..51 sublist
+	"sublist([1,2,3],1,1)"	=[1]
+	"sublist(([1,2,3]),(1),(1))"	=[1]
+	"[sublist([1,2,3],1,2),]"	=[[1,2]]
+	"sublist([1,2,3],1,[2][1])"	=[1,2]
+	"sublist([1,2,3],[1][1],2)"	=[1,2]
+	"sublist([[1,2,3]][1],1,2)"	=[1,2]
+	"sublist([1,2,3],1,{r:2}.r)"	=[1,2]
+	"sublist([1,2,3],{r:1}.r,2)"	=[1,2]
+	"sublist({r:[1,2,3]}.r,1,2)"	=[1,2]
+	"[sublist([1,2,3],1,2),42][-2]"	=[1,2]
+	"sublist(0,0,[])"	!TYPE_MISMATCH 0..15 sublist
+	"sublist(0,0,{})"	!TYPE_MISMATCH 0..15 sublist
+	"sublist(0,[],0)"	!TYPE_MISMATCH 0..15 sublist
+	"sublist(0,{},0)"	!TYPE_MISMATCH 0..15 sublist
+	"sublist(0,[],[])"	!TYPE_MISMATCH 0..16 sublist
+	"sublist(0,[],{})"	!TYPE_MISMATCH 0..16 sublist
+	"sublist(0,{},[])"	!TYPE_MISMATCH 0..16 sublist
+	"sublist(0,{},{})"	!TYPE_MISMATCH 0..16 sublist
+	"sublist([],[],0)"	!TYPE_MISMATCH 0..16 sublist
+	"sublist([],{},0)"	!TYPE_MISMATCH 0..16 sublist
+	"sublist({},0,[])"	!TYPE_MISMATCH 0..16 sublist
+	"sublist({},0,{})"	!TYPE_MISMATCH 0..16 sublist
+	"sublist({},[],0)"	!TYPE_MISMATCH 0..16 sublist
+	"sublist({},{},0)"	!TYPE_MISMATCH 0..16 sublist
+	"{r:sublist([1,2,3],1,2),s:r}.s"	=[1,2]
+	"sublist(0,0,\"\")"	!TYPE_MISMATCH 0..15 sublist
+	"sublist(0,0,true)"	!TYPE_MISMATCH 0..17 sublist
+	"sublist(0,\"\",0)"	!TYPE_MISMATCH 0..15 sublist
+	"sublist(0,true,0)"	!TYPE_MISMATCH 0..17 sublist
+	"insert before(null,1,2)"	!INVALID_ARGUMENT 0..23 insert before
+	"insert before(false,1,2)"	!?SUBSET_UNSUPPORTED 0..24 insert before
+	"insert before(0,1,2)"	!?SUBSET_UNSUPPORTED 0..20 insert before
+	"insert before(\"a\",1,2)"	!?SUBSET_UNSUPPORTED 0..22 insert before
+	"insert before([],1,2)"	!INVALID_ARGUMENT 0..21 insert before
+	"insert before({},1,2)"	!?SUBSET_UNSUPPORTED 0..21 insert before
+	"insert before([1,2,3],null,2)"	!INVALID_ARGUMENT 0..29 insert before
+	"insert before([1,2,3],false,2)"	!TYPE_MISMATCH 0..30 insert before
+	"insert before([1,2,3],0,2)"	!INVALID_ARGUMENT 0..26 insert before
+	"insert before([1,2,3],\"a\",2)"	!TYPE_MISMATCH 0..28 insert before
+	"insert before([1,2,3],[],2)"	!TYPE_MISMATCH 0..27 insert before
+	"insert before([1,2,3],{},2)"	!TYPE_MISMATCH 0..27 insert before
+	"insert before([1,2,3],1,null)"	=[null,1,2,3]
+	"insert before([1,2,3],1,false)"	=[false,1,2,3]
+	"insert before([1,2,3],1,0)"	=[0,1,2,3]
+	"insert before([1,2,3],1,\"a\")"	=["a",1,2,3]
+	"insert before([1,2,3],1,[])"	=[[],1,2,3]
+	"insert before([1,2,3],1,{})"	=[{},1,2,3]
+	"insert before(list: null,position: 1,newItem: 2)"	!INVALID_ARGUMENT 0..48 insert before
+	"insert before(list: false,position: 1,newItem: 2)"	!?SUBSET_UNSUPPORTED 0..49 insert before
+	"insert before(list: 0,position: 1,newItem: 2)"	!?SUBSET_UNSUPPORTED 0..45 insert before
+	"insert before(list: \"a\",position: 1,newItem: 2)"	!?SUBSET_UNSUPPORTED 0..47 insert before
+	"insert before(list: [],position: 1,newItem: 2)"	!INVALID_ARGUMENT 0..46 insert before
+	"insert before(list: {},position: 1,newItem: 2)"	!?SUBSET_UNSUPPORTED 0..46 insert before
+	"insert before(list: [1,2,3],position: null,newItem: 2)"	!INVALID_ARGUMENT 0..54 insert before
+	"insert before(list: [1,2,3],position: false,newItem: 2)"	!TYPE_MISMATCH 0..55 insert before
+	"insert before(list: [1,2,3],position: 0,newItem: 2)"	!INVALID_ARGUMENT 0..51 insert before
+	"insert before(list: [1,2,3],position: \"a\",newItem: 2)"	!TYPE_MISMATCH 0..53 insert before
+	"insert before(list: [1,2,3],position: [],newItem: 2)"	!TYPE_MISMATCH 0..52 insert before
+	"insert before(list: [1,2,3],position: {},newItem: 2)"	!TYPE_MISMATCH 0..52 insert before
+	"insert before(list: [1,2,3],position: 1,newItem: null)"	=[null,1,2,3]
+	"insert before(list: [1,2,3],position: 1,newItem: false)"	=[false,1,2,3]
+	"insert before(list: [1,2,3],position: 1,newItem: 0)"	=[0,1,2,3]
+	"insert before(list: [1,2,3],position: 1,newItem: \"a\")"	=["a",1,2,3]
+	"insert before(list: [1,2,3],position: 1,newItem: [])"	=[[],1,2,3]
+	"insert before(list: [1,2,3],position: 1,newItem: {})"	=[{},1,2,3]
+	"insert before(([1]),(1),(2))"	=[2,1]
+	"insert before([1],1,null)"	=[null,1]
+	"insert before([1,2,3],1,\"\")"	=["",1,2,3]
+	"[insert before([1,2,3],1,2),]"	=[[2,1,2,3]]
+	"insert before(0,[],0)"	!TYPE_MISMATCH 0..21 insert before
+	"insert before(0,{},0)"	!TYPE_MISMATCH 0..21 insert before
+	"insert before([1,2,3],1,[2][1])"	=[2,1,2,3]
+	"insert before([1,2,3],[1][1],2)"	=[2,1,2,3]
+	"insert before([[1,2,3]][1],1,2)"	=[2,1,2,3]
+	"insert before(0,[],[])"	!TYPE_MISMATCH 0..22 insert before
+	"insert before(0,[],{})"	!TYPE_MISMATCH 0..22 insert before
+	"insert before(0,{},[])"	!TYPE_MISMATCH 0..22 insert before
+	"insert before(0,{},{})"	!TYPE_MISMATCH 0..22 insert before
+	"insert before([1,2,3],1,true)"	=[true,1,2,3]
+	"insert before([1,2,3],1,{r:2}.r)"	=[2,1,2,3]
+	"insert before([1,2,3],{r:1}.r,2)"	=[2,1,2,3]
+	"insert before([],[],0)"	!TYPE_MISMATCH 0..22 insert before
+	"insert before([],{},0)"	!TYPE_MISMATCH 0..22 insert before
+	"insert before({r:[1,2,3]}.r,1,2)"	=[2,1,2,3]
+	"insert before({},[],0)"	!TYPE_MISMATCH 0..22 insert before
+	"insert before({},{},0)"	!TYPE_MISMATCH 0..22 insert before
+	"insert before(0,\"\",0)"	!TYPE_MISMATCH 0..21 insert before
+	"insert before(0,true,0)"	!TYPE_MISMATCH 0..23 insert before
+	"insert before([],[],[])"	!TYPE_MISMATCH 0..23 insert before
+	"insert before([],[],{})"	!TYPE_MISMATCH 0..23 insert before
+	"insert before([],{},[])"	!TYPE_MISMATCH 0..23 insert before
+	"insert before([],{},{})"	!TYPE_MISMATCH 0..23 insert before
+	"insert before({},[],[])"	!TYPE_MISMATCH 0..23 insert before
+	"insert before({},[],{})"	!TYPE_MISMATCH 0..23 insert before
+	"insert before([1,2,3],4,5)"	!INVALID_ARGUMENT 0..26 insert before
+	"insert before([1,2,3],-4,5)"	!INVALID_ARGUMENT 0..27 insert before
+	"remove(null,1)"	!INVALID_ARGUMENT 0..14 remove
+	"remove(false,1)"	!?SUBSET_UNSUPPORTED 0..15 remove
+	"remove(0,1)"	!?SUBSET_UNSUPPORTED 0..11 remove
+	"remove(\"a\",1)"	!?SUBSET_UNSUPPORTED 0..13 remove
+	"remove([],1)"	!INVALID_ARGUMENT 0..12 remove
+	"remove({},1)"	!?SUBSET_UNSUPPORTED 0..12 remove
+	"remove([1,2,3],null)"	!INVALID_ARGUMENT 0..20 remove
+	"remove([1,2,3],false)"	!TYPE_MISMATCH 0..21 remove
+	"remove([1,2,3],0)"	!INVALID_ARGUMENT 0..17 remove
+	"remove([1,2,3],\"a\")"	!TYPE_MISMATCH 0..19 remove
+	"remove([1,2,3],[])"	!TYPE_MISMATCH 0..18 remove
+	"remove([1,2,3],{})"	!TYPE_MISMATCH 0..18 remove
+	"remove(list: null,position: 1)"	!INVALID_ARGUMENT 0..30 remove
+	"remove(list: false,position: 1)"	!?SUBSET_UNSUPPORTED 0..31 remove
+	"remove(list: 0,position: 1)"	!?SUBSET_UNSUPPORTED 0..27 remove
+	"remove(list: \"a\",position: 1)"	!?SUBSET_UNSUPPORTED 0..29 remove
+	"remove(list: [],position: 1)"	!INVALID_ARGUMENT 0..28 remove
+	"remove(list: {},position: 1)"	!?SUBSET_UNSUPPORTED 0..28 remove
+	"remove(list: [1,2,3],position: null)"	!INVALID_ARGUMENT 0..36 remove
+	"remove(list: [1,2,3],position: false)"	!TYPE_MISMATCH 0..37 remove
+	"remove(list: [1,2,3],position: 0)"	!INVALID_ARGUMENT 0..33 remove
+	"remove(list: [1,2,3],position: \"a\")"	!TYPE_MISMATCH 0..35 remove
+	"remove(list: [1,2,3],position: [])"	!TYPE_MISMATCH 0..34 remove
+	"remove(list: [1,2,3],position: {})"	!TYPE_MISMATCH 0..34 remove
+	"remove([1],1)"	=[]
+	"remove(([1]),(1))"	=[]
+	"[remove([1,2,3],1),]"	=[[2,3]]
+	"remove([1,2,3],[1][1])"	=[2,3]
+	"remove([[1,2,3]][1],1)"	=[2,3]
+	"remove([1,2,3],{r:1}.r)"	=[2,3]
+	"remove({r:[1,2,3]}.r,1)"	=[2,3]
+	"[remove([1,2,3],1),42][-2]"	=[2,3]
+	"remove(0,[])"	!TYPE_MISMATCH 0..12 remove
+	"remove(0,{})"	!TYPE_MISMATCH 0..12 remove
+	"remove(list: [1],position: 1)"	=[]
+	"remove([],[])"	!TYPE_MISMATCH 0..13 remove
+	"remove([],{})"	!TYPE_MISMATCH 0..13 remove
+	"remove({},[])"	!TYPE_MISMATCH 0..13 remove
+	"remove({},{})"	!TYPE_MISMATCH 0..13 remove
+	"{r:remove([1,2,3],1),s:r}.s"	=[2,3]
+	"remove(0,\"\")"	!TYPE_MISMATCH 0..12 remove
+	"remove(0,true)"	!TYPE_MISMATCH 0..14 remove
+	"remove([],0)"	!INVALID_ARGUMENT 0..12 remove
+	"remove([],\"\")"	!TYPE_MISMATCH 0..13 remove
+	"remove([],true)"	!TYPE_MISMATCH 0..15 remove
+	"remove(\"\",[])"	!TYPE_MISMATCH 0..13 remove
+	"remove(\"\",{})"	!TYPE_MISMATCH 0..13 remove
+	"remove(null,[])"	!TYPE_MISMATCH 0..15 remove
+	"remove(null,{})"	!TYPE_MISMATCH 0..15 remove
+	"remove(true,[])"	!TYPE_MISMATCH 0..15 remove
+	"remove(true,{})"	!TYPE_MISMATCH 0..15 remove
+	"remove({},\"\")"	!TYPE_MISMATCH 0..13 remove
+	"remove({},true)"	!TYPE_MISMATCH 0..15 remove
+	"[remove([1,2,3],1),count([1,2])][2]"	=2
+	"remove(0,0)"	!?SUBSET_UNSUPPORTED 0..11 remove
+	"remove(\"\",\"\")"	!TYPE_MISMATCH 0..13 remove
+	"remove(\"\",true)"	!TYPE_MISMATCH 0..15 remove
+	"remove(null,0)"	!INVALID_ARGUMENT 0..14 remove
+	"remove(null,\"\")"	!TYPE_MISMATCH 0..15 remove
+	"remove(null,true)"	!TYPE_MISMATCH 0..17 remove
+	"remove(true,\"\")"	!TYPE_MISMATCH 0..15 remove
+	"remove(true,true)"	!TYPE_MISMATCH 0..17 remove
+	"remove([],null)"	!INVALID_ARGUMENT 0..15 remove
+	"remove({},0)"	!?SUBSET_UNSUPPORTED 0..12 remove
+	"{p0:[1],p1:1,out:remove(p0,p1)}.out"	=[]
+	"remove([1,2,3],4)"	!INVALID_ARGUMENT 0..17 remove
+	"remove([1,2,3],-4)"	!INVALID_ARGUMENT 0..18 remove
+	"reverse(null)"	!INVALID_ARGUMENT 0..13 reverse
+	"reverse(false)"	!?SUBSET_UNSUPPORTED 0..14 reverse
+	"reverse(0)"	!?SUBSET_UNSUPPORTED 0..10 reverse
+	"reverse(\"a\")"	!?SUBSET_UNSUPPORTED 0..12 reverse
+	"reverse([])"	=[]
+	"reverse({})"	!?SUBSET_UNSUPPORTED 0..11 reverse
+	"reverse(list: null)"	!INVALID_ARGUMENT 0..19 reverse
+	"reverse(list: false)"	!?SUBSET_UNSUPPORTED 0..20 reverse
+	"reverse(list: 0)"	!?SUBSET_UNSUPPORTED 0..16 reverse
+	"reverse(list: \"a\")"	!?SUBSET_UNSUPPORTED 0..18 reverse
+	"reverse(list: [])"	=[]
+	"reverse(list: {})"	!?SUBSET_UNSUPPORTED 0..17 reverse
+	"reverse(([]))"	=[]
+	"[reverse([1,2]),]"	=[[2,1]]
+	"reverse([[1,2]][1])"	=[2,1]
+	"reverse({r:[1,2]}.r)"	=[2,1]
+	"[reverse([1,2]),42][-2]"	=[2,1]
+	"{p0:[],out:reverse(p0)}.out"	=[]
+	"{r:reverse([1,2]),s:r}.s"	=[2,1]
+	"[reverse([1,2]),count([1,2])][2]"	=2
+	"{p0:[],out:reverse(list: p0)}.out"	=[]
+	"reverse((0))"	!?SUBSET_UNSUPPORTED 0..12 reverse
+	"reverse((null))"	!INVALID_ARGUMENT 0..15 reverse
+	"reverse(\"\")"	!?SUBSET_UNSUPPORTED 0..11 reverse
+	"reverse(true)"	!?SUBSET_UNSUPPORTED 0..13 reverse
+	"is(reverse([1,2]),(reverse([1,2])))"	=true
+	"if true then reverse([1,2]) else {}.missing"	=[2,1]
+	"for x in [1,2] return reverse([1,2])"	=[[2,1],[2,1]]
+	"if false then {}.missing else reverse([1,2])"	=[2,1]
+	"reverse(if false then {}.missing else [1,2])"	=[2,1]
+	"is([reverse([1,2]),not(true)][1],reverse([1,2]))"	=true
+	"{p0:null,out:reverse(p0)}.out"	!INVALID_ARGUMENT 13..24 reverse
+	"{p0:0,out:reverse(list: p0)}.out"	!?SUBSET_UNSUPPORTED 10..27 reverse
+	"{p0:null,out:reverse(list: p0)}.out"	!INVALID_ARGUMENT 13..30 reverse
+	"reverse([1])"	=[1]
+	"reverse(([1]))"	=[1]
+	"reverse(list: ([]))"	=[]
+	"reverse((for x in [[1,2]] return x)[-1])"	=[2,1]
+	"reverse({r:[1,2],s:r}.s)"	=[2,1]
+	"{p0:[1],out:reverse(p0)}.out"	=[1]
+	"[reverse([1,2]),not(true)][2]"	=false
+	"reverse(1)"	!?SUBSET_UNSUPPORTED 0..10 reverse
+{"p0":null}	"reverse(p0)"	!INVALID_ARGUMENT 0..11 reverse
+	"{p0:[1],out:reverse(list: p0)}.out"	=[1]
+	"reverse({a:1})"	!?SUBSET_UNSUPPORTED 0..14 reverse
+	"reverse((1))"	!?SUBSET_UNSUPPORTED 0..12 reverse
+	"reverse(list: (null))"	!INVALID_ARGUMENT 0..21 reverse
+	"is([reverse([1,2]),count([1,2])][1],reverse([1,2]))"	=true
+	"{p0:1,out:reverse(list: p0)}.out"	!?SUBSET_UNSUPPORTED 10..27 reverse
+	"reverse([[1]])"	=[[1]]
+	"reverse(([[1]]))"	=[[1]]
+	"reverse(list: [1])"	=[1]
+	"{p0:[[1]],out:reverse(p0)}.out"	=[[1]]
+	"[reverse([1,2]),append([1],2,3)][2]"	=[1,2,3]
+	"reverse(2)"	!?SUBSET_UNSUPPORTED 0..10 reverse
+	"{p0:[[1]],out:reverse(list: p0)}.out"	=[[1]]
+	"reverse({a:{b:2}})"	!?SUBSET_UNSUPPORTED 0..18 reverse
+	"reverse((2))"	!?SUBSET_UNSUPPORTED 0..12 reverse
+	"reverse(\"가\")"	!?SUBSET_UNSUPPORTED 0..14 reverse
+{"p0":true}	"reverse(p0)"	!?SUBSET_UNSUPPORTED 0..11 reverse
+	"reverse(list: true)"	!?SUBSET_UNSUPPORTED 0..19 reverse
+{"p0":null}	"reverse(list: p0)"	!INVALID_ARGUMENT 0..17 reverse
+	"is([reverse([1,2]),append([1],2,3)][1],reverse([1,2]))"	=true
+	"{p0:2,out:reverse(list: p0)}.out"	!?SUBSET_UNSUPPORTED 10..27 reverse
+	"reverse([\"a\"])"	=["a"]
+	"index of(null,1)"	!INVALID_ARGUMENT 0..16 index of
+	"index of(false,1)"	!?SUBSET_UNSUPPORTED 0..17 index of
+	"index of(0,1)"	!?SUBSET_UNSUPPORTED 0..13 index of
+	"index of(\"a\",1)"	!?SUBSET_UNSUPPORTED 0..15 index of
+	"index of([],1)"	=[]
+	"index of({},1)"	!?SUBSET_UNSUPPORTED 0..14 index of
+	"index of([1,null],null)"	=[2]
+	"index of([1,null],false)"	=[]
+	"index of([1,null],0)"	=[]
+	"index of([1,null],\"a\")"	=[]
+	"index of([1,null],[])"	=[]
+	"index of([1,null],{})"	=[]
+	"index of(list: null,match: 1)"	!INVALID_ARGUMENT 0..29 index of
+	"index of(list: false,match: 1)"	!?SUBSET_UNSUPPORTED 0..30 index of
+	"index of(list: 0,match: 1)"	!?SUBSET_UNSUPPORTED 0..26 index of
+	"index of(list: \"a\",match: 1)"	!?SUBSET_UNSUPPORTED 0..28 index of
+	"index of(list: [],match: 1)"	=[]
+	"index of(list: {},match: 1)"	!?SUBSET_UNSUPPORTED 0..27 index of
+	"index of(list: [1,null],match: null)"	=[2]
+	"index of(list: [1,null],match: false)"	=[]
+	"index of(list: [1,null],match: 0)"	=[]
+	"index of(list: [1,null],match: \"a\")"	=[]
+	"index of(list: [1,null],match: [])"	=[]
+	"index of(list: [1,null],match: {})"	=[]
+	"index of([],0)"	=[]
+	"index of([],[])"	=[]
+	"index of([],{})"	=[]
+	"index of([],\"\")"	=[]
+	"index of([],null)"	=[]
+	"index of([],true)"	=[]
+	"index of(([]),(1))"	=[]
+	"[index of([1,null],1),]"	=[[1]]
+	"index of([1,null],[1][1])"	=[1]
+	"index of([[1,null]][1],1)"	=[1]
+	"index of([1,null],{r:1}.r)"	=[1]
+	"index of({r:[1,null]}.r,1)"	=[1]
+	"[index of([1,null],1),42][-2]"	=[1]
+	"{r:index of([1,null],1),s:r}.s"	=[1]
+	"index of(match: 1,list: [1,null])"	=[1]
+	"index of(0,0)"	!?SUBSET_UNSUPPORTED 0..13 index of
+	"index of(null,0)"	!INVALID_ARGUMENT 0..16 index of
+	"{p0:[],p1:1,out:index of(p0,p1)}.out"	=[]
+	"[index of([1,null],1),count([1,2])][2]"	=2
+	"index of(0,[])"	!?SUBSET_UNSUPPORTED 0..14 index of
+	"index of(0,{})"	!?SUBSET_UNSUPPORTED 0..14 index of
+	"index of(null,[])"	!INVALID_ARGUMENT 0..17 index of
+	"index of(null,{})"	!INVALID_ARGUMENT 0..17 index of
+	"index of({},0)"	!?SUBSET_UNSUPPORTED 0..14 index of
+	"index of({},[])"	!?SUBSET_UNSUPPORTED 0..15 index of
+	"index of({},{})"	!?SUBSET_UNSUPPORTED 0..15 index of
+	"index of(0,\"\")"	!?SUBSET_UNSUPPORTED 0..14 index of
+	"index of(0,null)"	!?SUBSET_UNSUPPORTED 0..16 index of
+	"index of(0,true)"	!?SUBSET_UNSUPPORTED 0..16 index of
+	"index of(\"\",0)"	!?SUBSET_UNSUPPORTED 0..14 index of
+	"index of(null,\"\")"	!INVALID_ARGUMENT 0..17 index of
+	"index of(null,null)"	!INVALID_ARGUMENT 0..19 index of
+	"index of(null,true)"	!INVALID_ARGUMENT 0..19 index of
+	"index of(true,0)"	!?SUBSET_UNSUPPORTED 0..16 index of
+	"index of((0),(1))"	!?SUBSET_UNSUPPORTED 0..17 index of
+	"index of((null),(1))"	!INVALID_ARGUMENT 0..20 index of
+	"index of(\"\",[])"	!?SUBSET_UNSUPPORTED 0..15 index of
+	"index of(\"\",{})"	!?SUBSET_UNSUPPORTED 0..15 index of
+	"index of(true,[])"	!?SUBSET_UNSUPPORTED 0..17 index of
+	"index of(true,{})"	!?SUBSET_UNSUPPORTED 0..17 index of
+	"index of({},\"\")"	!?SUBSET_UNSUPPORTED 0..15 index of
+	"union(null,[2],[3])"	!INVALID_ARGUMENT 0..19 union
+	"union(false,[2],[3])"	!?SUBSET_UNSUPPORTED 0..20 union
+	"union(0,[2],[3])"	!?SUBSET_UNSUPPORTED 0..16 union
+	"union(\"a\",[2],[3])"	!?SUBSET_UNSUPPORTED 0..18 union
+	"union([],[2],[3])"	=[2,3]
+	"union({},[2],[3])"	!?SUBSET_UNSUPPORTED 0..17 union
+	"union([1],null,[3])"	!INVALID_ARGUMENT 0..19 union
+	"union([1],false,[3])"	!?SUBSET_UNSUPPORTED 0..20 union
+	"union([1],0,[3])"	!?SUBSET_UNSUPPORTED 0..16 union
+	"union([1],\"a\",[3])"	!?SUBSET_UNSUPPORTED 0..18 union
+	"union([1],[],[3])"	=[1,3]
+	"union([1],{},[3])"	!?SUBSET_UNSUPPORTED 0..17 union
+	"union([1],[2],null)"	!INVALID_ARGUMENT 0..19 union
+	"union([1],[2],false)"	!?SUBSET_UNSUPPORTED 0..20 union
+	"union([1],[2],0)"	!?SUBSET_UNSUPPORTED 0..16 union
+	"union([1],[2],\"a\")"	!?SUBSET_UNSUPPORTED 0..18 union
+	"union([1],[2],[])"	=[1,2]
+	"union([1],[2],{})"	!?SUBSET_UNSUPPORTED 0..17 union
+	"union(null,[2])"	!INVALID_ARGUMENT 0..15 union
+	"union(false,[2])"	!?SUBSET_UNSUPPORTED 0..16 union
+	"union(0,[2])"	!?SUBSET_UNSUPPORTED 0..12 union
+	"union(\"a\",[2])"	!?SUBSET_UNSUPPORTED 0..14 union
+	"union([],[2])"	=[2]
+	"union({},[2])"	!?SUBSET_UNSUPPORTED 0..13 union
+	"union([1],null)"	!INVALID_ARGUMENT 0..15 union
+	"union([1],false)"	!?SUBSET_UNSUPPORTED 0..16 union
+	"union([1],0)"	!?SUBSET_UNSUPPORTED 0..12 union
+	"union([1],\"a\")"	!?SUBSET_UNSUPPORTED 0..14 union
+	"union([1],[])"	=[1]
+	"union([1],{})"	!?SUBSET_UNSUPPORTED 0..13 union
+	"union(null)"	!INVALID_ARGUMENT 0..11 union
+	"union(false)"	!?SUBSET_UNSUPPORTED 0..12 union
+	"union(0)"	!?SUBSET_UNSUPPORTED 0..8 union
+	"union(\"a\")"	!?SUBSET_UNSUPPORTED 0..10 union
+	"union([])"	=[]
+	"union({})"	!?SUBSET_UNSUPPORTED 0..9 union
+	"union([],[])"	=[]
+	"union([],[],[])"	=[]
+	"union(([]),([2]),([3]))"	=[2,3]
+	"[union([1],[2],[3]),]"	=[[1,2,3]]
+	"union([1],[2],[[3]][1])"	=[1,2,3]
+	"union([1],[[2]][1],[3])"	=[1,2,3]
+	"union([[1]][1],[2],[3])"	=[1,2,3]
+	"union([1],[2],{r:[3]}.r)"	=[1,2,3]
+	"union([1],{r:[2]}.r,[3])"	=[1,2,3]
+	"union({r:[1]}.r,[2],[3])"	=[1,2,3]
+	"[union([1],[2],[3]),42][-2]"	=[1,2,3]
+	"union(0,0)"	!?SUBSET_UNSUPPORTED 0..10 union
+	"union(\"\")"	!?SUBSET_UNSUPPORTED 0..9 union
+	"{r:union([1],[2],[3]),s:r}.s"	=[1,2,3]
+	"union(0,[])"	!?SUBSET_UNSUPPORTED 0..11 union
+	"union(0,{})"	!?SUBSET_UNSUPPORTED 0..11 union
+	"union([],0)"	!?SUBSET_UNSUPPORTED 0..11 union
+	"union([],null)"	!INVALID_ARGUMENT 0..14 union
+	"union(null,[])"	!INVALID_ARGUMENT 0..14 union
+	"union(true)"	!?SUBSET_UNSUPPORTED 0..11 union
+	"union({},0)"	!?SUBSET_UNSUPPORTED 0..11 union
+	"[union([1],[2],[3]),count([1,2])][2]"	=2
+	"union(0,0,0)"	!?SUBSET_UNSUPPORTED 0..12 union
+	"union([],{})"	!?SUBSET_UNSUPPORTED 0..12 union
+	"union({},[])"	!?SUBSET_UNSUPPORTED 0..12 union
+	"union({},{})"	!?SUBSET_UNSUPPORTED 0..12 union
+	"union(0,0,[])"	!?SUBSET_UNSUPPORTED 0..13 union
+	"union(0,0,{})"	!?SUBSET_UNSUPPORTED 0..13 union
+	"union(0,[],0)"	!?SUBSET_UNSUPPORTED 0..13 union
+	"flatten(null)"	!INVALID_ARGUMENT 0..13 flatten
+	"flatten(false)"	!?SUBSET_UNSUPPORTED 0..14 flatten
+	"flatten(0)"	!?SUBSET_UNSUPPORTED 0..10 flatten
+	"flatten(\"a\")"	!?SUBSET_UNSUPPORTED 0..12 flatten
+	"flatten([])"	=[]
+	"flatten({})"	!?SUBSET_UNSUPPORTED 0..11 flatten
+	"flatten(list: null)"	!INVALID_ARGUMENT 0..19 flatten
+	"flatten(list: false)"	!?SUBSET_UNSUPPORTED 0..20 flatten
+	"flatten(list: 0)"	!?SUBSET_UNSUPPORTED 0..16 flatten
+	"flatten(list: \"a\")"	!?SUBSET_UNSUPPORTED 0..18 flatten
+	"flatten(list: [])"	=[]
+	"flatten(list: {})"	!?SUBSET_UNSUPPORTED 0..17 flatten
+	"flatten(([]))"	=[]
+	"[flatten([[1],2]),]"	=[[1,2]]
+	"flatten([[[1],2]][1])"	=[1,2]
+	"flatten({r:[[1],2]}.r)"	=[1,2]
+	"{p0:[],out:flatten(p0)}.out"	=[]
+	"[flatten([[1],2]),42][-2]"	=[1,2]
+	"{r:flatten([[1],2]),s:r}.s"	=[1,2]
+	"[flatten([[1],2]),count([1,2])][2]"	=2
+	"{p0:[],out:flatten(list: p0)}.out"	=[]
+	"flatten((0))"	!?SUBSET_UNSUPPORTED 0..12 flatten
+	"flatten((null))"	!INVALID_ARGUMENT 0..15 flatten
+	"flatten(\"\")"	!?SUBSET_UNSUPPORTED 0..11 flatten
+	"flatten(true)"	!?SUBSET_UNSUPPORTED 0..13 flatten
+	"is(flatten([[1],2]),(flatten([[1],2])))"	=true
+	"if true then flatten([[1],2]) else {}.missing"	=[1,2]
+	"flatten(if false then {}.missing else [[1],2])"	=[1,2]
+	"for x in [1,2] return flatten([[1],2])"	=[[1,2],[1,2]]
+	"if false then {}.missing else flatten([[1],2])"	=[1,2]
+	"{p0:null,out:flatten(p0)}.out"	!INVALID_ARGUMENT 13..24 flatten
+	"is([flatten([[1],2]),not(true)][1],flatten([[1],2]))"	=true
+	"{p0:0,out:flatten(list: p0)}.out"	!?SUBSET_UNSUPPORTED 10..27 flatten
+	"{p0:null,out:flatten(list: p0)}.out"	!INVALID_ARGUMENT 13..30 flatten
+	"flatten([1])"	=[1]
+	"flatten(([1]))"	=[1]
+	"flatten(list: ([]))"	=[]
+	"flatten((for x in [[[1],2]] return x)[-1])"	=[1,2]
+	"flatten({r:[[1],2],s:r}.s)"	=[1,2]
+	"{p0:[1],out:flatten(p0)}.out"	=[1]
+	"[flatten([[1],2]),not(true)][2]"	=false
+	"flatten(1)"	!?SUBSET_UNSUPPORTED 0..10 flatten
+{"p0":null}	"flatten(p0)"	!INVALID_ARGUMENT 0..11 flatten
+	"{p0:[1],out:flatten(list: p0)}.out"	=[1]
+	"flatten({a:1})"	!?SUBSET_UNSUPPORTED 0..14 flatten
+	"flatten((1))"	!?SUBSET_UNSUPPORTED 0..12 flatten
+	"flatten(list: (null))"	!INVALID_ARGUMENT 0..21 flatten
+	"is([flatten([[1],2]),count([1,2])][1],flatten([[1],2]))"	=true
+	"{p0:1,out:flatten(list: p0)}.out"	!?SUBSET_UNSUPPORTED 10..27 flatten
+	"flatten([[1]])"	=[1]
+	"flatten(([[1]]))"	=[1]
+	"flatten(list: [1])"	=[1]
+	"{p0:[[1]],out:flatten(p0)}.out"	=[1]
+	"[flatten([[1],2]),append([1],2,3)][2]"	=[1,2,3]
+	"flatten(2)"	!?SUBSET_UNSUPPORTED 0..10 flatten
+	"{p0:[[1]],out:flatten(list: p0)}.out"	=[1]
+	"flatten({a:{b:2}})"	!?SUBSET_UNSUPPORTED 0..18 flatten
+	"flatten((2))"	!?SUBSET_UNSUPPORTED 0..12 flatten
+	"flatten(\"가\")"	!?SUBSET_UNSUPPORTED 0..14 flatten
+{"p0":true}	"flatten(p0)"	!?SUBSET_UNSUPPORTED 0..11 flatten
+	"flatten(list: true)"	!?SUBSET_UNSUPPORTED 0..19 flatten
+{"p0":null}	"flatten(list: p0)"	!INVALID_ARGUMENT 0..17 flatten
+	"is([flatten([[1],2]),append([1],2,3)][1],flatten([[1],2]))"	=true
+	"{p0:2,out:flatten(list: p0)}.out"	!?SUBSET_UNSUPPORTED 10..27 flatten
+	"flatten([\"a\"])"	=["a"]
+	"list replace(null,1,2)"	!INVALID_ARGUMENT 0..22 list replace
+	"list replace(false,1,2)"	!?SUBSET_UNSUPPORTED 0..23 list replace
+	"list replace(0,1,2)"	!?SUBSET_UNSUPPORTED 0..19 list replace
+	"list replace(\"a\",1,2)"	!?SUBSET_UNSUPPORTED 0..21 list replace
+	"list replace([],1,2)"	!INVALID_ARGUMENT 0..20 list replace
+	"list replace({},1,2)"	!?SUBSET_UNSUPPORTED 0..20 list replace
+	"list replace([1,2,3],null,2)"	!INVALID_ARGUMENT 0..28 list replace
+	"list replace([1,2,3],false,2)"	!TYPE_MISMATCH 0..29 list replace
+	"list replace([1,2,3],0,2)"	!INVALID_ARGUMENT 0..25 list replace
+	"list replace([1,2,3],\"a\",2)"	!TYPE_MISMATCH 0..27 list replace
+	"list replace([1,2,3],[],2)"	!TYPE_MISMATCH 0..26 list replace
+	"list replace([1,2,3],{},2)"	!TYPE_MISMATCH 0..26 list replace
+	"list replace([1,2,3],1,null)"	=[null,2,3]
+	"list replace([1,2,3],1,false)"	=[false,2,3]
+	"list replace([1,2,3],1,0)"	=[0,2,3]
+	"list replace([1,2,3],1,\"a\")"	=["a",2,3]
+	"list replace([1,2,3],1,[])"	=[[],2,3]
+	"list replace([1,2,3],1,{})"	=[{},2,3]
+	"list replace(list: null,position: 1,newItem: 2)"	!INVALID_ARGUMENT 0..47 list replace
+	"list replace(list: false,position: 1,newItem: 2)"	!?SUBSET_UNSUPPORTED 0..48 list replace
+	"list replace(list: 0,position: 1,newItem: 2)"	!?SUBSET_UNSUPPORTED 0..44 list replace
+	"list replace(list: \"a\",position: 1,newItem: 2)"	!?SUBSET_UNSUPPORTED 0..46 list replace
+	"list replace(list: [],position: 1,newItem: 2)"	!INVALID_ARGUMENT 0..45 list replace
+	"list replace(list: {},position: 1,newItem: 2)"	!?SUBSET_UNSUPPORTED 0..45 list replace
+	"list replace(list: [1,2,3],position: null,newItem: 2)"	!INVALID_ARGUMENT 0..53 list replace
+	"list replace(list: [1,2,3],position: false,newItem: 2)"	!TYPE_MISMATCH 0..54 list replace
+	"list replace(list: [1,2,3],position: 0,newItem: 2)"	!INVALID_ARGUMENT 0..50 list replace
+	"list replace(list: [1,2,3],position: \"a\",newItem: 2)"	!TYPE_MISMATCH 0..52 list replace
+	"list replace(list: [1,2,3],position: [],newItem: 2)"	!TYPE_MISMATCH 0..51 list replace
+	"list replace(list: [1,2,3],position: {},newItem: 2)"	!TYPE_MISMATCH 0..51 list replace
+	"list replace(list: [1,2,3],position: 1,newItem: null)"	=[null,2,3]
+	"list replace(list: [1,2,3],position: 1,newItem: false)"	=[false,2,3]
+	"list replace(list: [1,2,3],position: 1,newItem: 0)"	=[0,2,3]
+	"list replace(list: [1,2,3],position: 1,newItem: \"a\")"	=["a",2,3]
+	"list replace(list: [1,2,3],position: 1,newItem: [])"	=[[],2,3]
+	"list replace(list: [1,2,3],position: 1,newItem: {})"	=[{},2,3]
+	"list replace(([1]),(1),(2))"	=[2]
+	"list replace([1],1,null)"	=[null]
+	"list replace([1,2,3],1,\"\")"	=["",2,3]
+	"[list replace([1,2,3],1,2),]"	=[[2,2,3]]
+	"list replace([1,2,3],1,[2][1])"	=[2,2,3]
+	"list replace([1,2,3],[1][1],2)"	=[2,2,3]
+	"list replace([[1,2,3]][1],1,2)"	=[2,2,3]
+	"list replace([1,2,3],1,true)"	=[true,2,3]
+	"list replace([1,2,3],1,{r:2}.r)"	=[2,2,3]
+	"list replace([1,2,3],{r:1}.r,2)"	=[2,2,3]
+	"list replace({r:[1,2,3]}.r,1,2)"	=[2,2,3]
+	"list replace(0,[],0)"	!TYPE_MISMATCH 0..20 list replace
+	"list replace(0,{},0)"	!TYPE_MISMATCH 0..20 list replace
+	"list replace(0,[],[])"	!TYPE_MISMATCH 0..21 list replace
+	"list replace(0,[],{})"	!TYPE_MISMATCH 0..21 list replace
+	"list replace(0,{},[])"	!TYPE_MISMATCH 0..21 list replace
+	"list replace(0,{},{})"	!TYPE_MISMATCH 0..21 list replace
+	"list replace([],[],0)"	!TYPE_MISMATCH 0..21 list replace
+	"list replace([],{},0)"	!TYPE_MISMATCH 0..21 list replace
+	"list replace({},[],0)"	!TYPE_MISMATCH 0..21 list replace
+	"list replace({},{},0)"	!TYPE_MISMATCH 0..21 list replace
+	"[list replace([1,2,3],1,2),42][-2]"	=[2,2,3]
+	"list replace(0,\"\",0)"	!TYPE_MISMATCH 0..20 list replace
+	"list replace(0,true,0)"	!TYPE_MISMATCH 0..22 list replace
+	"list replace([],[],[])"	!TYPE_MISMATCH 0..22 list replace
+	"list replace([],[],{})"	!TYPE_MISMATCH 0..22 list replace
+	"list replace([],{},[])"	!TYPE_MISMATCH 0..22 list replace
+	"list replace([],{},{})"	!TYPE_MISMATCH 0..22 list replace
+	"list replace({},[],[])"	!TYPE_MISMATCH 0..22 list replace
+	"list replace([[1],\"longer text\",{b:2}],2,[[3]])"	=[[1],[[3]],{"b":2}]
+	"list replace([[[1]],\"a\",{b:2}],1,\"longer text\")"	=["longer text","a",{"b":2}]
+	"list replace([1,2,3],4,5)"	!INVALID_ARGUMENT 0..25 list replace
+	"list replace([1,2,3],-4,5)"	!INVALID_ARGUMENT 0..26 list replace
+	"is(null,2)"	=false
+	"is(false,2)"	=false
+	"is(0,2)"	=false
+	"is(\"a\",2)"	=false
+	"is([],2)"	=false
+	"is({},2)"	=false
+	"is(1,null)"	=false
+	"is(1,false)"	=false
+	"is(1,0)"	=false
+	"is(1,\"a\")"	=false
+	"is(1,[])"	=false
+	"is(1,{})"	=false
+	"is(value1: null,value2: 2)"	=false
+	"is(value1: false,value2: 2)"	=false
+	"is(value1: 0,value2: 2)"	=false
+	"is(value1: \"a\",value2: 2)"	=false
+	"is(value1: [],value2: 2)"	=false
+	"is(value1: {},value2: 2)"	=false
+	"is(value1: 1,value2: null)"	=false
+	"is(value1: 1,value2: false)"	=false
+	"is(value1: 1,value2: 0)"	=false
+	"is(value1: 1,value2: \"a\")"	=false
+	"is(value1: 1,value2: [])"	=false
+	"is(value1: 1,value2: {})"	=false
+	"is(0,0)"	=true
+	"is(0,[])"	=false
+	"is(0,{})"	=false
+	"is([],0)"	=false
+	"is([],[])"	=true
+	"is({},0)"	=false
+	"is({},{})"	=true
+	"is([],{})"	=false
+	"is({},[])"	=false
+	"is((2),(2))"	=true
+	"is(0,\"\")"	=false
+	"is(0,null)"	=false
+	"is(0,true)"	=false
+	"is(\"\",0)"	=false
+	"is(null,0)"	=false
+	"is(true,0)"	=false
+	"is([],\"\")"	=false
+	"is([],null)"	=false
+	"is([],true)"	=false
+	"is(\"\",[])"	=false
+	"is(\"\",{})"	=false
+	"is(null,[])"	=false
+	"is(null,{})"	=false
+	"is(true,[])"	=false
+	"is(true,{})"	=false
+	"is({},\"\")"	=false
+	"is({},null)"	=false
+	"is({},true)"	=false
+	"[is(1,2),]"	=[false]
+	"is(1,[2][1])"	=false
+	"is([1][1],2)"	=false
+	"is(\"\",\"\")"	=true
+	"is(null,null)"	=true
+	"is(true,true)"	=true
+	"is(1,{r:2}.r)"	=false
+	"is(\"\",null)"	=false
+	"is(\"\",true)"	=false
+	"is(null,\"\")"	=false
+	"is(null,true)"	=false
+	"is(true,\"\")"	=false
+	"is(true,null)"	=false
+	"before(null,2)"	!INVALID_ARGUMENT 0..14 before
+	"before(false,2)"	!TYPE_MISMATCH 0..15 before
+	"before(0,2)"	=true
+	"before(\"a\",2)"	!TYPE_MISMATCH 0..13 before
+	"before([],2)"	!TYPE_MISMATCH 0..12 before
+	"before({},2)"	!TYPE_MISMATCH 0..12 before
+	"before(1,null)"	!INVALID_ARGUMENT 0..14 before
+	"before(1,false)"	!TYPE_MISMATCH 0..15 before
+	"before(1,0)"	=false
+	"before(1,\"a\")"	!TYPE_MISMATCH 0..13 before
+	"before(1,[])"	!TYPE_MISMATCH 0..12 before
+	"before(1,{})"	!TYPE_MISMATCH 0..12 before
+	"before(point1: null,point2: 2)"	!INVALID_ARGUMENT 0..30 before
+	"before(point1: false,point2: 2)"	!TYPE_MISMATCH 0..31 before
+	"before(point1: 0,point2: 2)"	=true
+	"before(point1: \"a\",point2: 2)"	!TYPE_MISMATCH 0..29 before
+	"before(point1: [],point2: 2)"	!TYPE_MISMATCH 0..28 before
+	"before(point1: {},point2: 2)"	!TYPE_MISMATCH 0..28 before
+	"before(point1: 1,point2: null)"	!INVALID_ARGUMENT 0..30 before
+	"before(point1: 1,point2: false)"	!TYPE_MISMATCH 0..31 before
+	"before(point1: 1,point2: 0)"	=false
+	"before(point1: 1,point2: \"a\")"	!TYPE_MISMATCH 0..29 before
+	"before(point1: 1,point2: [])"	!TYPE_MISMATCH 0..28 before
+	"before(point1: 1,point2: {})"	!TYPE_MISMATCH 0..28 before
+	"after(null,\"가\")"	!INVALID_ARGUMENT 0..17 after
+	"after(false,\"가\")"	!TYPE_MISMATCH 0..18 after
+	"after(0,\"가\")"	!TYPE_MISMATCH 0..14 after
+	"after([],\"가\")"	!TYPE_MISMATCH 0..15 after
+	"after({},\"가\")"	!TYPE_MISMATCH 0..15 after
+	"after(\"a\",null)"	!INVALID_ARGUMENT 0..15 after
+	"after(\"a\",false)"	!TYPE_MISMATCH 0..16 after
+	"after(\"a\",0)"	!TYPE_MISMATCH 0..12 after
+	"after(\"a\",\"a\")"	=false
+	"after(\"a\",[])"	!TYPE_MISMATCH 0..13 after
+	"after(\"a\",{})"	!TYPE_MISMATCH 0..13 after
+	"after(point1: null,point2: \"가\")"	!INVALID_ARGUMENT 0..33 after
+	"after(point1: false,point2: \"가\")"	!TYPE_MISMATCH 0..34 after
+	"after(point1: 0,point2: \"가\")"	!TYPE_MISMATCH 0..30 after
+	"after(point1: \"a\",point2: \"가\")"	=false
+	"after(point1: [],point2: \"가\")"	!TYPE_MISMATCH 0..31 after
+	"after(point1: {},point2: \"가\")"	!TYPE_MISMATCH 0..31 after
+	"after(point1: \"a\",point2: null)"	!INVALID_ARGUMENT 0..31 after
+	"after(point1: \"a\",point2: false)"	!TYPE_MISMATCH 0..32 after
+	"after(point1: \"a\",point2: 0)"	!TYPE_MISMATCH 0..28 after
+	"after(point1: \"a\",point2: \"a\")"	=false
+	"after(point1: \"a\",point2: [])"	!TYPE_MISMATCH 0..29 after
+	"after(point1: \"a\",point2: {})"	!TYPE_MISMATCH 0..29 after
+	"coincides(null,2)"	!INVALID_ARGUMENT 0..17 coincides
+	"coincides(false,2)"	!TYPE_MISMATCH 0..18 coincides
+	"coincides(0,2)"	=false
+	"coincides(\"a\",2)"	!TYPE_MISMATCH 0..16 coincides
+	"coincides([],2)"	!TYPE_MISMATCH 0..15 coincides
+	"coincides({},2)"	!TYPE_MISMATCH 0..15 coincides
+	"coincides(1,null)"	!INVALID_ARGUMENT 0..17 coincides
+	"coincides(1,false)"	!TYPE_MISMATCH 0..18 coincides
+	"coincides(1,0)"	=false
+	"coincides(1,\"a\")"	!TYPE_MISMATCH 0..16 coincides
+	"coincides(1,[])"	!TYPE_MISMATCH 0..15 coincides
+	"coincides(1,{})"	!TYPE_MISMATCH 0..15 coincides
+	"coincides(point1: null,point2: 2)"	!INVALID_ARGUMENT 0..33 coincides
+	"coincides(point1: false,point2: 2)"	!TYPE_MISMATCH 0..34 coincides
+	"coincides(point1: 0,point2: 2)"	=false
+	"coincides(point1: \"a\",point2: 2)"	!TYPE_MISMATCH 0..32 coincides
+	"coincides(point1: [],point2: 2)"	!TYPE_MISMATCH 0..31 coincides
+	"coincides(point1: {},point2: 2)"	!TYPE_MISMATCH 0..31 coincides
+	"coincides(point1: 1,point2: null)"	!INVALID_ARGUMENT 0..33 coincides
+	"coincides(point1: 1,point2: false)"	!TYPE_MISMATCH 0..34 coincides
+	"coincides(point1: 1,point2: 0)"	=false
+	"coincides(point1: 1,point2: \"a\")"	!TYPE_MISMATCH 0..32 coincides
+	"coincides(point1: 1,point2: [])"	!TYPE_MISMATCH 0..31 coincides
+	"coincides(point1: 1,point2: {})"	!TYPE_MISMATCH 0..31 coincides
+	"get value(null,\"a\")"	!INVALID_ARGUMENT 0..19 get value
+	"get value(false,\"a\")"	!TYPE_MISMATCH 0..20 get value
+	"get value(0,\"a\")"	!TYPE_MISMATCH 0..16 get value
+	"get value(\"a\",\"a\")"	!TYPE_MISMATCH 0..18 get value
+	"get value([],\"a\")"	!TYPE_MISMATCH 0..17 get value
+	"get value({},\"a\")"	=null
+	"get value({a:1},null)"	!INVALID_ARGUMENT 0..21 get value
+	"get value({a:1},false)"	!TYPE_MISMATCH 0..22 get value
+	"get value({a:1},0)"	!TYPE_MISMATCH 0..18 get value
+	"get value({a:1},[])"	!TYPE_MISMATCH 0..19 get value
+	"get value({a:1},{})"	!TYPE_MISMATCH 0..19 get value
+	"get value(m: null,key: \"a\")"	!INVALID_ARGUMENT 0..27 get value
+	"get value(m: false,key: \"a\")"	!TYPE_MISMATCH 0..28 get value
+	"get value(m: 0,key: \"a\")"	!TYPE_MISMATCH 0..24 get value
+	"get value(m: \"a\",key: \"a\")"	!TYPE_MISMATCH 0..26 get value
+	"get value(m: [],key: \"a\")"	!TYPE_MISMATCH 0..25 get value
+	"get value(m: {},key: \"a\")"	=null
+	"get value(m: {a:1},key: null)"	!INVALID_ARGUMENT 0..29 get value
+	"get value(m: {a:1},key: false)"	!TYPE_MISMATCH 0..30 get value
+	"get value(m: {a:1},key: 0)"	!TYPE_MISMATCH 0..26 get value
+	"get value(m: {a:1},key: \"a\")"	=1
+	"get value(m: {a:1},key: [])"	!TYPE_MISMATCH 0..27 get value
+	"get value(m: {a:1},key: {})"	!TYPE_MISMATCH 0..27 get value
+	"get value({},\"\")"	=null
+	"get value(({a:1}),(\"a\"))"	=1
+	"[get value({a:1},\"a\"),]"	=[1]
+	"get value([{a:1}][1],\"a\")"	=1
+	"get value({a:1},[\"a\"][1])"	=1
+	"get value({a:1},{r:\"a\"}.r)"	=1
+	"get value({r:{a:1}}.r,\"a\")"	=1
+	"get value(key: \"a\",m: {a:1})"	=1
+	"[get value({a:1},\"a\"),42][-2]"	=1
+	"get value(0,0)"	!TYPE_MISMATCH 0..14 get value
+	"{r:get value({a:1},\"a\"),s:r}.s"	=1
+	"get value(0,[])"	!TYPE_MISMATCH 0..15 get value
+	"get value(0,{})"	!TYPE_MISMATCH 0..15 get value
+	"get value([],0)"	!TYPE_MISMATCH 0..15 get value
+	"get value({},0)"	!TYPE_MISMATCH 0..15 get value
+	"get value([],[])"	!TYPE_MISMATCH 0..16 get value
+	"get value([],{})"	!TYPE_MISMATCH 0..16 get value
+	"get value({},[])"	!TYPE_MISMATCH 0..16 get value
+	"get value({},{})"	!TYPE_MISMATCH 0..16 get value
+	"get value(0,\"\")"	!TYPE_MISMATCH 0..15 get value
+	"get value(0,null)"	!TYPE_MISMATCH 0..17 get value
+	"get value(0,true)"	!TYPE_MISMATCH 0..17 get value
+	"get value(\"\",0)"	!TYPE_MISMATCH 0..15 get value
+	"get value(null,0)"	!TYPE_MISMATCH 0..17 get value
+	"get value(true,0)"	!TYPE_MISMATCH 0..17 get value
+	"get value([],\"\")"	!TYPE_MISMATCH 0..16 get value
+	"get value([],null)"	!TYPE_MISMATCH 0..18 get value
+	"get value([],true)"	!TYPE_MISMATCH 0..18 get value
+	"get value(\"\",[])"	!TYPE_MISMATCH 0..16 get value
+	"get value(\"\",{})"	!TYPE_MISMATCH 0..16 get value
+	"get value(null,[])"	!TYPE_MISMATCH 0..18 get value
+	"get value(null,{})"	!TYPE_MISMATCH 0..18 get value
+	"get value(true,[])"	!TYPE_MISMATCH 0..18 get value
+	"get value(true,{})"	!TYPE_MISMATCH 0..18 get value
+	"get value({},true)"	!TYPE_MISMATCH 0..18 get value
+	"get value(\"\",\"\")"	!TYPE_MISMATCH 0..16 get value
+	"get value(\"\",null)"	!TYPE_MISMATCH 0..18 get value
+	"get value(\"\",true)"	!TYPE_MISMATCH 0..18 get value
+	"get value(null,true)"	!TYPE_MISMATCH 0..20 get value
+	"get value(true,\"\")"	!TYPE_MISMATCH 0..18 get value
+	"get value(true,null)"	!TYPE_MISMATCH 0..20 get value
+	"get entries(null)"	!INVALID_ARGUMENT 0..17 get entries
+	"get entries(false)"	!TYPE_MISMATCH 0..18 get entries
+	"get entries(0)"	!TYPE_MISMATCH 0..14 get entries
+	"get entries(\"a\")"	!TYPE_MISMATCH 0..16 get entries
+	"get entries([])"	!TYPE_MISMATCH 0..15 get entries
+	"get entries({})"	=[]
+	"get entries(m: null)"	!INVALID_ARGUMENT 0..20 get entries
+	"get entries(m: false)"	!TYPE_MISMATCH 0..21 get entries
+	"get entries(m: 0)"	!TYPE_MISMATCH 0..17 get entries
+	"get entries(m: \"a\")"	!TYPE_MISMATCH 0..19 get entries
+	"get entries(m: [])"	!TYPE_MISMATCH 0..18 get entries
+	"get entries(m: {})"	=[]
+	"get entries(({}))"	=[]
+	"get entries((0))"	!TYPE_MISMATCH 0..16 get entries
+	"get entries(\"\")"	!TYPE_MISMATCH 0..15 get entries
+	"get entries(true)"	!TYPE_MISMATCH 0..17 get entries
+	"{p0:{},out:get entries(m: p0)}.out"	=[]
+	"[get entries({a:1}),count([1,2])][2]"	=2
+	"get entries([null])"	!?SUBSET_UNSUPPORTED 0..19 get entries
+	"[get entries({a:1}),]"	=[[{"key":"a","value":1}]]
+	"get entries(([null]))"	!?SUBSET_UNSUPPORTED 0..21 get entries
+	"get entries([{a:1}][1])"	=[{"key":"a","value":1}]
+	"get entries(m: [null])"	!?SUBSET_UNSUPPORTED 0..22 get entries
+	"get entries({r:{a:1}}.r)"	=[{"key":"a","value":1}]
+	"is(get entries({a:1}),(get entries({a:1})))"	=true
+	"[get entries({a:1}),42][-2]"	=[{"key":"a","value":1}]
+	"{p0:0,out:get entries(p0)}.out"	!TYPE_MISMATCH 10..25 get entries
+	"{r:get entries({a:1}),s:r}.s"	=[{"key":"a","value":1}]
+	"{p0:0,out:get entries(m: p0)}.out"	!TYPE_MISMATCH 10..28 get entries
+	"is([get entries({a:1}),not(true)][1],get entries({a:1}))"	=true
+	"{p0:[null],out:get entries(p0)}.out"	!?SUBSET_UNSUPPORTED 15..30 get entries
+	"{p0:[null],out:get entries(m: p0)}.out"	!?SUBSET_UNSUPPORTED 15..33 get entries
+	"if true then get entries({a:1}) else {}.missing"	=[{"key":"a","value":1}]
+	"get entries(if false then {}.missing else {a:1})"	=[{"key":"a","value":1}]
+	"if false then {}.missing else get entries({a:1})"	=[{"key":"a","value":1}]
+	"for x in [1,2] return get entries({a:1})"	=[[{"key":"a","value":1}],[{"key":"a","value":1}]]
+{"p0":{}}	"get entries(p0)"	=[]
+	"get entries(({a:1}))"	=[{"key":"a","value":1}]
+	"get entries(m: ({}))"	=[]
+	"get entries(1)"	!TYPE_MISMATCH 0..14 get entries
+	"get entries([1])"	!TYPE_MISMATCH 0..16 get entries
+	"get entries((1))"	!TYPE_MISMATCH 0..16 get entries
+	"{p0:{a:1},out:get entries(m: p0)}.out"	=[{"key":"a","value":1}]
+	"[get entries({a:1}),not(true)][2]"	=false
+{"p0":null}	"get entries(p0)"	!INVALID_ARGUMENT 0..15 get entries
+	"get entries([{a:1}])"	!?SUBSET_UNSUPPORTED 0..20 get entries
+	"get entries(([{a:1}]))"	!?SUBSET_UNSUPPORTED 0..22 get entries
+	"get entries((for x in [{a:1}] return x)[-1])"	=[{"key":"a","value":1}]
+	"get entries(m: [{a:1}])"	!?SUBSET_UNSUPPORTED 0..23 get entries
+	"get entries({r:{a:1},s:r}.s)"	=[{"key":"a","value":1}]
+	"{p0:1,out:get entries(p0)}.out"	!TYPE_MISMATCH 10..25 get entries
+	"{p0:1,out:get entries(m: p0)}.out"	!TYPE_MISMATCH 10..28 get entries
+	"is([get entries({a:1}),count([1,2])][1],get entries({a:1}))"	=true
+	"{p0:[{a:1}],out:get entries(p0)}.out"	!?SUBSET_UNSUPPORTED 16..31 get entries
+	"{p0:[{a:1}],out:get entries(m: p0)}.out"	!?SUBSET_UNSUPPORTED 16..34 get entries
+	"{p0:{},out:get entries(p0)}.out"	=[]
+	"get entries(({a:{b:2}}))"	=[{"key":"a","value":{"b":2}}]
+{"p0":{}}	"get entries(m: p0)"	=[]
+	"get entries(2)"	!TYPE_MISMATCH 0..14 get entries
+	"get entries([[1]])"	!TYPE_MISMATCH 0..18 get entries
+	"get entries((2))"	!TYPE_MISMATCH 0..16 get entries
+	"get entries(\"가\")"	!TYPE_MISMATCH 0..18 get entries
+	"get entries(m: true)"	!TYPE_MISMATCH 0..20 get entries
+{"p0":true}	"get entries(p0)"	!TYPE_MISMATCH 0..15 get entries
+	"{p0:{a:{b:2}},out:get entries(m: p0)}.out"	=[{"key":"a","value":{"b":2}}]
+	"context put(null,\"a\",1)"	!INVALID_ARGUMENT 0..23 context put
+	"context put(false,\"a\",1)"	!TYPE_MISMATCH 0..24 context put
+	"context put(0,\"a\",1)"	!TYPE_MISMATCH 0..20 context put
+	"context put(\"a\",\"a\",1)"	!TYPE_MISMATCH 0..22 context put
+	"context put([],\"a\",1)"	!TYPE_MISMATCH 0..21 context put
+	"context put({},\"a\",1)"	={"a":1}
+	"context put({a:{b:2}},null,1)"	!INVALID_ARGUMENT 0..29 context put
+	"context put({a:{b:2}},false,1)"	!TYPE_MISMATCH 0..30 context put
+	"context put({a:{b:2}},0,1)"	!TYPE_MISMATCH 0..26 context put
+	"context put({a:{b:2}},\"a\",1)"	={"a":1}
+	"context put({a:{b:2}},[],1)"	!INVALID_ARGUMENT 0..27 context put
+	"context put({a:{b:2}},{},1)"	!TYPE_MISMATCH 0..27 context put
+	"context put({a:{b:2}},\"a\",null)"	={"a":null}
+	"context put({a:{b:2}},\"a\",false)"	={"a":false}
+	"context put({a:{b:2}},\"a\",0)"	={"a":0}
+	"context put({a:{b:2}},\"a\",\"a\")"	={"a":"a"}
+	"context put({a:{b:2}},\"a\",[])"	={"a":[]}
+	"context put({a:{b:2}},\"a\",{})"	={"a":{}}
+	"context put(null,[\"a\",\"b\"],1)"	!INVALID_ARGUMENT 0..29 context put
+	"context put(false,[\"a\",\"b\"],1)"	!TYPE_MISMATCH 0..30 context put
+	"context put(0,[\"a\",\"b\"],1)"	!TYPE_MISMATCH 0..26 context put
+	"context put(\"a\",[\"a\",\"b\"],1)"	!TYPE_MISMATCH 0..28 context put
+	"context put([],[\"a\",\"b\"],1)"	!TYPE_MISMATCH 0..27 context put
+	"context put({},[\"a\",\"b\"],1)"	!INVALID_ARGUMENT 0..27 context put
+	"context put({a:{b:2}},[\"a\",\"b\"],null)"	={"a":{"b":null}}
+	"context put({a:{b:2}},[\"a\",\"b\"],false)"	={"a":{"b":false}}
+	"context put({a:{b:2}},[\"a\",\"b\"],0)"	={"a":{"b":0}}
+	"context put({a:{b:2}},[\"a\",\"b\"],\"a\")"	={"a":{"b":"a"}}
+	"context put({a:{b:2}},[\"a\",\"b\"],[])"	={"a":{"b":[]}}
+	"context put({a:{b:2}},[\"a\",\"b\"],{})"	={"a":{"b":{}}}
+	"context put(context: null,key: \"a\",value: 1)"	!INVALID_ARGUMENT 0..44 context put
+	"context put(context: false,key: \"a\",value: 1)"	!TYPE_MISMATCH 0..45 context put
+	"context put(context: 0,key: \"a\",value: 1)"	!TYPE_MISMATCH 0..41 context put
+	"context put(context: \"a\",key: \"a\",value: 1)"	!TYPE_MISMATCH 0..43 context put
+	"context put(context: [],key: \"a\",value: 1)"	!TYPE_MISMATCH 0..42 context put
+	"context put(context: {},key: \"a\",value: 1)"	={"a":1}
+	"context put(context: {a:{b:2}},key: null,value: 1)"	!INVALID_ARGUMENT 0..50 context put
+	"context put(context: {a:{b:2}},key: false,value: 1)"	!TYPE_MISMATCH 0..51 context put
+	"context put(context: {a:{b:2}},key: 0,value: 1)"	!TYPE_MISMATCH 0..47 context put
+	"context put(context: {a:{b:2}},key: \"a\",value: 1)"	={"a":1}
+	"context put(context: {a:{b:2}},key: [],value: 1)"	!TYPE_MISMATCH 0..48 context put
+	"context put(context: {a:{b:2}},key: {},value: 1)"	!TYPE_MISMATCH 0..48 context put
+	"context put(context: {a:{b:2}},key: \"a\",value: null)"	={"a":null}
+	"context put(context: {a:{b:2}},key: \"a\",value: false)"	={"a":false}
+	"context put(context: {a:{b:2}},key: \"a\",value: 0)"	={"a":0}
+	"context put(context: {a:{b:2}},key: \"a\",value: \"a\")"	={"a":"a"}
+	"context put(context: {a:{b:2}},key: \"a\",value: [])"	={"a":[]}
+	"context put(context: {a:{b:2}},key: \"a\",value: {})"	={"a":{}}
+	"context put(context: null,keys: [\"a\",\"b\"],value: 1)"	!INVALID_ARGUMENT 0..51 context put
+	"context put(context: false,keys: [\"a\",\"b\"],value: 1)"	!TYPE_MISMATCH 0..52 context put
+	"context put(context: 0,keys: [\"a\",\"b\"],value: 1)"	!TYPE_MISMATCH 0..48 context put
+	"context put(context: \"a\",keys: [\"a\",\"b\"],value: 1)"	!TYPE_MISMATCH 0..50 context put
+	"context put(context: [],keys: [\"a\",\"b\"],value: 1)"	!TYPE_MISMATCH 0..49 context put
+	"context put(context: {},keys: [\"a\",\"b\"],value: 1)"	!INVALID_ARGUMENT 0..49 context put
+	"context put(context: {a:{b:2}},keys: null,value: 1)"	!INVALID_ARGUMENT 0..51 context put
+	"context put(context: {a:{b:2}},keys: false,value: 1)"	!TYPE_MISMATCH 0..52 context put
+	"context put(context: {a:{b:2}},keys: 0,value: 1)"	!TYPE_MISMATCH 0..48 context put
+	"context put(context: {a:{b:2}},keys: \"a\",value: 1)"	!?SUBSET_UNSUPPORTED 0..50 context put
+	"context put(context: {a:{b:2}},keys: [],value: 1)"	!INVALID_ARGUMENT 0..49 context put
+	"context put(context: {a:{b:2}},keys: {},value: 1)"	!TYPE_MISMATCH 0..49 context put
+	"context put(context: {a:{b:2}},keys: [\"a\",\"b\"],value: null)"	={"a":{"b":null}}
+	"context put(context: {a:{b:2}},keys: [\"a\",\"b\"],value: false)"	={"a":{"b":false}}
+	"context put(context: {a:{b:2}},keys: [\"a\",\"b\"],value: 0)"	={"a":{"b":0}}
+	"context put(context: {a:{b:2}},keys: [\"a\",\"b\"],value: \"a\")"	={"a":{"b":"a"}}
+	"context put(context: {a:{b:2}},keys: [\"a\",\"b\"],value: [])"	={"a":{"b":[]}}
+	"context put(context: {a:{b:2}},keys: [\"a\",\"b\"],value: {})"	={"a":{"b":{}}}
+	"context put({a:{b:{c:1},x:[1,\"s\"]},z:\"tail\"},[\"a\",\"b\",\"c\"],{d:[2]})"	={"a":{"b":{"c":{"d":[2]}},"x":[1,"s"]},"z":"tail"}
+	"context put({a:{b:{c:[[1]]},x:\"longer text\"},z:null},[\"a\",\"b\",\"n\"],\"v\")"	={"a":{"b":{"c":[[1]],"n":"v"},"x":"longer text"},"z":null}
+	"context put({z:[[1]],a:{y:\"s\",b:{c:{d:1}}}},[\"a\",\"b\"],null)"	={"z":[[1]],"a":{"y":"s","b":null}}
+	"context put({a:{b:{c:{d:\"longer text\"}}}},[\"a\",\"b\"],1)"	={"a":{"b":1}}
+	"context put({a:[{b:1}]},[\"a\",\"b\"],2)"	!?SUBSET_UNSUPPORTED 0..36 context put
+	"context put({a:{c:[{b:1}]}},[\"a\",\"c\",\"b\"],2)"	!?SUBSET_UNSUPPORTED 0..44 context put
+	"context put({a:[{b:1},{b:2}]},[\"a\",\"b\"],2)"	!INVALID_ARGUMENT 0..42 context put
+	"context put({a:[]},[\"a\",\"b\"],2)"	!INVALID_ARGUMENT 0..31 context put
+	"context put({a:[1]},[\"a\",\"b\"],2)"	!INVALID_ARGUMENT 0..32 context put
+	"context put({a:null},[\"a\",\"b\"],2)"	!INVALID_ARGUMENT 0..33 context put
+	"context put({a:\"b\"},[\"a\",\"b\"],2)"	!INVALID_ARGUMENT 0..32 context put
+	"context put(context: {a:[{b:1}]},keys: [\"a\",\"b\"],value: 2)"	!?SUBSET_UNSUPPORTED 0..58 context put
+	"context merge(null)"	!INVALID_ARGUMENT 0..19 context merge
+	"context merge(false)"	!TYPE_MISMATCH 0..20 context merge
+	"context merge(0)"	!TYPE_MISMATCH 0..16 context merge
+	"context merge(\"a\")"	!TYPE_MISMATCH 0..18 context merge
+	"context merge([])"	={}
+	"context merge({})"	!?SUBSET_UNSUPPORTED 0..17 context merge
+	"context merge(contexts: null)"	!INVALID_ARGUMENT 0..29 context merge
+	"context merge(contexts: false)"	!TYPE_MISMATCH 0..30 context merge
+	"context merge(contexts: 0)"	!TYPE_MISMATCH 0..26 context merge
+	"context merge(contexts: \"a\")"	!TYPE_MISMATCH 0..28 context merge
+	"context merge(contexts: [])"	={}
+	"context merge(contexts: {})"	!?SUBSET_UNSUPPORTED 0..27 context merge
+	"context merge(([]))"	={}
+	"context merge([{}])"	={}
+	"[context merge([{a:1}]),]"	=[{"a":1}]
+	"context merge([[{a:1}]][1])"	={"a":1}
+	"context merge({r:[{a:1}]}.r)"	={"a":1}
+	"{p0:[],out:context merge(p0)}.out"	={}
+	"context merge((0))"	!TYPE_MISMATCH 0..18 context merge
+	"context merge([0])"	!TYPE_MISMATCH 0..18 context merge
+	"context merge([1])"	!TYPE_MISMATCH 0..18 context merge
+	"[context merge([{a:1}]),42][-2]"	={"a":1}
+	"context merge(\"\")"	!TYPE_MISMATCH 0..17 context merge
+	"context merge(true)"	!TYPE_MISMATCH 0..19 context merge
+	"{r:context merge([{a:1}]),s:r}.s"	={"a":1}
+	"[context merge([{a:1}]),count([1,2])][2]"	=2
+	"context merge(({}))"	!?SUBSET_UNSUPPORTED 0..19 context merge
+	"context merge([[]])"	!?SUBSET_UNSUPPORTED 0..19 context merge
+	"{p0:[],out:context merge(contexts: p0)}.out"	={}
+	"{p0:0,out:context merge(p0)}.out"	!TYPE_MISMATCH 10..27 context merge
+	"is(context merge([{a:1}]),(context merge([{a:1}])))"	=true
+	"if true then context merge([{a:1}]) else {}.missing"	={"a":1}
+	"context merge(if false then {}.missing else [{a:1}])"	={"a":1}
+	"if false then {}.missing else context merge([{a:1}])"	={"a":1}
+	"for x in [1,2] return context merge([{a:1}])"	=[{"a":1},{"a":1}]
+	"{p0:0,out:context merge(contexts: p0)}.out"	!TYPE_MISMATCH 10..37 context merge
+	"is([context merge([{a:1}]),not(true)][1],context merge([{a:1}]))"	=true
+	"{p0:{},out:context merge(contexts: p0)}.out"	!?SUBSET_UNSUPPORTED 11..38 context merge
+{"p0":[]}	"context merge(p0)"	={}
+	"context merge(([{a:1}]))"	={"a":1}
+	"context merge(contexts: ([]))"	={}
+	"context merge((for x in [[{a:1}]] return x)[-1])"	={"a":1}
+	"context merge(1)"	!TYPE_MISMATCH 0..16 context merge
+	"context merge({r:[{a:1}],s:r}.s)"	={"a":1}
+	"{p0:[{a:1}],out:context merge(p0)}.out"	={"a":1}
+	"context merge((1))"	!TYPE_MISMATCH 0..18 context merge
+	"context merge([[1]])"	!TYPE_MISMATCH 0..20 context merge
+	"[context merge([{a:1}]),not(true)][2]"	=false
+{"p0":null}	"context merge(p0)"	!INVALID_ARGUMENT 0..17 context merge
+	"context merge({a:1})"	!?SUBSET_UNSUPPORTED 0..20 context merge
+	"context merge(({a:1}))"	!?SUBSET_UNSUPPORTED 0..22 context merge
+	"context merge([[null]])"	!?SUBSET_UNSUPPORTED 0..23 context merge
+	"context merge(contexts: true)"	!TYPE_MISMATCH 0..29 context merge
+	"{p0:[{a:1}],out:context merge(contexts: p0)}.out"	={"a":1}
+	"context merge(contexts: ({}))"	!?SUBSET_UNSUPPORTED 0..29 context merge
+	"{p0:1,out:context merge(p0)}.out"	!TYPE_MISMATCH 10..27 context merge
+	"{p0:1,out:context merge(contexts: p0)}.out"	!TYPE_MISMATCH 10..37 context merge
+	"is([context merge([{a:1}]),count([1,2])][1],context merge([{a:1}]))"	=true
+	"{p0:{a:1},out:context merge(contexts: p0)}.out"	!?SUBSET_UNSUPPORTED 14..41 context merge
+	"context merge([{a:{b:2}}])"	={"a":{"b":2}}
+{"p0":[]}	"context merge(contexts: p0)"	={}
+	"context merge(2)"	!TYPE_MISMATCH 0..16 context merge
+	"context merge((2))"	!TYPE_MISMATCH 0..18 context merge
+	"context merge([2])"	!TYPE_MISMATCH 0..18 context merge
+	"context(null)"	!INVALID_ARGUMENT 0..13 context
+	"context(false)"	!TYPE_MISMATCH 0..14 context
+	"context(0)"	!TYPE_MISMATCH 0..10 context
+	"context(\"a\")"	!TYPE_MISMATCH 0..12 context
+	"context([])"	={}
+	"context({})"	!?SUBSET_UNSUPPORTED 0..11 context
+	"context(entries: null)"	!INVALID_ARGUMENT 0..22 context
+	"context(entries: false)"	!TYPE_MISMATCH 0..23 context
+	"context(entries: 0)"	!TYPE_MISMATCH 0..19 context
+	"context(entries: \"a\")"	!TYPE_MISMATCH 0..21 context
+	"context(entries: [])"	={}
+	"context(entries: {})"	!?SUBSET_UNSUPPORTED 0..20 context
+	"context(([]))"	={}
+	"{p0:[],out:context(p0)}.out"	={}
+	"context((0))"	!TYPE_MISMATCH 0..12 context
+	"context([0])"	!TYPE_MISMATCH 0..12 context
+	"context(\"\")"	!TYPE_MISMATCH 0..11 context
+	"context(true)"	!TYPE_MISMATCH 0..13 context
+	"context([{key:\"a\",value:1}])"	={"a":1}
+	"context(({}))"	!?SUBSET_UNSUPPORTED 0..13 context
+	"context([[]])"	!?SUBSET_UNSUPPORTED 0..13 context
+	"{p0:[],out:context(entries: p0)}.out"	={}
+	"[context([{key:\"a\",value:1}]),]"	=[{"a":1}]
+	"context([[{key:\"a\",value:1}]][1])"	={"a":1}
+	"context([{key:\"가\",value:null}])"	={"가":null}
+	"context([{key:null}])"	!INVALID_ARGUMENT 0..21 context
+	"context({r:[{key:\"a\",value:1}]}.r)"	={"a":1}
+	"[context([{key:\"a\",value:1}]),42][-2]"	={"a":1}
+	"{p0:0,out:context(p0)}.out"	!TYPE_MISMATCH 10..21 context
+	"{r:context([{key:\"a\",value:1}]),s:r}.s"	={"a":1}
+	"[context([{key:\"a\",value:1}]),count([1,2])][2]"	=2
+	"{p0:0,out:context(entries: p0)}.out"	!TYPE_MISMATCH 10..30 context
+	"context([{key:\"\",value:null}])"	!?SUBSET_UNSUPPORTED 0..30 context
+	"{p0:{},out:context(entries: p0)}.out"	!?SUBSET_UNSUPPORTED 11..31 context
+	"if true then context([{key:\"a\",value:1}]) else {}.missing"	={"a":1}
+	"context(if false then {}.missing else [{key:\"a\",value:1}])"	={"a":1}
+	"if false then {}.missing else context([{key:\"a\",value:1}])"	={"a":1}
+	"for x in [1,2] return context([{key:\"a\",value:1}])"	=[{"a":1},{"a":1}]
+	"is(context([{key:\"a\",value:1}]),(context([{key:\"a\",value:1}])))"	=true
+	"is([context([{key:\"a\",value:1}]),not(true)][1],context([{key:\"a\",value:1}]))"	=true
+	"context(entries: ([]))"	={}
+	"context(1)"	!TYPE_MISMATCH 0..10 context
+	"context((1))"	!TYPE_MISMATCH 0..12 context
+	"context([1])"	!TYPE_MISMATCH 0..12 context
+{"p0":null}	"context(p0)"	!INVALID_ARGUMENT 0..11 context
+	"context({a:1})"	!?SUBSET_UNSUPPORTED 0..14 context
+	"context(({a:1}))"	!?SUBSET_UNSUPPORTED 0..16 context
+	"context([[null]])"	!?SUBSET_UNSUPPORTED 0..17 context
+	"context(entries: true)"	!TYPE_MISMATCH 0..22 context
+	"context((for x in [[{key:\"a\",value:1}]] return x)[-1])"	={"a":1}
+	"context([{key:\"if\",value:null}])"	={"if":null}
+	"context([{key:null,extra:0}])"	!INVALID_ARGUMENT 0..29 context
+	"context({r:[{key:\"a\",value:1}],s:r}.s)"	={"a":1}
+	"context(entries: ({}))"	!?SUBSET_UNSUPPORTED 0..22 context
+	"{p0:1,out:context(p0)}.out"	!TYPE_MISMATCH 10..21 context
+	"[context([{key:\"a\",value:1}]),not(true)][2]"	=false
+	"{p0:1,out:context(entries: p0)}.out"	!TYPE_MISMATCH 10..30 context
+	"context([{key:\"a-b\",value:null}])"	!?SUBSET_UNSUPPORTED 0..33 context
+	"{p0:{a:1},out:context(entries: p0)}.out"	!?SUBSET_UNSUPPORTED 14..34 context
+	"is([context([{key:\"a\",value:1}]),count([1,2])][1],context([{key:\"a\",value:1}]))"	=true
+{"p0":[]}	"context(entries: p0)"	={}
+	"context(2)"	!TYPE_MISMATCH 0..10 context
+	"context((2))"	!TYPE_MISMATCH 0..12 context
+	"context([2])"	!TYPE_MISMATCH 0..12 context
+	"context(\"가\")"	!TYPE_MISMATCH 0..14 context
+	"[].a"	=[]
+{"r":{"é":2}}	"r.é"	=2
+	"0.a"	!TYPE_MISMATCH 0..3 .
+	"{}.a"	!MISSING_FIELD 0..4 .
+	"[1].a"	!TYPE_MISMATCH 0..5 .
+	"(-1).a"	!TYPE_MISMATCH 0..6 .
+	"\"\".a"	!TYPE_MISMATCH 0..4 .
+	"null.a"	!TYPE_MISMATCH 0..6 .
+	"true.a"	!TYPE_MISMATCH 0..6 .
+	"{a:1}.if"	!!SYNTAX_ERROR 6..8
+{"z":{"a":1}}	"z.a"	=1
+{"r":{"a":1,"а":2}}	"r.a"	=1
+	"1.a"	!TYPE_MISMATCH 0..3 .
+{"z":{}}	"z.a"	!MISSING_FIELD 0..3 .
+	"[[1]].a"	!TYPE_MISMATCH 0..7 .
+	"\"a\".a"	!TYPE_MISMATCH 0..5 .
+{"z":null}	"z.a"	!TYPE_MISMATCH 0..3 .
+	"false.a"	!TYPE_MISMATCH 0..7 .
+{"z":[]}	"z.a"	=[]
+	"{a:{b:2}}.a"	={"b":2}
+{"r":{"가":2,"𐐀":3}}	"r.가"	=2
+	"2.a"	!TYPE_MISMATCH 0..3 .
+	"{key:\"a\",value:1}.a"	!MISSING_FIELD 0..19 .
+	"\"가\".a"	!TYPE_MISMATCH 0..7 .
+{"z":true}	"z.a"	!TYPE_MISMATCH 0..3 .
+{"z":[{"a":1}]}	"z.a"	=[1]
+{"z":{"a":{"b":2}}}	"z.a"	={"b":2}
+{"r":{"가":2,"𐐀":3}}	"r.𐐀"	=3
+	"0.5.a"	!TYPE_MISMATCH 0..5 .
+{"z":{"key":"a","value":1}}	"z.a"	!MISSING_FIELD 0..3 .
+{"z":[1]}	"z.a"	!TYPE_MISMATCH 0..3 .
+	"\"𐐀\".a"	!TYPE_MISMATCH 0..8 .
+{"z":false}	"z.a"	!TYPE_MISMATCH 0..3 .
+{"r":{"a":null,"b":1}}	"r.b"	=1
+{"z":0}	"z.a"	!TYPE_MISMATCH 0..3 .
+{"z":[[1]]}	"z.a"	!TYPE_MISMATCH 0..3 .
+{"z":""}	"z.a"	!TYPE_MISMATCH 0..3 .
+{"r":{"b":1,"a":null}}	"r.b"	=1
+{"z":1}	"z.a"	!TYPE_MISMATCH 0..3 .
+{"z":[null]}	"z.a"	!TYPE_MISMATCH 0..3 .
+{"z":"a"}	"z.a"	!TYPE_MISMATCH 0..3 .
+{"r":{"a":null,"b":1}}	"r.a"	=null
+{"z":2}	"z.a"	!TYPE_MISMATCH 0..3 .
+	"[1,\"a\",null].a"	!TYPE_MISMATCH 0..14 .
+{"z":"가"}	"z.a"	!TYPE_MISMATCH 0..3 .
+{"r":{"b":1,"a":null}}	"r.a"	=null
+{"z":-1}	"z.a"	!TYPE_MISMATCH 0..3 .
+{"z":[1,"a",null]}	"z.a"	!TYPE_MISMATCH 0..3 .
+{"z":"𐐀"}	"z.a"	!TYPE_MISMATCH 0..3 .
+	"for x in [[1,2]] return x[1]"	=[1]
+	"for x in [1,{}.a] return 0"	!MISSING_FIELD 12..16 .
+	"for x in [1,{}.a] return null"	!MISSING_FIELD 12..16 .
+	"for x in [1,{}.a] return true"	!MISSING_FIELD 12..16 .
+	"for x in [1,2] return if x = 1 then 0 else {}.a"	!MISSING_FIELD 43..47 .
+	"for x in [1,{}.a] return false"	!MISSING_FIELD 12..16 .
+	"for x in [1,2] return if x = 1 then null else {}.a"	!MISSING_FIELD 46..50 .
+	"for x in [1,2] return if x = 1 then true else {}.a"	!MISSING_FIELD 46..50 .
+	"for x in [1,2] return if x = 1 then false else {}.a"	!MISSING_FIELD 47..51 .
+	"if 0 then 1 else 2"	=2
+	"if [] then 1 else 2"	=2
+	"if {} then 1 else 2"	=2
+	"if \"\" then 1 else 2"	=2
+	"if null then 1 else 2"	=2
+	"if true then 1 else 2"	=1
+	"if 1 then 1 else 2"	=2
+	"if [1] then 1 else 2"	=2
+	"if {a:1} then 1 else 2"	=2
+	"if \"a\" then 1 else 2"	=2
+{"z":null}	"if z then 1 else 2"	=2
+	"if false then 1 else 2"	=2
+	"if 2 then 1 else 2"	=2
+	"if [[1]] then 1 else 2"	=2
+	"if {a:{b:2}} then 1 else 2"	=2
+	"if \"가\" then 1 else 2"	=2
+{"z":true}	"if z then 1 else 2"	=1
+	"if -1 then 1 else 2"	=2
+	"if [null] then 1 else 2"	=2
+{"z":{}}	"if z then 1 else 2"	=2
+	"if \"𐐀\" then 1 else 2"	=2
+{"z":false}	"if z then 1 else 2"	=2
+{"z":0}	"if z then 1 else 2"	=2
+{"z":[]}	"if z then 1 else 2"	=2
+{"z":{"a":1}}	"if z then 1 else 2"	=2
+{"z":""}	"if z then 1 else 2"	=2
+{"z":1}	"if z then 1 else 2"	=2
+{"z":[1]}	"if z then 1 else 2"	=2
+	"if {key:\"a\",value:1} then 1 else 2"	=2
+{"z":"a"}	"if z then 1 else 2"	=2
+{"z":2}	"if z then 1 else 2"	=2
+{"z":[[1]]}	"if z then 1 else 2"	=2
+{"z":{"a":{"b":2}}}	"if z then 1 else 2"	=2
+{"z":"가"}	"if z then 1 else 2"	=2
+{"z":-1}	"if z then 1 else 2"	=2
+{"z":[null]}	"if z then 1 else 2"	=2
+{"z":{"key":"a","value":1}}	"if z then 1 else 2"	=2
+{"z":"𐐀"}	"if z then 1 else 2"	=2
+	"every x in [] satisfies x"	=true
+	"some x in [0] satisfies x"	=null
+	"some x in [1] satisfies x"	=null
+	"every x in [0] satisfies x"	=null
+	"some x in 0 satisfies x"	!?SUBSET_UNSUPPORTED 10..11 some
+	"every x in 0 satisfies x"	!?SUBSET_UNSUPPORTED 11..12 every
+	"some x in [1,{}.a] satisfies 0"	!MISSING_FIELD 13..17 .
+	"some x in {} satisfies x"	!?SUBSET_UNSUPPORTED 10..12 some
+	"every x in [1,{}.a] satisfies 0"	!MISSING_FIELD 14..18 .
+	"every x in {} satisfies x"	!?SUBSET_UNSUPPORTED 11..13 every
+	"some x in \"\" satisfies x"	!?SUBSET_UNSUPPORTED 10..12 some
+	"some x in true satisfies x"	!?SUBSET_UNSUPPORTED 10..14 some
+	"every x in \"\" satisfies x"	!?SUBSET_UNSUPPORTED 11..13 every
+	"every x in true satisfies x"	!?SUBSET_UNSUPPORTED 11..15 every
+	"some x in [1,{}.a] satisfies null"	!MISSING_FIELD 13..17 .
+	"some x in [1,{}.a] satisfies true"	!MISSING_FIELD 13..17 .
+	"every x in [1,{}.a] satisfies null"	!MISSING_FIELD 14..18 .
+	"every x in [1,{}.a] satisfies true"	!MISSING_FIELD 14..18 .
+	"some x in [1,2] satisfies if x = 1 then true else {}.a"	=true
+	"every x in [1,2] satisfies if x = 1 then false else {}.a"	=false
+	"some x in [1,2] satisfies if x = 1 then 0 else {}.a"	!MISSING_FIELD 47..51 .
+	"every x in [1,2] satisfies if x = 1 then 0 else {}.a"	!MISSING_FIELD 48..52 .
+	"every x in [1] satisfies x"	=null
+	"some x in [] satisfies x"	=false
+	"some x in 1 satisfies x"	!?SUBSET_UNSUPPORTED 10..11 some
+	"every x in 1 satisfies x"	!?SUBSET_UNSUPPORTED 11..12 every
+	"some x in {a:1} satisfies x"	!?SUBSET_UNSUPPORTED 10..15 some
+	"every x in {a:1} satisfies x"	!?SUBSET_UNSUPPORTED 11..16 every
+	"some x in \"a\" satisfies x"	!?SUBSET_UNSUPPORTED 10..13 some
+	"some x in false satisfies x"	!?SUBSET_UNSUPPORTED 10..15 some
+	"every x in \"a\" satisfies x"	!?SUBSET_UNSUPPORTED 11..14 every
+	"every x in false satisfies x"	!?SUBSET_UNSUPPORTED 11..16 every
+	"some x in [1,{}.a] satisfies false"	!MISSING_FIELD 13..17 .
+	"every x in [1,{}.a] satisfies false"	!MISSING_FIELD 14..18 .
+	"some x in [1,2] satisfies if x = 1 then null else {}.a"	!MISSING_FIELD 50..54 .
+	"every x in [1,2] satisfies if x = 1 then null else {}.a"	!MISSING_FIELD 51..55 .
+	"every x in [[1]] satisfies x"	=null
+	"some x in [2] satisfies x"	=null
+	"some x in [[1]] satisfies x"	=null
+	"every x in [2] satisfies x"	=null
+	"some x in 2 satisfies x"	!?SUBSET_UNSUPPORTED 10..11 some
+	"every x in 2 satisfies x"	!?SUBSET_UNSUPPORTED 11..12 every
+	"some x in {a:{b:2}} satisfies x"	!?SUBSET_UNSUPPORTED 10..19 some
+	"every x in {a:{b:2}} satisfies x"	!?SUBSET_UNSUPPORTED 11..20 every
+	"some x in \"가\" satisfies x"	!?SUBSET_UNSUPPORTED 10..15 some
+{"xs":true}	"some x in xs satisfies x"	!?SUBSET_UNSUPPORTED 10..12 some
+	"every x in \"가\" satisfies x"	!?SUBSET_UNSUPPORTED 11..16 every
+{"xs":true}	"every x in xs satisfies x"	!?SUBSET_UNSUPPORTED 11..13 every
+	"some x in [1,2] satisfies if x = 1 then false else {}.a"	!MISSING_FIELD 51..55 .
+	"every x in [1,2] satisfies if x = 1 then true else {}.a"	!MISSING_FIELD 51..55 .
+	"every x in [null] satisfies x"	=null
+	"some x in [-1] satisfies x"	=null
+	"some x in [null] satisfies x"	=null
+	"every x in [-1] satisfies x"	=null
+	"some x in -1 satisfies x"	!?SUBSET_UNSUPPORTED 10..12 some
+	"every x in -1 satisfies x"	!?SUBSET_UNSUPPORTED 11..13 every
+{"xs":{}}	"some x in xs satisfies x"	!?SUBSET_UNSUPPORTED 10..12 some
+{"xs":{}}	"every x in xs satisfies x"	!?SUBSET_UNSUPPORTED 11..13 every
+	"some x in \"𐐀\" satisfies x"	!?SUBSET_UNSUPPORTED 10..16 some
+{"xs":false}	"some x in xs satisfies x"	!?SUBSET_UNSUPPORTED 10..12 some
+	"every x in \"𐐀\" satisfies x"	!?SUBSET_UNSUPPORTED 11..17 every
+{"xs":false}	"every x in xs satisfies x"	!?SUBSET_UNSUPPORTED 11..13 every
+{"xs":[]}	"every x in xs satisfies x"	=true
+	"some x in [0.5] satisfies x"	=null
+{"xs":[1]}	"some x in xs satisfies x"	=null
+	"0 in []"	=false
+	"\"\" in []"	=false
+	"1 in append([1],null)"	=true
+{"a":0,"b":[]}	"a in b"	=false
+{"a":"","b":[]}	"a in b"	=false
+{"a":null,"b":[]}	"a in b"	=false
+{"a":true,"b":[]}	"a in b"	=false
+	"0 in 0"	!?SUBSET_UNSUPPORTED 0..6 in
+	"0 in {}"	!?SUBSET_UNSUPPORTED 0..7 in
+	"[] in 0"	!?SUBSET_UNSUPPORTED 0..7 in
+	"{} in 0"	!?SUBSET_UNSUPPORTED 0..7 in
+	"[] in []"	!?SUBSET_UNSUPPORTED 0..8 in
+	"[] in {}"	!?SUBSET_UNSUPPORTED 0..8 in
+	"{} in []"	!?SUBSET_UNSUPPORTED 0..8 in
+	"{} in {}"	!?SUBSET_UNSUPPORTED 0..8 in
+	"0 in \"\""	!?SUBSET_UNSUPPORTED 0..7 in
+	"0 in null"	!?SUBSET_UNSUPPORTED 0..9 in
+	"0 in true"	!?SUBSET_UNSUPPORTED 0..9 in
+	"\"\" in 0"	!?SUBSET_UNSUPPORTED 0..7 in
+	"null in 0"	!?SUBSET_UNSUPPORTED 0..9 in
+	"true in 0"	!?SUBSET_UNSUPPORTED 0..9 in
+	"[] in \"\""	!?SUBSET_UNSUPPORTED 0..8 in
+	"\"\" in {}"	!?SUBSET_UNSUPPORTED 0..8 in
+	"{} in \"\""	!?SUBSET_UNSUPPORTED 0..8 in
+	"0 in [[1]]"	!?SUBSET_UNSUPPORTED 0..10 in
+	"[] in null"	!?SUBSET_UNSUPPORTED 0..10 in
+	"[] in true"	!?SUBSET_UNSUPPORTED 0..10 in
+	"\"\" in [1]"	!?SUBSET_UNSUPPORTED 0..9 in
+	"null in {}"	!?SUBSET_UNSUPPORTED 0..10 in
+	"true in {}"	!?SUBSET_UNSUPPORTED 0..10 in
+	"{} in null"	!?SUBSET_UNSUPPORTED 0..10 in
+	"{} in true"	!?SUBSET_UNSUPPORTED 0..10 in
+	"\"\" in \"\""	!?SUBSET_UNSUPPORTED 0..8 in
+	"\"\" in null"	!?SUBSET_UNSUPPORTED 0..10 in
+	"\"\" in true"	!?SUBSET_UNSUPPORTED 0..10 in
+	"null in \"\""	!?SUBSET_UNSUPPORTED 0..10 in
+	"true in \"\""	!?SUBSET_UNSUPPORTED 0..10 in
+	"1 in [1,{}.missing]"	!MISSING_FIELD 8..18 .
+{"a":0,"b":0}	"a in b"	!?SUBSET_UNSUPPORTED 0..6 in
+{"a":"","b":0}	"a in b"	!?SUBSET_UNSUPPORTED 0..6 in
+{"a":0,"b":""}	"a in b"	!?SUBSET_UNSUPPORTED 0..6 in
+{"a":0,"b":{}}	"a in b"	!?SUBSET_UNSUPPORTED 0..6 in
+{"a":[],"b":0}	"a in b"	!?SUBSET_UNSUPPORTED 0..6 in
+{"a":{},"b":0}	"a in b"	!?SUBSET_UNSUPPORTED 0..6 in
+{"a":"","b":""}	"a in b"	!?SUBSET_UNSUPPORTED 0..6 in
+{"a":"","b":{}}	"a in b"	!?SUBSET_UNSUPPORTED 0..6 in
+{"a":[],"b":""}	"a in b"	!?SUBSET_UNSUPPORTED 0..6 in
+{"a":[],"b":[]}	"a in b"	!?SUBSET_UNSUPPORTED 0..6 in
+{"a":[],"b":{}}	"a in b"	!?SUBSET_UNSUPPORTED 0..6 in
+{"a":{},"b":""}	"a in b"	!?SUBSET_UNSUPPORTED 0..6 in
+{"a":{},"b":[]}	"a in b"	!?SUBSET_UNSUPPORTED 0..6 in
+{"a":{},"b":{}}	"a in b"	!?SUBSET_UNSUPPORTED 0..6 in
+{"a":"","b":[1]}	"a in b"	!?SUBSET_UNSUPPORTED 0..6 in
+{"a":0,"b":null}	"a in b"	!?SUBSET_UNSUPPORTED 0..6 in
+{"a":0,"b":true}	"a in b"	!?SUBSET_UNSUPPORTED 0..6 in
+{"a":null,"b":0}	"a in b"	!?SUBSET_UNSUPPORTED 0..6 in
+	"[1][1]"	=1
+	"0[1]"	!?SUBSET_UNSUPPORTED 0..1 [
+	"{}[1]"	!?SUBSET_UNSUPPORTED 0..2 [
+	"(-1)[1]"	!?SUBSET_UNSUPPORTED 0..4 [
+	"\"\"[1]"	!?SUBSET_UNSUPPORTED 0..2 [
+	"true[1]"	!?SUBSET_UNSUPPORTED 0..4 [
+	"[{a:1},{a:2},{a:3}][item.a = 1][item.a = 1]"	=[{"a":1}]
+	"[][1]"	=null
+	"[1,2][-2]"	=1
+{"z":null}	"z[1]"	=null
+	"1[1]"	!?SUBSET_UNSUPPORTED 0..1 [
+	"{a:1}[1]"	!?SUBSET_UNSUPPORTED 0..5 [
+	"\"a\"[1]"	!?SUBSET_UNSUPPORTED 0..3 [
+	"false[1]"	!?SUBSET_UNSUPPORTED 0..5 [
+	"[{a:1},{a:2},{a:3}][item.a in [1,2]][item.a = 1]"	=[{"a":1}]
+	"[[1]][1]"	=[1]
+	"[1,2][7]"	=null
+	"2[1]"	!?SUBSET_UNSUPPORTED 0..1 [
+	"{a:{b:2}}[1]"	!?SUBSET_UNSUPPORTED 0..9 [
+	"\"가\"[1]"	!?SUBSET_UNSUPPORTED 0..5 [
+{"z":true}	"z[1]"	!?SUBSET_UNSUPPORTED 0..1 [
+	"[null][1]"	=null
+	"[1,2][-3]"	=null
+	"0.5[1]"	!?SUBSET_UNSUPPORTED 0..3 [
+{"z":{}}	"z[1]"	!?SUBSET_UNSUPPORTED 0..1 [
+	"\"𐐀\"[1]"	!?SUBSET_UNSUPPORTED 0..6 [
+{"z":false}	"z[1]"	!?SUBSET_UNSUPPORTED 0..1 [
+{"z":[1]}	"z[1]"	=1
+{"z":0}	"z[1]"	!?SUBSET_UNSUPPORTED 0..1 [
+{"z":{"a":1}}	"z[1]"	!?SUBSET_UNSUPPORTED 0..1 [
+{"z":""}	"z[1]"	!?SUBSET_UNSUPPORTED 0..1 [
+{"z":[]}	"z[1]"	=null
+{"z":1}	"z[1]"	!?SUBSET_UNSUPPORTED 0..1 [
+	"{key:\"a\",value:1}[1]"	!?SUBSET_UNSUPPORTED 0..17 [
+{"z":"a"}	"z[1]"	!?SUBSET_UNSUPPORTED 0..1 [
+{"z":[[1]]}	"z[1]"	=[1]
+{"z":2}	"z[1]"	!?SUBSET_UNSUPPORTED 0..1 [
+{"z":{"a":{"b":2}}}	"z[1]"	!?SUBSET_UNSUPPORTED 0..1 [
+{"z":"가"}	"z[1]"	!?SUBSET_UNSUPPORTED 0..1 [
+{"z":[null]}	"z[1]"	=null
+{"z":-1}	"z[1]"	!?SUBSET_UNSUPPORTED 0..1 [
+{"z":{"key":"a","value":1}}	"z[1]"	!?SUBSET_UNSUPPORTED 0..1 [
+{"z":"𐐀"}	"z[1]"	!?SUBSET_UNSUPPORTED 0..1 [
+	"[0,null,]"	=[0,null]
+	"[[],null,]"	=[[],null]
+	"[{},null,]"	=[{},null]
+	"[,]"	!!SYNTAX_ERROR 1..2
+	"[\"\",null,]"	=["",null]
+	"[null,null,]"	=[null,null]
+	"[true,null,]"	=[true,null]
+	"[1,null,]"	=[1,null]
+	"[[1],null,]"	=[[1],null]
+{"z":{}}	"[z,null,]"	=[{},null]
+	"[1,,]"	!!SYNTAX_ERROR 3..4
+	"[\"a\",null,]"	=["a",null]
+{"z":null}	"[z,null,]"	=[null,null]
+	"[false,null,]"	=[false,null]
+	"[2,null,]"	=[2,null]
+	"[[[1]],null,]"	=[[[1]],null]
+	"[{a:1},null,]"	=[{"a":1},null]
+	"[1,,2]"	!!SYNTAX_ERROR 3..4
+	"[\"가\",null,]"	=["가",null]
+{"z":true}	"[z,null,]"	=[true,null]
+	"[-1,null,]"	=[-1,null]
+{"z":[]}	"[z,null,]"	=[[],null]
+{"z":{"a":1}}	"[z,null,]"	=[{"a":1},null]
+	"[\"𐐀\",null,]"	=["𐐀",null]
+{"z":false}	"[z,null,]"	=[false,null]
+{"z":0}	"[z,null,]"	=[0,null]
+	"[[null],null,]"	=[[null],null]
+	"[{a:{b:2}},null,]"	=[{"a":{"b":2}},null]
+{"z":""}	"[z,null,]"	=["",null]
+{"z":1}	"[z,null,]"	=[1,null]
+{"z":[1]}	"[z,null,]"	=[[1],null]
+{"z":{"a":{"b":2}}}	"[z,null,]"	=[{"a":{"b":2}},null]
+{"z":"a"}	"[z,null,]"	=["a",null]
+{"z":2}	"[z,null,]"	=[2,null]
+{"z":[[1]]}	"[z,null,]"	=[[[1]],null]
+	"[{key:\"a\",value:1},null,]"	=[{"key":"a","value":1},null]
+{"z":"가"}	"[z,null,]"	=["가",null]
+{"z":-1}	"[z,null,]"	=[-1,null]
+{"z":[null]}	"[z,null,]"	=[[null],null]
+{"z":{"key":"a","value":1}}	"[z,null,]"	=[{"key":"a","value":1},null]
+{"z":"𐐀"}	"[z,null,]"	=["𐐀",null]
+	"{,}"	!!SYNTAX_ERROR 1..2
+	"{z:0,a:z,}"	={"z":0,"a":0}
+	"{a:1,,}"	!!SYNTAX_ERROR 5..6
+{"z":0}	"{z:z,a:z,}"	={"z":0,"a":0}
+	"{z:null,a:z,}"	={"z":null,"a":null}
+	"{z:true,a:z,}"	={"z":true,"a":true}
+	"{z:false,a:z,}"	={"z":false,"a":false}
+{"z":null}	"{z:z,a:z,}"	={"z":null,"a":null}
+{"z":true}	"{z:z,a:z,}"	={"z":true,"a":true}
+{"z":false}	"{z:z,a:z,}"	={"z":false,"a":false}
+	"{a:1}.a"	=1
+	"{b:1}.b"	=1
+	"{é:2}.é"	=2
+	"{а:2}.а"	=2
+	"{가:2}.가"	=2
+	"{𐐀:3}.𐐀"	=3
+	"{a:null}.a"	=null
+	"for x in 0..0 return x"	=[0]
+{"a":0,"b":0}	"for x in a..b return x"	=[0]
+{"lo":999999999999999999,"hi":999999999999999999}	"for x in lo..hi return x"	=[999999999999999999]
+	"for x in 1..1 return x"	=[1]
+{"a":1,"b":1}	"for x in a..b return x"	=[1]
+{"lo":-999999999999999999,"hi":-999999999999999999}	"for x in lo..hi return x"	=[-999999999999999999]
+	"for x in 0..1 return x"	=[0,1]
+{"a":2,"b":2}	"for x in a..b return x"	=[2]
+	"for x in 1..1.0 return x"	=[1]
+{"a":0,"b":1}	"for x in a..b return x"	=[0,1]
+	"for x in 1..2 return x"	=[1,2]
+{"a":-1,"b":-1}	"for x in a..b return x"	=[-1]
+	"for x in -1..0 return x"	=[-1,0]
+{"a":-1,"b":0}	"for x in a..b return x"	=[-1,0]
+	"for x in 0..1.0 return x"	=[0,1]
+{"a":0,"b":1.0}	"for x in a..b return x"	=[0,1]
+	"for x in 0..2 return x"	=[0,1,2]
+{"a":0,"b":2}	"for x in a..b return x"	=[0,1,2]
+	"[4,5][1]"	=4
+	"[][0]"	=null
+	"null[0]"	=null
+	"null[1]"	=null
+	"null[[]]"	=null
+	"null[{}]"	=null
+	"[null][item]"	=[]
+	"null[\"\"]"	=null
+	"null[null]"	=null
+	"null[{}.a]"	=null
+	"[][item = {}.a]"	=[]
+	"null[[1][0.5]]"	=null
+	"null[count(1)]"	=null
+	"[1,2,3][2 < item]"	=[3]
+	"[1,2,3][2 = item]"	=[2]
+	"[1,2,3][2 > item]"	=[1]
+	"null[item = {}.a]"	=null
+	"[1,2,3][2 != item]"	=[1,3]
+	"[1,2,3][2 <= item]"	=[2,3]
+	"[1,2,3][2 >= item]"	=[1,2]
+	"{r:null,s:0,i:r[s]}.i"	=null
+	"[][{}.a]"	!MISSING_FIELD 3..7 .
+{"r":null,"s":true}	"r[s]"	=null
+	"[][[]]"	!?SUBSET_UNSUPPORTED 3..5 [
+	"[][{}]"	!?SUBSET_UNSUPPORTED 3..5 [
+	"1[{}.a]"	!?SUBSET_UNSUPPORTED 0..1 [
+	"[0][item instance of number]"	=[0]
+	"[][0.5]"	!?SUBSET_UNSUPPORTED 3..6 [
+	"[][\"\"]"	!?SUBSET_UNSUPPORTED 3..5 [
+	"[][null]"	!?SUBSET_UNSUPPORTED 3..7 [
+	"[][true]"	!!SUBSET_UNSUPPORTED 3..7
+	"[0][item]"	!?SUBSET_UNSUPPORTED 4..8 [
+	"[4,5][[]]"	!?SUBSET_UNSUPPORTED 6..8 [
+	"[4,5][{}]"	!?SUBSET_UNSUPPORTED 6..8 [
+	"[4,5][0.5]"	!?SUBSET_UNSUPPORTED 6..9 [
+	"[{a:1},{a:2},{a:3}][[1][1]]"	={"a":1}
+	"null[true]"	!!SUBSET_UNSUPPORTED 5..9
+	"1[[1][0.5]]"	!?SUBSET_UNSUPPORTED 0..1 [
+	"1[count(1)]"	!?SUBSET_UNSUPPORTED 0..1 [
+	"[4,5][\"\"]"	!?SUBSET_UNSUPPORTED 6..8 [
+	"[1][item = {}.a]"	!MISSING_FIELD 11..15 .
+	"[4,5][null]"	!?SUBSET_UNSUPPORTED 6..10 [
+	"[4,5][true]"	!!SUBSET_UNSUPPORTED 6..10
+{"flag":true}	"null[false or flag]"	=null
+{"flag":true}	"null[flag and true]"	=null
+	"[][[1][0.5]]"	!?SUBSET_UNSUPPORTED 7..10 [
+	"[][count(1)]"	!?SUBSET_UNSUPPORTED 3..11 count
+{"row":{"item":1}}	"[10,20][row.item]"	=10
+	"1[item = {}.a]"	!?SUBSET_UNSUPPORTED 0..1 [
+{"flag":true}	"null[(false or flag)]"	=null
+	"[1,2,3][1 < 2]"	!!SUBSET_UNSUPPORTED 8..13
+	"[1,2,3][1 = 2]"	!!SUBSET_UNSUPPORTED 8..13
+	"[1,2,3][1 > 2]"	!!SUBSET_UNSUPPORTED 8..13
+	"[1,2,3][1 != 2]"	!!SUBSET_UNSUPPORTED 8..14
+	"[1,2,3][1 <= 2]"	!!SUBSET_UNSUPPORTED 8..14
+	"[1,2,3][1 >= 2]"	!!SUBSET_UNSUPPORTED 8..14
+	"[{a:1},{a:2},{a:3}][item.a = 1][1]"	={"a":1}
+	"[1,2][some x in [1] satisfies x = item]"	=[1]
+{"z":true}	"[4,5][z]"	!?SUBSET_UNSUPPORTED 6..7 [
+{"row":{"item":1}}	"[10,20][(/* item */ 1)]"	=10
+{"flag":true}	"[][true]"	!!SUBSET_UNSUPPORTED 3..7
+{"r":[],"s":true}	"r[s]"	!?SUBSET_UNSUPPORTED 2..3 [
+{"flag":true}	"[][1 < 2]"	!!SUBSET_UNSUPPORTED 3..8
+{"flag":true}	"[][1 = 1]"	!!SUBSET_UNSUPPORTED 3..8
+	"{r:[],s:0.5,i:r[s]}.i"	!?SUBSET_UNSUPPORTED 16..17 [
+	"[[]].a"	=[[]]
+	"[0].a"	!TYPE_MISMATCH 0..5 .
+	"[{é:2},{},{é:2}].é"	=[2,null,2]
+	"[{a:1}].a"	=[1]
+	"[null].a"	!TYPE_MISMATCH 0..8 .
+	"[{a:1,а:2},{},{a:1,а:2}].a"	=[1,null,1]
+	"[{}].a"	=[null]
+	"[true].a"	!TYPE_MISMATCH 0..8 .
+	"[{가:2,𐐀:3},{},{가:2,𐐀:3}].가"	=[2,null,2]
+{"z":[]}	"[z].a"	=[[]]
+	"[false].a"	!TYPE_MISMATCH 0..9 .
+	"[{가:2,𐐀:3},{},{가:2,𐐀:3}].𐐀"	=[3,null,3]
+{"z":{}}	"[z].a"	=[null]
+{"z":0}	"[z].a"	!TYPE_MISMATCH 0..5 .
+	"[{a:null,b:1},{},{a:null,b:1}].b"	=[1,null,1]
+{"z":{"a":1}}	"[z].a"	=[1]
+{"z":null}	"[z].a"	!TYPE_MISMATCH 0..5 .
+	"[{b:1,a:null},{},{b:1,a:null}].b"	=[1,null,1]
+	"[{a:{b:2}}].a"	=[{"b":2}]
+{"z":true}	"[z].a"	!TYPE_MISMATCH 0..5 .
+	"[{a:null,b:1},{},{a:null,b:1}].a"	=[null,null,null]
+{"z":{"a":{"b":2}}}	"[z].a"	=[{"b":2}]
+{"z":false}	"[z].a"	!TYPE_MISMATCH 0..5 .
+	"[{b:1,a:null},{},{b:1,a:null}].a"	=[null,null,null]
+	"{x:0,y:x}.y"	=0
+{"a":9,"b":8}	"{a:a}"	={"a":9}
+	"{a:a}"	!!SUBSET_UNSUPPORTED 3..4
+	"{w:1,a:w,v:{w:2,a:w}.a,r:w}.a"	=1
+	"{a:b,b:2}"	!!SUBSET_UNSUPPORTED 3..4
+{"a":9,"b":8}	"{a:b,b:2}"	={"a":8,"b":2}
+	"{w:1,a:{}.missing,z:0}.a"	!MISSING_FIELD 7..17 .
+	"{x:null,y:x}.y"	=null
+	"{x:true,y:x}.y"	=true
+{"z":0}	"{x:z,y:x}.y"	=0
+	"{x:false,y:x}.y"	=false
+{"z":null}	"{x:z,y:x}.y"	=null
+{"z":true}	"{x:z,y:x}.y"	=true
+{"z":false}	"{x:z,y:x}.y"	=false
+	"count([])"	=0
+	"count(0)"	!?SUBSET_UNSUPPORTED 0..8 count
+	"count(null)"	!INVALID_ARGUMENT 0..11 count
+	"count({})"	!?SUBSET_UNSUPPORTED 0..9 count
+	"count(\"\")"	!?SUBSET_UNSUPPORTED 0..9 count
+	"count(true)"	!?SUBSET_UNSUPPORTED 0..11 count
+	"count([1])"	=1
+	"count(1)"	!?SUBSET_UNSUPPORTED 0..8 count
+	"count({a:1})"	!?SUBSET_UNSUPPORTED 0..12 count
+	"count(\"a\")"	!?SUBSET_UNSUPPORTED 0..10 count
+	"count(false)"	!?SUBSET_UNSUPPORTED 0..12 count
+	"count([[1]])"	=1
+	"count(2)"	!?SUBSET_UNSUPPORTED 0..8 count
+	"count({a:{b:2}})"	!?SUBSET_UNSUPPORTED 0..16 count
+	"count(\"가\")"	!?SUBSET_UNSUPPORTED 0..12 count
+	"count([null])"	=1
+	"count(-1)"	!?SUBSET_UNSUPPORTED 0..9 count
+	"count({key:\"a\",value:1})"	!?SUBSET_UNSUPPORTED 0..24 count
+	"count(\"𐐀\")"	!?SUBSET_UNSUPPORTED 0..13 count
+	"count([true])"	=1
+	"count(0.5)"	!?SUBSET_UNSUPPORTED 0..10 count
+	"count([\"a\"])"	=1
+	"count(1.0)"	!?SUBSET_UNSUPPORTED 0..10 count
+	"count([{a:1}])"	=1
+	"count(99999999999999999999999999999999999999)"	!?SUBSET_UNSUPPORTED 0..45 count
+	"count([1,\"a\",null])"	=3
+	"count(0.00000000000000000000000000000000000001)"	!?SUBSET_UNSUPPORTED 0..47 count
+	"all([0],true)"	!TYPE_MISMATCH 0..13 all
+	"all([null],true)"	!?SUBSET_UNSUPPORTED 0..16 all
+	"all([1],true)"	!TYPE_MISMATCH 0..13 all
+	"all([true],true)"	!?SUBSET_UNSUPPORTED 0..16 all
+	"all([2],true)"	!TYPE_MISMATCH 0..13 all
+	"all([false],true)"	!?SUBSET_UNSUPPORTED 0..17 all
+	"all([-1],true)"	!TYPE_MISMATCH 0..14 all
+	"all([0.5],true)"	!TYPE_MISMATCH 0..15 all
+	"all([1.0],true)"	!TYPE_MISMATCH 0..15 all
+	"all([99999999999999999999999999999999999999],true)"	!TYPE_MISMATCH 0..50 all
+	"all([0.00000000000000000000000000000000000001],true)"	!TYPE_MISMATCH 0..52 all
+	"[1,2][1]"	=1
+	"[1,2][[]]"	!?SUBSET_UNSUPPORTED 6..8 [
+	"[1,2][{}]"	!?SUBSET_UNSUPPORTED 6..8 [
+	"[1,2][0.5]"	!?SUBSET_UNSUPPORTED 6..9 [
+	"[1,2][\"\"]"	!?SUBSET_UNSUPPORTED 6..8 [
+	"[1,2][null]"	!?SUBSET_UNSUPPORTED 6..10 [
+	"[1,2][true]"	!!SUBSET_UNSUPPORTED 6..10
+	"[1,2][2]"	=2
+	"[1,2][[1]]"	!?SUBSET_UNSUPPORTED 6..9 [
+	"[1,2][{a:1}]"	!?SUBSET_UNSUPPORTED 6..11 [
+	"[1,2][0.00000000000000000000000000000000000001]"	!?SUBSET_UNSUPPORTED 6..46 [
+	"[1,2][\"a\"]"	!?SUBSET_UNSUPPORTED 6..9 [
+	"[1,2][false]"	!!SUBSET_UNSUPPORTED 6..11
+	"[1,2][-1]"	=2
+	"[1,2][[[1]]]"	!?SUBSET_UNSUPPORTED 6..11 [
+	"[1,2][{a:{b:2}}]"	!?SUBSET_UNSUPPORTED 6..15 [
+	"[1,2][\"가\"]"	!?SUBSET_UNSUPPORTED 6..11 [
+	"[1,2][1.0]"	=1
+	"[1,2][[null]]"	!?SUBSET_UNSUPPORTED 6..12 [
+	"[1,2][{key:\"a\",value:1}]"	!?SUBSET_UNSUPPORTED 6..23 [
+	"[1,2][\"𐐀\"]"	!?SUBSET_UNSUPPORTED 6..12 [
+	"[1,2][0]"	=null
+	"[1,2][[true]]"	!?SUBSET_UNSUPPORTED 6..12 [
+	"[1,2][99999999999999999999999999999999999999]"	=null
+	"[1,2][[\"a\"]]"	!?SUBSET_UNSUPPORTED 6..11 [
+	"[1,2][[{a:1}]]"	!?SUBSET_UNSUPPORTED 6..13 [
+	"[1,2][[1,\"a\",null]]"	!?SUBSET_UNSUPPORTED 6..18 [
+{"a":0}	"{a:a,b:a}.b"	=0
+{"x":9}	"for x in [1,2] return x"	=[1,2]
+{"x":9}	"some x in [1,2] satisfies x = 1"	=true
+{"x":9}	"every x in [1,2] satisfies x = 1"	=false
+	"{x:9,r:for x in [1,2] return x}"	={"x":9,"r":[1,2]}
+	"{x:9,r:some x in [1,2] satisfies x = 1}"	={"x":9,"r":true}
+	"{x:9,r:every x in [1,2] satisfies x = 1}"	={"x":9,"r":false}
+	"for x in [9] return [for x in [1,2] return x,x]"	=[[[1,2],9]]
+	"for x in [9] return [some x in [1,2] satisfies x = 1,x]"	=[[true,9]]
+	"for x in [9] return [every x in [1,2] satisfies x = 1,x]"	=[[false,9]]
+{"a":1}	"{a:a,b:a}.b"	=1
+{"a":2}	"{a:a,b:a}.b"	=2
+{"a":-1}	"{a:a,b:a}.b"	=-1
+{"a":0.5}	"{a:a,b:a}.b"	=0.5
+{"a":null}	"{a:a,b:a}.b"	=null
+{"a":true}	"{a:a,b:a}.b"	=true
+{"a":false}	"{a:a,b:a}.b"	=false
+	"for x in [] return x"	=[]
+	"for x in [0] return x"	=[0]
+	"for x in 0 return x"	!?SUBSET_UNSUPPORTED 9..10 for
+	"for x in {} return x"	!?SUBSET_UNSUPPORTED 9..11 for
+	"for x in \"\" return x"	!?SUBSET_UNSUPPORTED 9..11 for
+	"for x in true return x"	!?SUBSET_UNSUPPORTED 9..13 for
+	"for x in [1] return x"	=[1]
+	"for x in 1 return x"	!?SUBSET_UNSUPPORTED 9..10 for
+	"for x in {a:1} return x"	!?SUBSET_UNSUPPORTED 9..14 for
+	"for x in \"a\" return x"	!?SUBSET_UNSUPPORTED 9..12 for
+	"for x in false return x"	!?SUBSET_UNSUPPORTED 9..14 for
+	"for x in [[1]] return x"	=[[1]]
+	"for x in [2] return x"	=[2]
+	"for x in 2 return x"	!?SUBSET_UNSUPPORTED 9..10 for
+	"for x in {a:{b:2}} return x"	!?SUBSET_UNSUPPORTED 9..18 for
+	"for x in \"가\" return x"	!?SUBSET_UNSUPPORTED 9..14 for
+{"xs":true}	"for x in xs return x"	!?SUBSET_UNSUPPORTED 9..11 for
+	"for x in [null] return x"	=[null]
+	"for x in [-1] return x"	=[-1]
+	"for x in -1 return x"	!?SUBSET_UNSUPPORTED 9..11 for
+{"xs":{}}	"for x in xs return x"	!?SUBSET_UNSUPPORTED 9..11 for
+	"for x in \"𐐀\" return x"	!?SUBSET_UNSUPPORTED 9..15 for
+{"xs":false}	"for x in xs return x"	!?SUBSET_UNSUPPORTED 9..11 for
+{"xs":[]}	"for x in xs return x"	=[]
+	"for x in [0.5] return x"	=[0.5]
+{"xs":0}	"for x in xs return x"	!?SUBSET_UNSUPPORTED 9..11 for
+{"xs":{"a":1}}	"for x in xs return x"	!?SUBSET_UNSUPPORTED 9..11 for
+{"xs":""}	"for x in xs return x"	!?SUBSET_UNSUPPORTED 9..11 for
+{"xs":[1]}	"for x in xs return x"	=[1]
+{"xs":1}	"for x in xs return x"	!?SUBSET_UNSUPPORTED 9..11 for
+	"for x in {key:\"a\",value:1} return x"	!?SUBSET_UNSUPPORTED 9..26 for
+{"xs":"a"}	"for x in xs return x"	!?SUBSET_UNSUPPORTED 9..11 for
+{"xs":[[1]]}	"for x in xs return x"	=[[1]]
+	"for x in [true] return x"	=[true]
+{"xs":2}	"for x in xs return x"	!?SUBSET_UNSUPPORTED 9..11 for
+{"xs":{"a":{"b":2}}}	"for x in xs return x"	!?SUBSET_UNSUPPORTED 9..11 for
+{"xs":"가"}	"for x in xs return x"	!?SUBSET_UNSUPPORTED 9..11 for
+{"xs":[null]}	"for x in xs return x"	=[null]
+	"for x in [false] return x"	=[false]
+{"xs":-1}	"for x in xs return x"	!?SUBSET_UNSUPPORTED 9..11 for
+{"xs":{"key":"a","value":1}}	"for x in xs return x"	!?SUBSET_UNSUPPORTED 9..11 for
+{"xs":"𐐀"}	"for x in xs return x"	!?SUBSET_UNSUPPORTED 9..11 for
+	"union()"	=[]
+	"count([0],)"	=1
+	"is(1,2)"	=false
+	"all(true)"	=true
+	"count([1,2])"	=2
+	"union([1])"	=[1]
+	"append([1])"	=[1]
+	"any(false)"	=false
+	"before(1,2)"	=true
+	"concatenate()"	=[]
+	"append([1],2)"	=[1,2]
+	"is(value1: 1)"	=false
+	"is(value2: 2)"	=false
+	"any(false,true)"	=true
+	"coincides(1,2)"	=false
+	"concatenate([1])"	=[1]
+	"reverse([1,2])"	=[2,1]
+	"union([1],[2])"	=[1,2]
+	"all(true,false)"	=false
+	"flatten([[1],2])"	=[1,2]
+	"all(list: [true],)"	=true
+	"append([1],2,3)"	=[1,2,3]
+	"is()"	!INVALID_ARITY 0..4 is
+	"remove([1,2,3],1)"	=[2,3]
+	"after(\"a\",\"가\")"	=false
+	"all()"	!INVALID_ARITY 0..5 all
+	"any()"	!INVALID_ARITY 0..5 any
+	"get value({a:1},\"a\")"	=1
+	"index of([1,null],1)"	=[1]
+	"is(1)"	!INVALID_ARITY 0..5 is
+	"after()"	!INVALID_ARITY 0..7 after
+	"all(true,false,true)"	=false
+	"any(false,true,false)"	=true
+	"concatenate([1],[2])"	=[1,2]
+	"count()"	!INVALID_ARITY 0..7 count
+	"sublist([1,2,3],1)"	=[1,2,3]
+	"sublist([1,2,3],1,2)"	=[1,2]
+	"union([1],[2],[3])"	=[1,2,3]
+	"append()"	!INVALID_ARITY 0..8 append
+	"append([1],2,3,3)"	=[1,2,3,3]
+	"before()"	!INVALID_ARITY 0..8 before
+	"remove()"	!INVALID_ARITY 0..8 remove
+	"before(1)"	!INVALID_ARITY 0..9 before
+	"context()"	!INVALID_ARITY 0..9 context
+	"flatten()"	!INVALID_ARITY 0..9 flatten
+	"index of(list: [1,null])"	=[2]
+	"is(1,2,2)"	!INVALID_ARITY 0..9 is
+	"reverse()"	!INVALID_ARITY 0..9 reverse
+	"sublist()"	!INVALID_ARITY 0..9 sublist
+	"context merge([{a:1}])"	={"a":1}
+	"distinct values([1,1,2])"	=[1,2]
+	"index of()"	!INVALID_ARITY 0..10 index of
+	"list contains([1,null],1)"	=true
+	"union([1],[2],[3],[3])"	=[1,2,3]
+	"all(true,false,true,true)"	=false
+	"coincides()"	!INVALID_ARITY 0..11 coincides
+	"get value()"	!INVALID_ARITY 0..11 get value
+	"after(\"a\")"	!INVALID_ARITY 0..10 after
+	"any(false,true,false,false)"	=true
+	"coincides(1)"	!INVALID_ARITY 0..12 coincides
+	"concatenate([1],[2],[3])"	=[1,2,3]
+	"before(1,2,2)"	!INVALID_ARITY 0..13 before
+	"context put()"	!INVALID_ARITY 0..13 context put

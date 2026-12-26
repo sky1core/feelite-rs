@@ -1,0 +1,2317 @@
+	"{a:1}"	={"a":1}
+	"{_0:1}"	={"_0":1}
+	"{a b:1}"	!!SUBSET_UNSUPPORTED *
+	"{a-b:1}"	!!SUBSET_UNSUPPORTED *
+	"{1a:1}"	!!SUBSET_UNSUPPORTED *
+	"{\u00e9:1}"	={"é":1}
+	"{e\u0301:1}"	!!SUBSET_UNSUPPORTED 1..4
+	"{a:}"	!!SYNTAX_ERROR *
+	"{a:1xyz}"	!!SYNTAX_ERROR *
+	"{a:1e2}"	!!SYNTAX_ERROR 3..6
+	"{a: \u00d7}"	!!SUBSET_UNSUPPORTED 4..6
+	"{a /*x*/:1}"	={"a":1}
+	"for x y in [] return 1"	!!SUBSET_UNSUPPORTED *
+	"for x-y in [] return 1"	!!SUBSET_UNSUPPORTED *
+	"for 1a in [] return 1"	!!SUBSET_UNSUPPORTED *
+	"{f:function(a-b) 1,r:0}.r"	!!SUBSET_UNSUPPORTED *
+	"{f:function(1abc) 1,r:0}.r"	!!SUBSET_UNSUPPORTED *
+	"{f:function(1e2) 1,r:0}.r"	!!SYNTAX_ERROR 12..15
+	"{f:function(a) 1abc,r:0}.r"	!!SYNTAX_ERROR *
+	"upper /*x*/ case(\"a\")"	="A"
+	"{upper:1,b:upper case}"	!!SUBSET_UNSUPPORTED *
+	"{upper:1,b:upper t}"	!!SYNTAX_ERROR *
+	"date and time(\"2000-01-01T00:00:00\")"	!!SUBSET_UNSUPPORTED *
+	"{datex:1,r:date and time}"	!!SUBSET_UNSUPPORTED *
+	"{upper:1,casey:2,r:upper + casey}"	={"upper":1,"casey":2,"r":3}
+	"x"	!!SUBSET_UNSUPPORTED *
+	"{a:1,b:a}.b"	=1
+	"{a:b,b:1}.a"	!!SUBSET_UNSUPPORTED *
+	"{a:a}.a"	!!SUBSET_UNSUPPORTED *
+	"if true then 1 else x"	!!SUBSET_UNSUPPORTED *
+	"if false then unknown() else 1"	!!SUBSET_UNSUPPORTED *
+	"{a:1,b:{a:2,c:a}.c}.b"	=2
+	"{f:function(a) a,r:f(2)}.r"	=2
+	"{f:function(a) f(a),r:0}.r"	!!SUBSET_UNSUPPORTED *
+	"{a:1,f:function(a) a,r:f(2)}.r"	=2
+	"{f:function() a,a:1,r:0}.r"	!!SUBSET_UNSUPPORTED *
+	"[1][item = 1]"	=[1]
+	"item"	!!SUBSET_UNSUPPORTED 0..4
+	"partial"	!!SUBSET_UNSUPPORTED 0..7
+	"[{a:1}][a=1]"	!!SUBSET_UNSUPPORTED *
+	"[{a:1}][item.a=1]"	=[{"a":1}]
+	"[1][[1][item = 1][1]]"	!!SUBSET_UNSUPPORTED *
+	"[{a:[1]}][item.a[1]=1]"	=[{"a":[1]}]
+	"[1][item = {a:1,b:a}.b]"	=[1]
+	"[1][(some a in [1] satisfies a=item)]"	=[1]
+	"[[1]][item[1] = 1]"	=[[1]]
+	"[1][{a:1,b:a}.b]"	=1
+	"{a:1}.1"	!!SYNTAX_ERROR *
+	"{a:1}.\"a\""	!!SYNTAX_ERROR *
+	"{a:1}.a b"	!!SYNTAX_ERROR *
+	"{a:1}.a-b"	!!SUBSET_UNSUPPORTED *
+	"{a:1}.\u00e9"	!MISSING_FIELD 0..8 .
+	"{a:1}.e\u0301"	!!SUBSET_UNSUPPORTED 6..9
+	"{a:1}.a?"	!!SUBSET_UNSUPPORTED 7..8
+	"{a:1}.a b:2"	!!SYNTAX_ERROR *
+	"{a\u00b7:1}"	={"a·":1}
+	"{\u00b7a:1}"	!!SUBSET_UNSUPPORTED 1..3
+	"{a\u0663:1}"	={"a٣":1}
+	"{\u0663a:1}"	!!SUBSET_UNSUPPORTED 1..3
+	"{\ud801\udc00:1}"	={"𐐀":1}
+	"{a\u0301:1}"	!!SUBSET_UNSUPPORTED 1..4
+	"{a\u034f:1}"	!!SUBSET_UNSUPPORTED 2..4
+	"{a\u2054:1}"	!!SUBSET_UNSUPPORTED 2..5
+	"{a\ud80d\udc41:1}"	!!SUBSET_UNSUPPORTED 2..6
+	"{\u00b5:1}"	!!SUBSET_UNSUPPORTED 1..3
+	"{\u00aa:1}"	!!SUBSET_UNSUPPORTED 1..3
+	"{\u00ba:1}"	!!SUBSET_UNSUPPORTED 1..3
+	"{\uff41:1,a:2}"	={"ａ":1,"a":2}
+	"{\ufb01:1,fi:2}"	={"ﬁ":1,"fi":2}
+	"{a:1,\u0430:2}"	={"a":1,"а":2}
+	"{\u6570\u91cf:1}"	={"数量":1}
+	"{\u0e08\u0e33\u0e19\u0e27\u0e19:1}"	={"จำนวน":1}
+	"{\u13e3\u13b3\u13a9:1}"	={"ᏣᎳᎩ":1}
+	"{\ud55c:1}"	={"한":1}
+	"{\u1112\u1161\u11ab:1}"	!!SUBSET_UNSUPPORTED 1..10
+	"{x\u0301\u0301:1}"	={"x́́":1}
+	"\u00d7"	!!SUBSET_UNSUPPORTED 0..2
+	"1 + \u00d7"	!!SUBSET_UNSUPPORTED 4..6
+	"{a\u2019b:1}"	!!SUBSET_UNSUPPORTED 2..5
+	"a \u2264 b"	!!SUBSET_UNSUPPORTED 2..5
+	"1\uac00"	!!SYNTAX_ERROR *
+	"1\u00b7"	!!SYNTAX_ERROR *
+	"1\u0663"	!!SYNTAX_ERROR *
+	"1\u00d7"	!!SUBSET_UNSUPPORTED 1..3
+	"a\u00d7"	!!SUBSET_UNSUPPORTED 1..3
+	"1\u0000"	!!SYNTAX_ERROR *
+	"\"\\u200b\""	="​"
+	"\"\\u0000\""	="\u0000"
+	"\"\\u202e\""	="‮"
+	"\"\\uFEFF\""	="﻿"
+	"\"\\uD83D\\uDE00\""	="😀"
+	"[]"	=[]
+	"{}"	={}
+	"{f:function() 1,r:f()}.r"	=1
+	"1"	=1
+	"(1)"	=1
+	"1 + 2"	=3
+	"(true)"	=true
+	"(< 1)"	!!SUBSET_UNSUPPORTED *
+	"(if true then 1 else 2)"	=1
+	"1 + (2, 3)"	!!SYNTAX_ERROR 6..7
+	"1 - (2, 3)"	!!SYNTAX_ERROR 6..7
+	"1 * (2, 3)"	!!SYNTAX_ERROR 6..7
+	"1 / (2, 3)"	!!SYNTAX_ERROR 6..7
+	"1 ** (2, 3)"	!!SYNTAX_ERROR 7..8
+	"1 = (2, 3)"	!!SYNTAX_ERROR 6..7
+	"1 != (2, 3)"	!!SYNTAX_ERROR 7..8
+	"1 < (2, 3)"	!!SYNTAX_ERROR 6..7
+	"1 <= (2, 3)"	!!SYNTAX_ERROR 7..8
+	"1 > (2, 3)"	!!SYNTAX_ERROR 6..7
+	"1 >= (2, 3)"	!!SYNTAX_ERROR 7..8
+	"true and (true, false)"	!!SYNTAX_ERROR 14..15
+	"true or (true, false)"	!!SYNTAX_ERROR 13..14
+	"(1, 2)"	!!SYNTAX_ERROR 2..3
+	"1 in ((1, 2))"	!!SYNTAX_ERROR 8..9
+	"1 in (1 + (2, 3))"	!!SYNTAX_ERROR 12..13
+	"1 in [(1, 2)]"	!!SYNTAX_ERROR 8..9
+	"if true then (1, 2) else 3"	!!SYNTAX_ERROR 15..16
+	"1,2"	!!SYNTAX_ERROR *
+	"1,"	!!SYNTAX_ERROR *
+	"1 2"	!!SYNTAX_ERROR *
+	"2 ** 1.0"	=2
+	"2 ** 0.5"	!INVALID_ARGUMENT 0..8 **
+	"0 ** 0"	!?SUBSET_UNSUPPORTED 0..6 **
+	"2 ** -2"	=0.25
+	"-4 ** 2"	=16
+	"2 ** 3 ** 2"	=64
+	"1 ** 1000000000"	!INVALID_ARGUMENT 0..15 **
+	"1,2,3"	!!SYNTAX_ERROR *
+	"< (1+2)"	!!SUBSET_UNSUPPORTED *
+	"[1..2]"	!!SUBSET_UNSUPPORTED *
+	"(-)"	!!SYNTAX_ERROR *
+	"not(1,2)"	!INVALID_ARITY 0..8 not
+	"{a:{b:3}}.a.b"	=3
+	"(({a:{b:3}}).a).b"	=3
+	"{a:{b:3}}.a.b c"	!!SYNTAX_ERROR *
+	"?"	!!SUBSET_UNSUPPORTED 0..1
+	"a?"	!!SUBSET_UNSUPPORTED 1..2
+	"{a?:1}"	!!SUBSET_UNSUPPORTED 2..3
+	"{a/b:1}"	!!SUBSET_UNSUPPORTED *
+	"{a*b:1}"	!!SUBSET_UNSUPPORTED *
+	"{a.b:1}"	!!SUBSET_UNSUPPORTED *
+	"{a+b:1}"	!!SUBSET_UNSUPPORTED *
+	"null"	=null
+	"(null)"	=null
+	"7"	=7
+	"\"\ud83d\ude42\""	="🙂"
+	"true"	=true
+	"@\"2000-01-01\""	!!SUBSET_UNSUPPORTED 0..1
+	"\"\""	=""
+	"\"a"	!!SYNTAX_ERROR *
+	"\"a\nb\""	!!SYNTAX_ERROR *
+	"\"a\rb\""	!!SYNTAX_ERROR *
+	"\"a\u000bb\""	!!SYNTAX_ERROR *
+	"\"a\fb\""	!!SYNTAX_ERROR *
+	"\"a\tb\""	="a\tb"
+	"\"a\\\""	!!SYNTAX_ERROR *
+	"\"a\\\nb\""	!!SYNTAX_ERROR *
+	"\"\uff02\""	="＂"
+	"\"\u05d0\""	="א"
+	"false"	=false
+	"True"	!!SUBSET_UNSUPPORTED *
+	"False"	!!SUBSET_UNSUPPORTED *
+	"-.5"	=-0.5
+	"1."	!!SYNTAX_ERROR *
+	"+1"	!!SYNTAX_ERROR *
+	"1..2"	!!SYNTAX_ERROR *
+	"1...x"	!!SUBSET_UNSUPPORTED *
+	"1e+2"	!!SYNTAX_ERROR 0..4
+	"1e"	!!SYNTAX_ERROR *
+	"1else"	!!SYNTAX_ERROR *
+	"1\u00e9"	!!SYNTAX_ERROR *
+	"1\\"	!!SYNTAX_ERROR *
+	"\uff11\uff12"	!!SUBSET_UNSUPPORTED 0..3
+	"1_2"	!!SYNTAX_ERROR *
+	"1/*x*/ + .5"	=1.5
+	"1.0.5"	!!SYNTAX_ERROR *
+	"1 .5"	!!SYNTAX_ERROR *
+	"(abs)(1)"	!!SUBSET_UNSUPPORTED *
+	"{f:1}.f(1)"	!!SUBSET_UNSUPPORTED *
+	"[1][1](1)"	!!SUBSET_UNSUPPORTED *
+	"1(1)"	!!SUBSET_UNSUPPORTED *
+	"abs(1)(1)"	!!SUBSET_UNSUPPORTED *
+	"missing()"	!!SUBSET_UNSUPPORTED *
+	"abs"	!!SUBSET_UNSUPPORTED *
+	"abs(1,2)"	!INVALID_ARITY 0..8 abs
+	"{f:function(a,b) [a,b],r:f(1,2)}.r"	=[1,2]
+	"{f:function(a,b) [a,b],r:f(1)}.r"	!INVALID_ARITY 25..29 f
+	"{f:function(a,b) [a,b],r:f(1,2,3)}.r"	!INVALID_ARITY 25..33 f
+	"{f:function(a,b) [a,b],r:f(b:2,a:1)}.r"	=[1,2]
+	"{f:function(a,b) [a,b],r:f(b:2)}.r"	=[null,2]
+	"{f:function(a) a,r:f(b:1)}.r"	!!SUBSET_UNSUPPORTED *
+	"{f:function(a) a,r:f(a:1,a:2)}.r"	!!SUBSET_UNSUPPORTED *
+	"{f:function(a,b) a,r:f(a:1,2)}.r"	!!SYNTAX_ERROR *
+	"{f:function(a,b) a,r:f(1,b:2)}.r"	!!SYNTAX_ERROR *
+	"{f:function(a) a,r:f(a - b:1)}.r"	!!SUBSET_UNSUPPORTED 21..26
+	"{f:function(a) a,r:f(1:1)}.r"	!!SYNTAX_ERROR *
+	"{f:function(a) a,r:f(if:1)}.r"	!!SYNTAX_ERROR *
+	"{f:function(a) a,r:f(a=1)}.r"	!!SUBSET_UNSUPPORTED *
+	"append(list:[])"	!!SUBSET_UNSUPPORTED *
+	"div(a:1,b:2)"	!!SUBSET_UNSUPPORTED *
+	"substring(string:\"abc\")"	!!SUBSET_UNSUPPORTED *
+	"context put(context:{},value:1)"	!!SUBSET_UNSUPPORTED *
+	"if true then 0 else abs(x:2)"	!!SUBSET_UNSUPPORTED *
+	"[{a:1},{}].a"	=[1,null]
+	"[[{a:1}]].a"	=[[1]]
+	"1 . a"	!TYPE_MISMATCH 0..5 .
+	"for a in [] return a"	=[]
+	"for a in [1,2] return a"	=[1,2]
+	"for a in [1], b in [2] return a+b"	!!SUBSET_UNSUPPORTED *
+	"for a in [1], return a"	!!SUBSET_UNSUPPORTED *
+	"for a in [1] return partial"	!!SUBSET_UNSUPPORTED *
+	"for a in [1] return (for b in [a] return b)"	=[[1]]
+	"if then 1 else 2"	!!SYNTAX_ERROR *
+	"if true then 2 else (0 ** 0)"	=2
+	"some a in [] satisfies true"	=false
+	"every a in [] satisfies false"	=true
+	"some a in [1,2] satisfies a=2"	=true
+	"every a in [true,false] satisfies a"	=false
+	"some a in [1], b in [2] satisfies true"	!!SUBSET_UNSUPPORTED *
+	"every a in [1], satisfies true"	!!SUBSET_UNSUPPORTED *
+	"some a in [1] satisfies null"	=null
+	"every a in [1] satisfies null"	=null
+	"true or 1 between 0 and 2"	!!SUBSET_UNSUPPORTED *
+	"1 in (< 2)"	!!SUBSET_UNSUPPORTED *
+	"1 in [0..2]"	!!SUBSET_UNSUPPORTED *
+	"1 in ([1,2])"	=true
+	"1 in (1,)"	!!SUBSET_UNSUPPORTED *
+	"1 in ((1),2)"	!!SUBSET_UNSUPPORTED *
+	"1 in (,)"	!!SYNTAX_ERROR *
+	"[1,2][3]"	=null
+	"[1,2][(false)]"	!!SUBSET_UNSUPPORTED *
+	"[1,2][1=1]"	!!SUBSET_UNSUPPORTED *
+	"[1,2][true and false]"	!!SUBSET_UNSUPPORTED *
+	"[1,2][contains(\"a\",\"a\")]"	!!SUBSET_UNSUPPORTED *
+	"[1,2][some a in [1] satisfies true]"	!!SUBSET_UNSUPPORTED *
+	"[1,2][(item = 1)][1]"	=1
+	"[1][[1][1]]"	=1
+	"[1][1,]"	!!SYNTAX_ERROR 5..6
+	"[1][null]"	!?SUBSET_UNSUPPORTED 4..8 [
+	"[1][item]"	!?SUBSET_UNSUPPORTED 4..8 [
+	"[1][item = 1 or false]"	=[1]
+	"[1][(if true then 1 else 2)]"	=1
+	"true = (1 instance of number)"	=true
+	"1 instance number"	!!SYNTAX_ERROR *
+	"1 instance of true"	!!SYNTAX_ERROR *
+	"1 instance of range<number>"	!!SUBSET_UNSUPPORTED *
+	"1 instance of function<number> -> number"	!!SUBSET_UNSUPPORTED *
+	"1 instance of a.b"	!!SUBSET_UNSUPPORTED *
+	"1 instance of a"	!!SUBSET_UNSUPPORTED *
+	"1 instance of number.a"	!!SUBSET_UNSUPPORTED *
+	"1 instance of number 1"	!!SUBSET_UNSUPPORTED *
+	"1 instance of number x"	!!SUBSET_UNSUPPORTED *
+	"1 instance of number true"	!!SUBSET_UNSUPPORTED *
+	"[1]"	=[1]
+	"[[1],true,null,{a:2}]"	=[[1],true,null,{"a":2}]
+	"[1 2]"	!!SYNTAX_ERROR *
+	"[1,"	!!SYNTAX_ERROR *
+	"[1,2]"	=[1,2]
+	"function(a) a"	!!SUBSET_UNSUPPORTED *
+	"[function() 1]"	!!SUBSET_UNSUPPORTED *
+	"{a:{f:function() 1}}"	!!SUBSET_UNSUPPORTED *
+	"{f:(function(a) a),r:f(1)}.r"	=1
+	"({f:((function() 1)),r:f()}).r"	=1
+	"(({f:function() 1,r:f()})).r"	=1
+	"{f:function() external {a:1},r:0}.r"	!!SUBSET_UNSUPPORTED *
+	"{f:function() 1,r:1}.f"	!!SUBSET_UNSUPPORTED *
+	"{f:function() 1,r:f}.r"	!!SUBSET_UNSUPPORTED *
+	"{f:function(a:number) a,r:1}.r"	!!SUBSET_UNSUPPORTED *
+	"{f:function(a,) a,r:f(1)}.r"	=1
+	"{f:function(a,,) a,r:1}.r"	!!SYNTAX_ERROR *
+	"{a:1,b:a}"	={"a":1,"b":1}
+	"{z:1,a:2}"	={"z":1,"a":2}
+	"{a:1 b:2}"	!!SYNTAX_ERROR *
+	"{a 1}"	!!SYNTAX_ERROR *
+	"{\"a\":1}"	!!SUBSET_UNSUPPORTED *
+	"{\"a b\":1}"	!!SUBSET_UNSUPPORTED *
+	"{\"\u00e9\":1}"	!!SUBSET_UNSUPPORTED *
+	"{\"\":1}"	!!SUBSET_UNSUPPORTED *
+	"@\"12:00:00\""	!!SUBSET_UNSUPPORTED 0..1
+	"@ \"P1D\""	!!SUBSET_UNSUPPORTED 0..1
+	"date(\"2000-01-01\")"	!!SUBSET_UNSUPPORTED *
+	"time(\"12:00:00\")"	!!SUBSET_UNSUPPORTED *
+	"duration(\"P1D\")"	!!SUBSET_UNSUPPORTED *
+	"now()"	!!SUBSET_UNSUPPORTED 0..3
+	"today()"	!!SUBSET_UNSUPPORTED 0..5
+	"@"	!!SUBSET_UNSUPPORTED 0..1
+	"@1"	!!SUBSET_UNSUPPORTED 0..1
+	"@true"	!!SUBSET_UNSUPPORTED 0..1
+	"@()"	!!SUBSET_UNSUPPORTED 0..1
+	"(@)"	!!SUBSET_UNSUPPORTED *
+	"[ @ ]"	!!SUBSET_UNSUPPORTED *
+	"{a:@}"	!!SUBSET_UNSUPPORTED *
+	"1 + @"	!!SUBSET_UNSUPPORTED *
+	"if true then 1 else @"	!!SUBSET_UNSUPPORTED *
+	"abs(@)"	!!SUBSET_UNSUPPORTED *
+	"@/*x*/"	!!SUBSET_UNSUPPORTED 0..1
+	"for a in 1..3 return a"	=[1,2,3]
+	"for a in -2..-1 return a"	=[-2,-1]
+	"for a in (1+1)..4 return a"	=[2,3,4]
+	"for a in 3..1 return a"	!?SUBSET_UNSUPPORTED 12..13 for
+	"for a in .5..1 return a"	!?SUBSET_UNSUPPORTED 9..11 for
+	"for a in 1..1.5 return a"	!?SUBSET_UNSUPPORTED 12..15 for
+	"for a in null..1 return a"	!TYPE_MISMATCH 9..13 for
+	"for a in 1..\"a\" return a"	!TYPE_MISMATCH 12..15 for
+	"for a in 1.. return a"	!!SYNTAX_ERROR *
+	"for a in 999999999999999999..999999999999999999 return a"	=[999999999999999999]
+	"for a in 1000000000000000000..1000000000000000000 return a"	!?SUBSET_UNSUPPORTED 9..28 for
+	"(1..2]"	!!SUBSET_UNSUPPORTED *
+	"(1..2)"	!!SUBSET_UNSUPPORTED *
+	"]1..2["	!!SUBSET_UNSUPPORTED *
+	"[1..2["	!!SUBSET_UNSUPPORTED *
+	"(..1)"	!!SUBSET_UNSUPPORTED *
+	"[1..)"	!!SUBSET_UNSUPPORTED *
+	"[]1..2]"	!!SYNTAX_ERROR *
+	"[1, ]2..3]]"	!!SYNTAX_ERROR *
+	"range(\"[1..2]\")"	!!SUBSET_UNSUPPORTED *
+	"{a:1}...a"	!!SUBSET_UNSUPPORTED *
+	"{a:{a:1}}...a"	!!SUBSET_UNSUPPORTED *
+	"[1]...a"	!!SUBSET_UNSUPPORTED *
+	"x...a"	!!SUBSET_UNSUPPORTED *
+	"{a:1}..."	!!SUBSET_UNSUPPORTED *
+	"1....a"	!!SUBSET_UNSUPPORTED *
+	"2 + 3 * 4"	=14
+	"8 / 2 * 2"	=8
+	"8 - 2 - 1"	=5
+	"-(4 ** 2)"	=-16
+	"8 / 2 ** 2"	=2
+	"false and true = false"	=false
+	"2 + 3 instance of number"	!TYPE_MISMATCH 0..24 +
+	"1 + {a:2}.a"	=3
+	"1 + [2][1]"	=3
+	"1 + abs(-2)"	=3
+	"1 = 1 = true"	=true
+	"1 //x\n+2"	=3
+	"1 //x\r+2"	=3
+	"1 //x\r\n+2"	=3
+	"1//x"	=1
+	"1//x\t"	=1
+	"1/*a*/+2"	=3
+	"1/*x"	!!SYNTAX_ERROR *
+	"1/*a/*b*/+2"	=3
+	"1/*a\r\nb*/+2"	=3
+	"1 //x\u2028+2"	!!SUBSET_UNSUPPORTED 5..8
+	"1 / / 2"	!!SYNTAX_ERROR *
+	"/*x*/"	!!SYNTAX_ERROR *
+	"[1,]"	=[1]
+	"{a:1,}"	={"a":1}
+	"abs(1,)"	=1
+	"abs(,)"	!!SYNTAX_ERROR *
+	"abs(1,,)"	!!SYNTAX_ERROR *
+	"abs(n:1,)"	=1
+	"abs(n:1, /*x*/ )"	=1
+	"abs(n:1,,)"	!!SYNTAX_ERROR *
+	"{f:function(a,) a,r:f(2)}.r"	=2
+	"{f:function(,) 1,r:1}.r"	!!SYNTAX_ERROR *
+	"{f:function(a,,) 1,r:1}.r"	!!SYNTAX_ERROR *
+	"(1,)"	!!SYNTAX_ERROR *
+	"some a in [1], satisfies true"	!!SUBSET_UNSUPPORTED *
+	"[1, //x\r ]"	=[1]
+	"[1, /*x*/ ]"	=[1]
+	"{a:null,}"	={"a":null}
+	"1 instance of list<number,>"	!!SUBSET_UNSUPPORTED *
+	""	!!SYNTAX_ERROR *
+	"("	!!SYNTAX_ERROR *
+	")"	!!SYNTAX_ERROR *
+	"["	!!SYNTAX_ERROR *
+	"]"	!!SUBSET_UNSUPPORTED *
+	"{"	!!SYNTAX_ERROR *
+	"}"	!!SYNTAX_ERROR *
+	":"	!!SYNTAX_ERROR *
+	"1 ! 2"	!!SYNTAX_ERROR *
+	"1 ? 2"	!!SUBSET_UNSUPPORTED 2..3
+	"if true then 1 else missing"	!!SUBSET_UNSUPPORTED *
+	"if true then 1 else [1..2]"	!!SUBSET_UNSUPPORTED *
+	"{a:1}.then"	!!SYNTAX_ERROR *
+	"~1"	!!SYNTAX_ERROR *
+	"if true then else 1"	!!SYNTAX_ERROR *
+	"{abs:1}"	!!SUBSET_UNSUPPORTED *
+	"{after:1}"	!!SUBSET_UNSUPPORTED *
+	"{all:1}"	!!SUBSET_UNSUPPORTED *
+	"{and:1}"	!!SUBSET_UNSUPPORTED *
+	"{any:1}"	!!SUBSET_UNSUPPORTED *
+	"{append:1}"	!!SUBSET_UNSUPPORTED *
+	"{before:1}"	!!SUBSET_UNSUPPORTED *
+	"{between:1}"	!!SUBSET_UNSUPPORTED *
+	"{ceiling:1}"	!!SUBSET_UNSUPPORTED *
+	"{coincides:1}"	!!SUBSET_UNSUPPORTED *
+	"{concatenate:1}"	!!SUBSET_UNSUPPORTED *
+	"{contains:1}"	!!SUBSET_UNSUPPORTED *
+	"{context:1}"	!!SUBSET_UNSUPPORTED *
+	"{count:1}"	!!SUBSET_UNSUPPORTED *
+	"for count in [] return 0"	!!SUBSET_UNSUPPORTED *
+	"some count in [] satisfies true"	!!SUBSET_UNSUPPORTED *
+	"every count in [] satisfies true"	!!SUBSET_UNSUPPORTED *
+{"v":{"count":7}}	"v.count"	=7
+	"{date:1}"	!!SUBSET_UNSUPPORTED *
+	"{decimal:1}"	!!SUBSET_UNSUPPORTED *
+	"{div:1}"	!!SUBSET_UNSUPPORTED *
+	"for div in [] return 0"	!!SUBSET_UNSUPPORTED *
+	"some div in [] satisfies true"	!!SUBSET_UNSUPPORTED *
+	"every div in [] satisfies true"	!!SUBSET_UNSUPPORTED *
+{"v":{"div":7}}	"v.div"	=7
+	"{divround:1}"	!!SUBSET_UNSUPPORTED *
+	"for divround in [] return 0"	!!SUBSET_UNSUPPORTED *
+	"some divround in [] satisfies true"	!!SUBSET_UNSUPPORTED *
+	"every divround in [] satisfies true"	!!SUBSET_UNSUPPORTED *
+{"v":{"divround":7}}	"v.divround"	=7
+	"{duration:1}"	!!SUBSET_UNSUPPORTED *
+	"{during:1}"	!!SUBSET_UNSUPPORTED *
+	"{else:1}"	!!SUBSET_UNSUPPORTED *
+	"{even:1}"	!!SUBSET_UNSUPPORTED *
+	"{every:1}"	!!SUBSET_UNSUPPORTED *
+	"{exp:1}"	!!SUBSET_UNSUPPORTED *
+	"{external:1}"	!!SUBSET_UNSUPPORTED *
+	"{false:1}"	!!SUBSET_UNSUPPORTED *
+	"{finishes:1}"	!!SUBSET_UNSUPPORTED *
+	"{flatten:1}"	!!SUBSET_UNSUPPORTED *
+	"{floor:1}"	!!SUBSET_UNSUPPORTED *
+	"{for:1}"	!!SUBSET_UNSUPPORTED *
+	"{function:1}"	!!SUBSET_UNSUPPORTED *
+{"v":{"function":7}}	"v.function"	!!SYNTAX_ERROR *
+	"{if:1}"	!!SUBSET_UNSUPPORTED *
+	"for if in [] return 0"	!!SUBSET_UNSUPPORTED *
+	"some if in [] satisfies true"	!!SUBSET_UNSUPPORTED *
+	"every if in [] satisfies true"	!!SUBSET_UNSUPPORTED *
+{"v":{"if":7}}	"v.if"	!!SYNTAX_ERROR *
+	"{in:1}"	!!SUBSET_UNSUPPORTED *
+	"for in in [] return 0"	!!SUBSET_UNSUPPORTED *
+	"some in in [] satisfies true"	!!SUBSET_UNSUPPORTED *
+	"every in in [] satisfies true"	!!SUBSET_UNSUPPORTED *
+{"v":{"in":7}}	"v.in"	!!SYNTAX_ERROR *
+	"{includes:1}"	!!SUBSET_UNSUPPORTED *
+	"{instance:1}"	!!SUBSET_UNSUPPORTED *
+	"{is:1}"	!!SUBSET_UNSUPPORTED *
+	"{item:1}"	!!SUBSET_UNSUPPORTED *
+	"for item in [] return 0"	!!SUBSET_UNSUPPORTED *
+	"some item in [] satisfies true"	!!SUBSET_UNSUPPORTED *
+	"every item in [] satisfies true"	!!SUBSET_UNSUPPORTED *
+{"v":{"item":7}}	"v.item"	=7
+	"{log:1}"	!!SUBSET_UNSUPPORTED *
+	"{matches:1}"	!!SUBSET_UNSUPPORTED *
+	"{max:1}"	!!SUBSET_UNSUPPORTED *
+	"{mean:1}"	!!SUBSET_UNSUPPORTED *
+	"{median:1}"	!!SUBSET_UNSUPPORTED *
+	"{meets:1}"	!!SUBSET_UNSUPPORTED *
+	"{min:1}"	!!SUBSET_UNSUPPORTED *
+	"{mode:1}"	!!SUBSET_UNSUPPORTED *
+	"{modulo:1}"	!!SUBSET_UNSUPPORTED *
+	"{not:1}"	!!SUBSET_UNSUPPORTED *
+	"{now:1}"	!!SUBSET_UNSUPPORTED *
+	"for now in [] return 0"	!!SUBSET_UNSUPPORTED *
+	"some now in [] satisfies true"	!!SUBSET_UNSUPPORTED *
+	"every now in [] satisfies true"	!!SUBSET_UNSUPPORTED *
+{"v":{"now":7}}	"v.now"	=7
+	"{null:1}"	!!SUBSET_UNSUPPORTED *
+	"{number:1}"	!!SUBSET_UNSUPPORTED *
+{"v":{"number":7}}	"v.number"	=7
+	"{odd:1}"	!!SUBSET_UNSUPPORTED *
+	"{of:1}"	!!SUBSET_UNSUPPORTED *
+	"{or:1}"	!!SUBSET_UNSUPPORTED *
+	"{overlaps:1}"	!!SUBSET_UNSUPPORTED *
+	"{partial:1}"	!!SUBSET_UNSUPPORTED *
+	"for partial in [] return 0"	!!SUBSET_UNSUPPORTED *
+	"some partial in [] satisfies true"	!!SUBSET_UNSUPPORTED *
+	"every partial in [] satisfies true"	!!SUBSET_UNSUPPORTED *
+{"v":{"partial":7}}	"v.partial"	=7
+	"{product:1}"	!!SUBSET_UNSUPPORTED *
+	"{range:1}"	!!SUBSET_UNSUPPORTED *
+	"{remove:1}"	!!SUBSET_UNSUPPORTED *
+	"{replace:1}"	!!SUBSET_UNSUPPORTED *
+	"{return:1}"	!!SUBSET_UNSUPPORTED *
+	"{reverse:1}"	!!SUBSET_UNSUPPORTED *
+	"{satisfies:1}"	!!SUBSET_UNSUPPORTED *
+	"{some:1}"	!!SUBSET_UNSUPPORTED *
+	"{sort:1}"	!!SUBSET_UNSUPPORTED *
+	"{split:1}"	!!SUBSET_UNSUPPORTED *
+	"{sqrt:1}"	!!SUBSET_UNSUPPORTED *
+	"{starts:1}"	!!SUBSET_UNSUPPORTED *
+	"{stddev:1}"	!!SUBSET_UNSUPPORTED *
+	"{string:1}"	!!SUBSET_UNSUPPORTED *
+	"{sublist:1}"	!!SUBSET_UNSUPPORTED *
+	"{substring:1}"	!!SUBSET_UNSUPPORTED *
+	"{sum:1}"	!!SUBSET_UNSUPPORTED *
+	"{then:1}"	!!SUBSET_UNSUPPORTED *
+	"{time:1}"	!!SUBSET_UNSUPPORTED *
+	"{today:1}"	!!SUBSET_UNSUPPORTED *
+	"{true:1}"	!!SUBSET_UNSUPPORTED *
+	"{union:1}"	!!SUBSET_UNSUPPORTED *
+	" 1"	=1
+	"[  1 ]"	=[1]
+	"1 "	=1
+	"[ 1  ]"	=[1]
+	"1 +2"	=3
+	"[ 1 +2 ]"	=[3]
+	"\t1"	=1
+	"[ \t1 ]"	=[1]
+	"1\t"	=1
+	"[ 1\t ]"	=[1]
+	"1\t+2"	=3
+	"[ 1\t+2 ]"	=[3]
+	"\n1"	=1
+	"[ \n1 ]"	=[1]
+	"1\n"	=1
+	"[ 1\n ]"	=[1]
+	"1\n+2"	=3
+	"[ 1\n+2 ]"	=[3]
+	"\u000b1"	=1
+	"[ \u000b1 ]"	=[1]
+	"1\u000b"	=1
+	"[ 1\u000b ]"	=[1]
+	"1\u000b+2"	=3
+	"[ 1\u000b+2 ]"	=[3]
+	"\f1"	=1
+	"[ \f1 ]"	=[1]
+	"1\f"	=1
+	"[ 1\f ]"	=[1]
+	"1\f+2"	=3
+	"[ 1\f+2 ]"	=[3]
+	"\r1"	=1
+	"[ \r1 ]"	=[1]
+	"1\r"	=1
+	"[ 1\r ]"	=[1]
+	"1\r+2"	=3
+	"[ 1\r+2 ]"	=[3]
+	"\u00851"	!!SUBSET_UNSUPPORTED 0..2
+	"[ \u00851 ]"	!!SUBSET_UNSUPPORTED 2..4
+	"1\u0085"	!!SUBSET_UNSUPPORTED 1..3
+	"[ 1\u0085 ]"	!!SUBSET_UNSUPPORTED 3..5
+	"1\u0085+2"	!!SUBSET_UNSUPPORTED 1..3
+	"[ 1\u0085+2 ]"	!!SUBSET_UNSUPPORTED 3..5
+	"\u00a01"	!!SUBSET_UNSUPPORTED 0..2
+	"[ \u00a01 ]"	!!SUBSET_UNSUPPORTED 2..4
+	"1\u00a0"	!!SUBSET_UNSUPPORTED 1..3
+	"[ 1\u00a0 ]"	!!SUBSET_UNSUPPORTED 3..5
+	"1\u00a0+2"	!!SUBSET_UNSUPPORTED 1..3
+	"[ 1\u00a0+2 ]"	!!SUBSET_UNSUPPORTED 3..5
+	"\u16801"	!!SUBSET_UNSUPPORTED 0..3
+	"[ \u16801 ]"	!!SUBSET_UNSUPPORTED 2..5
+	"1\u1680"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u1680 ]"	!!SUBSET_UNSUPPORTED 3..6
+	"1\u1680+2"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u1680+2 ]"	!!SUBSET_UNSUPPORTED 3..6
+	"\u180e1"	!!SUBSET_UNSUPPORTED 0..3
+	"[ \u180e1 ]"	!!SUBSET_UNSUPPORTED 2..5
+	"1\u180e"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u180e ]"	!!SUBSET_UNSUPPORTED 3..6
+	"1\u180e+2"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u180e+2 ]"	!!SUBSET_UNSUPPORTED 3..6
+	"\u20281"	!!SUBSET_UNSUPPORTED 0..3
+	"[ \u20281 ]"	!!SUBSET_UNSUPPORTED 2..5
+	"1\u2028"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u2028 ]"	!!SUBSET_UNSUPPORTED 3..6
+	"1\u2028+2"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u2028+2 ]"	!!SUBSET_UNSUPPORTED 3..6
+	"\u20291"	!!SUBSET_UNSUPPORTED 0..3
+	"[ \u20291 ]"	!!SUBSET_UNSUPPORTED 2..5
+	"1\u2029"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u2029 ]"	!!SUBSET_UNSUPPORTED 3..6
+	"1\u2029+2"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u2029+2 ]"	!!SUBSET_UNSUPPORTED 3..6
+	"\u202f1"	!!SUBSET_UNSUPPORTED 0..3
+	"[ \u202f1 ]"	!!SUBSET_UNSUPPORTED 2..5
+	"1\u202f"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u202f ]"	!!SUBSET_UNSUPPORTED 3..6
+	"1\u202f+2"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u202f+2 ]"	!!SUBSET_UNSUPPORTED 3..6
+	"\u205f1"	!!SUBSET_UNSUPPORTED 0..3
+	"[ \u205f1 ]"	!!SUBSET_UNSUPPORTED 2..5
+	"1\u205f"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u205f ]"	!!SUBSET_UNSUPPORTED 3..6
+	"1\u205f+2"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u205f+2 ]"	!!SUBSET_UNSUPPORTED 3..6
+	"\u30001"	!!SUBSET_UNSUPPORTED 0..3
+	"[ \u30001 ]"	!!SUBSET_UNSUPPORTED 2..5
+	"1\u3000"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u3000 ]"	!!SUBSET_UNSUPPORTED 3..6
+	"1\u3000+2"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u3000+2 ]"	!!SUBSET_UNSUPPORTED 3..6
+	"\ufeff1"	=1
+	"[ \ufeff1 ]"	!!SUBSET_UNSUPPORTED 2..5
+	"1\ufeff"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\ufeff ]"	!!SUBSET_UNSUPPORTED 3..6
+	"1\ufeff+2"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\ufeff+2 ]"	!!SUBSET_UNSUPPORTED 3..6
+	"\u20001"	!!SUBSET_UNSUPPORTED 0..3
+	"[ \u20001 ]"	!!SUBSET_UNSUPPORTED 2..5
+	"1\u2000"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u2000 ]"	!!SUBSET_UNSUPPORTED 3..6
+	"1\u2000+2"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u2000+2 ]"	!!SUBSET_UNSUPPORTED 3..6
+	"\u20011"	!!SUBSET_UNSUPPORTED 0..3
+	"[ \u20011 ]"	!!SUBSET_UNSUPPORTED 2..5
+	"1\u2001"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u2001 ]"	!!SUBSET_UNSUPPORTED 3..6
+	"1\u2001+2"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u2001+2 ]"	!!SUBSET_UNSUPPORTED 3..6
+	"\u20021"	!!SUBSET_UNSUPPORTED 0..3
+	"[ \u20021 ]"	!!SUBSET_UNSUPPORTED 2..5
+	"1\u2002"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u2002 ]"	!!SUBSET_UNSUPPORTED 3..6
+	"1\u2002+2"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u2002+2 ]"	!!SUBSET_UNSUPPORTED 3..6
+	"\u20031"	!!SUBSET_UNSUPPORTED 0..3
+	"[ \u20031 ]"	!!SUBSET_UNSUPPORTED 2..5
+	"1\u2003"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u2003 ]"	!!SUBSET_UNSUPPORTED 3..6
+	"1\u2003+2"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u2003+2 ]"	!!SUBSET_UNSUPPORTED 3..6
+	"\u20041"	!!SUBSET_UNSUPPORTED 0..3
+	"[ \u20041 ]"	!!SUBSET_UNSUPPORTED 2..5
+	"1\u2004"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u2004 ]"	!!SUBSET_UNSUPPORTED 3..6
+	"1\u2004+2"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u2004+2 ]"	!!SUBSET_UNSUPPORTED 3..6
+	"\u20051"	!!SUBSET_UNSUPPORTED 0..3
+	"[ \u20051 ]"	!!SUBSET_UNSUPPORTED 2..5
+	"1\u2005"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u2005 ]"	!!SUBSET_UNSUPPORTED 3..6
+	"1\u2005+2"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u2005+2 ]"	!!SUBSET_UNSUPPORTED 3..6
+	"\u20061"	!!SUBSET_UNSUPPORTED 0..3
+	"[ \u20061 ]"	!!SUBSET_UNSUPPORTED 2..5
+	"1\u2006"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u2006 ]"	!!SUBSET_UNSUPPORTED 3..6
+	"1\u2006+2"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u2006+2 ]"	!!SUBSET_UNSUPPORTED 3..6
+	"\u20071"	!!SUBSET_UNSUPPORTED 0..3
+	"[ \u20071 ]"	!!SUBSET_UNSUPPORTED 2..5
+	"1\u2007"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u2007 ]"	!!SUBSET_UNSUPPORTED 3..6
+	"1\u2007+2"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u2007+2 ]"	!!SUBSET_UNSUPPORTED 3..6
+	"\u20081"	!!SUBSET_UNSUPPORTED 0..3
+	"[ \u20081 ]"	!!SUBSET_UNSUPPORTED 2..5
+	"1\u2008"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u2008 ]"	!!SUBSET_UNSUPPORTED 3..6
+	"1\u2008+2"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u2008+2 ]"	!!SUBSET_UNSUPPORTED 3..6
+	"\u20091"	!!SUBSET_UNSUPPORTED 0..3
+	"[ \u20091 ]"	!!SUBSET_UNSUPPORTED 2..5
+	"1\u2009"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u2009 ]"	!!SUBSET_UNSUPPORTED 3..6
+	"1\u2009+2"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u2009+2 ]"	!!SUBSET_UNSUPPORTED 3..6
+	"\u200a1"	!!SUBSET_UNSUPPORTED 0..3
+	"[ \u200a1 ]"	!!SUBSET_UNSUPPORTED 2..5
+	"1\u200a"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u200a ]"	!!SUBSET_UNSUPPORTED 3..6
+	"1\u200a+2"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u200a+2 ]"	!!SUBSET_UNSUPPORTED 3..6
+	"\u200b1"	!!SUBSET_UNSUPPORTED 0..3
+	"[ \u200b1 ]"	!!SUBSET_UNSUPPORTED 2..5
+	"1\u200b"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u200b ]"	!!SUBSET_UNSUPPORTED 3..6
+	"1\u200b+2"	!!SUBSET_UNSUPPORTED 1..4
+	"[ 1\u200b+2 ]"	!!SUBSET_UNSUPPORTED 3..6
+	"\"a\u0000z\""	!!SUBSET_UNSUPPORTED 2..3
+	"1/*a\u0000z*/"	!!SUBSET_UNSUPPORTED 4..5
+	"1//a\u0000z\n"	!!SUBSET_UNSUPPORTED 4..5
+	"\"a\bz\""	!!SUBSET_UNSUPPORTED 2..3
+	"1/*a\bz*/"	!!SUBSET_UNSUPPORTED 4..5
+	"1//a\bz\n"	!!SUBSET_UNSUPPORTED 4..5
+	"\"a\tz\""	="a\tz"
+	"1/*a\tz*/"	=1
+	"1//a\tz\n"	=1
+	"\"a\nz\""	!!SYNTAX_ERROR *
+	"1/*a\nz*/"	=1
+	"1//a\nz\n"	!!SYNTAX_ERROR *
+	"\"a\u000bz\""	!!SYNTAX_ERROR *
+	"1/*a\u000bz*/"	!!SUBSET_UNSUPPORTED 4..5
+	"1//a\u000bz\n"	!!SUBSET_UNSUPPORTED 4..5
+	"\"a\fz\""	!!SYNTAX_ERROR *
+	"1/*a\fz*/"	!!SUBSET_UNSUPPORTED 4..5
+	"1//a\fz\n"	!!SUBSET_UNSUPPORTED 4..5
+	"\"a\rz\""	!!SYNTAX_ERROR *
+	"1/*a\rz*/"	=1
+	"1//a\rz\n"	!!SYNTAX_ERROR *
+	"\"a\u001fz\""	!!SUBSET_UNSUPPORTED 2..3
+	"1/*a\u001fz*/"	!!SUBSET_UNSUPPORTED 4..5
+	"1//a\u001fz\n"	!!SUBSET_UNSUPPORTED 4..5
+	"\"a z\""	="a z"
+	"1/*a z*/"	=1
+	"1//a z\n"	=1
+	"\"a\"z\""	!!SYNTAX_ERROR *
+	"1/*a\"z*/"	=1
+	"1//a\"z\n"	=1
+	"\"a'z\""	="a'z"
+	"1/*a'z*/"	=1
+	"1//a'z\n"	=1
+	"\"a\\z\""	="a\\z"
+	"1/*a\\z*/"	=1
+	"1//a\\z\n"	=1
+	"\"a\u007fz\""	!!SUBSET_UNSUPPORTED 2..3
+	"1/*a\u007fz*/"	!!SUBSET_UNSUPPORTED 4..5
+	"1//a\u007fz\n"	!!SUBSET_UNSUPPORTED 4..5
+	"\"a\u0085z\""	!!SUBSET_UNSUPPORTED 2..4
+	"1/*a\u0085z*/"	!!SUBSET_UNSUPPORTED 4..6
+	"1//a\u0085z\n"	!!SUBSET_UNSUPPORTED 4..6
+	"\"a\u00a0z\""	!!SUBSET_UNSUPPORTED 2..4
+	"1/*a\u00a0z*/"	!!SUBSET_UNSUPPORTED 4..6
+	"1//a\u00a0z\n"	!!SUBSET_UNSUPPORTED 4..6
+	"\"a\u200bz\""	!!SUBSET_UNSUPPORTED 2..5
+	"1/*a\u200bz*/"	!!SUBSET_UNSUPPORTED 4..7
+	"1//a\u200bz\n"	!!SUBSET_UNSUPPORTED 4..7
+	"\"a\u2028z\""	!!SUBSET_UNSUPPORTED 2..5
+	"1/*a\u2028z*/"	!!SUBSET_UNSUPPORTED 4..7
+	"1//a\u2028z\n"	!!SUBSET_UNSUPPORTED 4..7
+	"\"a\u202ez\""	!!SUBSET_UNSUPPORTED 2..5
+	"1/*a\u202ez*/"	!!SUBSET_UNSUPPORTED 4..7
+	"1//a\u202ez\n"	!!SUBSET_UNSUPPORTED 4..7
+	"\"a\ufeffz\""	!!SUBSET_UNSUPPORTED 2..5
+	"1/*a\ufeffz*/"	!!SUBSET_UNSUPPORTED 4..7
+	"1//a\ufeffz\n"	!!SUBSET_UNSUPPORTED 4..7
+	"\"a\ud83d\ude42z\""	="a🙂z"
+	"1/*a\ud83d\ude42z*/"	=1
+	"1//a\ud83d\ude42z\n"	=1
+	"\"a\udbff\udfffz\""	="a􏿿z"
+	"1/*a\udbff\udfffz*/"	=1
+	"1//a\udbff\udfffz\n"	=1
+	"\"\\ \""	="\\ "
+	"\"\\!\""	="\\!"
+	"\"\\\"\""	="\""
+	"\"\\#\""	="\\#"
+	"\"\\$\""	="\\$"
+	"\"\\%\""	="\\%"
+	"\"\\&\""	="\\\u0026"
+	"\"\\'\""	="'"
+	"\"\\(\""	="\\("
+	"\"\\)\""	="\\)"
+	"\"\\*\""	="\\*"
+	"\"\\+\""	="\\+"
+	"\"\\,\""	="\\,"
+	"\"\\-\""	="\\-"
+	"\"\\.\""	="\\."
+	"\"\\/\""	="\\/"
+	"\"\\0\""	="\\0"
+	"\"\\1\""	="\\1"
+	"\"\\2\""	="\\2"
+	"\"\\3\""	="\\3"
+	"\"\\4\""	="\\4"
+	"\"\\5\""	="\\5"
+	"\"\\6\""	="\\6"
+	"\"\\7\""	="\\7"
+	"\"\\8\""	="\\8"
+	"\"\\9\""	="\\9"
+	"\"\\:\""	="\\:"
+	"\"\\;\""	="\\;"
+	"\"\\<\""	="\\\u003c"
+	"\"\\=\""	="\\="
+	"\"\\>\""	="\\\u003e"
+	"\"\\?\""	="\\?"
+	"\"\\@\""	="\\@"
+	"\"\\A\""	="\\A"
+	"\"\\B\""	="\\B"
+	"\"\\C\""	="\\C"
+	"\"\\D\""	="\\D"
+	"\"\\E\""	="\\E"
+	"\"\\F\""	="\\F"
+	"\"\\G\""	="\\G"
+	"\"\\H\""	="\\H"
+	"\"\\I\""	="\\I"
+	"\"\\J\""	="\\J"
+	"\"\\K\""	="\\K"
+	"\"\\L\""	="\\L"
+	"\"\\M\""	="\\M"
+	"\"\\N\""	="\\N"
+	"\"\\O\""	="\\O"
+	"\"\\P\""	="\\P"
+	"\"\\Q\""	="\\Q"
+	"\"\\R\""	="\\R"
+	"\"\\S\""	="\\S"
+	"\"\\T\""	="\\T"
+	"\"\\V\""	="\\V"
+	"\"\\W\""	="\\W"
+	"\"\\X\""	="\\X"
+	"\"\\Y\""	="\\Y"
+	"\"\\Z\""	="\\Z"
+	"\"\\[\""	="\\["
+	"\"\\\\\""	="\\"
+	"\"\\]\""	="\\]"
+	"\"\\^\""	="\\^"
+	"\"\\_\""	="\\_"
+	"\"\\`\""	="\\`"
+	"\"\\a\""	="\\a"
+	"\"\\b\""	="\\b"
+	"\"\\c\""	="\\c"
+	"\"\\d\""	="\\d"
+	"\"\\e\""	="\\e"
+	"\"\\f\""	="\\f"
+	"\"\\g\""	="\\g"
+	"\"\\h\""	="\\h"
+	"\"\\i\""	="\\i"
+	"\"\\j\""	="\\j"
+	"\"\\k\""	="\\k"
+	"\"\\l\""	="\\l"
+	"\"\\m\""	="\\m"
+	"\"\\n\""	="\n"
+	"\"\\o\""	="\\o"
+	"\"\\p\""	="\\p"
+	"\"\\q\""	="\\q"
+	"\"\\r\""	="\r"
+	"\"\\s\""	="\\s"
+	"\"\\t\""	="\t"
+	"\"\\v\""	="\\v"
+	"\"\\w\""	="\\w"
+	"\"\\x\""	="\\x"
+	"\"\\y\""	="\\y"
+	"\"\\z\""	="\\z"
+	"\"\\{\""	="\\{"
+	"\"\\|\""	="\\|"
+	"\"\\}\""	="\\}"
+	"\"\\~\""	="\\~"
+	"\"\\\u00e9\""	="\\é"
+	"\"\\\ud801\udc00\""	="\\𐐀"
+	"\"\\\t\""	="\\\t"
+	"\"\\\u2028\""	!!SUBSET_UNSUPPORTED 2..5
+	"\"\\u001F\""	="\u001f"
+	"\"\\u0061\""	="a"
+	"\"\\u00E9\""	="é"
+	"\"\\uD7FF\""	="퟿"
+	"\"\\uD800\""	!!SUBSET_UNSUPPORTED *
+	"\"\\uDBFF\""	!!SUBSET_UNSUPPORTED *
+	"\"\\uDC00\""	!!SUBSET_UNSUPPORTED *
+	"\"\\uDFFF\""	!!SUBSET_UNSUPPORTED *
+	"\"\\uE000\""	=""
+	"\"\\uFFFE\""	="￾"
+	"\"\\uFFFF\""	="￿"
+	"\"\\ufffff\""	="￿f"
+	"\"\\U000000\""	="\u0000"
+	"\"\\U00001F\""	="\u001f"
+	"\"\\U000061\""	="a"
+	"\"\\U0000E9\""	="é"
+	"\"\\U00D7FF\""	="퟿"
+	"\"\\U00D800\""	!!SUBSET_UNSUPPORTED *
+	"\"\\U00DBFF\""	!!SUBSET_UNSUPPORTED *
+	"\"\\U00DC00\""	!!SUBSET_UNSUPPORTED *
+	"\"\\U00DFFF\""	!!SUBSET_UNSUPPORTED *
+	"\"\\U00E000\""	=""
+	"\"\\U00FFFE\""	="￾"
+	"\"\\U00FFFF\""	="￿"
+	"\"\\U010000\""	="𐀀"
+	"\"\\U10FFFF\""	="􏿿"
+	"\"\\U110000\""	!!SUBSET_UNSUPPORTED *
+	"\"\\UFFFFFF\""	!!SUBSET_UNSUPPORTED *
+	"\"\\uD800\\uDC00\""	="𐀀"
+	"\"\\uDBFF\\uDFFF\""	="􏿿"
+	"\"\\uD800\\uDBFF\""	!!SUBSET_UNSUPPORTED *
+	"\"\\uDC00\\uD800\""	!!SUBSET_UNSUPPORTED *
+	"\"\\uD800\\U00DC00\""	!!SUBSET_UNSUPPORTED *
+	"\"\\uD800 \\uDC00\""	!!SUBSET_UNSUPPORTED *
+	"\"\\uD800\\u00a9\""	!!SUBSET_UNSUPPORTED *
+	".0000000000000000000000000000000000000"	=0
+	".1111111111111111111111111111111111111"	=0.1111111111111111111111111111111111111
+	".00000000000000000000000000000000000000"	=0
+	".11111111111111111111111111111111111111"	=0.11111111111111111111111111111111111111
+	".000000000000000000000000000000000000000"	!!INVALID_VALUE *
+	".111111111111111111111111111111111111111"	!!INVALID_VALUE *
+	".0000000000000000000000000000000000000000"	!!INVALID_VALUE *
+	".1111111111111111111111111111111111111111"	!!INVALID_VALUE *
+	".00000000000000000000000000000000000000000"	!!INVALID_VALUE *
+	".11111111111111111111111111111111111111111"	!!INVALID_VALUE *
+	"1.1111111111111111111111111111111111111"	=1.1111111111111111111111111111111111111
+	"1.0000000000000000000000000000000000000"	=1
+	"1.11111111111111111111111111111111111111"	!!NUMBER_OVERFLOW *
+	"1.111111111111111111111111111111111111111"	!!INVALID_VALUE *
+	"1.1111111111111111111111111111111111111111"	!!INVALID_VALUE *
+	"11.1111111111111111111111111111111111111"	!!NUMBER_OVERFLOW *
+	"11.0000000000000000000000000000000000000"	=11
+	"11.11111111111111111111111111111111111111"	!!NUMBER_OVERFLOW *
+	"11.00000000000000000000000000000000000000"	=11
+	"11.111111111111111111111111111111111111111"	!!INVALID_VALUE *
+	"11.000000000000000000000000000000000000000"	!!INVALID_VALUE *
+	"1111111111111111111111111111111111111"	=1111111111111111111111111111111111111
+	"1111111111111111111111111111111111111.1"	=1111111111111111111111111111111111111.1
+	"1111111111111111111111111111111111111.0"	=1111111111111111111111111111111111111
+	"1111111111111111111111111111111111111.11"	!!NUMBER_OVERFLOW *
+	"1111111111111111111111111111111111111.00"	=1111111111111111111111111111111111111
+	"11111111111111111111111111111111111111"	=11111111111111111111111111111111111111
+	"11111111111111111111111111111111111111.1"	!!NUMBER_OVERFLOW *
+	"11111111111111111111111111111111111111.0"	=11111111111111111111111111111111111111
+	"11111111111111111111111111111111111111.11"	!!NUMBER_OVERFLOW *
+	"11111111111111111111111111111111111111.00"	=11111111111111111111111111111111111111
+	"111111111111111111111111111111111111111"	!!INVALID_VALUE *
+	"111111111111111111111111111111111111111.1"	!!INVALID_VALUE *
+	"111111111111111111111111111111111111111.0"	!!INVALID_VALUE *
+	"111111111111111111111111111111111111111.11"	!!INVALID_VALUE *
+	"111111111111111111111111111111111111111.00"	!!INVALID_VALUE *
+	"1111111111111111111111111111111111111111"	!!INVALID_VALUE *
+	"1111111111111111111111111111111111111111.1"	!!INVALID_VALUE *
+	"1111111111111111111111111111111111111111.0"	!!INVALID_VALUE *
+	"11111111111111111111111111111111111111111"	!!INVALID_VALUE *
+	"111111111111111111111111111111111111111111"	!!INVALID_VALUE *
+	"1.0e2"	!!SYNTAX_ERROR 0..5
+	".1e2"	!!SYNTAX_ERROR 0..4
+	"11111111111111111111111111111111111111e2"	!!SYNTAX_ERROR 0..40
+	"111111111111111111111111111111111111111e2"	!!SYNTAX_ERROR 0..41
+	"11111111111111111111111111111111111111111e2"	!!INVALID_VALUE 0..43
+	"{a:1.0e2}"	!!SYNTAX_ERROR 3..8
+	"{a:.1e2}"	!!SYNTAX_ERROR 3..7
+	"{a:11111111111111111111111111111111111111e2}"	!!SYNTAX_ERROR 3..43
+	"{a:111111111111111111111111111111111111111e2}"	!!SYNTAX_ERROR 3..44
+	"{a:11111111111111111111111111111111111111111e2}"	!!INVALID_VALUE 3..46
+	"for 1e2 in [] return 1"	!!SYNTAX_ERROR 4..7
+	"for 1.0e2 in [] return 1"	!!SYNTAX_ERROR 4..9
+	"for .1e2 in [] return 1"	!!SYNTAX_ERROR 4..8
+	"{f:function(1.0e2) 1,r:0}.r"	!!SYNTAX_ERROR 12..17
+	"{f:function(.1e2) 1,r:0}.r"	!!SYNTAX_ERROR 12..16
+	"1.0e+2"	!!SYNTAX_ERROR 0..6
+	".1e+2"	!!SYNTAX_ERROR 0..5
+	"11111111111111111111111111111111111111e+2"	!!SYNTAX_ERROR 0..41
+	"111111111111111111111111111111111111111e+2"	!!INVALID_VALUE 0..42
+	"11111111111111111111111111111111111111111e+2"	!!INVALID_VALUE 0..44
+	"{a:1e+2}"	!!SYNTAX_ERROR 3..7
+	"{a:1.0e+2}"	!!SYNTAX_ERROR 3..9
+	"{a:.1e+2}"	!!SYNTAX_ERROR 3..8
+	"{a:11111111111111111111111111111111111111e+2}"	!!SYNTAX_ERROR 3..44
+	"{a:111111111111111111111111111111111111111e+2}"	!!INVALID_VALUE 3..45
+	"{a:11111111111111111111111111111111111111111e+2}"	!!INVALID_VALUE 3..47
+	"for 1e+2 in [] return 1"	!!SYNTAX_ERROR 4..8
+	"for 1.0e+2 in [] return 1"	!!SYNTAX_ERROR 4..10
+	"for .1e+2 in [] return 1"	!!SYNTAX_ERROR 4..9
+	"{f:function(1e+2) 1,r:0}.r"	!!SYNTAX_ERROR 12..16
+	"{f:function(1.0e+2) 1,r:0}.r"	!!SYNTAX_ERROR 12..18
+	"{f:function(.1e+2) 1,r:0}.r"	!!SYNTAX_ERROR 12..17
+	"1e-2"	!!SYNTAX_ERROR 0..4
+	"1.0e-2"	!!SYNTAX_ERROR 0..6
+	".1e-2"	!!SYNTAX_ERROR 0..5
+	"11111111111111111111111111111111111111e-2"	!!SYNTAX_ERROR 0..41
+	"111111111111111111111111111111111111111e-2"	!!INVALID_VALUE 0..42
+	"11111111111111111111111111111111111111111e-2"	!!INVALID_VALUE 0..44
+	"{a:1e-2}"	!!SYNTAX_ERROR 3..7
+	"{a:1.0e-2}"	!!SYNTAX_ERROR 3..9
+	"{a:.1e-2}"	!!SYNTAX_ERROR 3..8
+	"{a:11111111111111111111111111111111111111e-2}"	!!SYNTAX_ERROR 3..44
+	"{a:111111111111111111111111111111111111111e-2}"	!!INVALID_VALUE 3..45
+	"{a:11111111111111111111111111111111111111111e-2}"	!!INVALID_VALUE 3..47
+	"for 1e-2 in [] return 1"	!!SYNTAX_ERROR 4..8
+	"for 1.0e-2 in [] return 1"	!!SYNTAX_ERROR 4..10
+	"for .1e-2 in [] return 1"	!!SYNTAX_ERROR 4..9
+	"{f:function(1e-2) 1,r:0}.r"	!!SYNTAX_ERROR 12..16
+	"{f:function(1.0e-2) 1,r:0}.r"	!!SYNTAX_ERROR 12..18
+	"{f:function(.1e-2) 1,r:0}.r"	!!SYNTAX_ERROR 12..17
+	"1E2"	!!SYNTAX_ERROR 0..3
+	"1.0E2"	!!SYNTAX_ERROR 0..5
+	".1E2"	!!SYNTAX_ERROR 0..4
+	"11111111111111111111111111111111111111E2"	!!SYNTAX_ERROR 0..40
+	"111111111111111111111111111111111111111E2"	!!SYNTAX_ERROR 0..41
+	"11111111111111111111111111111111111111111E2"	!!INVALID_VALUE 0..43
+	"{a:1E2}"	!!SYNTAX_ERROR 3..6
+	"{a:1.0E2}"	!!SYNTAX_ERROR 3..8
+	"{a:.1E2}"	!!SYNTAX_ERROR 3..7
+	"{a:11111111111111111111111111111111111111E2}"	!!SYNTAX_ERROR 3..43
+	"{a:111111111111111111111111111111111111111E2}"	!!SYNTAX_ERROR 3..44
+	"{a:11111111111111111111111111111111111111111E2}"	!!INVALID_VALUE 3..46
+	"for 1E2 in [] return 1"	!!SYNTAX_ERROR 4..7
+	"for 1.0E2 in [] return 1"	!!SYNTAX_ERROR 4..9
+	"for .1E2 in [] return 1"	!!SYNTAX_ERROR 4..8
+	"{f:function(1E2) 1,r:0}.r"	!!SYNTAX_ERROR 12..15
+	"{f:function(1.0E2) 1,r:0}.r"	!!SYNTAX_ERROR 12..17
+	"{f:function(.1E2) 1,r:0}.r"	!!SYNTAX_ERROR 12..16
+	"1E+2"	!!SYNTAX_ERROR 0..4
+	"1.0E+2"	!!SYNTAX_ERROR 0..6
+	".1E+2"	!!SYNTAX_ERROR 0..5
+	"11111111111111111111111111111111111111E+2"	!!SYNTAX_ERROR 0..41
+	"111111111111111111111111111111111111111E+2"	!!INVALID_VALUE 0..42
+	"11111111111111111111111111111111111111111E+2"	!!INVALID_VALUE 0..44
+	"{a:1E+2}"	!!SYNTAX_ERROR 3..7
+	"{a:1.0E+2}"	!!SYNTAX_ERROR 3..9
+	"{a:.1E+2}"	!!SYNTAX_ERROR 3..8
+	"{a:11111111111111111111111111111111111111E+2}"	!!SYNTAX_ERROR 3..44
+	"{a:111111111111111111111111111111111111111E+2}"	!!INVALID_VALUE 3..45
+	"{a:11111111111111111111111111111111111111111E+2}"	!!INVALID_VALUE 3..47
+	"for 1E+2 in [] return 1"	!!SYNTAX_ERROR 4..8
+	"for 1.0E+2 in [] return 1"	!!SYNTAX_ERROR 4..10
+	"for .1E+2 in [] return 1"	!!SYNTAX_ERROR 4..9
+	"{f:function(1E+2) 1,r:0}.r"	!!SYNTAX_ERROR 12..16
+	"{f:function(1.0E+2) 1,r:0}.r"	!!SYNTAX_ERROR 12..18
+	"{f:function(.1E+2) 1,r:0}.r"	!!SYNTAX_ERROR 12..17
+	"1.0E-2"	!!SYNTAX_ERROR 0..6
+	".1E-2"	!!SYNTAX_ERROR 0..5
+	"11111111111111111111111111111111111111E-2"	!!SYNTAX_ERROR 0..41
+	"111111111111111111111111111111111111111E-2"	!!INVALID_VALUE 0..42
+	"11111111111111111111111111111111111111111E-2"	!!INVALID_VALUE 0..44
+	"{a:1E-2}"	!!SYNTAX_ERROR 3..7
+	"{a:1.0E-2}"	!!SYNTAX_ERROR 3..9
+	"{a:.1E-2}"	!!SYNTAX_ERROR 3..8
+	"{a:11111111111111111111111111111111111111E-2}"	!!SYNTAX_ERROR 3..44
+	"{a:111111111111111111111111111111111111111E-2}"	!!INVALID_VALUE 3..45
+	"{a:11111111111111111111111111111111111111111E-2}"	!!INVALID_VALUE 3..47
+	"for 1E-2 in [] return 1"	!!SYNTAX_ERROR 4..8
+	"for 1.0E-2 in [] return 1"	!!SYNTAX_ERROR 4..10
+	"for .1E-2 in [] return 1"	!!SYNTAX_ERROR 4..9
+	"{f:function(1E-2) 1,r:0}.r"	!!SYNTAX_ERROR 12..16
+	"{f:function(1.0E-2) 1,r:0}.r"	!!SYNTAX_ERROR 12..18
+	"{f:function(.1E-2) 1,r:0}.r"	!!SYNTAX_ERROR 12..17
+{"v":{"\u00e9":7}}	"v.\u00e9"	=7
+{"v":"\u202e\ufeff\u0000"}	"v"	="‮﻿\u0000"
+{"v":{"\ud801\udc00":7}}	"v.\ud801\udc00"	=7
+{"v":{"a\u00b7":7}}	"v.a\u00b7"	=7
+{"v":{"a\u0663":7}}	"v.a\u0663"	=7
+{"a":null}	"a"	=null
+{"a":1}	"a"	=1
+{"a":1}	"[1][item=a]"	=[1]
+{"a":true}	"[1][a]"	!?SUBSET_UNSUPPORTED 4..5 [
+{"a":1}	"[1][a]"	=1
+{"a":1,"b":3}	"for i in a..b return i"	=[1,2,3]
+	"if\ntrue then 1 else 2"	=1
+	"if\rfalse then 1 else 2"	=2
+	"if\u000bnull then 1 else 2"	=2
+	"abs(a + b:1)"	!!SUBSET_UNSUPPORTED 4..9
+	"abs(a - b:1)"	!!SUBSET_UNSUPPORTED 4..9
+	"abs(a * b:1)"	!!SUBSET_UNSUPPORTED 4..9
+	"abs(a ** b:1)"	!!SUBSET_UNSUPPORTED 4..10
+	"abs(a / b:1)"	!!SUBSET_UNSUPPORTED 4..9
+	"abs(a. b:1)"	!!SUBSET_UNSUPPORTED 4..8
+	"abs(a 1:1)"	!!SUBSET_UNSUPPORTED 4..7
+	"abs(a b:1)"	!!SUBSET_UNSUPPORTED 4..7
+	"abs(a and b:1)"	!!SUBSET_UNSUPPORTED 4..11
+	"abs(a in b:1)"	!!SUBSET_UNSUPPORTED 4..10
+	"abs(a then b:1)"	!!SUBSET_UNSUPPORTED 4..12
+	"abs(\u00e9 /*x*/ + \ud801\udc00:1)"	!!SUBSET_UNSUPPORTED 4..19
+	"abs(a...b:1)"	!!SUBSET_UNSUPPORTED 4..9
+	"abs(a..b:1)"	!!SUBSET_UNSUPPORTED 4..8
+	"1 in [1] in [true]"	=true
+	"for x in if true then 1 else 2..3 return x"	=[1,2,3]
+	"for x in 1..if true then 2 else 3 return x"	=[1,2]
+	"some x in [null,true] satisfies x"	=true
+	"every x in [null,false] satisfies x"	=false
+	"{f:function() [],r:f()}.r"	=[]
+	"{f:function() [],r:f(0)}.r"	!INVALID_ARITY 19..23 f
+	"{f:function(a) [a],r:f()}.r"	!INVALID_ARITY 21..24 f
+	"{f:function(a) [a],r:f(0)}.r"	=[0]
+	"{f:function(a) [a],r:f(a:0)}.r"	=[0]
+	"{f:function(a) [a],r:f(0,1)}.r"	!INVALID_ARITY 21..27 f
+	"{f:function(a,b) [a,b],r:f()}.r"	!INVALID_ARITY 25..28 f
+	"{f:function(a,b) [a,b],r:f(0)}.r"	!INVALID_ARITY 25..29 f
+	"{f:function(a,b) [a,b],r:f(a:0)}.r"	=[0,null]
+	"{f:function(a,b) [a,b],r:f(0,1)}.r"	=[0,1]
+	"{f:function(a,b) [a,b],r:f(b:1,a:0)}.r"	=[0,1]
+	"{f:function(a,b) [a,b],r:f(0,1,2)}.r"	!INVALID_ARITY 25..33 f
+	"{f:function(a,b,c) [a,b,c],r:f()}.r"	!INVALID_ARITY 29..32 f
+	"{f:function(a,b,c) [a,b,c],r:f(0)}.r"	!INVALID_ARITY 29..33 f
+	"{f:function(a,b,c) [a,b,c],r:f(a:0)}.r"	=[0,null,null]
+	"{f:function(a,b,c) [a,b,c],r:f(0,1)}.r"	!INVALID_ARITY 29..35 f
+	"{f:function(a,b,c) [a,b,c],r:f(b:1,a:0)}.r"	=[0,1,null]
+	"{f:function(a,b,c) [a,b,c],r:f(0,1,2)}.r"	=[0,1,2]
+	"{f:function(a,b,c) [a,b,c],r:f(c:2,b:1,a:0)}.r"	=[0,1,2]
+	"{f:function(a,b,c) [a,b,c],r:f(0,1,2,3)}.r"	!INVALID_ARITY 29..39 f
+	"(null) + (1)"	=null
+	"(1) + (null)"	=null
+	"(true) + (1)"	!TYPE_MISMATCH 0..12 +
+	"(1) + (true)"	!TYPE_MISMATCH 0..12 +
+	"(false) + (1)"	!TYPE_MISMATCH 0..13 +
+	"(1) + (false)"	!TYPE_MISMATCH 0..13 +
+	"(0) + (1)"	=1
+	"(1) + (0)"	=1
+	"(1) + (1)"	=2
+	"(-1) + (1)"	=0
+	"(1) + (-1)"	=0
+	"(2) + (1)"	=3
+	"(1) + (2)"	=3
+	"(0.5) + (1)"	=1.5
+	"(1) + (0.5)"	=1.5
+	"(99999999999999999999999999999999999999) + (1)"	!NUMBER_OVERFLOW 0..46 +
+	"(1) + (99999999999999999999999999999999999999)"	!NUMBER_OVERFLOW 0..46 +
+	"(.00000000000000000000000000000000000001) + (1)"	!NUMBER_OVERFLOW 0..47 +
+	"(1) + (.00000000000000000000000000000000000001)"	!NUMBER_OVERFLOW 0..47 +
+	"(\"\") + (1)"	!TYPE_MISMATCH 0..10 +
+	"(1) + (\"\")"	!TYPE_MISMATCH 0..10 +
+	"(\"a\") + (1)"	!TYPE_MISMATCH 0..11 +
+	"(1) + (\"a\")"	!TYPE_MISMATCH 0..11 +
+	"(\"\u00e9\ud801\udc00\") + (1)"	!TYPE_MISMATCH 0..16 +
+	"(1) + (\"\u00e9\ud801\udc00\")"	!TYPE_MISMATCH 0..16 +
+	"([]) + (1)"	!TYPE_MISMATCH 0..10 +
+	"(1) + ([])"	!TYPE_MISMATCH 0..10 +
+	"([null]) + (1)"	!TYPE_MISMATCH 0..14 +
+	"(1) + ([null])"	!TYPE_MISMATCH 0..14 +
+	"([1]) + (1)"	!TYPE_MISMATCH 0..11 +
+	"(1) + ([1])"	!TYPE_MISMATCH 0..11 +
+	"([[1]]) + (1)"	!TYPE_MISMATCH 0..13 +
+	"(1) + ([[1]])"	!TYPE_MISMATCH 0..13 +
+	"([1,\"a\",null]) + (1)"	!TYPE_MISMATCH 0..20 +
+	"(1) + ([1,\"a\",null])"	!TYPE_MISMATCH 0..20 +
+	"({}) + (1)"	!TYPE_MISMATCH 0..10 +
+	"(1) + ({})"	!TYPE_MISMATCH 0..10 +
+	"({a:1}) + (1)"	!TYPE_MISMATCH 0..13 +
+	"(1) + ({a:1})"	!TYPE_MISMATCH 0..13 +
+	"({a:{b:2}}) + (1)"	!TYPE_MISMATCH 0..17 +
+	"(1) + ({a:{b:2}})"	!TYPE_MISMATCH 0..17 +
+	"(null) - (1)"	=null
+	"(1) - (null)"	=null
+	"(true) - (1)"	!TYPE_MISMATCH 0..12 -
+	"(1) - (true)"	!TYPE_MISMATCH 0..12 -
+	"(false) - (1)"	!TYPE_MISMATCH 0..13 -
+	"(1) - (false)"	!TYPE_MISMATCH 0..13 -
+	"(0) - (1)"	=-1
+	"(1) - (0)"	=1
+	"(1) - (1)"	=0
+	"(-1) - (1)"	=-2
+	"(1) - (-1)"	=2
+	"(2) - (1)"	=1
+	"(1) - (2)"	=-1
+	"(0.5) - (1)"	=-0.5
+	"(1) - (0.5)"	=0.5
+	"(99999999999999999999999999999999999999) - (1)"	=99999999999999999999999999999999999998
+	"(1) - (99999999999999999999999999999999999999)"	=-99999999999999999999999999999999999998
+	"(.00000000000000000000000000000000000001) - (1)"	=-0.99999999999999999999999999999999999999
+	"(1) - (.00000000000000000000000000000000000001)"	=0.99999999999999999999999999999999999999
+	"(\"\") - (1)"	!TYPE_MISMATCH 0..10 -
+	"(1) - (\"\")"	!TYPE_MISMATCH 0..10 -
+	"(\"a\") - (1)"	!TYPE_MISMATCH 0..11 -
+	"(1) - (\"a\")"	!TYPE_MISMATCH 0..11 -
+	"(\"\u00e9\ud801\udc00\") - (1)"	!TYPE_MISMATCH 0..16 -
+	"(1) - (\"\u00e9\ud801\udc00\")"	!TYPE_MISMATCH 0..16 -
+	"([]) - (1)"	!TYPE_MISMATCH 0..10 -
+	"(1) - ([])"	!TYPE_MISMATCH 0..10 -
+	"([null]) - (1)"	!TYPE_MISMATCH 0..14 -
+	"(1) - ([null])"	!TYPE_MISMATCH 0..14 -
+	"([1]) - (1)"	!TYPE_MISMATCH 0..11 -
+	"(1) - ([1])"	!TYPE_MISMATCH 0..11 -
+	"([[1]]) - (1)"	!TYPE_MISMATCH 0..13 -
+	"(1) - ([[1]])"	!TYPE_MISMATCH 0..13 -
+	"([1,\"a\",null]) - (1)"	!TYPE_MISMATCH 0..20 -
+	"(1) - ([1,\"a\",null])"	!TYPE_MISMATCH 0..20 -
+	"({}) - (1)"	!TYPE_MISMATCH 0..10 -
+	"(1) - ({})"	!TYPE_MISMATCH 0..10 -
+	"({a:1}) - (1)"	!TYPE_MISMATCH 0..13 -
+	"(1) - ({a:1})"	!TYPE_MISMATCH 0..13 -
+	"({a:{b:2}}) - (1)"	!TYPE_MISMATCH 0..17 -
+	"(1) - ({a:{b:2}})"	!TYPE_MISMATCH 0..17 -
+	"(null) * (1)"	=null
+	"(1) * (null)"	=null
+	"(true) * (1)"	!TYPE_MISMATCH 0..12 *
+	"(1) * (true)"	!TYPE_MISMATCH 0..12 *
+	"(false) * (1)"	!TYPE_MISMATCH 0..13 *
+	"(1) * (false)"	!TYPE_MISMATCH 0..13 *
+	"(0) * (1)"	=0
+	"(1) * (0)"	=0
+	"(1) * (1)"	=1
+	"(-1) * (1)"	=-1
+	"(1) * (-1)"	=-1
+	"(2) * (1)"	=2
+	"(1) * (2)"	=2
+	"(0.5) * (1)"	=0.5
+	"(1) * (0.5)"	=0.5
+	"(99999999999999999999999999999999999999) * (1)"	=99999999999999999999999999999999999999
+	"(1) * (99999999999999999999999999999999999999)"	=99999999999999999999999999999999999999
+	"(.00000000000000000000000000000000000001) * (1)"	=0.00000000000000000000000000000000000001
+	"(1) * (.00000000000000000000000000000000000001)"	=0.00000000000000000000000000000000000001
+	"(\"\") * (1)"	!TYPE_MISMATCH 0..10 *
+	"(1) * (\"\")"	!TYPE_MISMATCH 0..10 *
+	"(\"a\") * (1)"	!TYPE_MISMATCH 0..11 *
+	"(1) * (\"a\")"	!TYPE_MISMATCH 0..11 *
+	"(\"\u00e9\ud801\udc00\") * (1)"	!TYPE_MISMATCH 0..16 *
+	"(1) * (\"\u00e9\ud801\udc00\")"	!TYPE_MISMATCH 0..16 *
+	"([]) * (1)"	!TYPE_MISMATCH 0..10 *
+	"(1) * ([])"	!TYPE_MISMATCH 0..10 *
+	"([null]) * (1)"	!TYPE_MISMATCH 0..14 *
+	"(1) * ([null])"	!TYPE_MISMATCH 0..14 *
+	"([1]) * (1)"	!TYPE_MISMATCH 0..11 *
+	"(1) * ([1])"	!TYPE_MISMATCH 0..11 *
+	"([[1]]) * (1)"	!TYPE_MISMATCH 0..13 *
+	"(1) * ([[1]])"	!TYPE_MISMATCH 0..13 *
+	"([1,\"a\",null]) * (1)"	!TYPE_MISMATCH 0..20 *
+	"(1) * ([1,\"a\",null])"	!TYPE_MISMATCH 0..20 *
+	"({}) * (1)"	!TYPE_MISMATCH 0..10 *
+	"(1) * ({})"	!TYPE_MISMATCH 0..10 *
+	"({a:1}) * (1)"	!TYPE_MISMATCH 0..13 *
+	"(1) * ({a:1})"	!TYPE_MISMATCH 0..13 *
+	"({a:{b:2}}) * (1)"	!TYPE_MISMATCH 0..17 *
+	"(1) * ({a:{b:2}})"	!TYPE_MISMATCH 0..17 *
+	"(null) / (1)"	=null
+	"(1) / (null)"	=null
+	"(true) / (1)"	!TYPE_MISMATCH 0..12 /
+	"(1) / (true)"	!TYPE_MISMATCH 0..12 /
+	"(false) / (1)"	!TYPE_MISMATCH 0..13 /
+	"(1) / (false)"	!TYPE_MISMATCH 0..13 /
+	"(0) / (1)"	=0
+	"(1) / (0)"	!DIVISION_BY_ZERO 0..9 /
+	"(1) / (1)"	=1
+	"(-1) / (1)"	=-1
+	"(1) / (-1)"	=-1
+	"(2) / (1)"	=2
+	"(1) / (2)"	=0.5
+	"(0.5) / (1)"	=0.5
+	"(1) / (0.5)"	=2
+	"(99999999999999999999999999999999999999) / (1)"	=99999999999999999999999999999999999999
+	"(1) / (99999999999999999999999999999999999999)"	!INVALID_NUMBER 0..46 /
+	"(.00000000000000000000000000000000000001) / (1)"	=0.00000000000000000000000000000000000001
+	"(1) / (.00000000000000000000000000000000000001)"	!NUMBER_OVERFLOW 0..47 /
+	"(\"\") / (1)"	!TYPE_MISMATCH 0..10 /
+	"(1) / (\"\")"	!TYPE_MISMATCH 0..10 /
+	"(\"a\") / (1)"	!TYPE_MISMATCH 0..11 /
+	"(1) / (\"a\")"	!TYPE_MISMATCH 0..11 /
+	"(\"\u00e9\ud801\udc00\") / (1)"	!TYPE_MISMATCH 0..16 /
+	"(1) / (\"\u00e9\ud801\udc00\")"	!TYPE_MISMATCH 0..16 /
+	"([]) / (1)"	!TYPE_MISMATCH 0..10 /
+	"(1) / ([])"	!TYPE_MISMATCH 0..10 /
+	"([null]) / (1)"	!TYPE_MISMATCH 0..14 /
+	"(1) / ([null])"	!TYPE_MISMATCH 0..14 /
+	"([1]) / (1)"	!TYPE_MISMATCH 0..11 /
+	"(1) / ([1])"	!TYPE_MISMATCH 0..11 /
+	"([[1]]) / (1)"	!TYPE_MISMATCH 0..13 /
+	"(1) / ([[1]])"	!TYPE_MISMATCH 0..13 /
+	"([1,\"a\",null]) / (1)"	!TYPE_MISMATCH 0..20 /
+	"(1) / ([1,\"a\",null])"	!TYPE_MISMATCH 0..20 /
+	"({}) / (1)"	!TYPE_MISMATCH 0..10 /
+	"(1) / ({})"	!TYPE_MISMATCH 0..10 /
+	"({a:1}) / (1)"	!TYPE_MISMATCH 0..13 /
+	"(1) / ({a:1})"	!TYPE_MISMATCH 0..13 /
+	"({a:{b:2}}) / (1)"	!TYPE_MISMATCH 0..17 /
+	"(1) / ({a:{b:2}})"	!TYPE_MISMATCH 0..17 /
+	"(null) ** (1)"	=null
+	"(1) ** (null)"	=null
+	"(true) ** (1)"	!TYPE_MISMATCH 0..13 **
+	"(1) ** (true)"	!TYPE_MISMATCH 0..13 **
+	"(false) ** (1)"	!TYPE_MISMATCH 0..14 **
+	"(1) ** (false)"	!TYPE_MISMATCH 0..14 **
+	"(0) ** (1)"	=0
+	"(1) ** (0)"	=1
+	"(1) ** (1)"	=1
+	"(-1) ** (1)"	=-1
+	"(1) ** (-1)"	=1
+	"(2) ** (1)"	=2
+	"(1) ** (2)"	=1
+	"(0.5) ** (1)"	=0.5
+	"(1) ** (0.5)"	!INVALID_ARGUMENT 0..12 **
+	"(99999999999999999999999999999999999999) ** (1)"	=99999999999999999999999999999999999999
+	"(1) ** (99999999999999999999999999999999999999)"	!INVALID_ARGUMENT 0..47 **
+	"(.00000000000000000000000000000000000001) ** (1)"	=0
+	"(1) ** (.00000000000000000000000000000000000001)"	!INVALID_ARGUMENT 0..48 **
+	"(\"\") ** (1)"	!TYPE_MISMATCH 0..11 **
+	"(1) ** (\"\")"	!TYPE_MISMATCH 0..11 **
+	"(\"a\") ** (1)"	!TYPE_MISMATCH 0..12 **
+	"(1) ** (\"a\")"	!TYPE_MISMATCH 0..12 **
+	"(\"\u00e9\ud801\udc00\") ** (1)"	!TYPE_MISMATCH 0..17 **
+	"(1) ** (\"\u00e9\ud801\udc00\")"	!TYPE_MISMATCH 0..17 **
+	"([]) ** (1)"	!TYPE_MISMATCH 0..11 **
+	"(1) ** ([])"	!TYPE_MISMATCH 0..11 **
+	"([null]) ** (1)"	!TYPE_MISMATCH 0..15 **
+	"(1) ** ([null])"	!TYPE_MISMATCH 0..15 **
+	"([1]) ** (1)"	!TYPE_MISMATCH 0..12 **
+	"(1) ** ([1])"	!TYPE_MISMATCH 0..12 **
+	"([[1]]) ** (1)"	!TYPE_MISMATCH 0..14 **
+	"(1) ** ([[1]])"	!TYPE_MISMATCH 0..14 **
+	"([1,\"a\",null]) ** (1)"	!TYPE_MISMATCH 0..21 **
+	"(1) ** ([1,\"a\",null])"	!TYPE_MISMATCH 0..21 **
+	"({}) ** (1)"	!TYPE_MISMATCH 0..11 **
+	"(1) ** ({})"	!TYPE_MISMATCH 0..11 **
+	"({a:1}) ** (1)"	!TYPE_MISMATCH 0..14 **
+	"(1) ** ({a:1})"	!TYPE_MISMATCH 0..14 **
+	"({a:{b:2}}) ** (1)"	!TYPE_MISMATCH 0..18 **
+	"(1) ** ({a:{b:2}})"	!TYPE_MISMATCH 0..18 **
+	"(null) and (true)"	=null
+	"(true) and (null)"	=null
+	"(true) and (true)"	=true
+	"(false) and (true)"	=false
+	"(true) and (false)"	=false
+	"(0) and (true)"	=null
+	"(true) and (0)"	=null
+	"(1) and (true)"	=null
+	"(true) and (1)"	=null
+	"(-1) and (true)"	=null
+	"(true) and (-1)"	=null
+	"(2) and (true)"	=null
+	"(true) and (2)"	=null
+	"(0.5) and (true)"	=null
+	"(true) and (0.5)"	=null
+	"(99999999999999999999999999999999999999) and (true)"	=null
+	"(true) and (99999999999999999999999999999999999999)"	=null
+	"(.00000000000000000000000000000000000001) and (true)"	=null
+	"(true) and (.00000000000000000000000000000000000001)"	=null
+	"(\"\") and (true)"	=null
+	"(true) and (\"\")"	=null
+	"(\"a\") and (true)"	=null
+	"(true) and (\"a\")"	=null
+	"(\"\u00e9\ud801\udc00\") and (true)"	=null
+	"(true) and (\"\u00e9\ud801\udc00\")"	=null
+	"([]) and (true)"	=null
+	"(true) and ([])"	=null
+	"([null]) and (true)"	=null
+	"(true) and ([null])"	=null
+	"([1]) and (true)"	=null
+	"(true) and ([1])"	=null
+	"([[1]]) and (true)"	=null
+	"(true) and ([[1]])"	=null
+	"([1,\"a\",null]) and (true)"	=null
+	"(true) and ([1,\"a\",null])"	=null
+	"({}) and (true)"	=null
+	"(true) and ({})"	=null
+	"({a:1}) and (true)"	=null
+	"(true) and ({a:1})"	=null
+	"({a:{b:2}}) and (true)"	=null
+	"(true) and ({a:{b:2}})"	=null
+	"(null) or (false)"	=null
+	"(false) or (null)"	=null
+	"(true) or (false)"	=true
+	"(false) or (true)"	=true
+	"(false) or (false)"	=false
+	"(0) or (false)"	=null
+	"(false) or (0)"	=null
+	"(1) or (false)"	=null
+	"(false) or (1)"	=null
+	"(-1) or (false)"	=null
+	"(false) or (-1)"	=null
+	"(2) or (false)"	=null
+	"(false) or (2)"	=null
+	"(0.5) or (false)"	=null
+	"(false) or (0.5)"	=null
+	"(99999999999999999999999999999999999999) or (false)"	=null
+	"(false) or (99999999999999999999999999999999999999)"	=null
+	"(.00000000000000000000000000000000000001) or (false)"	=null
+	"(false) or (.00000000000000000000000000000000000001)"	=null
+	"(\"\") or (false)"	=null
+	"(false) or (\"\")"	=null
+	"(\"a\") or (false)"	=null
+	"(false) or (\"a\")"	=null
+	"(\"\u00e9\ud801\udc00\") or (false)"	=null
+	"(false) or (\"\u00e9\ud801\udc00\")"	=null
+	"([]) or (false)"	=null
+	"(false) or ([])"	=null
+	"([null]) or (false)"	=null
+	"(false) or ([null])"	=null
+	"([1]) or (false)"	=null
+	"(false) or ([1])"	=null
+	"([[1]]) or (false)"	=null
+	"(false) or ([[1]])"	=null
+	"([1,\"a\",null]) or (false)"	=null
+	"(false) or ([1,\"a\",null])"	=null
+	"({}) or (false)"	=null
+	"(false) or ({})"	=null
+	"({a:1}) or (false)"	=null
+	"(false) or ({a:1})"	=null
+	"({a:{b:2}}) or (false)"	=null
+	"(false) or ({a:{b:2}})"	=null
+	"(null) = (1)"	=false
+	"(1) = (null)"	=false
+	"(true) = (1)"	!TYPE_MISMATCH 0..12 =
+	"(1) = (true)"	!TYPE_MISMATCH 0..12 =
+	"(false) = (1)"	!TYPE_MISMATCH 0..13 =
+	"(1) = (false)"	!TYPE_MISMATCH 0..13 =
+	"(0) = (1)"	=false
+	"(1) = (0)"	=false
+	"(1) = (1)"	=true
+	"(-1) = (1)"	=false
+	"(1) = (-1)"	=false
+	"(2) = (1)"	=false
+	"(1) = (2)"	=false
+	"(0.5) = (1)"	=false
+	"(1) = (0.5)"	=false
+	"(99999999999999999999999999999999999999) = (1)"	=false
+	"(1) = (99999999999999999999999999999999999999)"	=false
+	"(.00000000000000000000000000000000000001) = (1)"	=false
+	"(1) = (.00000000000000000000000000000000000001)"	=false
+	"(\"\") = (1)"	!TYPE_MISMATCH 0..10 =
+	"(1) = (\"\")"	!TYPE_MISMATCH 0..10 =
+	"(\"a\") = (1)"	!TYPE_MISMATCH 0..11 =
+	"(1) = (\"a\")"	!TYPE_MISMATCH 0..11 =
+	"(\"\u00e9\ud801\udc00\") = (1)"	!TYPE_MISMATCH 0..16 =
+	"(1) = (\"\u00e9\ud801\udc00\")"	!TYPE_MISMATCH 0..16 =
+	"([]) = (1)"	!TYPE_MISMATCH 0..10 =
+	"(1) = ([])"	!TYPE_MISMATCH 0..10 =
+	"([null]) = (1)"	!TYPE_MISMATCH 0..14 =
+	"(1) = ([null])"	!TYPE_MISMATCH 0..14 =
+	"([1]) = (1)"	!TYPE_MISMATCH 0..11 =
+	"(1) = ([1])"	!TYPE_MISMATCH 0..11 =
+	"([[1]]) = (1)"	!TYPE_MISMATCH 0..13 =
+	"(1) = ([[1]])"	!TYPE_MISMATCH 0..13 =
+	"([1,\"a\",null]) = (1)"	!TYPE_MISMATCH 0..20 =
+	"(1) = ([1,\"a\",null])"	!TYPE_MISMATCH 0..20 =
+	"({}) = (1)"	!TYPE_MISMATCH 0..10 =
+	"(1) = ({})"	!TYPE_MISMATCH 0..10 =
+	"({a:1}) = (1)"	!TYPE_MISMATCH 0..13 =
+	"(1) = ({a:1})"	!TYPE_MISMATCH 0..13 =
+	"({a:{b:2}}) = (1)"	!TYPE_MISMATCH 0..17 =
+	"(1) = ({a:{b:2}})"	!TYPE_MISMATCH 0..17 =
+	"(null) != (1)"	=true
+	"(1) != (null)"	=true
+	"(true) != (1)"	!TYPE_MISMATCH 0..13 !=
+	"(1) != (true)"	!TYPE_MISMATCH 0..13 !=
+	"(false) != (1)"	!TYPE_MISMATCH 0..14 !=
+	"(1) != (false)"	!TYPE_MISMATCH 0..14 !=
+	"(0) != (1)"	=true
+	"(1) != (0)"	=true
+	"(1) != (1)"	=false
+	"(-1) != (1)"	=true
+	"(1) != (-1)"	=true
+	"(2) != (1)"	=true
+	"(1) != (2)"	=true
+	"(0.5) != (1)"	=true
+	"(1) != (0.5)"	=true
+	"(99999999999999999999999999999999999999) != (1)"	=true
+	"(1) != (99999999999999999999999999999999999999)"	=true
+	"(.00000000000000000000000000000000000001) != (1)"	=true
+	"(1) != (.00000000000000000000000000000000000001)"	=true
+	"(\"\") != (1)"	!TYPE_MISMATCH 0..11 !=
+	"(1) != (\"\")"	!TYPE_MISMATCH 0..11 !=
+	"(\"a\") != (1)"	!TYPE_MISMATCH 0..12 !=
+	"(1) != (\"a\")"	!TYPE_MISMATCH 0..12 !=
+	"(\"\u00e9\ud801\udc00\") != (1)"	!TYPE_MISMATCH 0..17 !=
+	"(1) != (\"\u00e9\ud801\udc00\")"	!TYPE_MISMATCH 0..17 !=
+	"([]) != (1)"	!TYPE_MISMATCH 0..11 !=
+	"(1) != ([])"	!TYPE_MISMATCH 0..11 !=
+	"([null]) != (1)"	!TYPE_MISMATCH 0..15 !=
+	"(1) != ([null])"	!TYPE_MISMATCH 0..15 !=
+	"([1]) != (1)"	!TYPE_MISMATCH 0..12 !=
+	"(1) != ([1])"	!TYPE_MISMATCH 0..12 !=
+	"([[1]]) != (1)"	!TYPE_MISMATCH 0..14 !=
+	"(1) != ([[1]])"	!TYPE_MISMATCH 0..14 !=
+	"([1,\"a\",null]) != (1)"	!TYPE_MISMATCH 0..21 !=
+	"(1) != ([1,\"a\",null])"	!TYPE_MISMATCH 0..21 !=
+	"({}) != (1)"	!TYPE_MISMATCH 0..11 !=
+	"(1) != ({})"	!TYPE_MISMATCH 0..11 !=
+	"({a:1}) != (1)"	!TYPE_MISMATCH 0..14 !=
+	"(1) != ({a:1})"	!TYPE_MISMATCH 0..14 !=
+	"({a:{b:2}}) != (1)"	!TYPE_MISMATCH 0..18 !=
+	"(1) != ({a:{b:2}})"	!TYPE_MISMATCH 0..18 !=
+	"(null) < (1)"	=null
+	"(1) < (null)"	=null
+	"(true) < (1)"	!TYPE_MISMATCH 0..12 <
+	"(1) < (true)"	!TYPE_MISMATCH 0..12 <
+	"(false) < (1)"	!TYPE_MISMATCH 0..13 <
+	"(1) < (false)"	!TYPE_MISMATCH 0..13 <
+	"(0) < (1)"	=true
+	"(1) < (0)"	=false
+	"(1) < (1)"	=false
+	"(-1) < (1)"	=true
+	"(1) < (-1)"	=false
+	"(2) < (1)"	=false
+	"(1) < (2)"	=true
+	"(0.5) < (1)"	=true
+	"(1) < (0.5)"	=false
+	"(99999999999999999999999999999999999999) < (1)"	=false
+	"(1) < (99999999999999999999999999999999999999)"	=true
+	"(.00000000000000000000000000000000000001) < (1)"	=true
+	"(1) < (.00000000000000000000000000000000000001)"	=false
+	"(\"\") < (1)"	!TYPE_MISMATCH 0..10 <
+	"(1) < (\"\")"	!TYPE_MISMATCH 0..10 <
+	"(\"a\") < (1)"	!TYPE_MISMATCH 0..11 <
+	"(1) < (\"a\")"	!TYPE_MISMATCH 0..11 <
+	"(\"\u00e9\ud801\udc00\") < (1)"	!TYPE_MISMATCH 0..16 <
+	"(1) < (\"\u00e9\ud801\udc00\")"	!TYPE_MISMATCH 0..16 <
+	"([]) < (1)"	!TYPE_MISMATCH 0..10 <
+	"(1) < ([])"	!TYPE_MISMATCH 0..10 <
+	"([null]) < (1)"	!TYPE_MISMATCH 0..14 <
+	"(1) < ([null])"	!TYPE_MISMATCH 0..14 <
+	"([1]) < (1)"	!TYPE_MISMATCH 0..11 <
+	"(1) < ([1])"	!TYPE_MISMATCH 0..11 <
+	"([[1]]) < (1)"	!TYPE_MISMATCH 0..13 <
+	"(1) < ([[1]])"	!TYPE_MISMATCH 0..13 <
+	"([1,\"a\",null]) < (1)"	!TYPE_MISMATCH 0..20 <
+	"(1) < ([1,\"a\",null])"	!TYPE_MISMATCH 0..20 <
+	"({}) < (1)"	!TYPE_MISMATCH 0..10 <
+	"(1) < ({})"	!TYPE_MISMATCH 0..10 <
+	"({a:1}) < (1)"	!TYPE_MISMATCH 0..13 <
+	"(1) < ({a:1})"	!TYPE_MISMATCH 0..13 <
+	"({a:{b:2}}) < (1)"	!TYPE_MISMATCH 0..17 <
+	"(1) < ({a:{b:2}})"	!TYPE_MISMATCH 0..17 <
+	"(null) <= (1)"	=null
+	"(1) <= (null)"	=null
+	"(true) <= (1)"	!TYPE_MISMATCH 0..13 <=
+	"(1) <= (true)"	!TYPE_MISMATCH 0..13 <=
+	"(false) <= (1)"	!TYPE_MISMATCH 0..14 <=
+	"(1) <= (false)"	!TYPE_MISMATCH 0..14 <=
+	"(0) <= (1)"	=true
+	"(1) <= (0)"	=false
+	"(1) <= (1)"	=true
+	"(-1) <= (1)"	=true
+	"(1) <= (-1)"	=false
+	"(2) <= (1)"	=false
+	"(1) <= (2)"	=true
+	"(0.5) <= (1)"	=true
+	"(1) <= (0.5)"	=false
+	"(99999999999999999999999999999999999999) <= (1)"	=false
+	"(1) <= (99999999999999999999999999999999999999)"	=true
+	"(.00000000000000000000000000000000000001) <= (1)"	=true
+	"(1) <= (.00000000000000000000000000000000000001)"	=false
+	"(\"\") <= (1)"	!TYPE_MISMATCH 0..11 <=
+	"(1) <= (\"\")"	!TYPE_MISMATCH 0..11 <=
+	"(\"a\") <= (1)"	!TYPE_MISMATCH 0..12 <=
+	"(1) <= (\"a\")"	!TYPE_MISMATCH 0..12 <=
+	"(\"\u00e9\ud801\udc00\") <= (1)"	!TYPE_MISMATCH 0..17 <=
+	"(1) <= (\"\u00e9\ud801\udc00\")"	!TYPE_MISMATCH 0..17 <=
+	"([]) <= (1)"	!TYPE_MISMATCH 0..11 <=
+	"(1) <= ([])"	!TYPE_MISMATCH 0..11 <=
+	"([null]) <= (1)"	!TYPE_MISMATCH 0..15 <=
+	"(1) <= ([null])"	!TYPE_MISMATCH 0..15 <=
+	"([1]) <= (1)"	!TYPE_MISMATCH 0..12 <=
+	"(1) <= ([1])"	!TYPE_MISMATCH 0..12 <=
+	"([[1]]) <= (1)"	!TYPE_MISMATCH 0..14 <=
+	"(1) <= ([[1]])"	!TYPE_MISMATCH 0..14 <=
+	"([1,\"a\",null]) <= (1)"	!TYPE_MISMATCH 0..21 <=
+	"(1) <= ([1,\"a\",null])"	!TYPE_MISMATCH 0..21 <=
+	"({}) <= (1)"	!TYPE_MISMATCH 0..11 <=
+	"(1) <= ({})"	!TYPE_MISMATCH 0..11 <=
+	"({a:1}) <= (1)"	!TYPE_MISMATCH 0..14 <=
+	"(1) <= ({a:1})"	!TYPE_MISMATCH 0..14 <=
+	"({a:{b:2}}) <= (1)"	!TYPE_MISMATCH 0..18 <=
+	"(1) <= ({a:{b:2}})"	!TYPE_MISMATCH 0..18 <=
+	"(null) > (1)"	=null
+	"(1) > (null)"	=null
+	"(true) > (1)"	!TYPE_MISMATCH 0..12 >
+	"(1) > (true)"	!TYPE_MISMATCH 0..12 >
+	"(false) > (1)"	!TYPE_MISMATCH 0..13 >
+	"(1) > (false)"	!TYPE_MISMATCH 0..13 >
+	"(0) > (1)"	=false
+	"(1) > (0)"	=true
+	"(1) > (1)"	=false
+	"(-1) > (1)"	=false
+	"(1) > (-1)"	=true
+	"(2) > (1)"	=true
+	"(1) > (2)"	=false
+	"(0.5) > (1)"	=false
+	"(1) > (0.5)"	=true
+	"(99999999999999999999999999999999999999) > (1)"	=true
+	"(1) > (99999999999999999999999999999999999999)"	=false
+	"(.00000000000000000000000000000000000001) > (1)"	=false
+	"(1) > (.00000000000000000000000000000000000001)"	=true
+	"(\"\") > (1)"	!TYPE_MISMATCH 0..10 >
+	"(1) > (\"\")"	!TYPE_MISMATCH 0..10 >
+	"(\"a\") > (1)"	!TYPE_MISMATCH 0..11 >
+	"(1) > (\"a\")"	!TYPE_MISMATCH 0..11 >
+	"(\"\u00e9\ud801\udc00\") > (1)"	!TYPE_MISMATCH 0..16 >
+	"(1) > (\"\u00e9\ud801\udc00\")"	!TYPE_MISMATCH 0..16 >
+	"([]) > (1)"	!TYPE_MISMATCH 0..10 >
+	"(1) > ([])"	!TYPE_MISMATCH 0..10 >
+	"([null]) > (1)"	!TYPE_MISMATCH 0..14 >
+	"(1) > ([null])"	!TYPE_MISMATCH 0..14 >
+	"([1]) > (1)"	!TYPE_MISMATCH 0..11 >
+	"(1) > ([1])"	!TYPE_MISMATCH 0..11 >
+	"([[1]]) > (1)"	!TYPE_MISMATCH 0..13 >
+	"(1) > ([[1]])"	!TYPE_MISMATCH 0..13 >
+	"([1,\"a\",null]) > (1)"	!TYPE_MISMATCH 0..20 >
+	"(1) > ([1,\"a\",null])"	!TYPE_MISMATCH 0..20 >
+	"({}) > (1)"	!TYPE_MISMATCH 0..10 >
+	"(1) > ({})"	!TYPE_MISMATCH 0..10 >
+	"({a:1}) > (1)"	!TYPE_MISMATCH 0..13 >
+	"(1) > ({a:1})"	!TYPE_MISMATCH 0..13 >
+	"({a:{b:2}}) > (1)"	!TYPE_MISMATCH 0..17 >
+	"(1) > ({a:{b:2}})"	!TYPE_MISMATCH 0..17 >
+	"(null) >= (1)"	=null
+	"(1) >= (null)"	=null
+	"(true) >= (1)"	!TYPE_MISMATCH 0..13 >=
+	"(1) >= (true)"	!TYPE_MISMATCH 0..13 >=
+	"(false) >= (1)"	!TYPE_MISMATCH 0..14 >=
+	"(1) >= (false)"	!TYPE_MISMATCH 0..14 >=
+	"(0) >= (1)"	=false
+	"(1) >= (0)"	=true
+	"(1) >= (1)"	=true
+	"(-1) >= (1)"	=false
+	"(1) >= (-1)"	=true
+	"(2) >= (1)"	=true
+	"(1) >= (2)"	=false
+	"(0.5) >= (1)"	=false
+	"(1) >= (0.5)"	=true
+	"(99999999999999999999999999999999999999) >= (1)"	=true
+	"(1) >= (99999999999999999999999999999999999999)"	=false
+	"(.00000000000000000000000000000000000001) >= (1)"	=false
+	"(1) >= (.00000000000000000000000000000000000001)"	=true
+	"(\"\") >= (1)"	!TYPE_MISMATCH 0..11 >=
+	"(1) >= (\"\")"	!TYPE_MISMATCH 0..11 >=
+	"(\"a\") >= (1)"	!TYPE_MISMATCH 0..12 >=
+	"(1) >= (\"a\")"	!TYPE_MISMATCH 0..12 >=
+	"(\"\u00e9\ud801\udc00\") >= (1)"	!TYPE_MISMATCH 0..17 >=
+	"(1) >= (\"\u00e9\ud801\udc00\")"	!TYPE_MISMATCH 0..17 >=
+	"([]) >= (1)"	!TYPE_MISMATCH 0..11 >=
+	"(1) >= ([])"	!TYPE_MISMATCH 0..11 >=
+	"([null]) >= (1)"	!TYPE_MISMATCH 0..15 >=
+	"(1) >= ([null])"	!TYPE_MISMATCH 0..15 >=
+	"([1]) >= (1)"	!TYPE_MISMATCH 0..12 >=
+	"(1) >= ([1])"	!TYPE_MISMATCH 0..12 >=
+	"([[1]]) >= (1)"	!TYPE_MISMATCH 0..14 >=
+	"(1) >= ([[1]])"	!TYPE_MISMATCH 0..14 >=
+	"([1,\"a\",null]) >= (1)"	!TYPE_MISMATCH 0..21 >=
+	"(1) >= ([1,\"a\",null])"	!TYPE_MISMATCH 0..21 >=
+	"({}) >= (1)"	!TYPE_MISMATCH 0..11 >=
+	"(1) >= ({})"	!TYPE_MISMATCH 0..11 >=
+	"({a:1}) >= (1)"	!TYPE_MISMATCH 0..14 >=
+	"(1) >= ({a:1})"	!TYPE_MISMATCH 0..14 >=
+	"({a:{b:2}}) >= (1)"	!TYPE_MISMATCH 0..18 >=
+	"(1) >= ({a:{b:2}})"	!TYPE_MISMATCH 0..18 >=
+	"(null) in ([1])"	=false
+	"(1) in (null)"	!?SUBSET_UNSUPPORTED 0..13 in
+	"(true) in ([1])"	!?SUBSET_UNSUPPORTED 0..15 in
+	"(1) in (true)"	!?SUBSET_UNSUPPORTED 0..13 in
+	"(false) in ([1])"	!?SUBSET_UNSUPPORTED 0..16 in
+	"(1) in (false)"	!?SUBSET_UNSUPPORTED 0..14 in
+	"(0) in ([1])"	=false
+	"(1) in (0)"	!?SUBSET_UNSUPPORTED 0..10 in
+	"(1) in ([1])"	=true
+	"(1) in (1)"	!?SUBSET_UNSUPPORTED 0..10 in
+	"(-1) in ([1])"	=false
+	"(1) in (-1)"	!?SUBSET_UNSUPPORTED 0..11 in
+	"(2) in ([1])"	=false
+	"(1) in (2)"	!?SUBSET_UNSUPPORTED 0..10 in
+	"(0.5) in ([1])"	=false
+	"(1) in (0.5)"	!?SUBSET_UNSUPPORTED 0..12 in
+	"(99999999999999999999999999999999999999) in ([1])"	=false
+	"(1) in (99999999999999999999999999999999999999)"	!?SUBSET_UNSUPPORTED 0..47 in
+	"(.00000000000000000000000000000000000001) in ([1])"	=false
+	"(1) in (.00000000000000000000000000000000000001)"	!?SUBSET_UNSUPPORTED 0..48 in
+	"(\"\") in ([1])"	!?SUBSET_UNSUPPORTED 0..13 in
+	"(1) in (\"\")"	!?SUBSET_UNSUPPORTED 0..11 in
+	"(\"a\") in ([1])"	!?SUBSET_UNSUPPORTED 0..14 in
+	"(1) in (\"a\")"	!?SUBSET_UNSUPPORTED 0..12 in
+	"(\"\u00e9\ud801\udc00\") in ([1])"	!?SUBSET_UNSUPPORTED 0..19 in
+	"(1) in (\"\u00e9\ud801\udc00\")"	!?SUBSET_UNSUPPORTED 0..17 in
+	"([]) in ([1])"	!?SUBSET_UNSUPPORTED 0..13 in
+	"(1) in ([])"	=false
+	"([null]) in ([1])"	!?SUBSET_UNSUPPORTED 0..17 in
+	"(1) in ([null])"	=false
+	"([1]) in ([1])"	!?SUBSET_UNSUPPORTED 0..14 in
+	"([[1]]) in ([1])"	!?SUBSET_UNSUPPORTED 0..16 in
+	"(1) in ([[1]])"	!?SUBSET_UNSUPPORTED 0..14 in
+	"([1,\"a\",null]) in ([1])"	!?SUBSET_UNSUPPORTED 0..23 in
+	"(1) in ([1,\"a\",null])"	!?SUBSET_UNSUPPORTED 0..21 in
+	"({}) in ([1])"	!?SUBSET_UNSUPPORTED 0..13 in
+	"(1) in ({})"	!?SUBSET_UNSUPPORTED 0..11 in
+	"({a:1}) in ([1])"	!?SUBSET_UNSUPPORTED 0..16 in
+	"(1) in ({a:1})"	!?SUBSET_UNSUPPORTED 0..14 in
+	"({a:{b:2}}) in ([1])"	!?SUBSET_UNSUPPORTED 0..20 in
+	"(1) in ({a:{b:2}})"	!?SUBSET_UNSUPPORTED 0..18 in
+	"for a in [1] return (null)"	=[null]
+	"for a in [1] return (true)"	=[true]
+	"for a in [1] return (false)"	=[false]
+	"for a in [1] return (0)"	=[0]
+	"for a in [1] return (1)"	=[1]
+	"for a in [1] return (-1)"	=[-1]
+	"for a in [1] return (2)"	=[2]
+	"for a in [1] return (0.5)"	=[0.5]
+	"for a in [1] return (99999999999999999999999999999999999999)"	=[99999999999999999999999999999999999999]
+	"for a in [1] return (.00000000000000000000000000000000000001)"	=[0.00000000000000000000000000000000000001]
+	"for a in [1] return (\"\")"	=[""]
+	"for a in [1] return (\"a\")"	=["a"]
+	"for a in [1] return (\"\u00e9\ud801\udc00\")"	=["é𐐀"]
+	"for a in [1] return ([])"	=[[]]
+	"for a in [1] return ([null])"	=[[null]]
+	"for a in [1] return ([1])"	=[[1]]
+	"for a in [1] return ([[1]])"	=[[[1]]]
+	"for a in [1] return ([1,\"a\",null])"	=[[1,"a",null]]
+	"for a in [1] return ({})"	=[{}]
+	"for a in [1] return ({a:1})"	=[{"a":1}]
+	"for a in [1] return ({a:{b:2}})"	=[{"a":{"b":2}}]
+	"if (null) then 1 else 2"	=2
+	"if (true) then 1 else 2"	=1
+	"if (false) then 1 else 2"	=2
+	"if (0) then 1 else 2"	=2
+	"if (1) then 1 else 2"	=2
+	"if (2) then 1 else 2"	=2
+	"if (0.5) then 1 else 2"	=2
+	"if (99999999999999999999999999999999999999) then 1 else 2"	=2
+	"if (.00000000000000000000000000000000000001) then 1 else 2"	=2
+	"if (\"\") then 1 else 2"	=2
+	"if (\"a\") then 1 else 2"	=2
+	"if (\"\u00e9\ud801\udc00\") then 1 else 2"	=2
+	"if ([]) then 1 else 2"	=2
+	"if ([null]) then 1 else 2"	=2
+	"if ([1]) then 1 else 2"	=2
+	"if ([[1]]) then 1 else 2"	=2
+	"if ([1,\"a\",null]) then 1 else 2"	=2
+	"if ({}) then 1 else 2"	=2
+	"if ({a:1}) then 1 else 2"	=2
+	"if ({a:{b:2}}) then 1 else 2"	=2
+	"if true then (null) else 0"	=null
+	"if true then (true) else 0"	=true
+	"if true then (false) else 0"	=false
+	"if true then (0) else 0"	=0
+	"if true then (1) else 0"	=1
+	"if true then (2) else 0"	=2
+	"if true then (0.5) else 0"	=0.5
+	"if true then (99999999999999999999999999999999999999) else 0"	=99999999999999999999999999999999999999
+	"if true then (.00000000000000000000000000000000000001) else 0"	=0.00000000000000000000000000000000000001
+	"if true then (\"\") else 0"	=""
+	"if true then (\"a\") else 0"	="a"
+	"if true then (\"\u00e9\ud801\udc00\") else 0"	="é𐐀"
+	"if true then ([]) else 0"	=[]
+	"if true then ([null]) else 0"	=[null]
+	"if true then ([1]) else 0"	=[1]
+	"if true then ([[1]]) else 0"	=[[1]]
+	"if true then ([1,\"a\",null]) else 0"	=[1,"a",null]
+	"if true then ({}) else 0"	={}
+	"if true then ({a:1}) else 0"	={"a":1}
+	"if true then ({a:{b:2}}) else 0"	={"a":{"b":2}}
+	"if false then 0 else (null)"	=null
+	"if false then 0 else (true)"	=true
+	"if false then 0 else (false)"	=false
+	"if false then 0 else (0)"	=0
+	"if false then 0 else (1)"	=1
+	"if false then 0 else (2)"	=2
+	"if false then 0 else (0.5)"	=0.5
+	"if false then 0 else (99999999999999999999999999999999999999)"	=99999999999999999999999999999999999999
+	"if false then 0 else (.00000000000000000000000000000000000001)"	=0.00000000000000000000000000000000000001
+	"if false then 0 else (\"\")"	=""
+	"if false then 0 else (\"a\")"	="a"
+	"if false then 0 else (\"\u00e9\ud801\udc00\")"	="é𐐀"
+	"if false then 0 else ([])"	=[]
+	"if false then 0 else ([null])"	=[null]
+	"if false then 0 else ([1])"	=[1]
+	"if false then 0 else ([[1]])"	=[[1]]
+	"if false then 0 else ([1,\"a\",null])"	=[1,"a",null]
+	"if false then 0 else ({})"	={}
+	"if false then 0 else ({a:1})"	={"a":1}
+	"if false then 0 else ({a:{b:2}})"	={"a":{"b":2}}
+	"some a in [1] satisfies (null)"	=null
+	"some a in [1] satisfies (true)"	=true
+	"some a in [1] satisfies (false)"	=false
+	"some a in [1] satisfies (0)"	=null
+	"some a in [1] satisfies (1)"	=null
+	"some a in [1] satisfies (-1)"	=null
+	"some a in [1] satisfies (2)"	=null
+	"some a in [1] satisfies (0.5)"	=null
+	"some a in [1] satisfies (99999999999999999999999999999999999999)"	=null
+	"some a in [1] satisfies (.00000000000000000000000000000000000001)"	=null
+	"some a in [1] satisfies (\"\")"	=null
+	"some a in [1] satisfies (\"a\")"	=null
+	"some a in [1] satisfies (\"\u00e9\ud801\udc00\")"	=null
+	"some a in [1] satisfies ([])"	=null
+	"some a in [1] satisfies ([null])"	=null
+	"some a in [1] satisfies ([1])"	=null
+	"some a in [1] satisfies ([[1]])"	=null
+	"some a in [1] satisfies ([1,\"a\",null])"	=null
+	"some a in [1] satisfies ({})"	=null
+	"some a in [1] satisfies ({a:1})"	=null
+	"some a in [1] satisfies ({a:{b:2}})"	=null
+	"every a in (null) satisfies true"	!TYPE_MISMATCH 11..17 every
+	"every a in (true) satisfies true"	!?SUBSET_UNSUPPORTED 11..17 every
+	"every a in (false) satisfies true"	!?SUBSET_UNSUPPORTED 11..18 every
+	"every a in (0) satisfies true"	!?SUBSET_UNSUPPORTED 11..14 every
+	"every a in (1) satisfies true"	!?SUBSET_UNSUPPORTED 11..14 every
+	"every a in (-1) satisfies true"	!?SUBSET_UNSUPPORTED 11..15 every
+	"every a in (2) satisfies true"	!?SUBSET_UNSUPPORTED 11..14 every
+	"every a in (0.5) satisfies true"	!?SUBSET_UNSUPPORTED 11..16 every
+	"every a in (99999999999999999999999999999999999999) satisfies true"	!?SUBSET_UNSUPPORTED 11..51 every
+	"every a in (.00000000000000000000000000000000000001) satisfies true"	!?SUBSET_UNSUPPORTED 11..52 every
+	"every a in (\"\") satisfies true"	!?SUBSET_UNSUPPORTED 11..15 every
+	"every a in (\"a\") satisfies true"	!?SUBSET_UNSUPPORTED 11..16 every
+	"every a in (\"\u00e9\ud801\udc00\") satisfies true"	!?SUBSET_UNSUPPORTED 11..21 every
+	"every a in ([]) satisfies true"	=true
+	"every a in ([null]) satisfies true"	=true
+	"every a in ([1]) satisfies true"	=true
+	"every a in ([[1]]) satisfies true"	=true
+	"every a in ([1,\"a\",null]) satisfies true"	=true
+	"every a in ({}) satisfies true"	!?SUBSET_UNSUPPORTED 11..15 every
+	"every a in ({a:1}) satisfies true"	!?SUBSET_UNSUPPORTED 11..18 every
+	"every a in ({a:{b:2}}) satisfies true"	!?SUBSET_UNSUPPORTED 11..22 every
+	"[1,2][(null)]"	!?SUBSET_UNSUPPORTED 6..12 [
+	"[1,2][(true)]"	!!SUBSET_UNSUPPORTED *
+	"[1,2][(0)]"	=null
+	"[1,2][(1)]"	=1
+	"[1,2][(-1)]"	=2
+	"[1,2][(2)]"	=2
+	"[1,2][(0.5)]"	!?SUBSET_UNSUPPORTED 6..11 [
+	"[1,2][(99999999999999999999999999999999999999)]"	=null
+	"[1,2][(.00000000000000000000000000000000000001)]"	!?SUBSET_UNSUPPORTED 6..47 [
+	"[1,2][(\"\")]"	!?SUBSET_UNSUPPORTED 6..10 [
+	"[1,2][(\"a\")]"	!?SUBSET_UNSUPPORTED 6..11 [
+	"[1,2][(\"\u00e9\ud801\udc00\")]"	!?SUBSET_UNSUPPORTED 6..16 [
+	"[1,2][([])]"	!?SUBSET_UNSUPPORTED 6..10 [
+	"[1,2][([null])]"	!?SUBSET_UNSUPPORTED 6..14 [
+	"[1,2][([1])]"	!?SUBSET_UNSUPPORTED 6..11 [
+	"[1,2][([[1]])]"	!?SUBSET_UNSUPPORTED 6..13 [
+	"[1,2][([1,\"a\",null])]"	!?SUBSET_UNSUPPORTED 6..20 [
+	"[1,2][({})]"	!?SUBSET_UNSUPPORTED 6..10 [
+	"[1,2][({a:1})]"	!?SUBSET_UNSUPPORTED 6..13 [
+	"[1,2][({a:{b:2}})]"	!?SUBSET_UNSUPPORTED 6..17 [
+	"(null)[1]"	=null
+	"(true)[1]"	!?SUBSET_UNSUPPORTED 0..6 [
+	"(false)[1]"	!?SUBSET_UNSUPPORTED 0..7 [
+	"(0)[1]"	!?SUBSET_UNSUPPORTED 0..3 [
+	"(1)[1]"	!?SUBSET_UNSUPPORTED 0..3 [
+	"(2)[1]"	!?SUBSET_UNSUPPORTED 0..3 [
+	"(0.5)[1]"	!?SUBSET_UNSUPPORTED 0..5 [
+	"(99999999999999999999999999999999999999)[1]"	!?SUBSET_UNSUPPORTED 0..40 [
+	"(.00000000000000000000000000000000000001)[1]"	!?SUBSET_UNSUPPORTED 0..41 [
+	"(\"\")[1]"	!?SUBSET_UNSUPPORTED 0..4 [
+	"(\"a\")[1]"	!?SUBSET_UNSUPPORTED 0..5 [
+	"(\"\u00e9\ud801\udc00\")[1]"	!?SUBSET_UNSUPPORTED 0..10 [
+	"([])[1]"	=null
+	"([null])[1]"	=null
+	"([1])[1]"	=1
+	"([[1]])[1]"	=[1]
+	"([1,\"a\",null])[1]"	=1
+	"({})[1]"	!?SUBSET_UNSUPPORTED 0..4 [
+	"({a:1})[1]"	!?SUBSET_UNSUPPORTED 0..7 [
+	"({a:{b:2}})[1]"	!?SUBSET_UNSUPPORTED 0..11 [
+	"[1][if item = 1 then (null) else false]"	=[]
+	"[1][if item = 1 then (true) else false]"	=[1]
+	"[1][if item = 1 then (false) else false]"	=[]
+	"[1][if item = 1 then (0) else false]"	!?SUBSET_UNSUPPORTED 4..35 [
+	"[1][if item = 1 then (1) else false]"	!?SUBSET_UNSUPPORTED 4..35 [
+	"[1][if item = 1 then (-1) else false]"	!?SUBSET_UNSUPPORTED 4..36 [
+	"[1][if item = 1 then (2) else false]"	!?SUBSET_UNSUPPORTED 4..35 [
+	"[1][if item = 1 then (0.5) else false]"	!?SUBSET_UNSUPPORTED 4..37 [
+	"[1][if item = 1 then (99999999999999999999999999999999999999) else false]"	!?SUBSET_UNSUPPORTED 4..72 [
+	"[1][if item = 1 then (.00000000000000000000000000000000000001) else false]"	!?SUBSET_UNSUPPORTED 4..73 [
+	"[1][if item = 1 then (\"\") else false]"	!?SUBSET_UNSUPPORTED 4..36 [
+	"[1][if item = 1 then (\"a\") else false]"	!?SUBSET_UNSUPPORTED 4..37 [
+	"[1][if item = 1 then (\"\u00e9\ud801\udc00\") else false]"	!?SUBSET_UNSUPPORTED 4..42 [
+	"[1][if item = 1 then ([]) else false]"	!?SUBSET_UNSUPPORTED 4..36 [
+	"[1][if item = 1 then ([null]) else false]"	!?SUBSET_UNSUPPORTED 4..40 [
+	"[1][if item = 1 then ([1]) else false]"	!?SUBSET_UNSUPPORTED 4..37 [
+	"[1][if item = 1 then ([[1]]) else false]"	!?SUBSET_UNSUPPORTED 4..39 [
+	"[1][if item = 1 then ([1,\"a\",null]) else false]"	!?SUBSET_UNSUPPORTED 4..46 [
+	"[1][if item = 1 then ({}) else false]"	!?SUBSET_UNSUPPORTED 4..36 [
+	"[1][if item = 1 then ({a:1}) else false]"	!?SUBSET_UNSUPPORTED 4..39 [
+	"[1][if item = 1 then ({a:{b:2}}) else false]"	!?SUBSET_UNSUPPORTED 4..43 [
+	"for a in (null)..1 return a"	!TYPE_MISMATCH 9..15 for
+	"for a in (true)..1 return a"	!TYPE_MISMATCH 9..15 for
+	"for a in (false)..1 return a"	!TYPE_MISMATCH 9..16 for
+	"for a in (0)..1 return a"	=[0,1]
+	"for a in (1)..1 return a"	=[1]
+	"for a in (-1)..1 return a"	=[-1,0,1]
+	"for a in (2)..1 return a"	!?SUBSET_UNSUPPORTED 14..15 for
+	"for a in (0.5)..1 return a"	!?SUBSET_UNSUPPORTED 9..14 for
+	"for a in (99999999999999999999999999999999999999)..1 return a"	!?SUBSET_UNSUPPORTED 9..49 for
+	"for a in (.00000000000000000000000000000000000001)..1 return a"	!?SUBSET_UNSUPPORTED 9..50 for
+	"for a in (\"\")..1 return a"	!TYPE_MISMATCH 9..13 for
+	"for a in (\"a\")..1 return a"	!TYPE_MISMATCH 9..14 for
+	"for a in (\"\u00e9\ud801\udc00\")..1 return a"	!TYPE_MISMATCH 9..19 for
+	"for a in ([])..1 return a"	!TYPE_MISMATCH 9..13 for
+	"for a in ([null])..1 return a"	!TYPE_MISMATCH 9..17 for
+	"for a in ([1])..1 return a"	!TYPE_MISMATCH 9..14 for
+	"for a in ([[1]])..1 return a"	!TYPE_MISMATCH 9..16 for
+	"for a in ([1,\"a\",null])..1 return a"	!TYPE_MISMATCH 9..23 for
+	"for a in ({})..1 return a"	!TYPE_MISMATCH 9..13 for
+	"for a in ({a:1})..1 return a"	!TYPE_MISMATCH 9..16 for
+	"for a in ({a:{b:2}})..1 return a"	!TYPE_MISMATCH 9..20 for
+	"for a in 1..(null) return a"	!TYPE_MISMATCH 12..18 for
+	"for a in 1..(true) return a"	!TYPE_MISMATCH 12..18 for
+	"for a in 1..(false) return a"	!TYPE_MISMATCH 12..19 for
+	"for a in 1..(0) return a"	!?SUBSET_UNSUPPORTED 12..15 for
+	"for a in 1..(1) return a"	=[1]
+	"for a in 1..(-1) return a"	!?SUBSET_UNSUPPORTED 12..16 for
+	"for a in 1..(2) return a"	=[1,2]
+	"for a in 1..(0.5) return a"	!?SUBSET_UNSUPPORTED 12..17 for
+	"for a in 1..(99999999999999999999999999999999999999) return a"	!?SUBSET_UNSUPPORTED 12..52 for
+	"for a in 1..(.00000000000000000000000000000000000001) return a"	!?SUBSET_UNSUPPORTED 12..53 for
+	"for a in 1..(\"\") return a"	!TYPE_MISMATCH 12..16 for
+	"for a in 1..(\"a\") return a"	!TYPE_MISMATCH 12..17 for
+	"for a in 1..(\"\u00e9\ud801\udc00\") return a"	!TYPE_MISMATCH 12..22 for
+	"for a in 1..([]) return a"	!TYPE_MISMATCH 12..16 for
+	"for a in 1..([null]) return a"	!TYPE_MISMATCH 12..20 for
+	"for a in 1..([1]) return a"	!TYPE_MISMATCH 12..17 for
+	"for a in 1..([[1]]) return a"	!TYPE_MISMATCH 12..19 for
+	"for a in 1..([1,\"a\",null]) return a"	!TYPE_MISMATCH 12..26 for
+	"for a in 1..({}) return a"	!TYPE_MISMATCH 12..16 for
+	"for a in 1..({a:1}) return a"	!TYPE_MISMATCH 12..19 for
+	"for a in 1..({a:{b:2}}) return a"	!TYPE_MISMATCH 12..23 for
+	"contains(.00000000000000000000000000000000000001,\"a\")"	!TYPE_MISMATCH 0..53 contains
+	"contains(\"\u00e9\ud801\udc00\",\"a\")"	=false
+	"contains([1,\"a\",null],\"a\")"	!TYPE_MISMATCH 0..26 contains
+	"contains({a:{b:2}},\"a\")"	!TYPE_MISMATCH 0..23 contains
+	"contains(\"a\",null)"	!INVALID_ARGUMENT 0..18 contains
+	"contains(\"a\",true)"	!TYPE_MISMATCH 0..18 contains
+	"contains(\"a\",false)"	!TYPE_MISMATCH 0..19 contains
+	"contains(\"a\",0)"	!TYPE_MISMATCH 0..15 contains
+	"contains(\"a\",1)"	!TYPE_MISMATCH 0..15 contains
+	"contains(\"a\",-1)"	!TYPE_MISMATCH 0..16 contains
+	"contains(\"a\",2)"	!TYPE_MISMATCH 0..15 contains
+	"contains(\"a\",0.5)"	!TYPE_MISMATCH 0..17 contains
+	"contains(\"a\",99999999999999999999999999999999999999)"	!TYPE_MISMATCH 0..52 contains
+	"contains(\"a\",.00000000000000000000000000000000000001)"	!TYPE_MISMATCH 0..53 contains
+	"contains(\"a\",\"\")"	=true
+	"contains(\"a\",\"\u00e9\ud801\udc00\")"	=false
+	"contains(\"a\",[])"	!TYPE_MISMATCH 0..16 contains
+	"contains(\"a\",[null])"	!?SUBSET_UNSUPPORTED 0..20 contains
+	"contains(\"a\",[1])"	!TYPE_MISMATCH 0..17 contains
+	"contains(\"a\",[[1]])"	!TYPE_MISMATCH 0..19 contains
+	"contains(\"a\",[1,\"a\",null])"	!TYPE_MISMATCH 0..26 contains
+	"contains(\"a\",{})"	!TYPE_MISMATCH 0..16 contains
+	"contains(\"a\",{a:1})"	!TYPE_MISMATCH 0..19 contains
+	"contains(\"a\",{a:{b:2}})"	!TYPE_MISMATCH 0..23 contains
+	"count(.00000000000000000000000000000000000001)"	!?SUBSET_UNSUPPORTED 0..46 count
+	"count(\"\u00e9\ud801\udc00\")"	!?SUBSET_UNSUPPORTED 0..15 count
+	"string length(.00000000000000000000000000000000000001)"	!TYPE_MISMATCH 0..54 string length
+	"string length(\"\u00e9\ud801\udc00\")"	=2
+	"string length([1,\"a\",null])"	!TYPE_MISMATCH 0..27 string length
+	"string length({a:{b:2}})"	!TYPE_MISMATCH 0..24 string length
+	"abs(.00000000000000000000000000000000000001)"	=0.00000000000000000000000000000000000001
+	"abs(\"\")"	!TYPE_MISMATCH 0..7 abs
+	"abs(\"\u00e9\ud801\udc00\")"	!TYPE_MISMATCH 0..13 abs
+	"abs([1,\"a\",null])"	!TYPE_MISMATCH 0..17 abs
+	"abs({})"	!TYPE_MISMATCH 0..7 abs
+	"abs({a:{b:2}})"	!TYPE_MISMATCH 0..14 abs
+	"{f:function(a,b) [a,b],r:f(null,0)}.r"	=[null,0]
+	"{f:function(a,b) [a,b],r:f(true,0)}.r"	=[true,0]
+	"{f:function(a,b) [a,b],r:f(false,0)}.r"	=[false,0]
+	"{f:function(a,b) [a,b],r:f(0,0)}.r"	=[0,0]
+	"{f:function(a,b) [a,b],r:f(1,0)}.r"	=[1,0]
+	"{f:function(a,b) [a,b],r:f(-1,0)}.r"	=[-1,0]
+	"{f:function(a,b) [a,b],r:f(2,0)}.r"	=[2,0]
+	"{f:function(a,b) [a,b],r:f(0.5,0)}.r"	=[0.5,0]
+	"{f:function(a,b) [a,b],r:f(99999999999999999999999999999999999999,0)}.r"	=[99999999999999999999999999999999999999,0]
+	"{f:function(a,b) [a,b],r:f(.00000000000000000000000000000000000001,0)}.r"	=[0.00000000000000000000000000000000000001,0]
+	"{f:function(a,b) [a,b],r:f(\"\",0)}.r"	=["",0]
+	"{f:function(a,b) [a,b],r:f(\"a\",0)}.r"	=["a",0]
+	"{f:function(a,b) [a,b],r:f(\"\u00e9\ud801\udc00\",0)}.r"	=["é𐐀",0]
+	"{f:function(a,b) [a,b],r:f([],0)}.r"	=[[],0]
+	"{f:function(a,b) [a,b],r:f([null],0)}.r"	=[[null],0]
+	"{f:function(a,b) [a,b],r:f([1],0)}.r"	=[[1],0]
+	"{f:function(a,b) [a,b],r:f([[1]],0)}.r"	=[[[1]],0]
+	"{f:function(a,b) [a,b],r:f([1,\"a\",null],0)}.r"	=[[1,"a",null],0]
+	"{f:function(a,b) [a,b],r:f({},0)}.r"	=[{},0]
+	"{f:function(a,b) [a,b],r:f({a:1},0)}.r"	=[{"a":1},0]
+	"{f:function(a,b) [a,b],r:f({a:{b:2}},0)}.r"	=[{"a":{"b":2}},0]
+	"{f:function(a,b) [a,b],r:f(0,null)}.r"	=[0,null]
+	"{f:function(a,b) [a,b],r:f(0,true)}.r"	=[0,true]
+	"{f:function(a,b) [a,b],r:f(0,false)}.r"	=[0,false]
+	"{f:function(a,b) [a,b],r:f(0,-1)}.r"	=[0,-1]
+	"{f:function(a,b) [a,b],r:f(0,2)}.r"	=[0,2]
+	"{f:function(a,b) [a,b],r:f(0,0.5)}.r"	=[0,0.5]
+	"{f:function(a,b) [a,b],r:f(0,99999999999999999999999999999999999999)}.r"	=[0,99999999999999999999999999999999999999]
+	"{f:function(a,b) [a,b],r:f(0,.00000000000000000000000000000000000001)}.r"	=[0,0.00000000000000000000000000000000000001]
+	"{f:function(a,b) [a,b],r:f(0,\"\")}.r"	=[0,""]
+	"{f:function(a,b) [a,b],r:f(0,\"a\")}.r"	=[0,"a"]
+	"{f:function(a,b) [a,b],r:f(0,\"\u00e9\ud801\udc00\")}.r"	=[0,"é𐐀"]
+	"{f:function(a,b) [a,b],r:f(0,[])}.r"	=[0,[]]
+	"{f:function(a,b) [a,b],r:f(0,[null])}.r"	=[0,[null]]
+	"{f:function(a,b) [a,b],r:f(0,[1])}.r"	=[0,[1]]
+	"{f:function(a,b) [a,b],r:f(0,[[1]])}.r"	=[0,[[1]]]
+	"{f:function(a,b) [a,b],r:f(0,[1,\"a\",null])}.r"	=[0,[1,"a",null]]
+	"{f:function(a,b) [a,b],r:f(0,{})}.r"	=[0,{}]
+	"{f:function(a,b) [a,b],r:f(0,{a:1})}.r"	=[0,{"a":1}]
+	"{f:function(a,b) [a,b],r:f(0,{a:{b:2}})}.r"	=[0,{"a":{"b":2}}]
+	"{f:function(a,b) [a,b],r:f(a:null,b:0)}.r"	=[null,0]
+	"{f:function(a,b) [a,b],r:f(a:true,b:0)}.r"	=[true,0]
+	"{f:function(a,b) [a,b],r:f(a:false,b:0)}.r"	=[false,0]
+	"{f:function(a,b) [a,b],r:f(a:0,b:0)}.r"	=[0,0]
+	"{f:function(a,b) [a,b],r:f(a:1,b:0)}.r"	=[1,0]
+	"{f:function(a,b) [a,b],r:f(a:-1,b:0)}.r"	=[-1,0]
+	"{f:function(a,b) [a,b],r:f(a:2,b:0)}.r"	=[2,0]
+	"{f:function(a,b) [a,b],r:f(a:0.5,b:0)}.r"	=[0.5,0]
+	"{f:function(a,b) [a,b],r:f(a:99999999999999999999999999999999999999,b:0)}.r"	=[99999999999999999999999999999999999999,0]
+	"{f:function(a,b) [a,b],r:f(a:.00000000000000000000000000000000000001,b:0)}.r"	=[0.00000000000000000000000000000000000001,0]
+	"{f:function(a,b) [a,b],r:f(a:\"\",b:0)}.r"	=["",0]
+	"{f:function(a,b) [a,b],r:f(a:\"a\",b:0)}.r"	=["a",0]
+	"{f:function(a,b) [a,b],r:f(a:\"\u00e9\ud801\udc00\",b:0)}.r"	=["é𐐀",0]
+	"{f:function(a,b) [a,b],r:f(a:[],b:0)}.r"	=[[],0]
+	"{f:function(a,b) [a,b],r:f(a:[null],b:0)}.r"	=[[null],0]
+	"{f:function(a,b) [a,b],r:f(a:[1],b:0)}.r"	=[[1],0]
+	"{f:function(a,b) [a,b],r:f(a:[[1]],b:0)}.r"	=[[[1]],0]
+	"{f:function(a,b) [a,b],r:f(a:[1,\"a\",null],b:0)}.r"	=[[1,"a",null],0]
+	"{f:function(a,b) [a,b],r:f(a:{},b:0)}.r"	=[{},0]
+	"{f:function(a,b) [a,b],r:f(a:{a:1},b:0)}.r"	=[{"a":1},0]
+	"{f:function(a,b) [a,b],r:f(a:{a:{b:2}},b:0)}.r"	=[{"a":{"b":2}},0]
+	"{f:function(a,b) [a,b],r:f(a:0,b:null)}.r"	=[0,null]
+	"{f:function(a,b) [a,b],r:f(a:0,b:true)}.r"	=[0,true]
+	"{f:function(a,b) [a,b],r:f(a:0,b:false)}.r"	=[0,false]
+	"{f:function(a,b) [a,b],r:f(a:0,b:1)}.r"	=[0,1]
+	"{f:function(a,b) [a,b],r:f(a:0,b:-1)}.r"	=[0,-1]
+	"{f:function(a,b) [a,b],r:f(a:0,b:2)}.r"	=[0,2]
+	"{f:function(a,b) [a,b],r:f(a:0,b:0.5)}.r"	=[0,0.5]
+	"{f:function(a,b) [a,b],r:f(a:0,b:99999999999999999999999999999999999999)}.r"	=[0,99999999999999999999999999999999999999]
+	"{f:function(a,b) [a,b],r:f(a:0,b:.00000000000000000000000000000000000001)}.r"	=[0,0.00000000000000000000000000000000000001]
+	"{f:function(a,b) [a,b],r:f(a:0,b:\"\")}.r"	=[0,""]
+	"{f:function(a,b) [a,b],r:f(a:0,b:\"a\")}.r"	=[0,"a"]
+	"{f:function(a,b) [a,b],r:f(a:0,b:\"\u00e9\ud801\udc00\")}.r"	=[0,"é𐐀"]
+	"{f:function(a,b) [a,b],r:f(a:0,b:[])}.r"	=[0,[]]
+	"{f:function(a,b) [a,b],r:f(a:0,b:[null])}.r"	=[0,[null]]
+	"{f:function(a,b) [a,b],r:f(a:0,b:[1])}.r"	=[0,[1]]
+	"{f:function(a,b) [a,b],r:f(a:0,b:[[1]])}.r"	=[0,[[1]]]
+	"{f:function(a,b) [a,b],r:f(a:0,b:[1,\"a\",null])}.r"	=[0,[1,"a",null]]
+	"{f:function(a,b) [a,b],r:f(a:0,b:{})}.r"	=[0,{}]
+	"{f:function(a,b) [a,b],r:f(a:0,b:{a:1})}.r"	=[0,{"a":1}]
+	"{f:function(a,b) [a,b],r:f(a:0,b:{a:{b:2}})}.r"	=[0,{"a":{"b":2}}]
+	"[null,0]"	=[null,0]
+	"[true,0]"	=[true,0]
+	"[false,0]"	=[false,0]
+	"[0,0]"	=[0,0]
+	"[1,0]"	=[1,0]
+	"[-1,0]"	=[-1,0]
+	"[2,0]"	=[2,0]
+	"[0.5,0]"	=[0.5,0]
+	"[99999999999999999999999999999999999999,0]"	=[99999999999999999999999999999999999999,0]
+	"[.00000000000000000000000000000000000001,0]"	=[0.00000000000000000000000000000000000001,0]
+	"[\"\",0]"	=["",0]
+	"[\"a\",0]"	=["a",0]
+	"[\"\u00e9\ud801\udc00\",0]"	=["é𐐀",0]
+	"[[],0]"	=[[],0]
+	"[[null],0]"	=[[null],0]
+	"[[1],0]"	=[[1],0]
+	"[[[1]],0]"	=[[[1]],0]
+	"[[1,\"a\",null],0]"	=[[1,"a",null],0]
+	"[{},0]"	=[{},0]
+	"[{a:1},0]"	=[{"a":1},0]
+	"[{a:{b:2}},0]"	=[{"a":{"b":2}},0]
+	"[0,null]"	=[0,null]
+	"[0,true]"	=[0,true]
+	"[0,false]"	=[0,false]
+	"[0,1]"	=[0,1]
+	"[0,-1]"	=[0,-1]
+	"[0,2]"	=[0,2]
+	"[0,0.5]"	=[0,0.5]
+	"[0,99999999999999999999999999999999999999]"	=[0,99999999999999999999999999999999999999]
+	"[0,.00000000000000000000000000000000000001]"	=[0,0.00000000000000000000000000000000000001]
+	"[0,\"\"]"	=[0,""]
+	"[0,\"a\"]"	=[0,"a"]
+	"[0,\"\u00e9\ud801\udc00\"]"	=[0,"é𐐀"]
+	"[0,[]]"	=[0,[]]
+	"[0,[null]]"	=[0,[null]]
+	"[0,[1]]"	=[0,[1]]
+	"[0,[[1]]]"	=[0,[[1]]]
+	"[0,[1,\"a\",null]]"	=[0,[1,"a",null]]
+	"[0,{}]"	=[0,{}]
+	"[0,{a:1}]"	=[0,{"a":1}]
+	"[0,{a:{b:2}}]"	=[0,{"a":{"b":2}}]
+	"{a:null,b:0}"	={"a":null,"b":0}
+	"{a:true,b:0}"	={"a":true,"b":0}
+	"{a:false,b:0}"	={"a":false,"b":0}
+	"{a:0,b:0}"	={"a":0,"b":0}
+	"{a:1,b:0}"	={"a":1,"b":0}
+	"{a:-1,b:0}"	={"a":-1,"b":0}
+	"{a:2,b:0}"	={"a":2,"b":0}
+	"{a:0.5,b:0}"	={"a":0.5,"b":0}
+	"{a:99999999999999999999999999999999999999,b:0}"	={"a":99999999999999999999999999999999999999,"b":0}
+	"{a:.00000000000000000000000000000000000001,b:0}"	={"a":0.00000000000000000000000000000000000001,"b":0}
+	"{a:\"\",b:0}"	={"a":"","b":0}
+	"{a:\"a\",b:0}"	={"a":"a","b":0}
+	"{a:\"\u00e9\ud801\udc00\",b:0}"	={"a":"é𐐀","b":0}
+	"{a:[],b:0}"	={"a":[],"b":0}
+	"{a:[null],b:0}"	={"a":[null],"b":0}
+	"{a:[1],b:0}"	={"a":[1],"b":0}
+	"{a:[[1]],b:0}"	={"a":[[1]],"b":0}
+	"{a:[1,\"a\",null],b:0}"	={"a":[1,"a",null],"b":0}
+	"{a:{},b:0}"	={"a":{},"b":0}
+	"{a:{a:1},b:0}"	={"a":{"a":1},"b":0}
+	"{a:{a:{b:2}},b:0}"	={"a":{"a":{"b":2}},"b":0}
+	"{a:0,b:null}"	={"a":0,"b":null}
+	"{a:0,b:true}"	={"a":0,"b":true}
+	"{a:0,b:false}"	={"a":0,"b":false}
+	"{a:0,b:1}"	={"a":0,"b":1}
+	"{a:0,b:-1}"	={"a":0,"b":-1}
+	"{a:0,b:2}"	={"a":0,"b":2}
+	"{a:0,b:0.5}"	={"a":0,"b":0.5}
+	"{a:0,b:99999999999999999999999999999999999999}"	={"a":0,"b":99999999999999999999999999999999999999}
+	"{a:0,b:.00000000000000000000000000000000000001}"	={"a":0,"b":0.00000000000000000000000000000000000001}
+	"{a:0,b:\"\"}"	={"a":0,"b":""}
+	"{a:0,b:\"a\"}"	={"a":0,"b":"a"}
+	"{a:0,b:\"\u00e9\ud801\udc00\"}"	={"a":0,"b":"é𐐀"}
+	"{a:0,b:[]}"	={"a":0,"b":[]}
+	"{a:0,b:[null]}"	={"a":0,"b":[null]}
+	"{a:0,b:[1]}"	={"a":0,"b":[1]}
+	"{a:0,b:[[1]]}"	={"a":0,"b":[[1]]}
+	"{a:0,b:[1,\"a\",null]}"	={"a":0,"b":[1,"a",null]}
+	"{a:0,b:{}}"	={"a":0,"b":{}}
+	"{a:0,b:{a:1}}"	={"a":0,"b":{"a":1}}
+	"{a:0,b:{a:{b:2}}}"	={"a":0,"b":{"a":{"b":2}}}
+	"[null,]"	=[null]
+	"[true,]"	=[true]
+	"[false,]"	=[false]
+	"[0,]"	=[0]
+	"[-1,]"	=[-1]
+	"[2,]"	=[2]
+	"[0.5,]"	=[0.5]
+	"[99999999999999999999999999999999999999,]"	=[99999999999999999999999999999999999999]
+	"[.00000000000000000000000000000000000001,]"	=[0.00000000000000000000000000000000000001]
+	"[\"\",]"	=[""]
+	"[\"a\",]"	=["a"]
+	"[\"\u00e9\ud801\udc00\",]"	=["é𐐀"]
+	"[[],]"	=[[]]
+	"[[null],]"	=[[null]]
+	"[[1],]"	=[[1]]
+	"[[[1]],]"	=[[[1]]]
+	"[[1,\"a\",null],]"	=[[1,"a",null]]
+	"[{},]"	=[{}]
+	"[{a:1},]"	=[{"a":1}]
+	"[{a:{b:2}},]"	=[{"a":{"b":2}}]
+	"{a:true,}"	={"a":true}
+	"{a:false,}"	={"a":false}
+	"{a:0,}"	={"a":0}
+	"{a:-1,}"	={"a":-1}
+	"{a:2,}"	={"a":2}
+	"{a:0.5,}"	={"a":0.5}
+	"{a:99999999999999999999999999999999999999,}"	={"a":99999999999999999999999999999999999999}
+	"{a:.00000000000000000000000000000000000001,}"	={"a":0.00000000000000000000000000000000000001}
+	"{a:\"\",}"	={"a":""}
+	"{a:\"a\",}"	={"a":"a"}
+	"{a:\"\u00e9\ud801\udc00\",}"	={"a":"é𐐀"}
+	"{a:[],}"	={"a":[]}
+	"{a:[null],}"	={"a":[null]}
+	"{a:[1],}"	={"a":[1]}
+	"{a:[[1]],}"	={"a":[[1]]}
+	"{a:[1,\"a\",null],}"	={"a":[1,"a",null]}
+	"{a:{},}"	={"a":{}}
+	"{a:{a:1},}"	={"a":{"a":1}}
+	"{a:{a:{b:2}},}"	={"a":{"a":{"b":2}}}
+	"{f:function(a,) a,r:f(null,)}.r"	=null
+	"{f:function(a,) a,r:f(true,)}.r"	=true
+	"{f:function(a,) a,r:f(false,)}.r"	=false
+	"{f:function(a,) a,r:f(0,)}.r"	=0
+	"{f:function(a,) a,r:f(1,)}.r"	=1
+	"{f:function(a,) a,r:f(-1,)}.r"	=-1
+	"{f:function(a,) a,r:f(2,)}.r"	=2
+	"{f:function(a,) a,r:f(0.5,)}.r"	=0.5
+	"{f:function(a,) a,r:f(99999999999999999999999999999999999999,)}.r"	=99999999999999999999999999999999999999
+	"{f:function(a,) a,r:f(.00000000000000000000000000000000000001,)}.r"	=0.00000000000000000000000000000000000001
+	"{f:function(a,) a,r:f(\"\",)}.r"	=""
+	"{f:function(a,) a,r:f(\"a\",)}.r"	="a"
+	"{f:function(a,) a,r:f(\"\u00e9\ud801\udc00\",)}.r"	="é𐐀"
+	"{f:function(a,) a,r:f([],)}.r"	=[]
+	"{f:function(a,) a,r:f([null],)}.r"	=[null]
+	"{f:function(a,) a,r:f([1],)}.r"	=[1]
+	"{f:function(a,) a,r:f([[1]],)}.r"	=[[1]]
+	"{f:function(a,) a,r:f([1,\"a\",null],)}.r"	=[1,"a",null]
+	"{f:function(a,) a,r:f({},)}.r"	={}
+	"{f:function(a,) a,r:f({a:1},)}.r"	={"a":1}
+	"{f:function(a,) a,r:f({a:{b:2}},)}.r"	={"a":{"b":2}}
+	"{f:function(a,) a,r:f(a:null,)}.r"	=null
+	"{f:function(a,) a,r:f(a:true,)}.r"	=true
+	"{f:function(a,) a,r:f(a:false,)}.r"	=false
+	"{f:function(a,) a,r:f(a:0,)}.r"	=0
+	"{f:function(a,) a,r:f(a:1,)}.r"	=1
+	"{f:function(a,) a,r:f(a:-1,)}.r"	=-1
+	"{f:function(a,) a,r:f(a:2,)}.r"	=2
+	"{f:function(a,) a,r:f(a:0.5,)}.r"	=0.5
+	"{f:function(a,) a,r:f(a:99999999999999999999999999999999999999,)}.r"	=99999999999999999999999999999999999999
+	"{f:function(a,) a,r:f(a:.00000000000000000000000000000000000001,)}.r"	=0.00000000000000000000000000000000000001
+	"{f:function(a,) a,r:f(a:\"\",)}.r"	=""
+	"{f:function(a,) a,r:f(a:\"a\",)}.r"	="a"
+	"{f:function(a,) a,r:f(a:\"\u00e9\ud801\udc00\",)}.r"	="é𐐀"
+	"{f:function(a,) a,r:f(a:[],)}.r"	=[]
+	"{f:function(a,) a,r:f(a:[null],)}.r"	=[null]
+	"{f:function(a,) a,r:f(a:[1],)}.r"	=[1]
+	"{f:function(a,) a,r:f(a:[[1]],)}.r"	=[[1]]
+	"{f:function(a,) a,r:f(a:[1,\"a\",null],)}.r"	=[1,"a",null]
+	"{f:function(a,) a,r:f(a:{},)}.r"	={}
+	"{f:function(a,) a,r:f(a:{a:1},)}.r"	={"a":1}
+	"{f:function(a,) a,r:f(a:{a:{b:2}},)}.r"	={"a":{"b":2}}
+	"1 = (2,)"	!!SYNTAX_ERROR 6..7
+	"(null).a"	!TYPE_MISMATCH 0..8 .
+	"for x in (null) return x"	!TYPE_MISMATCH 9..15 for
+	"some x in (null) satisfies true"	!TYPE_MISMATCH 10..16 some
+	"every x in [1] satisfies (null)"	=null
+	"(null) instance of number"	=false
+	"(null) instance of string"	=false
+	"(null) instance of boolean"	=false
+	"(null) instance of Any"	=false
+	"(null) instance of Null"	=true
+	"(true).a"	!TYPE_MISMATCH 0..8 .
+	"for x in (true) return x"	!?SUBSET_UNSUPPORTED 9..15 for
+	"some x in (true) satisfies true"	!?SUBSET_UNSUPPORTED 10..16 some
+	"every x in [1] satisfies (true)"	=true
+	"(true) instance of number"	=false
+	"(true) instance of string"	=false
+	"(true) instance of boolean"	=true
+	"(true) instance of Any"	=true
+	"(true) instance of Null"	=false
+	"(false).a"	!TYPE_MISMATCH 0..9 .
+	"for x in (false) return x"	!?SUBSET_UNSUPPORTED 9..16 for
+	"some x in (false) satisfies true"	!?SUBSET_UNSUPPORTED 10..17 some
+	"every x in [1] satisfies (false)"	=false
+	"(false) instance of number"	=false
+	"(false) instance of string"	=false
+	"(false) instance of boolean"	=true
+	"(false) instance of Any"	=true
+	"(false) instance of Null"	=false
+	"(0).a"	!TYPE_MISMATCH 0..5 .
+	"for x in (0) return x"	!?SUBSET_UNSUPPORTED 9..12 for
+	"some x in (0) satisfies true"	!?SUBSET_UNSUPPORTED 10..13 some
+	"every x in [1] satisfies (0)"	=null
+	"(0) instance of number"	=true
+	"(0) instance of string"	=false
+	"(0) instance of boolean"	=false
+	"(0) instance of Any"	=true
+	"(0) instance of Null"	=false
+	"(1).a"	!TYPE_MISMATCH 0..5 .
+	"for x in (1) return x"	!?SUBSET_UNSUPPORTED 9..12 for
+	"some x in (1) satisfies true"	!?SUBSET_UNSUPPORTED 10..13 some
+	"every x in [1] satisfies (1)"	=null
+	"(1) instance of number"	=true
+	"(1) instance of string"	=false
+	"(1) instance of boolean"	=false
+	"(1) instance of Any"	=true
+	"(1) instance of Null"	=false
+	"for x in (-1) return x"	!?SUBSET_UNSUPPORTED 9..13 for
+	"some x in (-1) satisfies true"	!?SUBSET_UNSUPPORTED 10..14 some
+	"every x in [1] satisfies (-1)"	=null
+	"(-1) instance of string"	=false
+	"(-1) instance of boolean"	=false
+	"(-1) instance of Null"	=false
+	"(2).a"	!TYPE_MISMATCH 0..5 .
+	"for x in (2) return x"	!?SUBSET_UNSUPPORTED 9..12 for
+	"some x in (2) satisfies true"	!?SUBSET_UNSUPPORTED 10..13 some
+	"every x in [1] satisfies (2)"	=null
+	"(2) instance of number"	=true
+	"(2) instance of string"	=false
+	"(2) instance of boolean"	=false
+	"(2) instance of Any"	=true
+	"(2) instance of Null"	=false
+	"(0.5).a"	!TYPE_MISMATCH 0..7 .
+	"for x in (0.5) return x"	!?SUBSET_UNSUPPORTED 9..14 for
+	"some x in (0.5) satisfies true"	!?SUBSET_UNSUPPORTED 10..15 some
+	"every x in [1] satisfies (0.5)"	=null
+	"(0.5) instance of number"	=true
+	"(0.5) instance of string"	=false
+	"(0.5) instance of boolean"	=false
+	"(0.5) instance of Any"	=true
+	"(0.5) instance of Null"	=false
+	"(99999999999999999999999999999999999999).a"	!TYPE_MISMATCH 0..42 .
+	"for x in (99999999999999999999999999999999999999) return x"	!?SUBSET_UNSUPPORTED 9..49 for
+	"some x in (99999999999999999999999999999999999999) satisfies true"	!?SUBSET_UNSUPPORTED 10..50 some
+	"every x in [1] satisfies (99999999999999999999999999999999999999)"	=null
+	"(99999999999999999999999999999999999999) instance of number"	=true
+	"(99999999999999999999999999999999999999) instance of string"	=false
+	"(99999999999999999999999999999999999999) instance of boolean"	=false
+	"(99999999999999999999999999999999999999) instance of Any"	=true
+	"(99999999999999999999999999999999999999) instance of Null"	=false
+	"-(.00000000000000000000000000000000000001)"	=-0.00000000000000000000000000000000000001
+	"(.00000000000000000000000000000000000001).a"	!TYPE_MISMATCH 0..43 .
+	"for x in (.00000000000000000000000000000000000001) return x"	!?SUBSET_UNSUPPORTED 9..50 for
+	"some x in (.00000000000000000000000000000000000001) satisfies true"	!?SUBSET_UNSUPPORTED 10..51 some
+	"every x in [1] satisfies (.00000000000000000000000000000000000001)"	=null
+	"(.00000000000000000000000000000000000001) instance of number"	=true
+	"(.00000000000000000000000000000000000001) instance of string"	=false
+	"(.00000000000000000000000000000000000001) instance of boolean"	=false
+	"(.00000000000000000000000000000000000001) instance of Any"	=true
+	"(.00000000000000000000000000000000000001) instance of Null"	=false
+	"(\"\").a"	!TYPE_MISMATCH 0..6 .
+	"for x in (\"\") return x"	!?SUBSET_UNSUPPORTED 9..13 for
+	"some x in (\"\") satisfies true"	!?SUBSET_UNSUPPORTED 10..14 some
+	"every x in [1] satisfies (\"\")"	=null
+	"(\"\") instance of number"	=false
+	"(\"\") instance of string"	=true
+	"(\"\") instance of boolean"	=false
+	"(\"\") instance of Any"	=true
+	"(\"\") instance of Null"	=false
+	"(\"a\").a"	!TYPE_MISMATCH 0..7 .
+	"for x in (\"a\") return x"	!?SUBSET_UNSUPPORTED 9..14 for
+	"some x in (\"a\") satisfies true"	!?SUBSET_UNSUPPORTED 10..15 some
+	"every x in [1] satisfies (\"a\")"	=null
+	"(\"a\") instance of number"	=false
+	"(\"a\") instance of string"	=true
+	"(\"a\") instance of boolean"	=false
+	"(\"a\") instance of Any"	=true
+	"(\"a\") instance of Null"	=false
+	"-(\"\u00e9\ud801\udc00\")"	!TYPE_MISMATCH 0..11 -
+	"(\"\u00e9\ud801\udc00\").a"	!TYPE_MISMATCH 0..12 .
+	"for x in (\"\u00e9\ud801\udc00\") return x"	!?SUBSET_UNSUPPORTED 9..19 for
+	"some x in (\"\u00e9\ud801\udc00\") satisfies true"	!?SUBSET_UNSUPPORTED 10..20 some
+	"every x in [1] satisfies (\"\u00e9\ud801\udc00\")"	=null
+	"(\"\u00e9\ud801\udc00\") instance of number"	=false
+	"(\"\u00e9\ud801\udc00\") instance of string"	=true
+	"(\"\u00e9\ud801\udc00\") instance of boolean"	=false
+	"(\"\u00e9\ud801\udc00\") instance of Any"	=true
+	"(\"\u00e9\ud801\udc00\") instance of Null"	=false
+	"([]).a"	=[]
+	"for x in ([]) return x"	=[]
+	"some x in ([]) satisfies true"	=false
+	"every x in [1] satisfies ([])"	=null
+	"([]) instance of number"	=false
+	"([]) instance of string"	=false
+	"([]) instance of boolean"	=false
+	"([]) instance of Any"	=true
+	"([]) instance of Null"	=false
+	"([null]).a"	!TYPE_MISMATCH 0..10 .
+	"for x in ([null]) return x"	=[null]
+	"some x in ([null]) satisfies true"	=true
+	"every x in [1] satisfies ([null])"	=null
+	"([null]) instance of number"	=false
+	"([null]) instance of string"	=false
+	"([null]) instance of boolean"	=false
+	"([null]) instance of Any"	=true
+	"([null]) instance of Null"	=false
+	"([1]).a"	!TYPE_MISMATCH 0..7 .
+	"for x in ([1]) return x"	=[1]
+	"some x in ([1]) satisfies true"	=true
+	"every x in [1] satisfies ([1])"	=null
+	"([1]) instance of number"	=false
+	"([1]) instance of string"	=false
+	"([1]) instance of boolean"	=false
+	"([1]) instance of Any"	=true
+	"([1]) instance of Null"	=false
+	"([[1]]).a"	!TYPE_MISMATCH 0..9 .
+	"for x in ([[1]]) return x"	=[[1]]
+	"some x in ([[1]]) satisfies true"	=true
+	"every x in [1] satisfies ([[1]])"	=null
+	"([[1]]) instance of number"	=false
+	"([[1]]) instance of string"	=false
+	"([[1]]) instance of boolean"	=false
+	"([[1]]) instance of Any"	=true
+	"([[1]]) instance of Null"	=false
+	"-([1,\"a\",null])"	!TYPE_MISMATCH 0..15 -
+	"([1,\"a\",null]).a"	!TYPE_MISMATCH 0..16 .
+	"for x in ([1,\"a\",null]) return x"	=[1,"a",null]
+	"some x in ([1,\"a\",null]) satisfies true"	=true
+	"every x in [1] satisfies ([1,\"a\",null])"	=null
+	"([1,\"a\",null]) instance of number"	=false
+	"([1,\"a\",null]) instance of string"	=false
+	"([1,\"a\",null]) instance of boolean"	=false
+	"([1,\"a\",null]) instance of Any"	=true
+	"([1,\"a\",null]) instance of Null"	=false
+	"({}).a"	!MISSING_FIELD 0..6 .
+	"for x in ({}) return x"	!?SUBSET_UNSUPPORTED 9..13 for
+	"some x in ({}) satisfies true"	!?SUBSET_UNSUPPORTED 10..14 some
+	"every x in [1] satisfies ({})"	=null
+	"({}) instance of number"	=false
+	"({}) instance of string"	=false
+	"({}) instance of boolean"	=false
+	"({}) instance of Any"	=true
+	"({}) instance of Null"	=false
+	"({a:1}).a"	=1
+	"for x in ({a:1}) return x"	!?SUBSET_UNSUPPORTED 9..16 for
+	"some x in ({a:1}) satisfies true"	!?SUBSET_UNSUPPORTED 10..17 some
+	"every x in [1] satisfies ({a:1})"	=null
+	"({a:1}) instance of number"	=false
+	"({a:1}) instance of string"	=false
+	"({a:1}) instance of boolean"	=false
+	"({a:1}) instance of Any"	=true
+	"({a:1}) instance of Null"	=false
+	"-({a:{b:2}})"	!TYPE_MISMATCH 0..12 -
+	"({a:{b:2}}).a"	={"b":2}
+	"for x in ({a:{b:2}}) return x"	!?SUBSET_UNSUPPORTED 9..20 for
+	"some x in ({a:{b:2}}) satisfies true"	!?SUBSET_UNSUPPORTED 10..21 some
+	"every x in [1] satisfies ({a:{b:2}})"	=null
+	"({a:{b:2}}) instance of number"	=false
+	"({a:{b:2}}) instance of string"	=false

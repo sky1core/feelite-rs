@@ -93,7 +93,7 @@ pub(super) fn scalar(
                     op,
                     "separator processing must produce exactly one decimal literal",
                 ),
-                failure => semantic_stop(failure.diagnostic(span, op)),
+                failure => semantic_stop(failure.diagnostic(span).at_operation(op)),
             })?;
             Ok(Value::Number(digits.into_number()))
         }

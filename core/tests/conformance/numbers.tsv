@@ -1,0 +1,2398 @@
+	"min(1,1)"	=1
+	"min(1)"	=1
+	"min(1,1,1)"	=1
+	"min(null)"	!INVALID_ARGUMENT 0..9 min
+	"min([null])"	!INVALID_ARGUMENT 0..11 min
+	"min([1,null])"	!INVALID_ARGUMENT 0..13 min
+	"min(1,null)"	!INVALID_ARGUMENT 0..11 min
+	"min(null,1)"	!INVALID_ARGUMENT 0..11 min
+	"min(list:null)"	!INVALID_ARGUMENT 0..14 min
+	"min(true)"	!TYPE_MISMATCH 0..9 min
+	"min([true])"	!TYPE_MISMATCH 0..11 min
+	"min([1,true])"	!TYPE_MISMATCH 0..13 min
+	"min(1,true)"	!TYPE_MISMATCH 0..11 min
+	"min(true,1)"	!TYPE_MISMATCH 0..11 min
+	"min(list:true)"	!TYPE_MISMATCH 0..14 min
+	"min(false)"	!TYPE_MISMATCH 0..10 min
+	"min([false])"	!TYPE_MISMATCH 0..12 min
+	"min([1,false])"	!TYPE_MISMATCH 0..14 min
+	"min(1,false)"	!TYPE_MISMATCH 0..12 min
+	"min(false,1)"	!TYPE_MISMATCH 0..12 min
+	"min(list:false)"	!TYPE_MISMATCH 0..15 min
+	"min(0)"	=0
+	"min([0])"	=0
+	"min([1,0])"	=0
+	"min(1,0)"	=0
+	"min(0,1)"	=0
+	"min(list:0)"	!?SUBSET_UNSUPPORTED 0..11 min
+	"min(list:1)"	!?SUBSET_UNSUPPORTED 0..11 min
+	"min(list:-1)"	!?SUBSET_UNSUPPORTED 0..12 min
+	"min(list:2)"	!?SUBSET_UNSUPPORTED 0..11 min
+	"min(0.5)"	=0.5
+	"min([0.5])"	=0.5
+	"min([1,0.5])"	=0.5
+	"min(1,0.5)"	=0.5
+	"min(0.5,1)"	=0.5
+	"min(list:0.5)"	!?SUBSET_UNSUPPORTED 0..13 min
+	"min(99999999999999999999999999999999999999)"	=99999999999999999999999999999999999999
+	"min([99999999999999999999999999999999999999])"	=99999999999999999999999999999999999999
+	"min([1,99999999999999999999999999999999999999])"	=1
+	"min(1,99999999999999999999999999999999999999)"	=1
+	"min(99999999999999999999999999999999999999,1)"	=1
+	"min(list:99999999999999999999999999999999999999)"	!?SUBSET_UNSUPPORTED 0..48 min
+	"min(0.00000000000000000000000000000000000001)"	=0.00000000000000000000000000000000000001
+	"min([0.00000000000000000000000000000000000001])"	=0.00000000000000000000000000000000000001
+	"min([1,0.00000000000000000000000000000000000001])"	=0.00000000000000000000000000000000000001
+	"min(1,0.00000000000000000000000000000000000001)"	=0.00000000000000000000000000000000000001
+	"min(0.00000000000000000000000000000000000001,1)"	=0.00000000000000000000000000000000000001
+	"min(list:0.00000000000000000000000000000000000001)"	!?SUBSET_UNSUPPORTED 0..50 min
+	"min(list:\"\")"	!?SUBSET_UNSUPPORTED 0..12 min
+	"min(\"a\")"	="a"
+	"min([\"a\"])"	="a"
+	"min([1,\"a\"])"	!TYPE_MISMATCH 0..12 min
+	"min(1,\"a\")"	!TYPE_MISMATCH 0..10 min
+	"min(\"a\",1)"	!TYPE_MISMATCH 0..10 min
+	"min(list:\"a\")"	!?SUBSET_UNSUPPORTED 0..13 min
+	"min(\"한𐐷\")"	="한𐐷"
+	"min([\"한𐐷\"])"	="한𐐷"
+	"min([1,\"한𐐷\"])"	!TYPE_MISMATCH 0..18 min
+	"min(1,\"한𐐷\")"	!TYPE_MISMATCH 0..16 min
+	"min(\"한𐐷\",1)"	!TYPE_MISMATCH 0..16 min
+	"min(list:\"한𐐷\")"	!?SUBSET_UNSUPPORTED 0..19 min
+	"min([])"	=null
+	"min([[]])"	!?SUBSET_UNSUPPORTED 0..9 min
+	"min([1,[]])"	!TYPE_MISMATCH 0..11 min
+	"min(1,[])"	!TYPE_MISMATCH 0..9 min
+	"min([],1)"	!TYPE_MISMATCH 0..9 min
+	"min(list:[])"	=null
+	"min([[null]])"	!?SUBSET_UNSUPPORTED 0..13 min
+	"min([1,[null]])"	!TYPE_MISMATCH 0..15 min
+	"min(1,[null])"	!?SUBSET_UNSUPPORTED 0..13 min
+	"min([null],1)"	!?SUBSET_UNSUPPORTED 0..13 min
+	"min(list:[null])"	!INVALID_ARGUMENT 0..16 min
+	"min([1])"	=1
+	"min([[1]])"	!?SUBSET_UNSUPPORTED 0..10 min
+	"min([1,[1]])"	!TYPE_MISMATCH 0..12 min
+	"min(1,[1])"	!?SUBSET_UNSUPPORTED 0..10 min
+	"min([1],1)"	!?SUBSET_UNSUPPORTED 0..10 min
+	"min(list:[1])"	=1
+	"min([[[1]]])"	!TYPE_MISMATCH 0..12 min
+	"min([1,[[1]]])"	!TYPE_MISMATCH 0..14 min
+	"min(1,[[1]])"	!TYPE_MISMATCH 0..12 min
+	"min([[1]],1)"	!TYPE_MISMATCH 0..12 min
+	"min(list:[[1]])"	!?SUBSET_UNSUPPORTED 0..15 min
+	"min([1,true,\"a\"])"	!TYPE_MISMATCH 0..17 min
+	"min([[1,true,\"a\"]])"	!TYPE_MISMATCH 0..19 min
+	"min([1,[1,true,\"a\"]])"	!TYPE_MISMATCH 0..21 min
+	"min(1,[1,true,\"a\"])"	!TYPE_MISMATCH 0..19 min
+	"min([1,true,\"a\"],1)"	!TYPE_MISMATCH 0..19 min
+	"min(list:[1,true,\"a\"])"	!TYPE_MISMATCH 0..22 min
+	"min({})"	!TYPE_MISMATCH 0..7 min
+	"min([{}])"	!TYPE_MISMATCH 0..9 min
+	"min([1,{}])"	!TYPE_MISMATCH 0..11 min
+	"min(1,{})"	!TYPE_MISMATCH 0..9 min
+	"min({},1)"	!TYPE_MISMATCH 0..9 min
+	"min(list:{})"	!TYPE_MISMATCH 0..12 min
+	"min({a:1})"	!TYPE_MISMATCH 0..10 min
+	"min([{a:1}])"	!TYPE_MISMATCH 0..12 min
+	"min([1,{a:1}])"	!TYPE_MISMATCH 0..14 min
+	"min(1,{a:1})"	!TYPE_MISMATCH 0..12 min
+	"min({a:1},1)"	!TYPE_MISMATCH 0..12 min
+	"min(list:{a:1})"	!TYPE_MISMATCH 0..15 min
+	"min(list:{a:{b:1}})"	!TYPE_MISMATCH 0..19 min
+	"min(list:[\"a\"])"	="a"
+	"min(list:[false])"	!TYPE_MISMATCH 0..17 min
+	"min(list:[1,null])"	!INVALID_ARGUMENT 0..18 min
+	"min([false,true,null])"	!TYPE_MISMATCH 0..22 min
+	"min([false,1])"	!TYPE_MISMATCH 0..14 min
+	"min([\"a\",\"a\\u0000\"])"	="a"
+	"min([\"한\",\"𐐷\"])"	="한"
+	"min(unknown:1)"	!!SUBSET_UNSUPPORTED 4..11
+	"max(1,1)"	=1
+	"max(1)"	=1
+	"max(1,1,1)"	=1
+	"max(null)"	!INVALID_ARGUMENT 0..9 max
+	"max([null])"	!INVALID_ARGUMENT 0..11 max
+	"max([1,null])"	!INVALID_ARGUMENT 0..13 max
+	"max(1,null)"	!INVALID_ARGUMENT 0..11 max
+	"max(null,1)"	!INVALID_ARGUMENT 0..11 max
+	"max(list:null)"	!INVALID_ARGUMENT 0..14 max
+	"max(true)"	!TYPE_MISMATCH 0..9 max
+	"max([true])"	!TYPE_MISMATCH 0..11 max
+	"max([1,true])"	!TYPE_MISMATCH 0..13 max
+	"max(1,true)"	!TYPE_MISMATCH 0..11 max
+	"max(true,1)"	!TYPE_MISMATCH 0..11 max
+	"max(list:true)"	!TYPE_MISMATCH 0..14 max
+	"max(false)"	!TYPE_MISMATCH 0..10 max
+	"max([false])"	!TYPE_MISMATCH 0..12 max
+	"max([1,false])"	!TYPE_MISMATCH 0..14 max
+	"max(1,false)"	!TYPE_MISMATCH 0..12 max
+	"max(false,1)"	!TYPE_MISMATCH 0..12 max
+	"max(list:false)"	!TYPE_MISMATCH 0..15 max
+	"max(0)"	=0
+	"max([0])"	=0
+	"max([1,0])"	=1
+	"max(1,0)"	=1
+	"max(0,1)"	=1
+	"max(list:0)"	!?SUBSET_UNSUPPORTED 0..11 max
+	"max(list:1)"	!?SUBSET_UNSUPPORTED 0..11 max
+	"max(list:-1)"	!?SUBSET_UNSUPPORTED 0..12 max
+	"max(list:2)"	!?SUBSET_UNSUPPORTED 0..11 max
+	"max(0.5)"	=0.5
+	"max([0.5])"	=0.5
+	"max([1,0.5])"	=1
+	"max(1,0.5)"	=1
+	"max(0.5,1)"	=1
+	"max(list:0.5)"	!?SUBSET_UNSUPPORTED 0..13 max
+	"max(99999999999999999999999999999999999999)"	=99999999999999999999999999999999999999
+	"max([99999999999999999999999999999999999999])"	=99999999999999999999999999999999999999
+	"max([1,99999999999999999999999999999999999999])"	=99999999999999999999999999999999999999
+	"max(1,99999999999999999999999999999999999999)"	=99999999999999999999999999999999999999
+	"max(99999999999999999999999999999999999999,1)"	=99999999999999999999999999999999999999
+	"max(list:99999999999999999999999999999999999999)"	!?SUBSET_UNSUPPORTED 0..48 max
+	"max(0.00000000000000000000000000000000000001)"	=0.00000000000000000000000000000000000001
+	"max([0.00000000000000000000000000000000000001])"	=0.00000000000000000000000000000000000001
+	"max([1,0.00000000000000000000000000000000000001])"	=1
+	"max(1,0.00000000000000000000000000000000000001)"	=1
+	"max(0.00000000000000000000000000000000000001,1)"	=1
+	"max(list:0.00000000000000000000000000000000000001)"	!?SUBSET_UNSUPPORTED 0..50 max
+	"max(list:\"\")"	!?SUBSET_UNSUPPORTED 0..12 max
+	"max(\"a\")"	="a"
+	"max([\"a\"])"	="a"
+	"max([1,\"a\"])"	!TYPE_MISMATCH 0..12 max
+	"max(1,\"a\")"	!TYPE_MISMATCH 0..10 max
+	"max(\"a\",1)"	!TYPE_MISMATCH 0..10 max
+	"max(list:\"a\")"	!?SUBSET_UNSUPPORTED 0..13 max
+	"max(\"한𐐷\")"	="한𐐷"
+	"max([\"한𐐷\"])"	="한𐐷"
+	"max([1,\"한𐐷\"])"	!TYPE_MISMATCH 0..18 max
+	"max(1,\"한𐐷\")"	!TYPE_MISMATCH 0..16 max
+	"max(\"한𐐷\",1)"	!TYPE_MISMATCH 0..16 max
+	"max(list:\"한𐐷\")"	!?SUBSET_UNSUPPORTED 0..19 max
+	"max([])"	=null
+	"max([[]])"	!?SUBSET_UNSUPPORTED 0..9 max
+	"max([1,[]])"	!TYPE_MISMATCH 0..11 max
+	"max(1,[])"	!TYPE_MISMATCH 0..9 max
+	"max([],1)"	!TYPE_MISMATCH 0..9 max
+	"max(list:[])"	=null
+	"max([[null]])"	!?SUBSET_UNSUPPORTED 0..13 max
+	"max([1,[null]])"	!TYPE_MISMATCH 0..15 max
+	"max(1,[null])"	!?SUBSET_UNSUPPORTED 0..13 max
+	"max([null],1)"	!?SUBSET_UNSUPPORTED 0..13 max
+	"max(list:[null])"	!INVALID_ARGUMENT 0..16 max
+	"max([1])"	=1
+	"max([[1]])"	!?SUBSET_UNSUPPORTED 0..10 max
+	"max([1,[1]])"	!TYPE_MISMATCH 0..12 max
+	"max(1,[1])"	!?SUBSET_UNSUPPORTED 0..10 max
+	"max([1],1)"	!?SUBSET_UNSUPPORTED 0..10 max
+	"max(list:[1])"	=1
+	"max([[[1]]])"	!TYPE_MISMATCH 0..12 max
+	"max([1,[[1]]])"	!TYPE_MISMATCH 0..14 max
+	"max(1,[[1]])"	!TYPE_MISMATCH 0..12 max
+	"max([[1]],1)"	!TYPE_MISMATCH 0..12 max
+	"max(list:[[1]])"	!?SUBSET_UNSUPPORTED 0..15 max
+	"max([1,true,\"a\"])"	!TYPE_MISMATCH 0..17 max
+	"max([[1,true,\"a\"]])"	!TYPE_MISMATCH 0..19 max
+	"max([1,[1,true,\"a\"]])"	!TYPE_MISMATCH 0..21 max
+	"max(1,[1,true,\"a\"])"	!TYPE_MISMATCH 0..19 max
+	"max([1,true,\"a\"],1)"	!TYPE_MISMATCH 0..19 max
+	"max(list:[1,true,\"a\"])"	!TYPE_MISMATCH 0..22 max
+	"max({})"	!TYPE_MISMATCH 0..7 max
+	"max([{}])"	!TYPE_MISMATCH 0..9 max
+	"max([1,{}])"	!TYPE_MISMATCH 0..11 max
+	"max(1,{})"	!TYPE_MISMATCH 0..9 max
+	"max({},1)"	!TYPE_MISMATCH 0..9 max
+	"max(list:{})"	!TYPE_MISMATCH 0..12 max
+	"max({a:1})"	!TYPE_MISMATCH 0..10 max
+	"max([{a:1}])"	!TYPE_MISMATCH 0..12 max
+	"max([1,{a:1}])"	!TYPE_MISMATCH 0..14 max
+	"max(1,{a:1})"	!TYPE_MISMATCH 0..12 max
+	"max({a:1},1)"	!TYPE_MISMATCH 0..12 max
+	"max(list:{a:1})"	!TYPE_MISMATCH 0..15 max
+	"max(list:{a:{b:1}})"	!TYPE_MISMATCH 0..19 max
+	"max(list:[\"a\"])"	="a"
+	"max(list:[false])"	!TYPE_MISMATCH 0..17 max
+	"max(list:[1,null])"	!INVALID_ARGUMENT 0..18 max
+	"max([false,true,null])"	!TYPE_MISMATCH 0..22 max
+	"max([false,1])"	!TYPE_MISMATCH 0..14 max
+	"max([\"a\",\"a\\u0000\"])"	="a\u0000"
+	"max([\"한\",\"𐐷\"])"	="𐐷"
+	"max(unknown:1)"	!!SUBSET_UNSUPPORTED 4..11
+	"sum(1,1)"	=2
+	"sum(1)"	=1
+	"sum(1,1,1)"	=3
+	"sum(null)"	!INVALID_ARGUMENT 0..9 sum
+	"sum([null])"	!INVALID_ARGUMENT 0..11 sum
+	"sum([1,null])"	!INVALID_ARGUMENT 0..13 sum
+	"sum(1,null)"	!INVALID_ARGUMENT 0..11 sum
+	"sum(null,1)"	!INVALID_ARGUMENT 0..11 sum
+	"sum(list:null)"	!INVALID_ARGUMENT 0..14 sum
+	"sum(true)"	!TYPE_MISMATCH 0..9 sum
+	"sum([true])"	!TYPE_MISMATCH 0..11 sum
+	"sum([1,true])"	!TYPE_MISMATCH 0..13 sum
+	"sum(1,true)"	!TYPE_MISMATCH 0..11 sum
+	"sum(true,1)"	!TYPE_MISMATCH 0..11 sum
+	"sum(list:true)"	!TYPE_MISMATCH 0..14 sum
+	"sum(false)"	!TYPE_MISMATCH 0..10 sum
+	"sum([false])"	!TYPE_MISMATCH 0..12 sum
+	"sum([1,false])"	!TYPE_MISMATCH 0..14 sum
+	"sum(1,false)"	!TYPE_MISMATCH 0..12 sum
+	"sum(false,1)"	!TYPE_MISMATCH 0..12 sum
+	"sum(list:false)"	!TYPE_MISMATCH 0..15 sum
+	"sum(0)"	=0
+	"sum([0])"	=0
+	"sum([1,0])"	=1
+	"sum(1,0)"	=1
+	"sum(0,1)"	=1
+	"sum(list:0)"	!?SUBSET_UNSUPPORTED 0..11 sum
+	"sum(list:1)"	!?SUBSET_UNSUPPORTED 0..11 sum
+	"sum(list:-1)"	!?SUBSET_UNSUPPORTED 0..12 sum
+	"sum(list:2)"	!?SUBSET_UNSUPPORTED 0..11 sum
+	"sum(0.5)"	=0.5
+	"sum([0.5])"	=0.5
+	"sum([1,0.5])"	=1.5
+	"sum(1,0.5)"	=1.5
+	"sum(0.5,1)"	=1.5
+	"sum(list:0.5)"	!?SUBSET_UNSUPPORTED 0..13 sum
+	"sum(99999999999999999999999999999999999999)"	=99999999999999999999999999999999999999
+	"sum([99999999999999999999999999999999999999])"	=99999999999999999999999999999999999999
+	"sum([1,99999999999999999999999999999999999999])"	!NUMBER_OVERFLOW 0..47 sum
+	"sum(1,99999999999999999999999999999999999999)"	!NUMBER_OVERFLOW 0..45 sum
+	"sum(99999999999999999999999999999999999999,1)"	!NUMBER_OVERFLOW 0..45 sum
+	"sum(list:99999999999999999999999999999999999999)"	!?SUBSET_UNSUPPORTED 0..48 sum
+	"sum(0.00000000000000000000000000000000000001)"	=0.00000000000000000000000000000000000001
+	"sum([0.00000000000000000000000000000000000001])"	=0.00000000000000000000000000000000000001
+	"sum([1,0.00000000000000000000000000000000000001])"	!NUMBER_OVERFLOW 0..49 sum
+	"sum(1,0.00000000000000000000000000000000000001)"	!NUMBER_OVERFLOW 0..47 sum
+	"sum(0.00000000000000000000000000000000000001,1)"	!NUMBER_OVERFLOW 0..47 sum
+	"sum(list:0.00000000000000000000000000000000000001)"	!?SUBSET_UNSUPPORTED 0..50 sum
+	"sum(list:\"\")"	!TYPE_MISMATCH 0..12 sum
+	"sum(\"a\")"	!TYPE_MISMATCH 0..8 sum
+	"sum([\"a\"])"	!TYPE_MISMATCH 0..10 sum
+	"sum([1,\"a\"])"	!TYPE_MISMATCH 0..12 sum
+	"sum(1,\"a\")"	!TYPE_MISMATCH 0..10 sum
+	"sum(\"a\",1)"	!TYPE_MISMATCH 0..10 sum
+	"sum(list:\"a\")"	!TYPE_MISMATCH 0..13 sum
+	"sum(\"한𐐷\")"	!TYPE_MISMATCH 0..14 sum
+	"sum([\"한𐐷\"])"	!TYPE_MISMATCH 0..16 sum
+	"sum([1,\"한𐐷\"])"	!TYPE_MISMATCH 0..18 sum
+	"sum(1,\"한𐐷\")"	!TYPE_MISMATCH 0..16 sum
+	"sum(\"한𐐷\",1)"	!TYPE_MISMATCH 0..16 sum
+	"sum(list:\"한𐐷\")"	!TYPE_MISMATCH 0..19 sum
+	"sum([])"	=null
+	"sum([[]])"	!?SUBSET_UNSUPPORTED 0..9 sum
+	"sum([1,[]])"	!TYPE_MISMATCH 0..11 sum
+	"sum(1,[])"	!TYPE_MISMATCH 0..9 sum
+	"sum([],1)"	!TYPE_MISMATCH 0..9 sum
+	"sum(list:[])"	=null
+	"sum([[null]])"	!?SUBSET_UNSUPPORTED 0..13 sum
+	"sum([1,[null]])"	!TYPE_MISMATCH 0..15 sum
+	"sum(1,[null])"	!?SUBSET_UNSUPPORTED 0..13 sum
+	"sum([null],1)"	!?SUBSET_UNSUPPORTED 0..13 sum
+	"sum(list:[null])"	!INVALID_ARGUMENT 0..16 sum
+	"sum([1])"	=1
+	"sum([[1]])"	!?SUBSET_UNSUPPORTED 0..10 sum
+	"sum([1,[1]])"	!TYPE_MISMATCH 0..12 sum
+	"sum(1,[1])"	!?SUBSET_UNSUPPORTED 0..10 sum
+	"sum([1],1)"	!?SUBSET_UNSUPPORTED 0..10 sum
+	"sum(list:[1])"	=1
+	"sum([[[1]]])"	!TYPE_MISMATCH 0..12 sum
+	"sum([1,[[1]]])"	!TYPE_MISMATCH 0..14 sum
+	"sum(1,[[1]])"	!TYPE_MISMATCH 0..12 sum
+	"sum([[1]],1)"	!TYPE_MISMATCH 0..12 sum
+	"sum(list:[[1]])"	!?SUBSET_UNSUPPORTED 0..15 sum
+	"sum([1,true,\"a\"])"	!TYPE_MISMATCH 0..17 sum
+	"sum([[1,true,\"a\"]])"	!TYPE_MISMATCH 0..19 sum
+	"sum([1,[1,true,\"a\"]])"	!TYPE_MISMATCH 0..21 sum
+	"sum(1,[1,true,\"a\"])"	!TYPE_MISMATCH 0..19 sum
+	"sum([1,true,\"a\"],1)"	!TYPE_MISMATCH 0..19 sum
+	"sum(list:[1,true,\"a\"])"	!TYPE_MISMATCH 0..22 sum
+	"sum({})"	!TYPE_MISMATCH 0..7 sum
+	"sum([{}])"	!TYPE_MISMATCH 0..9 sum
+	"sum([1,{}])"	!TYPE_MISMATCH 0..11 sum
+	"sum(1,{})"	!TYPE_MISMATCH 0..9 sum
+	"sum({},1)"	!TYPE_MISMATCH 0..9 sum
+	"sum(list:{})"	!TYPE_MISMATCH 0..12 sum
+	"sum({a:1})"	!TYPE_MISMATCH 0..10 sum
+	"sum([{a:1}])"	!TYPE_MISMATCH 0..12 sum
+	"sum([1,{a:1}])"	!TYPE_MISMATCH 0..14 sum
+	"sum(1,{a:1})"	!TYPE_MISMATCH 0..12 sum
+	"sum({a:1},1)"	!TYPE_MISMATCH 0..12 sum
+	"sum(list:{a:1})"	!TYPE_MISMATCH 0..15 sum
+	"sum(list:{a:{b:1}})"	!TYPE_MISMATCH 0..19 sum
+	"sum(list:[\"a\"])"	!TYPE_MISMATCH 0..15 sum
+	"sum(list:[false])"	!TYPE_MISMATCH 0..17 sum
+	"sum(list:[1,null])"	!INVALID_ARGUMENT 0..18 sum
+	"sum([false,true,null])"	!TYPE_MISMATCH 0..22 sum
+	"sum([false,1])"	!TYPE_MISMATCH 0..14 sum
+	"sum([\"a\",\"a\\u0000\"])"	!TYPE_MISMATCH 0..20 sum
+	"sum([\"한\",\"𐐷\"])"	!TYPE_MISMATCH 0..19 sum
+	"sum(unknown:1)"	!!SUBSET_UNSUPPORTED 4..11
+	"all([null])"	=null
+	"all([true,null])"	=null
+	"all(list:null)"	!INVALID_ARGUMENT 0..14 all
+	"all([true])"	=true
+	"all([true,true])"	=true
+	"all(list:true)"	!?SUBSET_UNSUPPORTED 0..14 all
+	"all([false])"	=false
+	"all([true,false])"	=false
+	"all(false,true)"	=false
+	"all(list:false)"	!?SUBSET_UNSUPPORTED 0..15 all
+	"all([0])"	!TYPE_MISMATCH 0..8 all
+	"all([true,0])"	!TYPE_MISMATCH 0..13 all
+	"all(0,true)"	!TYPE_MISMATCH 0..11 all
+	"all(list:0)"	!TYPE_MISMATCH 0..11 all
+	"all(list:1)"	!TYPE_MISMATCH 0..11 all
+	"all(list:-1)"	!TYPE_MISMATCH 0..12 all
+	"all(list:2)"	!TYPE_MISMATCH 0..11 all
+	"all(0.5)"	!TYPE_MISMATCH 0..8 all
+	"all([0.5])"	!TYPE_MISMATCH 0..10 all
+	"all([true,0.5])"	!TYPE_MISMATCH 0..15 all
+	"all(true,0.5)"	!TYPE_MISMATCH 0..13 all
+	"all(0.5,true)"	!TYPE_MISMATCH 0..13 all
+	"all(list:0.5)"	!TYPE_MISMATCH 0..13 all
+	"all(99999999999999999999999999999999999999)"	!TYPE_MISMATCH 0..43 all
+	"all([99999999999999999999999999999999999999])"	!TYPE_MISMATCH 0..45 all
+	"all([true,99999999999999999999999999999999999999])"	!TYPE_MISMATCH 0..50 all
+	"all(true,99999999999999999999999999999999999999)"	!TYPE_MISMATCH 0..48 all
+	"all(99999999999999999999999999999999999999,true)"	!TYPE_MISMATCH 0..48 all
+	"all(list:99999999999999999999999999999999999999)"	!TYPE_MISMATCH 0..48 all
+	"all(0.00000000000000000000000000000000000001)"	!TYPE_MISMATCH 0..45 all
+	"all([0.00000000000000000000000000000000000001])"	!TYPE_MISMATCH 0..47 all
+	"all([true,0.00000000000000000000000000000000000001])"	!TYPE_MISMATCH 0..52 all
+	"all(true,0.00000000000000000000000000000000000001)"	!TYPE_MISMATCH 0..50 all
+	"all(0.00000000000000000000000000000000000001,true)"	!TYPE_MISMATCH 0..50 all
+	"all(list:0.00000000000000000000000000000000000001)"	!TYPE_MISMATCH 0..50 all
+	"all(list:\"\")"	!TYPE_MISMATCH 0..12 all
+	"all([\"a\"])"	!TYPE_MISMATCH 0..10 all
+	"all([true,\"a\"])"	!TYPE_MISMATCH 0..15 all
+	"all(\"a\",true)"	!TYPE_MISMATCH 0..13 all
+	"all(list:\"a\")"	!TYPE_MISMATCH 0..13 all
+	"all(\"한𐐷\")"	!TYPE_MISMATCH 0..14 all
+	"all([\"한𐐷\"])"	!TYPE_MISMATCH 0..16 all
+	"all([true,\"한𐐷\"])"	!TYPE_MISMATCH 0..21 all
+	"all(true,\"한𐐷\")"	!TYPE_MISMATCH 0..19 all
+	"all(\"한𐐷\",true)"	!TYPE_MISMATCH 0..19 all
+	"all(list:\"한𐐷\")"	!TYPE_MISMATCH 0..19 all
+	"all([[]])"	!?SUBSET_UNSUPPORTED 0..9 all
+	"all([true,[]])"	!TYPE_MISMATCH 0..14 all
+	"all([],true)"	!TYPE_MISMATCH 0..12 all
+	"all(list:[])"	=true
+	"all([[null]])"	!?SUBSET_UNSUPPORTED 0..13 all
+	"all([true,[null]])"	!TYPE_MISMATCH 0..18 all
+	"all(true,[null])"	!?SUBSET_UNSUPPORTED 0..16 all
+	"all(list:[null])"	=null
+	"all([1])"	!TYPE_MISMATCH 0..8 all
+	"all([[1]])"	!TYPE_MISMATCH 0..10 all
+	"all([true,[1]])"	!TYPE_MISMATCH 0..15 all
+	"all(true,[1])"	!TYPE_MISMATCH 0..13 all
+	"all(list:[1])"	!TYPE_MISMATCH 0..13 all
+	"all([[[1]]])"	!TYPE_MISMATCH 0..12 all
+	"all([true,[[1]]])"	!TYPE_MISMATCH 0..17 all
+	"all(true,[[1]])"	!TYPE_MISMATCH 0..15 all
+	"all([[1]],true)"	!TYPE_MISMATCH 0..15 all
+	"all(list:[[1]])"	!TYPE_MISMATCH 0..15 all
+	"all([1,true,\"a\"])"	!TYPE_MISMATCH 0..17 all
+	"all([[1,true,\"a\"]])"	!TYPE_MISMATCH 0..19 all
+	"all([true,[1,true,\"a\"]])"	!TYPE_MISMATCH 0..24 all
+	"all(true,[1,true,\"a\"])"	!TYPE_MISMATCH 0..22 all
+	"all([1,true,\"a\"],true)"	!TYPE_MISMATCH 0..22 all
+	"all(list:[1,true,\"a\"])"	!TYPE_MISMATCH 0..22 all
+	"all([{}])"	!TYPE_MISMATCH 0..9 all
+	"all([true,{}])"	!TYPE_MISMATCH 0..14 all
+	"all({},true)"	!TYPE_MISMATCH 0..12 all
+	"all(list:{})"	!TYPE_MISMATCH 0..12 all
+	"all({a:1})"	!TYPE_MISMATCH 0..10 all
+	"all([{a:1}])"	!TYPE_MISMATCH 0..12 all
+	"all([true,{a:1}])"	!TYPE_MISMATCH 0..17 all
+	"all(true,{a:1})"	!TYPE_MISMATCH 0..15 all
+	"all({a:1},true)"	!TYPE_MISMATCH 0..15 all
+	"all(list:{a:1})"	!TYPE_MISMATCH 0..15 all
+	"all(list:{a:{b:1}})"	!TYPE_MISMATCH 0..19 all
+	"all(list:[\"a\"])"	!TYPE_MISMATCH 0..15 all
+	"all(list:[false])"	=false
+	"all(list:[1,null])"	!TYPE_MISMATCH 0..18 all
+	"all([false,true,null])"	=false
+	"all([false,1])"	!TYPE_MISMATCH 0..14 all
+	"all([\"a\",\"a\\u0000\"])"	!TYPE_MISMATCH 0..20 all
+	"all([\"한\",\"𐐷\"])"	!TYPE_MISMATCH 0..19 all
+	"all(unknown:1)"	!!SUBSET_UNSUPPORTED 4..11
+	"any([null])"	=null
+	"any([true,null])"	=true
+	"any(list:null)"	!INVALID_ARGUMENT 0..14 any
+	"any([true])"	=true
+	"any([true,true])"	=true
+	"any(list:true)"	!?SUBSET_UNSUPPORTED 0..14 any
+	"any([false])"	=false
+	"any([true,false])"	=true
+	"any(true,false)"	=true
+	"any(list:false)"	!?SUBSET_UNSUPPORTED 0..15 any
+	"any([0])"	!TYPE_MISMATCH 0..8 any
+	"any([true,0])"	!TYPE_MISMATCH 0..13 any
+	"any(true,0)"	!TYPE_MISMATCH 0..11 any
+	"any(list:0)"	!TYPE_MISMATCH 0..11 any
+	"any(list:1)"	!TYPE_MISMATCH 0..11 any
+	"any(list:-1)"	!TYPE_MISMATCH 0..12 any
+	"any(list:2)"	!TYPE_MISMATCH 0..11 any
+	"any(0.5)"	!TYPE_MISMATCH 0..8 any
+	"any([0.5])"	!TYPE_MISMATCH 0..10 any
+	"any([true,0.5])"	!TYPE_MISMATCH 0..15 any
+	"any(true,0.5)"	!TYPE_MISMATCH 0..13 any
+	"any(0.5,true)"	!TYPE_MISMATCH 0..13 any
+	"any(list:0.5)"	!TYPE_MISMATCH 0..13 any
+	"any(99999999999999999999999999999999999999)"	!TYPE_MISMATCH 0..43 any
+	"any([99999999999999999999999999999999999999])"	!TYPE_MISMATCH 0..45 any
+	"any([true,99999999999999999999999999999999999999])"	!TYPE_MISMATCH 0..50 any
+	"any(true,99999999999999999999999999999999999999)"	!TYPE_MISMATCH 0..48 any
+	"any(99999999999999999999999999999999999999,true)"	!TYPE_MISMATCH 0..48 any
+	"any(list:99999999999999999999999999999999999999)"	!TYPE_MISMATCH 0..48 any
+	"any(0.00000000000000000000000000000000000001)"	!TYPE_MISMATCH 0..45 any
+	"any([0.00000000000000000000000000000000000001])"	!TYPE_MISMATCH 0..47 any
+	"any([true,0.00000000000000000000000000000000000001])"	!TYPE_MISMATCH 0..52 any
+	"any(true,0.00000000000000000000000000000000000001)"	!TYPE_MISMATCH 0..50 any
+	"any(0.00000000000000000000000000000000000001,true)"	!TYPE_MISMATCH 0..50 any
+	"any(list:0.00000000000000000000000000000000000001)"	!TYPE_MISMATCH 0..50 any
+	"any(list:\"\")"	!TYPE_MISMATCH 0..12 any
+	"any([\"a\"])"	!TYPE_MISMATCH 0..10 any
+	"any([true,\"a\"])"	!TYPE_MISMATCH 0..15 any
+	"any(true,\"a\")"	!TYPE_MISMATCH 0..13 any
+	"any(list:\"a\")"	!TYPE_MISMATCH 0..13 any
+	"any(\"한𐐷\")"	!TYPE_MISMATCH 0..14 any
+	"any([\"한𐐷\"])"	!TYPE_MISMATCH 0..16 any
+	"any([true,\"한𐐷\"])"	!TYPE_MISMATCH 0..21 any
+	"any(true,\"한𐐷\")"	!TYPE_MISMATCH 0..19 any
+	"any(\"한𐐷\",true)"	!TYPE_MISMATCH 0..19 any
+	"any(list:\"한𐐷\")"	!TYPE_MISMATCH 0..19 any
+	"any([[]])"	!?SUBSET_UNSUPPORTED 0..9 any
+	"any([true,[]])"	!TYPE_MISMATCH 0..14 any
+	"any(true,[])"	!TYPE_MISMATCH 0..12 any
+	"any(list:[])"	=false
+	"any([[null]])"	!?SUBSET_UNSUPPORTED 0..13 any
+	"any([true,[null]])"	!TYPE_MISMATCH 0..18 any
+	"any(true,[null])"	!?SUBSET_UNSUPPORTED 0..16 any
+	"any([null],true)"	!?SUBSET_UNSUPPORTED 0..16 any
+	"any(list:[null])"	=null
+	"any([1])"	!TYPE_MISMATCH 0..8 any
+	"any([[1]])"	!TYPE_MISMATCH 0..10 any
+	"any([true,[1]])"	!TYPE_MISMATCH 0..15 any
+	"any(true,[1])"	!TYPE_MISMATCH 0..13 any
+	"any([1],true)"	!TYPE_MISMATCH 0..13 any
+	"any(list:[1])"	!TYPE_MISMATCH 0..13 any
+	"any([[[1]]])"	!TYPE_MISMATCH 0..12 any
+	"any([true,[[1]]])"	!TYPE_MISMATCH 0..17 any
+	"any(true,[[1]])"	!TYPE_MISMATCH 0..15 any
+	"any([[1]],true)"	!TYPE_MISMATCH 0..15 any
+	"any(list:[[1]])"	!TYPE_MISMATCH 0..15 any
+	"any([1,true,\"a\"])"	!TYPE_MISMATCH 0..17 any
+	"any([[1,true,\"a\"]])"	!TYPE_MISMATCH 0..19 any
+	"any([true,[1,true,\"a\"]])"	!TYPE_MISMATCH 0..24 any
+	"any(true,[1,true,\"a\"])"	!TYPE_MISMATCH 0..22 any
+	"any([1,true,\"a\"],true)"	!TYPE_MISMATCH 0..22 any
+	"any(list:[1,true,\"a\"])"	!TYPE_MISMATCH 0..22 any
+	"any([{}])"	!TYPE_MISMATCH 0..9 any
+	"any([true,{}])"	!TYPE_MISMATCH 0..14 any
+	"any(true,{})"	!TYPE_MISMATCH 0..12 any
+	"any(list:{})"	!TYPE_MISMATCH 0..12 any
+	"any({a:1})"	!TYPE_MISMATCH 0..10 any
+	"any([{a:1}])"	!TYPE_MISMATCH 0..12 any
+	"any([true,{a:1}])"	!TYPE_MISMATCH 0..17 any
+	"any(true,{a:1})"	!TYPE_MISMATCH 0..15 any
+	"any({a:1},true)"	!TYPE_MISMATCH 0..15 any
+	"any(list:{a:1})"	!TYPE_MISMATCH 0..15 any
+	"any(list:{a:{b:1}})"	!TYPE_MISMATCH 0..19 any
+	"any(list:[\"a\"])"	!TYPE_MISMATCH 0..15 any
+	"any(list:[false])"	=false
+	"any(list:[1,null])"	!TYPE_MISMATCH 0..18 any
+	"any([false,true,null])"	=true
+	"any([false,1])"	!TYPE_MISMATCH 0..14 any
+	"any([\"a\",\"a\\u0000\"])"	!TYPE_MISMATCH 0..20 any
+	"any([\"한\",\"𐐷\"])"	!TYPE_MISMATCH 0..19 any
+	"any(unknown:1)"	!!SUBSET_UNSUPPORTED 4..11
+	"mean(1,1)"	=1
+	"mean(1)"	=1
+	"mean(1,1,1)"	=1
+	"mean(null)"	!INVALID_ARGUMENT 0..10 mean
+	"mean([null])"	!INVALID_ARGUMENT 0..12 mean
+	"mean([1,null])"	!INVALID_ARGUMENT 0..14 mean
+	"mean(1,null)"	!INVALID_ARGUMENT 0..12 mean
+	"mean(null,1)"	!INVALID_ARGUMENT 0..12 mean
+	"mean(list:null)"	!INVALID_ARGUMENT 0..15 mean
+	"mean(true)"	!TYPE_MISMATCH 0..10 mean
+	"mean([true])"	!TYPE_MISMATCH 0..12 mean
+	"mean([1,true])"	!TYPE_MISMATCH 0..14 mean
+	"mean(1,true)"	!TYPE_MISMATCH 0..12 mean
+	"mean(true,1)"	!TYPE_MISMATCH 0..12 mean
+	"mean(list:true)"	!TYPE_MISMATCH 0..15 mean
+	"mean(false)"	!TYPE_MISMATCH 0..11 mean
+	"mean([false])"	!TYPE_MISMATCH 0..13 mean
+	"mean([1,false])"	!TYPE_MISMATCH 0..15 mean
+	"mean(1,false)"	!TYPE_MISMATCH 0..13 mean
+	"mean(false,1)"	!TYPE_MISMATCH 0..13 mean
+	"mean(list:false)"	!TYPE_MISMATCH 0..16 mean
+	"mean(0)"	=0
+	"mean([0])"	=0
+	"mean([1,0])"	=0.5
+	"mean(1,0)"	=0.5
+	"mean(0,1)"	=0.5
+	"mean(list:0)"	!?SUBSET_UNSUPPORTED 0..12 mean
+	"mean(list:1)"	!?SUBSET_UNSUPPORTED 0..12 mean
+	"mean(list:-1)"	!?SUBSET_UNSUPPORTED 0..13 mean
+	"mean(list:2)"	!?SUBSET_UNSUPPORTED 0..12 mean
+	"mean(0.5)"	=0.5
+	"mean([0.5])"	=0.5
+	"mean([1,0.5])"	=0.75
+	"mean(1,0.5)"	=0.75
+	"mean(0.5,1)"	=0.75
+	"mean(list:0.5)"	!?SUBSET_UNSUPPORTED 0..14 mean
+	"mean(99999999999999999999999999999999999999)"	=99999999999999999999999999999999999999
+	"mean([99999999999999999999999999999999999999])"	=99999999999999999999999999999999999999
+	"mean([1,99999999999999999999999999999999999999])"	=50000000000000000000000000000000000000
+	"mean(1,99999999999999999999999999999999999999)"	=50000000000000000000000000000000000000
+	"mean(99999999999999999999999999999999999999,1)"	=50000000000000000000000000000000000000
+	"mean(list:99999999999999999999999999999999999999)"	!?SUBSET_UNSUPPORTED 0..49 mean
+	"mean(0.00000000000000000000000000000000000001)"	=0
+	"mean([0.00000000000000000000000000000000000001])"	=0
+	"mean([1,0.00000000000000000000000000000000000001])"	=0.5
+	"mean(1,0.00000000000000000000000000000000000001)"	=0.5
+	"mean(0.00000000000000000000000000000000000001,1)"	=0.5
+	"mean(list:0.00000000000000000000000000000000000001)"	!?SUBSET_UNSUPPORTED 0..51 mean
+	"mean(list:\"\")"	!TYPE_MISMATCH 0..13 mean
+	"mean(\"a\")"	!TYPE_MISMATCH 0..9 mean
+	"mean([\"a\"])"	!TYPE_MISMATCH 0..11 mean
+	"mean([1,\"a\"])"	!TYPE_MISMATCH 0..13 mean
+	"mean(1,\"a\")"	!TYPE_MISMATCH 0..11 mean
+	"mean(\"a\",1)"	!TYPE_MISMATCH 0..11 mean
+	"mean(list:\"a\")"	!TYPE_MISMATCH 0..14 mean
+	"mean(\"한𐐷\")"	!TYPE_MISMATCH 0..15 mean
+	"mean([\"한𐐷\"])"	!TYPE_MISMATCH 0..17 mean
+	"mean([1,\"한𐐷\"])"	!TYPE_MISMATCH 0..19 mean
+	"mean(1,\"한𐐷\")"	!TYPE_MISMATCH 0..17 mean
+	"mean(\"한𐐷\",1)"	!TYPE_MISMATCH 0..17 mean
+	"mean(list:\"한𐐷\")"	!TYPE_MISMATCH 0..20 mean
+	"mean([])"	=null
+	"mean([[]])"	!?SUBSET_UNSUPPORTED 0..10 mean
+	"mean([1,[]])"	!TYPE_MISMATCH 0..12 mean
+	"mean(1,[])"	!TYPE_MISMATCH 0..10 mean
+	"mean([],1)"	!TYPE_MISMATCH 0..10 mean
+	"mean(list:[])"	=null
+	"mean([[null]])"	!?SUBSET_UNSUPPORTED 0..14 mean
+	"mean([1,[null]])"	!TYPE_MISMATCH 0..16 mean
+	"mean(1,[null])"	!?SUBSET_UNSUPPORTED 0..14 mean
+	"mean([null],1)"	!?SUBSET_UNSUPPORTED 0..14 mean
+	"mean(list:[null])"	!INVALID_ARGUMENT 0..17 mean
+	"mean([1])"	=1
+	"mean([[1]])"	!?SUBSET_UNSUPPORTED 0..11 mean
+	"mean([1,[1]])"	!TYPE_MISMATCH 0..13 mean
+	"mean(1,[1])"	!?SUBSET_UNSUPPORTED 0..11 mean
+	"mean([1],1)"	!?SUBSET_UNSUPPORTED 0..11 mean
+	"mean(list:[1])"	=1
+	"mean([[[1]]])"	!TYPE_MISMATCH 0..13 mean
+	"mean([1,[[1]]])"	!TYPE_MISMATCH 0..15 mean
+	"mean(1,[[1]])"	!TYPE_MISMATCH 0..13 mean
+	"mean([[1]],1)"	!TYPE_MISMATCH 0..13 mean
+	"mean(list:[[1]])"	!?SUBSET_UNSUPPORTED 0..16 mean
+	"mean([1,true,\"a\"])"	!TYPE_MISMATCH 0..18 mean
+	"mean([[1,true,\"a\"]])"	!TYPE_MISMATCH 0..20 mean
+	"mean([1,[1,true,\"a\"]])"	!TYPE_MISMATCH 0..22 mean
+	"mean(1,[1,true,\"a\"])"	!TYPE_MISMATCH 0..20 mean
+	"mean([1,true,\"a\"],1)"	!TYPE_MISMATCH 0..20 mean
+	"mean(list:[1,true,\"a\"])"	!TYPE_MISMATCH 0..23 mean
+	"mean({})"	!TYPE_MISMATCH 0..8 mean
+	"mean([{}])"	!TYPE_MISMATCH 0..10 mean
+	"mean([1,{}])"	!TYPE_MISMATCH 0..12 mean
+	"mean(1,{})"	!TYPE_MISMATCH 0..10 mean
+	"mean({},1)"	!TYPE_MISMATCH 0..10 mean
+	"mean(list:{})"	!TYPE_MISMATCH 0..13 mean
+	"mean({a:1})"	!TYPE_MISMATCH 0..11 mean
+	"mean([{a:1}])"	!TYPE_MISMATCH 0..13 mean
+	"mean([1,{a:1}])"	!TYPE_MISMATCH 0..15 mean
+	"mean(1,{a:1})"	!TYPE_MISMATCH 0..13 mean
+	"mean({a:1},1)"	!TYPE_MISMATCH 0..13 mean
+	"mean(list:{a:1})"	!TYPE_MISMATCH 0..16 mean
+	"mean(list:{a:{b:1}})"	!TYPE_MISMATCH 0..20 mean
+	"mean(list:[\"a\"])"	!TYPE_MISMATCH 0..16 mean
+	"mean(list:[false])"	!TYPE_MISMATCH 0..18 mean
+	"mean(list:[1,null])"	!INVALID_ARGUMENT 0..19 mean
+	"mean([false,true,null])"	!TYPE_MISMATCH 0..23 mean
+	"mean([false,1])"	!TYPE_MISMATCH 0..15 mean
+	"mean([\"a\",\"a\\u0000\"])"	!TYPE_MISMATCH 0..21 mean
+	"mean([\"한\",\"𐐷\"])"	!TYPE_MISMATCH 0..20 mean
+	"mean(unknown:1)"	!!SUBSET_UNSUPPORTED 5..12
+	"median(1,1)"	=1
+	"median(1)"	=1
+	"median(1,1,1)"	=1
+	"median(null)"	!INVALID_ARGUMENT 0..12 median
+	"median([null])"	!INVALID_ARGUMENT 0..14 median
+	"median([1,null])"	!INVALID_ARGUMENT 0..16 median
+	"median(1,null)"	!INVALID_ARGUMENT 0..14 median
+	"median(null,1)"	!INVALID_ARGUMENT 0..14 median
+	"median(list:null)"	!INVALID_ARGUMENT 0..17 median
+	"median(true)"	!TYPE_MISMATCH 0..12 median
+	"median([true])"	!TYPE_MISMATCH 0..14 median
+	"median([1,true])"	!TYPE_MISMATCH 0..16 median
+	"median(1,true)"	!TYPE_MISMATCH 0..14 median
+	"median(true,1)"	!TYPE_MISMATCH 0..14 median
+	"median(list:true)"	!TYPE_MISMATCH 0..17 median
+	"median(false)"	!TYPE_MISMATCH 0..13 median
+	"median([false])"	!TYPE_MISMATCH 0..15 median
+	"median([1,false])"	!TYPE_MISMATCH 0..17 median
+	"median(1,false)"	!TYPE_MISMATCH 0..15 median
+	"median(false,1)"	!TYPE_MISMATCH 0..15 median
+	"median(list:false)"	!TYPE_MISMATCH 0..18 median
+	"median(0)"	=0
+	"median([0])"	=0
+	"median([1,0])"	=0.5
+	"median(1,0)"	=0.5
+	"median(0,1)"	=0.5
+	"median(list:0)"	!?SUBSET_UNSUPPORTED 0..14 median
+	"median(list:1)"	!?SUBSET_UNSUPPORTED 0..14 median
+	"median(list:-1)"	!?SUBSET_UNSUPPORTED 0..15 median
+	"median(list:2)"	!?SUBSET_UNSUPPORTED 0..14 median
+	"median(0.5)"	=0.5
+	"median([0.5])"	=0.5
+	"median([1,0.5])"	=0.75
+	"median(1,0.5)"	=0.75
+	"median(0.5,1)"	=0.75
+	"median(list:0.5)"	!?SUBSET_UNSUPPORTED 0..16 median
+	"median(99999999999999999999999999999999999999)"	=99999999999999999999999999999999999999
+	"median([99999999999999999999999999999999999999])"	=99999999999999999999999999999999999999
+	"median([1,99999999999999999999999999999999999999])"	=50000000000000000000000000000000000000
+	"median(1,99999999999999999999999999999999999999)"	=50000000000000000000000000000000000000
+	"median(99999999999999999999999999999999999999,1)"	=50000000000000000000000000000000000000
+	"median(list:99999999999999999999999999999999999999)"	!?SUBSET_UNSUPPORTED 0..51 median
+	"median(0.00000000000000000000000000000000000001)"	=0.00000000000000000000000000000000000001
+	"median([0.00000000000000000000000000000000000001])"	=0.00000000000000000000000000000000000001
+	"median([1,0.00000000000000000000000000000000000001])"	=0.5
+	"median(1,0.00000000000000000000000000000000000001)"	=0.5
+	"median(0.00000000000000000000000000000000000001,1)"	=0.5
+	"median(list:0.00000000000000000000000000000000000001)"	!?SUBSET_UNSUPPORTED 0..53 median
+	"median(list:\"\")"	!TYPE_MISMATCH 0..15 median
+	"median(\"a\")"	!TYPE_MISMATCH 0..11 median
+	"median([\"a\"])"	!TYPE_MISMATCH 0..13 median
+	"median([1,\"a\"])"	!TYPE_MISMATCH 0..15 median
+	"median(1,\"a\")"	!TYPE_MISMATCH 0..13 median
+	"median(\"a\",1)"	!TYPE_MISMATCH 0..13 median
+	"median(list:\"a\")"	!TYPE_MISMATCH 0..16 median
+	"median(\"한𐐷\")"	!TYPE_MISMATCH 0..17 median
+	"median([\"한𐐷\"])"	!TYPE_MISMATCH 0..19 median
+	"median([1,\"한𐐷\"])"	!TYPE_MISMATCH 0..21 median
+	"median(1,\"한𐐷\")"	!TYPE_MISMATCH 0..19 median
+	"median(\"한𐐷\",1)"	!TYPE_MISMATCH 0..19 median
+	"median(list:\"한𐐷\")"	!TYPE_MISMATCH 0..22 median
+	"median([])"	=null
+	"median([[]])"	!?SUBSET_UNSUPPORTED 0..12 median
+	"median([1,[]])"	!TYPE_MISMATCH 0..14 median
+	"median(1,[])"	!TYPE_MISMATCH 0..12 median
+	"median([],1)"	!TYPE_MISMATCH 0..12 median
+	"median(list:[])"	=null
+	"median([[null]])"	!?SUBSET_UNSUPPORTED 0..16 median
+	"median([1,[null]])"	!TYPE_MISMATCH 0..18 median
+	"median(1,[null])"	!?SUBSET_UNSUPPORTED 0..16 median
+	"median([null],1)"	!?SUBSET_UNSUPPORTED 0..16 median
+	"median(list:[null])"	!INVALID_ARGUMENT 0..19 median
+	"median([1])"	=1
+	"median([[1]])"	!?SUBSET_UNSUPPORTED 0..13 median
+	"median([1,[1]])"	!TYPE_MISMATCH 0..15 median
+	"median(1,[1])"	!?SUBSET_UNSUPPORTED 0..13 median
+	"median([1],1)"	!?SUBSET_UNSUPPORTED 0..13 median
+	"median(list:[1])"	=1
+	"median([[[1]]])"	!TYPE_MISMATCH 0..15 median
+	"median([1,[[1]]])"	!TYPE_MISMATCH 0..17 median
+	"median(1,[[1]])"	!TYPE_MISMATCH 0..15 median
+	"median([[1]],1)"	!TYPE_MISMATCH 0..15 median
+	"median(list:[[1]])"	!?SUBSET_UNSUPPORTED 0..18 median
+	"median([1,true,\"a\"])"	!TYPE_MISMATCH 0..20 median
+	"median([[1,true,\"a\"]])"	!TYPE_MISMATCH 0..22 median
+	"median([1,[1,true,\"a\"]])"	!TYPE_MISMATCH 0..24 median
+	"median(1,[1,true,\"a\"])"	!TYPE_MISMATCH 0..22 median
+	"median([1,true,\"a\"],1)"	!TYPE_MISMATCH 0..22 median
+	"median(list:[1,true,\"a\"])"	!TYPE_MISMATCH 0..25 median
+	"median({})"	!TYPE_MISMATCH 0..10 median
+	"median([{}])"	!TYPE_MISMATCH 0..12 median
+	"median([1,{}])"	!TYPE_MISMATCH 0..14 median
+	"median(1,{})"	!TYPE_MISMATCH 0..12 median
+	"median({},1)"	!TYPE_MISMATCH 0..12 median
+	"median(list:{})"	!TYPE_MISMATCH 0..15 median
+	"median({a:1})"	!TYPE_MISMATCH 0..13 median
+	"median([{a:1}])"	!TYPE_MISMATCH 0..15 median
+	"median([1,{a:1}])"	!TYPE_MISMATCH 0..17 median
+	"median(1,{a:1})"	!TYPE_MISMATCH 0..15 median
+	"median({a:1},1)"	!TYPE_MISMATCH 0..15 median
+	"median(list:{a:1})"	!TYPE_MISMATCH 0..18 median
+	"median(list:{a:{b:1}})"	!TYPE_MISMATCH 0..22 median
+	"median(list:[\"a\"])"	!TYPE_MISMATCH 0..18 median
+	"median(list:[false])"	!TYPE_MISMATCH 0..20 median
+	"median(list:[1,null])"	!INVALID_ARGUMENT 0..21 median
+	"median([false,true,null])"	!TYPE_MISMATCH 0..25 median
+	"median([false,1])"	!TYPE_MISMATCH 0..17 median
+	"median([\"a\",\"a\\u0000\"])"	!TYPE_MISMATCH 0..23 median
+	"median([\"한\",\"𐐷\"])"	!TYPE_MISMATCH 0..22 median
+	"median(unknown:1)"	!!SUBSET_UNSUPPORTED 7..14
+	"mode(1,1)"	=[1]
+	"mode(1)"	=[1]
+	"mode(1,1,1)"	=[1]
+	"mode(null)"	!INVALID_ARGUMENT 0..10 mode
+	"mode([null])"	!INVALID_ARGUMENT 0..12 mode
+	"mode([1,null])"	!INVALID_ARGUMENT 0..14 mode
+	"mode(1,null)"	!INVALID_ARGUMENT 0..12 mode
+	"mode(null,1)"	!INVALID_ARGUMENT 0..12 mode
+	"mode(list:null)"	!INVALID_ARGUMENT 0..15 mode
+	"mode(true)"	!TYPE_MISMATCH 0..10 mode
+	"mode([true])"	!TYPE_MISMATCH 0..12 mode
+	"mode([1,true])"	!TYPE_MISMATCH 0..14 mode
+	"mode(1,true)"	!TYPE_MISMATCH 0..12 mode
+	"mode(true,1)"	!TYPE_MISMATCH 0..12 mode
+	"mode(list:true)"	!TYPE_MISMATCH 0..15 mode
+	"mode(false)"	!TYPE_MISMATCH 0..11 mode
+	"mode([false])"	!TYPE_MISMATCH 0..13 mode
+	"mode([1,false])"	!TYPE_MISMATCH 0..15 mode
+	"mode(1,false)"	!TYPE_MISMATCH 0..13 mode
+	"mode(false,1)"	!TYPE_MISMATCH 0..13 mode
+	"mode(list:false)"	!TYPE_MISMATCH 0..16 mode
+	"mode(0)"	=[0]
+	"mode([0])"	=[0]
+	"mode([1,0])"	=[0,1]
+	"mode(1,0)"	=[0,1]
+	"mode(0,1)"	=[0,1]
+	"mode(list:0)"	!?SUBSET_UNSUPPORTED 0..12 mode
+	"mode(list:1)"	!?SUBSET_UNSUPPORTED 0..12 mode
+	"mode(list:-1)"	!?SUBSET_UNSUPPORTED 0..13 mode
+	"mode(list:2)"	!?SUBSET_UNSUPPORTED 0..12 mode
+	"mode(0.5)"	=[0.5]
+	"mode([0.5])"	=[0.5]
+	"mode([1,0.5])"	=[0.5,1]
+	"mode(1,0.5)"	=[0.5,1]
+	"mode(0.5,1)"	=[0.5,1]
+	"mode(list:0.5)"	!?SUBSET_UNSUPPORTED 0..14 mode
+	"mode(99999999999999999999999999999999999999)"	=[99999999999999999999999999999999999999]
+	"mode([99999999999999999999999999999999999999])"	=[99999999999999999999999999999999999999]
+	"mode([1,99999999999999999999999999999999999999])"	=[1,99999999999999999999999999999999999999]
+	"mode(1,99999999999999999999999999999999999999)"	=[1,99999999999999999999999999999999999999]
+	"mode(99999999999999999999999999999999999999,1)"	=[1,99999999999999999999999999999999999999]
+	"mode(list:99999999999999999999999999999999999999)"	!?SUBSET_UNSUPPORTED 0..49 mode
+	"mode(0.00000000000000000000000000000000000001)"	=[0.00000000000000000000000000000000000001]
+	"mode([0.00000000000000000000000000000000000001])"	=[0.00000000000000000000000000000000000001]
+	"mode([1,0.00000000000000000000000000000000000001])"	=[0.00000000000000000000000000000000000001,1]
+	"mode(1,0.00000000000000000000000000000000000001)"	=[0.00000000000000000000000000000000000001,1]
+	"mode(0.00000000000000000000000000000000000001,1)"	=[0.00000000000000000000000000000000000001,1]
+	"mode(list:0.00000000000000000000000000000000000001)"	!?SUBSET_UNSUPPORTED 0..51 mode
+	"mode(list:\"\")"	!TYPE_MISMATCH 0..13 mode
+	"mode(\"a\")"	!TYPE_MISMATCH 0..9 mode
+	"mode([\"a\"])"	!TYPE_MISMATCH 0..11 mode
+	"mode([1,\"a\"])"	!TYPE_MISMATCH 0..13 mode
+	"mode(1,\"a\")"	!TYPE_MISMATCH 0..11 mode
+	"mode(\"a\",1)"	!TYPE_MISMATCH 0..11 mode
+	"mode(list:\"a\")"	!TYPE_MISMATCH 0..14 mode
+	"mode(\"한𐐷\")"	!TYPE_MISMATCH 0..15 mode
+	"mode([\"한𐐷\"])"	!TYPE_MISMATCH 0..17 mode
+	"mode([1,\"한𐐷\"])"	!TYPE_MISMATCH 0..19 mode
+	"mode(1,\"한𐐷\")"	!TYPE_MISMATCH 0..17 mode
+	"mode(\"한𐐷\",1)"	!TYPE_MISMATCH 0..17 mode
+	"mode(list:\"한𐐷\")"	!TYPE_MISMATCH 0..20 mode
+	"mode([])"	=[]
+	"mode([[]])"	!?SUBSET_UNSUPPORTED 0..10 mode
+	"mode([1,[]])"	!TYPE_MISMATCH 0..12 mode
+	"mode(1,[])"	!TYPE_MISMATCH 0..10 mode
+	"mode([],1)"	!TYPE_MISMATCH 0..10 mode
+	"mode(list:[])"	=[]
+	"mode([[null]])"	!?SUBSET_UNSUPPORTED 0..14 mode
+	"mode([1,[null]])"	!TYPE_MISMATCH 0..16 mode
+	"mode(1,[null])"	!?SUBSET_UNSUPPORTED 0..14 mode
+	"mode([null],1)"	!?SUBSET_UNSUPPORTED 0..14 mode
+	"mode(list:[null])"	!INVALID_ARGUMENT 0..17 mode
+	"mode([1])"	=[1]
+	"mode([[1]])"	!?SUBSET_UNSUPPORTED 0..11 mode
+	"mode([1,[1]])"	!TYPE_MISMATCH 0..13 mode
+	"mode(1,[1])"	!?SUBSET_UNSUPPORTED 0..11 mode
+	"mode([1],1)"	!?SUBSET_UNSUPPORTED 0..11 mode
+	"mode(list:[1])"	=[1]
+	"mode([[[1]]])"	!TYPE_MISMATCH 0..13 mode
+	"mode([1,[[1]]])"	!TYPE_MISMATCH 0..15 mode
+	"mode(1,[[1]])"	!TYPE_MISMATCH 0..13 mode
+	"mode([[1]],1)"	!TYPE_MISMATCH 0..13 mode
+	"mode(list:[[1]])"	!?SUBSET_UNSUPPORTED 0..16 mode
+	"mode([1,true,\"a\"])"	!TYPE_MISMATCH 0..18 mode
+	"mode([[1,true,\"a\"]])"	!TYPE_MISMATCH 0..20 mode
+	"mode([1,[1,true,\"a\"]])"	!TYPE_MISMATCH 0..22 mode
+	"mode(1,[1,true,\"a\"])"	!TYPE_MISMATCH 0..20 mode
+	"mode([1,true,\"a\"],1)"	!TYPE_MISMATCH 0..20 mode
+	"mode(list:[1,true,\"a\"])"	!TYPE_MISMATCH 0..23 mode
+	"mode({})"	!TYPE_MISMATCH 0..8 mode
+	"mode([{}])"	!TYPE_MISMATCH 0..10 mode
+	"mode([1,{}])"	!TYPE_MISMATCH 0..12 mode
+	"mode(1,{})"	!TYPE_MISMATCH 0..10 mode
+	"mode({},1)"	!TYPE_MISMATCH 0..10 mode
+	"mode(list:{})"	!TYPE_MISMATCH 0..13 mode
+	"mode({a:1})"	!TYPE_MISMATCH 0..11 mode
+	"mode([{a:1}])"	!TYPE_MISMATCH 0..13 mode
+	"mode([1,{a:1}])"	!TYPE_MISMATCH 0..15 mode
+	"mode(1,{a:1})"	!TYPE_MISMATCH 0..13 mode
+	"mode({a:1},1)"	!TYPE_MISMATCH 0..13 mode
+	"mode(list:{a:1})"	!TYPE_MISMATCH 0..16 mode
+	"mode(list:{a:{b:1}})"	!TYPE_MISMATCH 0..20 mode
+	"mode(list:[\"a\"])"	!TYPE_MISMATCH 0..16 mode
+	"mode(list:[false])"	!TYPE_MISMATCH 0..18 mode
+	"mode(list:[1,null])"	!INVALID_ARGUMENT 0..19 mode
+	"mode([false,true,null])"	!TYPE_MISMATCH 0..23 mode
+	"mode([false,1])"	!TYPE_MISMATCH 0..15 mode
+	"mode([\"a\",\"a\\u0000\"])"	!TYPE_MISMATCH 0..21 mode
+	"mode([\"한\",\"𐐷\"])"	!TYPE_MISMATCH 0..20 mode
+	"mode(unknown:1)"	!!SUBSET_UNSUPPORTED 5..12
+	"product(1,1)"	=1
+	"product(1)"	=1
+	"product(1,1,1)"	=1
+	"product(null)"	!INVALID_ARGUMENT 0..13 product
+	"product([null])"	!INVALID_ARGUMENT 0..15 product
+	"product([1,null])"	!INVALID_ARGUMENT 0..17 product
+	"product(1,null)"	!INVALID_ARGUMENT 0..15 product
+	"product(null,1)"	!INVALID_ARGUMENT 0..15 product
+	"product(list:null)"	!INVALID_ARGUMENT 0..18 product
+	"product(true)"	!TYPE_MISMATCH 0..13 product
+	"product([true])"	!TYPE_MISMATCH 0..15 product
+	"product([1,true])"	!TYPE_MISMATCH 0..17 product
+	"product(1,true)"	!TYPE_MISMATCH 0..15 product
+	"product(true,1)"	!TYPE_MISMATCH 0..15 product
+	"product(list:true)"	!TYPE_MISMATCH 0..18 product
+	"product(false)"	!TYPE_MISMATCH 0..14 product
+	"product([false])"	!TYPE_MISMATCH 0..16 product
+	"product([1,false])"	!TYPE_MISMATCH 0..18 product
+	"product(1,false)"	!TYPE_MISMATCH 0..16 product
+	"product(false,1)"	!TYPE_MISMATCH 0..16 product
+	"product(list:false)"	!TYPE_MISMATCH 0..19 product
+	"product(0)"	=0
+	"product([0])"	=0
+	"product([1,0])"	=0
+	"product(1,0)"	=0
+	"product(0,1)"	=0
+	"product(list:0)"	!?SUBSET_UNSUPPORTED 0..15 product
+	"product(list:1)"	!?SUBSET_UNSUPPORTED 0..15 product
+	"product(list:-1)"	!?SUBSET_UNSUPPORTED 0..16 product
+	"product(list:2)"	!?SUBSET_UNSUPPORTED 0..15 product
+	"product(0.5)"	=0.5
+	"product([0.5])"	=0.5
+	"product([1,0.5])"	=0.5
+	"product(1,0.5)"	=0.5
+	"product(0.5,1)"	=0.5
+	"product(list:0.5)"	!?SUBSET_UNSUPPORTED 0..17 product
+	"product(99999999999999999999999999999999999999)"	=99999999999999999999999999999999999999
+	"product([99999999999999999999999999999999999999])"	=99999999999999999999999999999999999999
+	"product([1,99999999999999999999999999999999999999])"	=99999999999999999999999999999999999999
+	"product(1,99999999999999999999999999999999999999)"	=99999999999999999999999999999999999999
+	"product(99999999999999999999999999999999999999,1)"	=99999999999999999999999999999999999999
+	"product(list:99999999999999999999999999999999999999)"	!?SUBSET_UNSUPPORTED 0..52 product
+	"product(0.00000000000000000000000000000000000001)"	=0.00000000000000000000000000000000000001
+	"product([0.00000000000000000000000000000000000001])"	=0.00000000000000000000000000000000000001
+	"product([1,0.00000000000000000000000000000000000001])"	=0.00000000000000000000000000000000000001
+	"product(1,0.00000000000000000000000000000000000001)"	=0.00000000000000000000000000000000000001
+	"product(0.00000000000000000000000000000000000001,1)"	=0.00000000000000000000000000000000000001
+	"product(list:0.00000000000000000000000000000000000001)"	!?SUBSET_UNSUPPORTED 0..54 product
+	"product(list:\"\")"	!TYPE_MISMATCH 0..16 product
+	"product(\"a\")"	!TYPE_MISMATCH 0..12 product
+	"product([\"a\"])"	!TYPE_MISMATCH 0..14 product
+	"product([1,\"a\"])"	!TYPE_MISMATCH 0..16 product
+	"product(1,\"a\")"	!TYPE_MISMATCH 0..14 product
+	"product(\"a\",1)"	!TYPE_MISMATCH 0..14 product
+	"product(list:\"a\")"	!TYPE_MISMATCH 0..17 product
+	"product(\"한𐐷\")"	!TYPE_MISMATCH 0..18 product
+	"product([\"한𐐷\"])"	!TYPE_MISMATCH 0..20 product
+	"product([1,\"한𐐷\"])"	!TYPE_MISMATCH 0..22 product
+	"product(1,\"한𐐷\")"	!TYPE_MISMATCH 0..20 product
+	"product(\"한𐐷\",1)"	!TYPE_MISMATCH 0..20 product
+	"product(list:\"한𐐷\")"	!TYPE_MISMATCH 0..23 product
+	"product([])"	=null
+	"product([[]])"	!?SUBSET_UNSUPPORTED 0..13 product
+	"product([1,[]])"	!TYPE_MISMATCH 0..15 product
+	"product(1,[])"	!TYPE_MISMATCH 0..13 product
+	"product([],1)"	!TYPE_MISMATCH 0..13 product
+	"product(list:[])"	=null
+	"product([[null]])"	!?SUBSET_UNSUPPORTED 0..17 product
+	"product([1,[null]])"	!TYPE_MISMATCH 0..19 product
+	"product(1,[null])"	!?SUBSET_UNSUPPORTED 0..17 product
+	"product([null],1)"	!?SUBSET_UNSUPPORTED 0..17 product
+	"product(list:[null])"	!INVALID_ARGUMENT 0..20 product
+	"product([1])"	=1
+	"product([[1]])"	!?SUBSET_UNSUPPORTED 0..14 product
+	"product([1,[1]])"	!TYPE_MISMATCH 0..16 product
+	"product(1,[1])"	!?SUBSET_UNSUPPORTED 0..14 product
+	"product([1],1)"	!?SUBSET_UNSUPPORTED 0..14 product
+	"product(list:[1])"	=1
+	"product([[[1]]])"	!TYPE_MISMATCH 0..16 product
+	"product([1,[[1]]])"	!TYPE_MISMATCH 0..18 product
+	"product(1,[[1]])"	!TYPE_MISMATCH 0..16 product
+	"product([[1]],1)"	!TYPE_MISMATCH 0..16 product
+	"product(list:[[1]])"	!?SUBSET_UNSUPPORTED 0..19 product
+	"product([1,true,\"a\"])"	!TYPE_MISMATCH 0..21 product
+	"product([[1,true,\"a\"]])"	!TYPE_MISMATCH 0..23 product
+	"product([1,[1,true,\"a\"]])"	!TYPE_MISMATCH 0..25 product
+	"product(1,[1,true,\"a\"])"	!TYPE_MISMATCH 0..23 product
+	"product([1,true,\"a\"],1)"	!TYPE_MISMATCH 0..23 product
+	"product(list:[1,true,\"a\"])"	!TYPE_MISMATCH 0..26 product
+	"product({})"	!TYPE_MISMATCH 0..11 product
+	"product([{}])"	!TYPE_MISMATCH 0..13 product
+	"product([1,{}])"	!TYPE_MISMATCH 0..15 product
+	"product(1,{})"	!TYPE_MISMATCH 0..13 product
+	"product({},1)"	!TYPE_MISMATCH 0..13 product
+	"product(list:{})"	!TYPE_MISMATCH 0..16 product
+	"product({a:1})"	!TYPE_MISMATCH 0..14 product
+	"product([{a:1}])"	!TYPE_MISMATCH 0..16 product
+	"product([1,{a:1}])"	!TYPE_MISMATCH 0..18 product
+	"product(1,{a:1})"	!TYPE_MISMATCH 0..16 product
+	"product({a:1},1)"	!TYPE_MISMATCH 0..16 product
+	"product(list:{a:1})"	!TYPE_MISMATCH 0..19 product
+	"product(list:{a:{b:1}})"	!TYPE_MISMATCH 0..23 product
+	"product(list:[\"a\"])"	!TYPE_MISMATCH 0..19 product
+	"product(list:[false])"	!TYPE_MISMATCH 0..21 product
+	"product(list:[1,null])"	!INVALID_ARGUMENT 0..22 product
+	"product([false,true,null])"	!TYPE_MISMATCH 0..26 product
+	"product([false,1])"	!TYPE_MISMATCH 0..18 product
+	"product([\"a\",\"a\\u0000\"])"	!TYPE_MISMATCH 0..24 product
+	"product([\"한\",\"𐐷\"])"	!TYPE_MISMATCH 0..23 product
+	"product(unknown:1)"	!!SUBSET_UNSUPPORTED 8..15
+	"stddev(1,1)"	=0
+	"stddev(1)"	=null
+	"stddev(1,1,1)"	=0
+	"stddev(null)"	!INVALID_ARGUMENT 0..12 stddev
+	"stddev([null])"	!INVALID_ARGUMENT 0..14 stddev
+	"stddev([1,null])"	!INVALID_ARGUMENT 0..16 stddev
+	"stddev(1,null)"	!INVALID_ARGUMENT 0..14 stddev
+	"stddev(null,1)"	!INVALID_ARGUMENT 0..14 stddev
+	"stddev(list:null)"	!INVALID_ARGUMENT 0..17 stddev
+	"stddev(true)"	!TYPE_MISMATCH 0..12 stddev
+	"stddev([true])"	!TYPE_MISMATCH 0..14 stddev
+	"stddev([1,true])"	!TYPE_MISMATCH 0..16 stddev
+	"stddev(1,true)"	!TYPE_MISMATCH 0..14 stddev
+	"stddev(true,1)"	!TYPE_MISMATCH 0..14 stddev
+	"stddev(list:true)"	!TYPE_MISMATCH 0..17 stddev
+	"stddev(false)"	!TYPE_MISMATCH 0..13 stddev
+	"stddev([false])"	!TYPE_MISMATCH 0..15 stddev
+	"stddev([1,false])"	!TYPE_MISMATCH 0..17 stddev
+	"stddev(1,false)"	!TYPE_MISMATCH 0..15 stddev
+	"stddev(false,1)"	!TYPE_MISMATCH 0..15 stddev
+	"stddev(list:false)"	!TYPE_MISMATCH 0..18 stddev
+	"stddev(0)"	=null
+	"stddev([0])"	=null
+	"stddev(list:0)"	!?SUBSET_UNSUPPORTED 0..14 stddev
+	"stddev(list:1)"	!?SUBSET_UNSUPPORTED 0..14 stddev
+	"stddev(list:-1)"	!?SUBSET_UNSUPPORTED 0..15 stddev
+	"stddev(list:2)"	!?SUBSET_UNSUPPORTED 0..14 stddev
+	"stddev(0.5)"	=null
+	"stddev([0.5])"	=null
+	"stddev(list:0.5)"	!?SUBSET_UNSUPPORTED 0..16 stddev
+	"stddev(99999999999999999999999999999999999999)"	=null
+	"stddev([99999999999999999999999999999999999999])"	=null
+	"stddev([1,99999999999999999999999999999999999999])"	!NUMBER_OVERFLOW 0..50 stddev
+	"stddev(1,99999999999999999999999999999999999999)"	!NUMBER_OVERFLOW 0..48 stddev
+	"stddev(99999999999999999999999999999999999999,1)"	!NUMBER_OVERFLOW 0..48 stddev
+	"stddev(list:99999999999999999999999999999999999999)"	!?SUBSET_UNSUPPORTED 0..51 stddev
+	"stddev(0.00000000000000000000000000000000000001)"	=null
+	"stddev([0.00000000000000000000000000000000000001])"	=null
+	"stddev(list:0.00000000000000000000000000000000000001)"	!?SUBSET_UNSUPPORTED 0..53 stddev
+	"stddev(list:\"\")"	!TYPE_MISMATCH 0..15 stddev
+	"stddev(\"a\")"	!TYPE_MISMATCH 0..11 stddev
+	"stddev([\"a\"])"	!TYPE_MISMATCH 0..13 stddev
+	"stddev([1,\"a\"])"	!TYPE_MISMATCH 0..15 stddev
+	"stddev(1,\"a\")"	!TYPE_MISMATCH 0..13 stddev
+	"stddev(\"a\",1)"	!TYPE_MISMATCH 0..13 stddev
+	"stddev(list:\"a\")"	!TYPE_MISMATCH 0..16 stddev
+	"stddev(\"한𐐷\")"	!TYPE_MISMATCH 0..17 stddev
+	"stddev([\"한𐐷\"])"	!TYPE_MISMATCH 0..19 stddev
+	"stddev([1,\"한𐐷\"])"	!TYPE_MISMATCH 0..21 stddev
+	"stddev(1,\"한𐐷\")"	!TYPE_MISMATCH 0..19 stddev
+	"stddev(\"한𐐷\",1)"	!TYPE_MISMATCH 0..19 stddev
+	"stddev(list:\"한𐐷\")"	!TYPE_MISMATCH 0..22 stddev
+	"stddev([])"	=null
+	"stddev([[]])"	!?SUBSET_UNSUPPORTED 0..12 stddev
+	"stddev([1,[]])"	!TYPE_MISMATCH 0..14 stddev
+	"stddev(1,[])"	!TYPE_MISMATCH 0..12 stddev
+	"stddev([],1)"	!TYPE_MISMATCH 0..12 stddev
+	"stddev(list:[])"	=null
+	"stddev([[null]])"	!?SUBSET_UNSUPPORTED 0..16 stddev
+	"stddev([1,[null]])"	!TYPE_MISMATCH 0..18 stddev
+	"stddev(1,[null])"	!?SUBSET_UNSUPPORTED 0..16 stddev
+	"stddev([null],1)"	!?SUBSET_UNSUPPORTED 0..16 stddev
+	"stddev(list:[null])"	!INVALID_ARGUMENT 0..19 stddev
+	"stddev([1])"	=null
+	"stddev([[1]])"	!?SUBSET_UNSUPPORTED 0..13 stddev
+	"stddev([1,[1]])"	!TYPE_MISMATCH 0..15 stddev
+	"stddev(1,[1])"	!?SUBSET_UNSUPPORTED 0..13 stddev
+	"stddev([1],1)"	!?SUBSET_UNSUPPORTED 0..13 stddev
+	"stddev(list:[1])"	=null
+	"stddev([[[1]]])"	!TYPE_MISMATCH 0..15 stddev
+	"stddev([1,[[1]]])"	!TYPE_MISMATCH 0..17 stddev
+	"stddev(1,[[1]])"	!TYPE_MISMATCH 0..15 stddev
+	"stddev([[1]],1)"	!TYPE_MISMATCH 0..15 stddev
+	"stddev(list:[[1]])"	!?SUBSET_UNSUPPORTED 0..18 stddev
+	"stddev([1,true,\"a\"])"	!TYPE_MISMATCH 0..20 stddev
+	"stddev([[1,true,\"a\"]])"	!TYPE_MISMATCH 0..22 stddev
+	"stddev([1,[1,true,\"a\"]])"	!TYPE_MISMATCH 0..24 stddev
+	"stddev(1,[1,true,\"a\"])"	!TYPE_MISMATCH 0..22 stddev
+	"stddev([1,true,\"a\"],1)"	!TYPE_MISMATCH 0..22 stddev
+	"stddev(list:[1,true,\"a\"])"	!TYPE_MISMATCH 0..25 stddev
+	"stddev({})"	!TYPE_MISMATCH 0..10 stddev
+	"stddev([{}])"	!TYPE_MISMATCH 0..12 stddev
+	"stddev([1,{}])"	!TYPE_MISMATCH 0..14 stddev
+	"stddev(1,{})"	!TYPE_MISMATCH 0..12 stddev
+	"stddev({},1)"	!TYPE_MISMATCH 0..12 stddev
+	"stddev(list:{})"	!TYPE_MISMATCH 0..15 stddev
+	"stddev({a:1})"	!TYPE_MISMATCH 0..13 stddev
+	"stddev([{a:1}])"	!TYPE_MISMATCH 0..15 stddev
+	"stddev([1,{a:1}])"	!TYPE_MISMATCH 0..17 stddev
+	"stddev(1,{a:1})"	!TYPE_MISMATCH 0..15 stddev
+	"stddev({a:1},1)"	!TYPE_MISMATCH 0..15 stddev
+	"stddev(list:{a:1})"	!TYPE_MISMATCH 0..18 stddev
+	"stddev(list:{a:{b:1}})"	!TYPE_MISMATCH 0..22 stddev
+	"stddev(list:[\"a\"])"	!TYPE_MISMATCH 0..18 stddev
+	"stddev(list:[false])"	!TYPE_MISMATCH 0..20 stddev
+	"stddev(list:[1,null])"	!INVALID_ARGUMENT 0..21 stddev
+	"stddev([false,true,null])"	!TYPE_MISMATCH 0..25 stddev
+	"stddev([false,1])"	!TYPE_MISMATCH 0..17 stddev
+	"stddev([\"a\",\"a\\u0000\"])"	!TYPE_MISMATCH 0..23 stddev
+	"stddev([\"한\",\"𐐷\"])"	!TYPE_MISMATCH 0..22 stddev
+	"stddev(unknown:1)"	!!SUBSET_UNSUPPORTED 7..14
+	"decimal()"	!INVALID_ARITY 0..9 decimal
+	"decimal(1)"	!INVALID_ARITY 0..10 decimal
+	"decimal(1,1)"	=1
+	"decimal(1,1,1)"	!INVALID_ARITY 0..14 decimal
+	"decimal(null,1)"	!INVALID_ARGUMENT 0..15 decimal
+	"decimal(true,1)"	!TYPE_MISMATCH 0..15 decimal
+	"decimal(false,1)"	!TYPE_MISMATCH 0..16 decimal
+	"decimal(0,1)"	=0
+	"decimal(-1,1)"	=-1
+	"decimal(2,1)"	=2
+	"decimal(0.5,1)"	=0.5
+	"decimal(99999999999999999999999999999999999999,1)"	=99999999999999999999999999999999999999
+	"decimal(0.00000000000000000000000000000000000001,1)"	=0
+	"decimal(\"a\",1)"	!TYPE_MISMATCH 0..14 decimal
+	"decimal([],1)"	!TYPE_MISMATCH 0..13 decimal
+	"decimal([null],1)"	!?SUBSET_UNSUPPORTED 0..17 decimal
+	"decimal([1],1)"	!?SUBSET_UNSUPPORTED 0..14 decimal
+	"decimal([[1]],1)"	!TYPE_MISMATCH 0..16 decimal
+	"decimal([1,true],1)"	!TYPE_MISMATCH 0..19 decimal
+	"decimal({a:1},1)"	!TYPE_MISMATCH 0..16 decimal
+	"decimal(n:1)"	!INVALID_ARGUMENT 0..12 decimal
+	"decimal(1,null)"	!INVALID_ARGUMENT 0..15 decimal
+	"decimal(1,true)"	!TYPE_MISMATCH 0..15 decimal
+	"decimal(1,false)"	!TYPE_MISMATCH 0..16 decimal
+	"decimal(1,0)"	=1
+	"decimal(1,-1)"	=0
+	"decimal(1,2)"	=1
+	"decimal(1,0.5)"	!?SUBSET_UNSUPPORTED 0..14 decimal
+	"decimal(1,99999999999999999999999999999999999999)"	!INVALID_ARGUMENT 0..49 decimal
+	"decimal(1,0.00000000000000000000000000000000000001)"	!?SUBSET_UNSUPPORTED 0..51 decimal
+	"decimal(1,\"a\")"	!TYPE_MISMATCH 0..14 decimal
+	"decimal(1,[])"	!TYPE_MISMATCH 0..13 decimal
+	"decimal(1,[null])"	!?SUBSET_UNSUPPORTED 0..17 decimal
+	"decimal(1,[1])"	!?SUBSET_UNSUPPORTED 0..14 decimal
+	"decimal(1,[[1]])"	!TYPE_MISMATCH 0..16 decimal
+	"decimal(1,[1,true])"	!TYPE_MISMATCH 0..19 decimal
+	"decimal(1,{a:1})"	!TYPE_MISMATCH 0..16 decimal
+	"decimal(scale:1)"	!INVALID_ARGUMENT 0..16 decimal
+	"decimal(scale:1,n:1)"	=1
+	"decimal(unknown:1)"	!!SUBSET_UNSUPPORTED 8..15
+	"floor()"	!INVALID_ARITY 0..7 floor
+	"floor(1)"	=1
+	"floor(1,1)"	=1
+	"floor(1,1,1)"	!INVALID_ARITY 0..12 floor
+	"floor(null)"	!INVALID_ARGUMENT 0..11 floor
+	"floor(true)"	!TYPE_MISMATCH 0..11 floor
+	"floor(false)"	!TYPE_MISMATCH 0..12 floor
+	"floor(0)"	=0
+	"floor(-1)"	=-1
+	"floor(2)"	=2
+	"floor(0.5)"	=0
+	"floor(99999999999999999999999999999999999999)"	=99999999999999999999999999999999999999
+	"floor(0.00000000000000000000000000000000000001)"	=0
+	"floor(\"a\")"	!TYPE_MISMATCH 0..10 floor
+	"floor([])"	!TYPE_MISMATCH 0..9 floor
+	"floor([null])"	!?SUBSET_UNSUPPORTED 0..13 floor
+	"floor([1])"	!?SUBSET_UNSUPPORTED 0..10 floor
+	"floor([[1]])"	!TYPE_MISMATCH 0..12 floor
+	"floor([1,true])"	!TYPE_MISMATCH 0..15 floor
+	"floor({a:1})"	!TYPE_MISMATCH 0..12 floor
+	"floor(n:1)"	=1
+	"floor(null,1)"	!INVALID_ARGUMENT 0..13 floor
+	"floor(true,1)"	!TYPE_MISMATCH 0..13 floor
+	"floor(false,1)"	!TYPE_MISMATCH 0..14 floor
+	"floor(0,1)"	=0
+	"floor(-1,1)"	=-1
+	"floor(2,1)"	=2
+	"floor(0.5,1)"	=0.5
+	"floor(99999999999999999999999999999999999999,1)"	=99999999999999999999999999999999999999
+	"floor(0.00000000000000000000000000000000000001,1)"	=0
+	"floor(\"a\",1)"	!TYPE_MISMATCH 0..12 floor
+	"floor([],1)"	!TYPE_MISMATCH 0..11 floor
+	"floor([null],1)"	!?SUBSET_UNSUPPORTED 0..15 floor
+	"floor([1],1)"	!?SUBSET_UNSUPPORTED 0..12 floor
+	"floor([[1]],1)"	!TYPE_MISMATCH 0..14 floor
+	"floor([1,true],1)"	!TYPE_MISMATCH 0..17 floor
+	"floor({a:1},1)"	!TYPE_MISMATCH 0..14 floor
+	"floor(1,null)"	!INVALID_ARGUMENT 0..13 floor
+	"floor(1,true)"	!TYPE_MISMATCH 0..13 floor
+	"floor(1,false)"	!TYPE_MISMATCH 0..14 floor
+	"floor(1,0)"	=1
+	"floor(1,-1)"	=0
+	"floor(1,2)"	=1
+	"floor(1,0.5)"	!?SUBSET_UNSUPPORTED 0..12 floor
+	"floor(1,99999999999999999999999999999999999999)"	!INVALID_ARGUMENT 0..47 floor
+	"floor(1,0.00000000000000000000000000000000000001)"	!?SUBSET_UNSUPPORTED 0..49 floor
+	"floor(1,\"a\")"	!TYPE_MISMATCH 0..12 floor
+	"floor(1,[])"	!TYPE_MISMATCH 0..11 floor
+	"floor(1,[null])"	!?SUBSET_UNSUPPORTED 0..15 floor
+	"floor(1,[1])"	!?SUBSET_UNSUPPORTED 0..12 floor
+	"floor(1,[[1]])"	!TYPE_MISMATCH 0..14 floor
+	"floor(1,[1,true])"	!TYPE_MISMATCH 0..17 floor
+	"floor(1,{a:1})"	!TYPE_MISMATCH 0..14 floor
+	"floor(scale:1)"	!INVALID_ARGUMENT 0..14 floor
+	"floor(scale:1,n:1)"	=1
+	"floor(unknown:1)"	!!SUBSET_UNSUPPORTED 6..13
+	"ceiling()"	!INVALID_ARITY 0..9 ceiling
+	"ceiling(1)"	=1
+	"ceiling(1,1)"	=1
+	"ceiling(1,1,1)"	!INVALID_ARITY 0..14 ceiling
+	"ceiling(null)"	!INVALID_ARGUMENT 0..13 ceiling
+	"ceiling(true)"	!TYPE_MISMATCH 0..13 ceiling
+	"ceiling(false)"	!TYPE_MISMATCH 0..14 ceiling
+	"ceiling(0)"	=0
+	"ceiling(-1)"	=-1
+	"ceiling(2)"	=2
+	"ceiling(0.5)"	=1
+	"ceiling(99999999999999999999999999999999999999)"	=99999999999999999999999999999999999999
+	"ceiling(0.00000000000000000000000000000000000001)"	=1
+	"ceiling(\"a\")"	!TYPE_MISMATCH 0..12 ceiling
+	"ceiling([])"	!TYPE_MISMATCH 0..11 ceiling
+	"ceiling([null])"	!?SUBSET_UNSUPPORTED 0..15 ceiling
+	"ceiling([1])"	!?SUBSET_UNSUPPORTED 0..12 ceiling
+	"ceiling([[1]])"	!TYPE_MISMATCH 0..14 ceiling
+	"ceiling([1,true])"	!TYPE_MISMATCH 0..17 ceiling
+	"ceiling({a:1})"	!TYPE_MISMATCH 0..14 ceiling
+	"ceiling(n:1)"	=1
+	"ceiling(null,1)"	!INVALID_ARGUMENT 0..15 ceiling
+	"ceiling(true,1)"	!TYPE_MISMATCH 0..15 ceiling
+	"ceiling(false,1)"	!TYPE_MISMATCH 0..16 ceiling
+	"ceiling(0,1)"	=0
+	"ceiling(-1,1)"	=-1
+	"ceiling(2,1)"	=2
+	"ceiling(0.5,1)"	=0.5
+	"ceiling(99999999999999999999999999999999999999,1)"	=99999999999999999999999999999999999999
+	"ceiling(0.00000000000000000000000000000000000001,1)"	=0.1
+	"ceiling(\"a\",1)"	!TYPE_MISMATCH 0..14 ceiling
+	"ceiling([],1)"	!TYPE_MISMATCH 0..13 ceiling
+	"ceiling([null],1)"	!?SUBSET_UNSUPPORTED 0..17 ceiling
+	"ceiling([1],1)"	!?SUBSET_UNSUPPORTED 0..14 ceiling
+	"ceiling([[1]],1)"	!TYPE_MISMATCH 0..16 ceiling
+	"ceiling([1,true],1)"	!TYPE_MISMATCH 0..19 ceiling
+	"ceiling({a:1},1)"	!TYPE_MISMATCH 0..16 ceiling
+	"ceiling(1,null)"	!INVALID_ARGUMENT 0..15 ceiling
+	"ceiling(1,true)"	!TYPE_MISMATCH 0..15 ceiling
+	"ceiling(1,false)"	!TYPE_MISMATCH 0..16 ceiling
+	"ceiling(1,0)"	=1
+	"ceiling(1,-1)"	=10
+	"ceiling(1,2)"	=1
+	"ceiling(1,0.5)"	!?SUBSET_UNSUPPORTED 0..14 ceiling
+	"ceiling(1,99999999999999999999999999999999999999)"	!INVALID_ARGUMENT 0..49 ceiling
+	"ceiling(1,0.00000000000000000000000000000000000001)"	!?SUBSET_UNSUPPORTED 0..51 ceiling
+	"ceiling(1,\"a\")"	!TYPE_MISMATCH 0..14 ceiling
+	"ceiling(1,[])"	!TYPE_MISMATCH 0..13 ceiling
+	"ceiling(1,[null])"	!?SUBSET_UNSUPPORTED 0..17 ceiling
+	"ceiling(1,[1])"	!?SUBSET_UNSUPPORTED 0..14 ceiling
+	"ceiling(1,[[1]])"	!TYPE_MISMATCH 0..16 ceiling
+	"ceiling(1,[1,true])"	!TYPE_MISMATCH 0..19 ceiling
+	"ceiling(1,{a:1})"	!TYPE_MISMATCH 0..16 ceiling
+	"ceiling(scale:1)"	!INVALID_ARGUMENT 0..16 ceiling
+	"ceiling(scale:1,n:1)"	=1
+	"ceiling(unknown:1)"	!!SUBSET_UNSUPPORTED 8..15
+	"abs()"	!INVALID_ARITY 0..5 abs
+	"abs(1)"	=1
+	"abs(1,1)"	!INVALID_ARITY 0..8 abs
+	"abs(1,1,1)"	!INVALID_ARITY 0..10 abs
+	"abs(null)"	!INVALID_ARGUMENT 0..9 abs
+	"abs(true)"	!TYPE_MISMATCH 0..9 abs
+	"abs(false)"	!TYPE_MISMATCH 0..10 abs
+	"abs(0)"	=0
+	"abs(-1)"	=1
+	"abs(2)"	=2
+	"abs(0.5)"	=0.5
+	"abs(99999999999999999999999999999999999999)"	=99999999999999999999999999999999999999
+	"abs(0.00000000000000000000000000000000000001)"	=0.00000000000000000000000000000000000001
+	"abs(\"a\")"	!TYPE_MISMATCH 0..8 abs
+	"abs([])"	!TYPE_MISMATCH 0..7 abs
+	"abs([null])"	!?SUBSET_UNSUPPORTED 0..11 abs
+	"abs([1])"	!?SUBSET_UNSUPPORTED 0..8 abs
+	"abs([[1]])"	!TYPE_MISMATCH 0..10 abs
+	"abs([1,true])"	!TYPE_MISMATCH 0..13 abs
+	"abs({a:1})"	!TYPE_MISMATCH 0..10 abs
+	"abs(n:1)"	=1
+	"abs(unknown:1)"	!!SUBSET_UNSUPPORTED 4..11
+	"odd()"	!INVALID_ARITY 0..5 odd
+	"odd(1)"	=true
+	"odd(1,1)"	!INVALID_ARITY 0..8 odd
+	"odd(1,1,1)"	!INVALID_ARITY 0..10 odd
+	"odd(null)"	!INVALID_ARGUMENT 0..9 odd
+	"odd(true)"	!TYPE_MISMATCH 0..9 odd
+	"odd(false)"	!TYPE_MISMATCH 0..10 odd
+	"odd(0)"	=false
+	"odd(-1)"	=true
+	"odd(2)"	=false
+	"odd(0.5)"	!INVALID_ARGUMENT 0..8 odd
+	"odd(99999999999999999999999999999999999999)"	=true
+	"odd(0.00000000000000000000000000000000000001)"	!INVALID_ARGUMENT 0..45 odd
+	"odd(\"a\")"	!TYPE_MISMATCH 0..8 odd
+	"odd([])"	!TYPE_MISMATCH 0..7 odd
+	"odd([null])"	!?SUBSET_UNSUPPORTED 0..11 odd
+	"odd([1])"	!?SUBSET_UNSUPPORTED 0..8 odd
+	"odd([[1]])"	!TYPE_MISMATCH 0..10 odd
+	"odd([1,true])"	!TYPE_MISMATCH 0..13 odd
+	"odd({a:1})"	!TYPE_MISMATCH 0..10 odd
+	"odd(number:1)"	=true
+	"odd(unknown:1)"	!!SUBSET_UNSUPPORTED 4..11
+	"even()"	!INVALID_ARITY 0..6 even
+	"even(1)"	=false
+	"even(1,1)"	!INVALID_ARITY 0..9 even
+	"even(1,1,1)"	!INVALID_ARITY 0..11 even
+	"even(null)"	!INVALID_ARGUMENT 0..10 even
+	"even(true)"	!TYPE_MISMATCH 0..10 even
+	"even(false)"	!TYPE_MISMATCH 0..11 even
+	"even(0)"	=true
+	"even(-1)"	=false
+	"even(2)"	=true
+	"even(0.5)"	!INVALID_ARGUMENT 0..9 even
+	"even(99999999999999999999999999999999999999)"	=false
+	"even(0.00000000000000000000000000000000000001)"	!INVALID_ARGUMENT 0..46 even
+	"even(\"a\")"	!TYPE_MISMATCH 0..9 even
+	"even([])"	!TYPE_MISMATCH 0..8 even
+	"even([null])"	!?SUBSET_UNSUPPORTED 0..12 even
+	"even([1])"	!?SUBSET_UNSUPPORTED 0..9 even
+	"even([[1]])"	!TYPE_MISMATCH 0..11 even
+	"even([1,true])"	!TYPE_MISMATCH 0..14 even
+	"even({a:1})"	!TYPE_MISMATCH 0..11 even
+	"even(number:1)"	=false
+	"even(unknown:1)"	!!SUBSET_UNSUPPORTED 5..12
+	"modulo()"	!INVALID_ARITY 0..8 modulo
+	"modulo(1)"	!INVALID_ARITY 0..9 modulo
+	"modulo(1,1)"	=0
+	"modulo(1,1,1)"	!INVALID_ARITY 0..13 modulo
+	"modulo(null,1)"	!INVALID_ARGUMENT 0..14 modulo
+	"modulo(true,1)"	!TYPE_MISMATCH 0..14 modulo
+	"modulo(false,1)"	!TYPE_MISMATCH 0..15 modulo
+	"modulo(0,1)"	=0
+	"modulo(-1,1)"	=0
+	"modulo(2,1)"	=0
+	"modulo(0.5,1)"	=0.5
+	"modulo(99999999999999999999999999999999999999,1)"	=0
+	"modulo(0.00000000000000000000000000000000000001,1)"	=0.00000000000000000000000000000000000001
+	"modulo(\"a\",1)"	!TYPE_MISMATCH 0..13 modulo
+	"modulo([],1)"	!TYPE_MISMATCH 0..12 modulo
+	"modulo([null],1)"	!?SUBSET_UNSUPPORTED 0..16 modulo
+	"modulo([1],1)"	!?SUBSET_UNSUPPORTED 0..13 modulo
+	"modulo([[1]],1)"	!TYPE_MISMATCH 0..15 modulo
+	"modulo([1,true],1)"	!TYPE_MISMATCH 0..18 modulo
+	"modulo({a:1},1)"	!TYPE_MISMATCH 0..15 modulo
+	"modulo(dividend:1)"	!INVALID_ARGUMENT 0..18 modulo
+	"modulo(1,null)"	!INVALID_ARGUMENT 0..14 modulo
+	"modulo(1,true)"	!TYPE_MISMATCH 0..14 modulo
+	"modulo(1,false)"	!TYPE_MISMATCH 0..15 modulo
+	"modulo(1,0)"	!DIVISION_BY_ZERO 0..11 modulo
+	"modulo(1,-1)"	=0
+	"modulo(1,2)"	=1
+	"modulo(1,0.5)"	=0
+	"modulo(1,99999999999999999999999999999999999999)"	=1
+	"modulo(1,0.00000000000000000000000000000000000001)"	=0
+	"modulo(1,\"a\")"	!TYPE_MISMATCH 0..13 modulo
+	"modulo(1,[])"	!TYPE_MISMATCH 0..12 modulo
+	"modulo(1,[null])"	!?SUBSET_UNSUPPORTED 0..16 modulo
+	"modulo(1,[1])"	!?SUBSET_UNSUPPORTED 0..13 modulo
+	"modulo(1,[[1]])"	!TYPE_MISMATCH 0..15 modulo
+	"modulo(1,[1,true])"	!TYPE_MISMATCH 0..18 modulo
+	"modulo(1,{a:1})"	!TYPE_MISMATCH 0..15 modulo
+	"modulo(divisor:1)"	!INVALID_ARGUMENT 0..17 modulo
+	"modulo(divisor:1,dividend:1)"	=0
+	"modulo(unknown:1)"	!!SUBSET_UNSUPPORTED 7..14
+	"sqrt()"	!INVALID_ARITY 0..6 sqrt
+	"sqrt(1)"	=1
+	"sqrt(1,1)"	!INVALID_ARITY 0..9 sqrt
+	"sqrt(1,1,1)"	!INVALID_ARITY 0..11 sqrt
+	"sqrt(null)"	!INVALID_ARGUMENT 0..10 sqrt
+	"sqrt(true)"	!TYPE_MISMATCH 0..10 sqrt
+	"sqrt(false)"	!TYPE_MISMATCH 0..11 sqrt
+	"sqrt(0)"	=0
+	"sqrt(-1)"	!INVALID_ARGUMENT 0..8 sqrt
+	"sqrt(0.00000000000000000000000000000000000001)"	=0.0000000000000000001
+	"sqrt(\"a\")"	!TYPE_MISMATCH 0..9 sqrt
+	"sqrt([])"	!TYPE_MISMATCH 0..8 sqrt
+	"sqrt([null])"	!?SUBSET_UNSUPPORTED 0..12 sqrt
+	"sqrt([1])"	!?SUBSET_UNSUPPORTED 0..9 sqrt
+	"sqrt([[1]])"	!TYPE_MISMATCH 0..11 sqrt
+	"sqrt([1,true])"	!TYPE_MISMATCH 0..14 sqrt
+	"sqrt({a:1})"	!TYPE_MISMATCH 0..11 sqrt
+	"sqrt(number:1)"	=1
+	"sqrt(unknown:1)"	!!SUBSET_UNSUPPORTED 5..12
+	"log()"	!INVALID_ARITY 0..5 log
+	"log(1)"	=0
+	"log(1,1)"	!INVALID_ARITY 0..8 log
+	"log(1,1,1)"	!INVALID_ARITY 0..10 log
+	"log(null)"	!INVALID_ARGUMENT 0..9 log
+	"log(true)"	!TYPE_MISMATCH 0..9 log
+	"log(false)"	!TYPE_MISMATCH 0..10 log
+	"log(0)"	!INVALID_ARGUMENT 0..6 log
+	"log(-1)"	!INVALID_ARGUMENT 0..7 log
+	"log(\"a\")"	!TYPE_MISMATCH 0..8 log
+	"log([])"	!TYPE_MISMATCH 0..7 log
+	"log([null])"	!?SUBSET_UNSUPPORTED 0..11 log
+	"log([1])"	!?SUBSET_UNSUPPORTED 0..8 log
+	"log([[1]])"	!TYPE_MISMATCH 0..10 log
+	"log([1,true])"	!TYPE_MISMATCH 0..13 log
+	"log({a:1})"	!TYPE_MISMATCH 0..10 log
+	"log(number:1)"	=0
+	"log(unknown:1)"	!!SUBSET_UNSUPPORTED 4..11
+	"exp()"	!INVALID_ARITY 0..5 exp
+	"exp(1,1)"	!INVALID_ARITY 0..8 exp
+	"exp(1,1,1)"	!INVALID_ARITY 0..10 exp
+	"exp(null)"	!INVALID_ARGUMENT 0..9 exp
+	"exp(true)"	!TYPE_MISMATCH 0..9 exp
+	"exp(false)"	!TYPE_MISMATCH 0..10 exp
+	"exp(0)"	=1
+	"exp(99999999999999999999999999999999999999)"	!NUMBER_OVERFLOW 0..43 exp
+	"exp(\"a\")"	!TYPE_MISMATCH 0..8 exp
+	"exp([])"	!TYPE_MISMATCH 0..7 exp
+	"exp([null])"	!?SUBSET_UNSUPPORTED 0..11 exp
+	"exp([1])"	!?SUBSET_UNSUPPORTED 0..8 exp
+	"exp([[1]])"	!TYPE_MISMATCH 0..10 exp
+	"exp([1,true])"	!TYPE_MISMATCH 0..13 exp
+	"exp({a:1})"	!TYPE_MISMATCH 0..10 exp
+	"exp(unknown:1)"	!!SUBSET_UNSUPPORTED 4..11
+	"div()"	!INVALID_ARITY 0..5 div
+	"div(1)"	!INVALID_ARITY 0..6 div
+	"div(1,1)"	=1
+	"div(1,1,1)"	!INVALID_ARITY 0..10 div
+	"div(null,1)"	!INVALID_ARGUMENT 0..11 div
+	"div(true,1)"	!TYPE_MISMATCH 0..11 div
+	"div(false,1)"	!TYPE_MISMATCH 0..12 div
+	"div(0,1)"	=0
+	"div(-1,1)"	=-1
+	"div(2,1)"	=2
+	"div(0.5,1)"	=0.5
+	"div(99999999999999999999999999999999999999,1)"	=99999999999999999999999999999999999999
+	"div(0.00000000000000000000000000000000000001,1)"	=0.00000000000000000000000000000000000001
+	"div(\"a\",1)"	!TYPE_MISMATCH 0..10 div
+	"div([],1)"	!TYPE_MISMATCH 0..9 div
+	"div([null],1)"	!?SUBSET_UNSUPPORTED 0..13 div
+	"div([1],1)"	!?SUBSET_UNSUPPORTED 0..10 div
+	"div([[1]],1)"	!TYPE_MISMATCH 0..12 div
+	"div([1,true],1)"	!TYPE_MISMATCH 0..15 div
+	"div({a:1},1)"	!TYPE_MISMATCH 0..12 div
+	"div(1,null)"	!INVALID_ARGUMENT 0..11 div
+	"div(1,true)"	!TYPE_MISMATCH 0..11 div
+	"div(1,false)"	!TYPE_MISMATCH 0..12 div
+	"div(1,0)"	!DIVISION_BY_ZERO 0..8 div
+	"div(1,-1)"	=-1
+	"div(1,2)"	=0.5
+	"div(1,0.5)"	=2
+	"div(1,99999999999999999999999999999999999999)"	!INVALID_NUMBER 0..45 div
+	"div(1,0.00000000000000000000000000000000000001)"	!NUMBER_OVERFLOW 0..47 div
+	"div(1,\"a\")"	!TYPE_MISMATCH 0..10 div
+	"div(1,[])"	!TYPE_MISMATCH 0..9 div
+	"div(1,[null])"	!?SUBSET_UNSUPPORTED 0..13 div
+	"div(1,[1])"	!?SUBSET_UNSUPPORTED 0..10 div
+	"div(1,[[1]])"	!TYPE_MISMATCH 0..12 div
+	"div(1,[1,true])"	!TYPE_MISMATCH 0..15 div
+	"div(1,{a:1})"	!TYPE_MISMATCH 0..12 div
+	"div(unknown:1)"	!!SUBSET_UNSUPPORTED 4..11
+	"divround()"	!INVALID_ARITY 0..10 divround
+	"divround(1)"	!INVALID_ARITY 0..11 divround
+	"divround(1,1)"	=1
+	"divround(1,1,1)"	!INVALID_ARITY 0..15 divround
+	"divround(null,1)"	!INVALID_ARGUMENT 0..16 divround
+	"divround(true,1)"	!TYPE_MISMATCH 0..16 divround
+	"divround(false,1)"	!TYPE_MISMATCH 0..17 divround
+	"divround(0,1)"	=0
+	"divround(-1,1)"	=-1
+	"divround(2,1)"	=2
+	"divround(0.5,1)"	=0.5
+	"divround(99999999999999999999999999999999999999,1)"	=99999999999999999999999999999999999999
+	"divround(0.00000000000000000000000000000000000001,1)"	=0
+	"divround(\"a\",1)"	!TYPE_MISMATCH 0..15 divround
+	"divround([],1)"	!TYPE_MISMATCH 0..14 divround
+	"divround([null],1)"	!?SUBSET_UNSUPPORTED 0..18 divround
+	"divround([1],1)"	!?SUBSET_UNSUPPORTED 0..15 divround
+	"divround([[1]],1)"	!TYPE_MISMATCH 0..17 divround
+	"divround([1,true],1)"	!TYPE_MISMATCH 0..20 divround
+	"divround({a:1},1)"	!TYPE_MISMATCH 0..17 divround
+	"divround(1,null)"	!INVALID_ARGUMENT 0..16 divround
+	"divround(1,true)"	!TYPE_MISMATCH 0..16 divround
+	"divround(1,false)"	!TYPE_MISMATCH 0..17 divround
+	"divround(1,0)"	!DIVISION_BY_ZERO 0..13 divround
+	"divround(1,-1)"	=-1
+	"divround(1,2)"	=0.5
+	"divround(1,0.5)"	=2
+	"divround(1,99999999999999999999999999999999999999)"	=0
+	"divround(1,0.00000000000000000000000000000000000001)"	!NUMBER_OVERFLOW 0..52 divround
+	"divround(1,\"a\")"	!TYPE_MISMATCH 0..15 divround
+	"divround(1,[])"	!TYPE_MISMATCH 0..14 divround
+	"divround(1,[null])"	!?SUBSET_UNSUPPORTED 0..18 divround
+	"divround(1,[1])"	!?SUBSET_UNSUPPORTED 0..15 divround
+	"divround(1,[[1]])"	!TYPE_MISMATCH 0..17 divround
+	"divround(1,[1,true])"	!TYPE_MISMATCH 0..20 divround
+	"divround(1,{a:1})"	!TYPE_MISMATCH 0..17 divround
+	"divround(unknown:1)"	!!SUBSET_UNSUPPORTED 9..16
+	"number(\"1.5\")"	=1.5
+	"number(\"1,000.5\",\",\",\".\")"	=1000.5
+	"number(\"1.5\",null)"	!INVALID_ARITY 0..18 number
+	"number(\"a\")"	!INVALID_ARGUMENT 0..11 number
+	"number([1,true])"	!TYPE_MISMATCH 0..16 number
+	"number(from:\"1.5\")"	=1.5
+	"number(null,\",\",\".\")"	!INVALID_ARGUMENT 0..20 number
+	"number(true,\",\",\".\")"	!TYPE_MISMATCH 0..20 number
+	"number(false,\",\",\".\")"	!TYPE_MISMATCH 0..21 number
+	"number(0,\",\",\".\")"	!TYPE_MISMATCH 0..17 number
+	"number(1,\",\",\".\")"	!TYPE_MISMATCH 0..17 number
+	"number(-1,\",\",\".\")"	!TYPE_MISMATCH 0..18 number
+	"number(2,\",\",\".\")"	!TYPE_MISMATCH 0..17 number
+	"number(0.5,\",\",\".\")"	!TYPE_MISMATCH 0..19 number
+	"number(99999999999999999999999999999999999999,\",\",\".\")"	!TYPE_MISMATCH 0..54 number
+	"number(0.00000000000000000000000000000000000001,\",\",\".\")"	!TYPE_MISMATCH 0..56 number
+	"number(\"a\",\",\",\".\")"	!INVALID_ARGUMENT 0..19 number
+	"number([],\",\",\".\")"	!TYPE_MISMATCH 0..18 number
+	"number([null],\",\",\".\")"	!?SUBSET_UNSUPPORTED 0..22 number
+	"number([1],\",\",\".\")"	!TYPE_MISMATCH 0..19 number
+	"number([[1]],\",\",\".\")"	!TYPE_MISMATCH 0..21 number
+	"number([1,true],\",\",\".\")"	!TYPE_MISMATCH 0..24 number
+	"number({a:1},\",\",\".\")"	!TYPE_MISMATCH 0..21 number
+	"number(from:\"1,000.5\")"	!INVALID_ARGUMENT 0..22 number
+	"number(\"1,000.5\",null,\".\")"	!INVALID_ARGUMENT 0..26 number
+	"number(\"1,000.5\",true,\".\")"	!TYPE_MISMATCH 0..26 number
+	"number(\"1,000.5\",false,\".\")"	!TYPE_MISMATCH 0..27 number
+	"number(\"1,000.5\",0,\".\")"	!TYPE_MISMATCH 0..23 number
+	"number(\"1,000.5\",1,\".\")"	!TYPE_MISMATCH 0..23 number
+	"number(\"1,000.5\",-1,\".\")"	!TYPE_MISMATCH 0..24 number
+	"number(\"1,000.5\",2,\".\")"	!TYPE_MISMATCH 0..23 number
+	"number(\"1,000.5\",0.5,\".\")"	!TYPE_MISMATCH 0..25 number
+	"number(\"1,000.5\",99999999999999999999999999999999999999,\".\")"	!TYPE_MISMATCH 0..60 number
+	"number(\"1,000.5\",0.00000000000000000000000000000000000001,\".\")"	!TYPE_MISMATCH 0..62 number
+	"number(\"1,000.5\",\"a\",\".\")"	!INVALID_ARGUMENT 0..25 number
+	"number(\"1,000.5\",[],\".\")"	!TYPE_MISMATCH 0..24 number
+	"number(\"1,000.5\",[null],\".\")"	!?SUBSET_UNSUPPORTED 0..28 number
+	"number(\"1,000.5\",[1],\".\")"	!TYPE_MISMATCH 0..25 number
+	"number(\"1,000.5\",[[1]],\".\")"	!TYPE_MISMATCH 0..27 number
+	"number(\"1,000.5\",[1,true],\".\")"	!TYPE_MISMATCH 0..30 number
+	"number(\"1,000.5\",{a:1},\".\")"	!TYPE_MISMATCH 0..27 number
+	"number(grouping separator:\",\")"	!INVALID_ARGUMENT 0..30 number
+	"number(\"1,000.5\",\",\",null)"	=1000.5
+	"number(\"1,000.5\",\",\",true)"	!TYPE_MISMATCH 0..26 number
+	"number(\"1,000.5\",\",\",false)"	!TYPE_MISMATCH 0..27 number
+	"number(\"1,000.5\",\",\",0)"	!TYPE_MISMATCH 0..23 number
+	"number(\"1,000.5\",\",\",1)"	!TYPE_MISMATCH 0..23 number
+	"number(\"1,000.5\",\",\",-1)"	!TYPE_MISMATCH 0..24 number
+	"number(\"1,000.5\",\",\",2)"	!TYPE_MISMATCH 0..23 number
+	"number(\"1,000.5\",\",\",0.5)"	!TYPE_MISMATCH 0..25 number
+	"number(\"1,000.5\",\",\",99999999999999999999999999999999999999)"	!TYPE_MISMATCH 0..60 number
+	"number(\"1,000.5\",\",\",0.00000000000000000000000000000000000001)"	!TYPE_MISMATCH 0..62 number
+	"number(\"1,000.5\",\",\",\"a\")"	!INVALID_ARGUMENT 0..25 number
+	"number(\"1,000.5\",\",\",[])"	!TYPE_MISMATCH 0..24 number
+	"number(\"1,000.5\",\",\",[null])"	!?SUBSET_UNSUPPORTED 0..28 number
+	"number(\"1,000.5\",\",\",[1])"	!TYPE_MISMATCH 0..25 number
+	"number(\"1,000.5\",\",\",[[1]])"	!TYPE_MISMATCH 0..27 number
+	"number(\"1,000.5\",\",\",[1,true])"	!TYPE_MISMATCH 0..30 number
+	"number(\"1,000.5\",\",\",{a:1})"	!TYPE_MISMATCH 0..27 number
+	"number(decimal separator:\".\")"	!INVALID_ARGUMENT 0..29 number
+	"number(decimal separator:\".\",grouping separator:\",\",from:\"1,000.5\")"	=1000.5
+	"number(unknown:1)"	!!SUBSET_UNSUPPORTED 7..14
+	"string(1,1)"	!INVALID_ARITY 0..11 string
+	"string(1,1,1)"	!INVALID_ARITY 0..13 string
+	"string(from:1)"	="1"
+	"string(unknown:1)"	!!SUBSET_UNSUPPORTED 7..14
+	"round up()"	!INVALID_ARITY 0..10 round up
+	"round up(1)"	=1
+	"round up(1,1)"	=1
+	"round up(1,1,1)"	!INVALID_ARITY 0..15 round up
+	"round up(null)"	!INVALID_ARGUMENT 0..14 round up
+	"round up(true)"	!TYPE_MISMATCH 0..14 round up
+	"round up(false)"	!TYPE_MISMATCH 0..15 round up
+	"round up(0)"	=0
+	"round up(-1)"	=-1
+	"round up(2)"	=2
+	"round up(0.5)"	=1
+	"round up(99999999999999999999999999999999999999)"	=99999999999999999999999999999999999999
+	"round up(0.00000000000000000000000000000000000001)"	=1
+	"round up(\"a\")"	!TYPE_MISMATCH 0..13 round up
+	"round up([])"	!TYPE_MISMATCH 0..12 round up
+	"round up([null])"	!?SUBSET_UNSUPPORTED 0..16 round up
+	"round up([1])"	!?SUBSET_UNSUPPORTED 0..13 round up
+	"round up([[1]])"	!TYPE_MISMATCH 0..15 round up
+	"round up([1,true])"	!TYPE_MISMATCH 0..18 round up
+	"round up({a:1})"	!TYPE_MISMATCH 0..15 round up
+	"round up(n:1)"	=1
+	"round up(null,1)"	!INVALID_ARGUMENT 0..16 round up
+	"round up(true,1)"	!TYPE_MISMATCH 0..16 round up
+	"round up(false,1)"	!TYPE_MISMATCH 0..17 round up
+	"round up(0,1)"	=0
+	"round up(-1,1)"	=-1
+	"round up(2,1)"	=2
+	"round up(0.5,1)"	=0.5
+	"round up(99999999999999999999999999999999999999,1)"	=99999999999999999999999999999999999999
+	"round up(0.00000000000000000000000000000000000001,1)"	=0.1
+	"round up(\"a\",1)"	!TYPE_MISMATCH 0..15 round up
+	"round up([],1)"	!TYPE_MISMATCH 0..14 round up
+	"round up([null],1)"	!?SUBSET_UNSUPPORTED 0..18 round up
+	"round up([1],1)"	!?SUBSET_UNSUPPORTED 0..15 round up
+	"round up([[1]],1)"	!TYPE_MISMATCH 0..17 round up
+	"round up([1,true],1)"	!TYPE_MISMATCH 0..20 round up
+	"round up({a:1},1)"	!TYPE_MISMATCH 0..17 round up
+	"round up(1,null)"	!INVALID_ARGUMENT 0..16 round up
+	"round up(1,true)"	!TYPE_MISMATCH 0..16 round up
+	"round up(1,false)"	!TYPE_MISMATCH 0..17 round up
+	"round up(1,0)"	=1
+	"round up(1,-1)"	=10
+	"round up(1,2)"	=1
+	"round up(1,0.5)"	!?SUBSET_UNSUPPORTED 0..15 round up
+	"round up(1,99999999999999999999999999999999999999)"	!INVALID_ARGUMENT 0..50 round up
+	"round up(1,0.00000000000000000000000000000000000001)"	!?SUBSET_UNSUPPORTED 0..52 round up
+	"round up(1,\"a\")"	!TYPE_MISMATCH 0..15 round up
+	"round up(1,[])"	!TYPE_MISMATCH 0..14 round up
+	"round up(1,[null])"	!?SUBSET_UNSUPPORTED 0..18 round up
+	"round up(1,[1])"	!?SUBSET_UNSUPPORTED 0..15 round up
+	"round up(1,[[1]])"	!TYPE_MISMATCH 0..17 round up
+	"round up(1,[1,true])"	!TYPE_MISMATCH 0..20 round up
+	"round up(1,{a:1})"	!TYPE_MISMATCH 0..17 round up
+	"round up(scale:1)"	!INVALID_ARGUMENT 0..17 round up
+	"round up(scale:1,n:1)"	=1
+	"round up(unknown:1)"	!!SUBSET_UNSUPPORTED 9..16
+	"round down()"	!INVALID_ARITY 0..12 round down
+	"round down(1)"	=1
+	"round down(1,1)"	=1
+	"round down(1,1,1)"	!INVALID_ARITY 0..17 round down
+	"round down(null)"	!INVALID_ARGUMENT 0..16 round down
+	"round down(true)"	!TYPE_MISMATCH 0..16 round down
+	"round down(false)"	!TYPE_MISMATCH 0..17 round down
+	"round down(0)"	=0
+	"round down(-1)"	=-1
+	"round down(2)"	=2
+	"round down(0.5)"	=0
+	"round down(99999999999999999999999999999999999999)"	=99999999999999999999999999999999999999
+	"round down(0.00000000000000000000000000000000000001)"	=0
+	"round down(\"a\")"	!TYPE_MISMATCH 0..15 round down
+	"round down([])"	!TYPE_MISMATCH 0..14 round down
+	"round down([null])"	!?SUBSET_UNSUPPORTED 0..18 round down
+	"round down([1])"	!?SUBSET_UNSUPPORTED 0..15 round down
+	"round down([[1]])"	!TYPE_MISMATCH 0..17 round down
+	"round down([1,true])"	!TYPE_MISMATCH 0..20 round down
+	"round down({a:1})"	!TYPE_MISMATCH 0..17 round down
+	"round down(n:1)"	=1
+	"round down(null,1)"	!INVALID_ARGUMENT 0..18 round down
+	"round down(true,1)"	!TYPE_MISMATCH 0..18 round down
+	"round down(false,1)"	!TYPE_MISMATCH 0..19 round down
+	"round down(0,1)"	=0
+	"round down(-1,1)"	=-1
+	"round down(2,1)"	=2
+	"round down(0.5,1)"	=0.5
+	"round down(99999999999999999999999999999999999999,1)"	=99999999999999999999999999999999999999
+	"round down(0.00000000000000000000000000000000000001,1)"	=0
+	"round down(\"a\",1)"	!TYPE_MISMATCH 0..17 round down
+	"round down([],1)"	!TYPE_MISMATCH 0..16 round down
+	"round down([null],1)"	!?SUBSET_UNSUPPORTED 0..20 round down
+	"round down([1],1)"	!?SUBSET_UNSUPPORTED 0..17 round down
+	"round down([[1]],1)"	!TYPE_MISMATCH 0..19 round down
+	"round down([1,true],1)"	!TYPE_MISMATCH 0..22 round down
+	"round down({a:1},1)"	!TYPE_MISMATCH 0..19 round down
+	"round down(1,null)"	!INVALID_ARGUMENT 0..18 round down
+	"round down(1,true)"	!TYPE_MISMATCH 0..18 round down
+	"round down(1,false)"	!TYPE_MISMATCH 0..19 round down
+	"round down(1,0)"	=1
+	"round down(1,-1)"	=0
+	"round down(1,2)"	=1
+	"round down(1,0.5)"	!?SUBSET_UNSUPPORTED 0..17 round down
+	"round down(1,99999999999999999999999999999999999999)"	!INVALID_ARGUMENT 0..52 round down
+	"round down(1,0.00000000000000000000000000000000000001)"	!?SUBSET_UNSUPPORTED 0..54 round down
+	"round down(1,\"a\")"	!TYPE_MISMATCH 0..17 round down
+	"round down(1,[])"	!TYPE_MISMATCH 0..16 round down
+	"round down(1,[null])"	!?SUBSET_UNSUPPORTED 0..20 round down
+	"round down(1,[1])"	!?SUBSET_UNSUPPORTED 0..17 round down
+	"round down(1,[[1]])"	!TYPE_MISMATCH 0..19 round down
+	"round down(1,[1,true])"	!TYPE_MISMATCH 0..22 round down
+	"round down(1,{a:1})"	!TYPE_MISMATCH 0..19 round down
+	"round down(scale:1)"	!INVALID_ARGUMENT 0..19 round down
+	"round down(scale:1,n:1)"	=1
+	"round down(unknown:1)"	!!SUBSET_UNSUPPORTED 11..18
+	"round half up()"	!INVALID_ARITY 0..15 round half up
+	"round half up(1)"	=1
+	"round half up(1,1)"	=1
+	"round half up(1,1,1)"	!INVALID_ARITY 0..20 round half up
+	"round half up(null)"	!INVALID_ARGUMENT 0..19 round half up
+	"round half up(true)"	!TYPE_MISMATCH 0..19 round half up
+	"round half up(false)"	!TYPE_MISMATCH 0..20 round half up
+	"round half up(0)"	=0
+	"round half up(-1)"	=-1
+	"round half up(2)"	=2
+	"round half up(0.5)"	=1
+	"round half up(99999999999999999999999999999999999999)"	=99999999999999999999999999999999999999
+	"round half up(0.00000000000000000000000000000000000001)"	=0
+	"round half up(\"a\")"	!TYPE_MISMATCH 0..18 round half up
+	"round half up([])"	!TYPE_MISMATCH 0..17 round half up
+	"round half up([null])"	!?SUBSET_UNSUPPORTED 0..21 round half up
+	"round half up([1])"	!?SUBSET_UNSUPPORTED 0..18 round half up
+	"round half up([[1]])"	!TYPE_MISMATCH 0..20 round half up
+	"round half up([1,true])"	!TYPE_MISMATCH 0..23 round half up
+	"round half up({a:1})"	!TYPE_MISMATCH 0..20 round half up
+	"round half up(n:1)"	=1
+	"round half up(null,1)"	!INVALID_ARGUMENT 0..21 round half up
+	"round half up(true,1)"	!TYPE_MISMATCH 0..21 round half up
+	"round half up(false,1)"	!TYPE_MISMATCH 0..22 round half up
+	"round half up(0,1)"	=0
+	"round half up(-1,1)"	=-1
+	"round half up(2,1)"	=2
+	"round half up(0.5,1)"	=0.5
+	"round half up(99999999999999999999999999999999999999,1)"	=99999999999999999999999999999999999999
+	"round half up(0.00000000000000000000000000000000000001,1)"	=0
+	"round half up(\"a\",1)"	!TYPE_MISMATCH 0..20 round half up
+	"round half up([],1)"	!TYPE_MISMATCH 0..19 round half up
+	"round half up([null],1)"	!?SUBSET_UNSUPPORTED 0..23 round half up
+	"round half up([1],1)"	!?SUBSET_UNSUPPORTED 0..20 round half up
+	"round half up([[1]],1)"	!TYPE_MISMATCH 0..22 round half up
+	"round half up([1,true],1)"	!TYPE_MISMATCH 0..25 round half up
+	"round half up({a:1},1)"	!TYPE_MISMATCH 0..22 round half up
+	"round half up(1,null)"	!INVALID_ARGUMENT 0..21 round half up
+	"round half up(1,true)"	!TYPE_MISMATCH 0..21 round half up
+	"round half up(1,false)"	!TYPE_MISMATCH 0..22 round half up
+	"round half up(1,0)"	=1
+	"round half up(1,-1)"	=0
+	"round half up(1,2)"	=1
+	"round half up(1,0.5)"	!?SUBSET_UNSUPPORTED 0..20 round half up
+	"round half up(1,99999999999999999999999999999999999999)"	!INVALID_ARGUMENT 0..55 round half up
+	"round half up(1,0.00000000000000000000000000000000000001)"	!?SUBSET_UNSUPPORTED 0..57 round half up
+	"round half up(1,\"a\")"	!TYPE_MISMATCH 0..20 round half up
+	"round half up(1,[])"	!TYPE_MISMATCH 0..19 round half up
+	"round half up(1,[null])"	!?SUBSET_UNSUPPORTED 0..23 round half up
+	"round half up(1,[1])"	!?SUBSET_UNSUPPORTED 0..20 round half up
+	"round half up(1,[[1]])"	!TYPE_MISMATCH 0..22 round half up
+	"round half up(1,[1,true])"	!TYPE_MISMATCH 0..25 round half up
+	"round half up(1,{a:1})"	!TYPE_MISMATCH 0..22 round half up
+	"round half up(scale:1)"	!INVALID_ARGUMENT 0..22 round half up
+	"round half up(scale:1,n:1)"	=1
+	"round half up(unknown:1)"	!!SUBSET_UNSUPPORTED 14..21
+	"round half down()"	!INVALID_ARITY 0..17 round half down
+	"round half down(1)"	=1
+	"round half down(1,1)"	=1
+	"round half down(1,1,1)"	!INVALID_ARITY 0..22 round half down
+	"round half down(null)"	!INVALID_ARGUMENT 0..21 round half down
+	"round half down(true)"	!TYPE_MISMATCH 0..21 round half down
+	"round half down(false)"	!TYPE_MISMATCH 0..22 round half down
+	"round half down(0)"	=0
+	"round half down(-1)"	=-1
+	"round half down(2)"	=2
+	"round half down(0.5)"	=0
+	"round half down(99999999999999999999999999999999999999)"	=99999999999999999999999999999999999999
+	"round half down(0.00000000000000000000000000000000000001)"	=0
+	"round half down(\"a\")"	!TYPE_MISMATCH 0..20 round half down
+	"round half down([])"	!TYPE_MISMATCH 0..19 round half down
+	"round half down([null])"	!?SUBSET_UNSUPPORTED 0..23 round half down
+	"round half down([1])"	!?SUBSET_UNSUPPORTED 0..20 round half down
+	"round half down([[1]])"	!TYPE_MISMATCH 0..22 round half down
+	"round half down([1,true])"	!TYPE_MISMATCH 0..25 round half down
+	"round half down({a:1})"	!TYPE_MISMATCH 0..22 round half down
+	"round half down(n:1)"	=1
+	"round half down(null,1)"	!INVALID_ARGUMENT 0..23 round half down
+	"round half down(true,1)"	!TYPE_MISMATCH 0..23 round half down
+	"round half down(false,1)"	!TYPE_MISMATCH 0..24 round half down
+	"round half down(0,1)"	=0
+	"round half down(-1,1)"	=-1
+	"round half down(2,1)"	=2
+	"round half down(0.5,1)"	=0.5
+	"round half down(99999999999999999999999999999999999999,1)"	=99999999999999999999999999999999999999
+	"round half down(0.00000000000000000000000000000000000001,1)"	=0
+	"round half down(\"a\",1)"	!TYPE_MISMATCH 0..22 round half down
+	"round half down([],1)"	!TYPE_MISMATCH 0..21 round half down
+	"round half down([null],1)"	!?SUBSET_UNSUPPORTED 0..25 round half down
+	"round half down([1],1)"	!?SUBSET_UNSUPPORTED 0..22 round half down
+	"round half down([[1]],1)"	!TYPE_MISMATCH 0..24 round half down
+	"round half down([1,true],1)"	!TYPE_MISMATCH 0..27 round half down
+	"round half down({a:1},1)"	!TYPE_MISMATCH 0..24 round half down
+	"round half down(1,null)"	!INVALID_ARGUMENT 0..23 round half down
+	"round half down(1,true)"	!TYPE_MISMATCH 0..23 round half down
+	"round half down(1,false)"	!TYPE_MISMATCH 0..24 round half down
+	"round half down(1,0)"	=1
+	"round half down(1,-1)"	=0
+	"round half down(1,2)"	=1
+	"round half down(1,0.5)"	!?SUBSET_UNSUPPORTED 0..22 round half down
+	"round half down(1,99999999999999999999999999999999999999)"	!INVALID_ARGUMENT 0..57 round half down
+	"round half down(1,0.00000000000000000000000000000000000001)"	!?SUBSET_UNSUPPORTED 0..59 round half down
+	"round half down(1,\"a\")"	!TYPE_MISMATCH 0..22 round half down
+	"round half down(1,[])"	!TYPE_MISMATCH 0..21 round half down
+	"round half down(1,[null])"	!?SUBSET_UNSUPPORTED 0..25 round half down
+	"round half down(1,[1])"	!?SUBSET_UNSUPPORTED 0..22 round half down
+	"round half down(1,[[1]])"	!TYPE_MISMATCH 0..24 round half down
+	"round half down(1,[1,true])"	!TYPE_MISMATCH 0..27 round half down
+	"round half down(1,{a:1})"	!TYPE_MISMATCH 0..24 round half down
+	"round half down(scale:1)"	!INVALID_ARGUMENT 0..24 round half down
+	"round half down(scale:1,n:1)"	=1
+	"round half down(unknown:1)"	!!SUBSET_UNSUPPORTED 16..23
+	"decimal(99999999999999999999999999999999999999,-39)"	=0
+	"decimal(-99999999999999999999999999999999999999,-39)"	=0
+	"decimal(50000000000000000000000000000000000000,-38)"	=0
+	"decimal(-50000000000000000000000000000000000000,-38)"	=0
+	"decimal(5000000000000000000000000000000000000,-37)"	=0
+	"decimal(-5000000000000000000000000000000000000,-37)"	=0
+	"decimal(500,-3)"	=0
+	"decimal(-500,-3)"	=0
+	"decimal(50,-2)"	=0
+	"decimal(-50,-2)"	=0
+	"decimal(5,-1)"	=0
+	"decimal(-5,-1)"	=0
+	"decimal(0.5,0)"	=0
+	"decimal(-0.5,0)"	=0
+	"decimal(0.05,1)"	=0
+	"decimal(-0.05,1)"	=0
+	"decimal(0.005,2)"	=0
+	"decimal(-0.005,2)"	=0
+	"decimal(0.0005,3)"	=0
+	"decimal(-0.0005,3)"	=0
+	"decimal(0.0000000000000000000000000000000000005,36)"	=0
+	"decimal(-0.0000000000000000000000000000000000005,36)"	=0
+	"decimal(0.00000000000000000000000000000000000005,37)"	=0
+	"decimal(-0.00000000000000000000000000000000000005,37)"	=0
+	"decimal(0.00000000000000000000000000000000000001,38)"	=0.00000000000000000000000000000000000001
+	"decimal(-0.00000000000000000000000000000000000001,38)"	=-0.00000000000000000000000000000000000001
+	"decimal(0.00000000000000000000000000000000000001,39)"	=0.00000000000000000000000000000000000001
+	"decimal(-0.00000000000000000000000000000000000001,39)"	=-0.00000000000000000000000000000000000001
+	"decimal(0.00000000000000000000000000000000000001,-6112)"	!INVALID_ARGUMENT 0..55 decimal
+	"decimal(-99999999999999999999999999999999999999,-6112)"	!INVALID_ARGUMENT 0..54 decimal
+	"decimal(0.00000000000000000000000000000000000001,-6111)"	=0
+	"decimal(-99999999999999999999999999999999999999,-6111)"	=0
+	"decimal(0.00000000000000000000000000000000000001,-76)"	=0
+	"decimal(-99999999999999999999999999999999999999,-76)"	=0
+	"decimal(0.00000000000000000000000000000000000001,-75)"	=0
+	"decimal(-99999999999999999999999999999999999999,-75)"	=0
+	"decimal(0.00000000000000000000000000000000000001,6176)"	=0.00000000000000000000000000000000000001
+	"decimal(-99999999999999999999999999999999999999,6176)"	=-99999999999999999999999999999999999999
+	"decimal(0.00000000000000000000000000000000000001,6177)"	!INVALID_ARGUMENT 0..54 decimal
+	"decimal(-99999999999999999999999999999999999999,6177)"	!INVALID_ARGUMENT 0..53 decimal
+	"floor(99999999999999999999999999999999999999,-39)"	=0
+	"floor(-99999999999999999999999999999999999999,-39)"	!NUMBER_OVERFLOW 0..50 floor
+	"floor(50000000000000000000000000000000000000,-38)"	=0
+	"floor(-50000000000000000000000000000000000000,-38)"	!NUMBER_OVERFLOW 0..50 floor
+	"floor(5000000000000000000000000000000000000,-37)"	=0
+	"floor(-5000000000000000000000000000000000000,-37)"	=-10000000000000000000000000000000000000
+	"floor(500,-3)"	=0
+	"floor(-500,-3)"	=-1000
+	"floor(50,-2)"	=0
+	"floor(-50,-2)"	=-100
+	"floor(5,-1)"	=0
+	"floor(-5,-1)"	=-10
+	"floor(0.5,0)"	=0
+	"floor(-0.5,0)"	=-1
+	"floor(0.05,1)"	=0
+	"floor(-0.05,1)"	=-0.1
+	"floor(0.005,2)"	=0
+	"floor(-0.005,2)"	=-0.01
+	"floor(0.0005,3)"	=0
+	"floor(-0.0005,3)"	=-0.001
+	"floor(0.0000000000000000000000000000000000005,36)"	=0
+	"floor(-0.0000000000000000000000000000000000005,36)"	=-0.000000000000000000000000000000000001
+	"floor(0.00000000000000000000000000000000000005,37)"	=0
+	"floor(-0.00000000000000000000000000000000000005,37)"	=-0.0000000000000000000000000000000000001
+	"floor(0.00000000000000000000000000000000000001,38)"	=0.00000000000000000000000000000000000001
+	"floor(-0.00000000000000000000000000000000000001,38)"	=-0.00000000000000000000000000000000000001
+	"floor(0.00000000000000000000000000000000000001,39)"	=0.00000000000000000000000000000000000001
+	"floor(-0.00000000000000000000000000000000000001,39)"	=-0.00000000000000000000000000000000000001
+	"floor(0.00000000000000000000000000000000000001,-6112)"	!INVALID_ARGUMENT 0..53 floor
+	"floor(-99999999999999999999999999999999999999,-6112)"	!INVALID_ARGUMENT 0..52 floor
+	"floor(0.00000000000000000000000000000000000001,-6111)"	=0
+	"floor(-99999999999999999999999999999999999999,-6111)"	!NUMBER_OVERFLOW 0..52 floor
+	"floor(0.00000000000000000000000000000000000001,-76)"	=0
+	"floor(-99999999999999999999999999999999999999,-76)"	!NUMBER_OVERFLOW 0..50 floor
+	"floor(0.00000000000000000000000000000000000001,-75)"	=0
+	"floor(-99999999999999999999999999999999999999,-75)"	!NUMBER_OVERFLOW 0..50 floor
+	"floor(0.00000000000000000000000000000000000001,6176)"	=0.00000000000000000000000000000000000001
+	"floor(-99999999999999999999999999999999999999,6176)"	=-99999999999999999999999999999999999999
+	"floor(0.00000000000000000000000000000000000001,6177)"	!INVALID_ARGUMENT 0..52 floor
+	"floor(-99999999999999999999999999999999999999,6177)"	!INVALID_ARGUMENT 0..51 floor
+	"ceiling(99999999999999999999999999999999999999,-39)"	!NUMBER_OVERFLOW 0..51 ceiling
+	"ceiling(-99999999999999999999999999999999999999,-39)"	=0
+	"ceiling(50000000000000000000000000000000000000,-38)"	!NUMBER_OVERFLOW 0..51 ceiling
+	"ceiling(-50000000000000000000000000000000000000,-38)"	=0
+	"ceiling(5000000000000000000000000000000000000,-37)"	=10000000000000000000000000000000000000
+	"ceiling(-5000000000000000000000000000000000000,-37)"	=0
+	"ceiling(500,-3)"	=1000
+	"ceiling(-500,-3)"	=0
+	"ceiling(50,-2)"	=100
+	"ceiling(-50,-2)"	=0
+	"ceiling(5,-1)"	=10
+	"ceiling(-5,-1)"	=0
+	"ceiling(0.5,0)"	=1
+	"ceiling(-0.5,0)"	=0
+	"ceiling(0.05,1)"	=0.1
+	"ceiling(-0.05,1)"	=0
+	"ceiling(0.005,2)"	=0.01
+	"ceiling(-0.005,2)"	=0
+	"ceiling(0.0005,3)"	=0.001
+	"ceiling(-0.0005,3)"	=0
+	"ceiling(0.0000000000000000000000000000000000005,36)"	=0.000000000000000000000000000000000001
+	"ceiling(-0.0000000000000000000000000000000000005,36)"	=0
+	"ceiling(0.00000000000000000000000000000000000005,37)"	=0.0000000000000000000000000000000000001
+	"ceiling(-0.00000000000000000000000000000000000005,37)"	=0
+	"ceiling(0.00000000000000000000000000000000000001,38)"	=0.00000000000000000000000000000000000001
+	"ceiling(-0.00000000000000000000000000000000000001,38)"	=-0.00000000000000000000000000000000000001
+	"ceiling(0.00000000000000000000000000000000000001,39)"	=0.00000000000000000000000000000000000001
+	"ceiling(-0.00000000000000000000000000000000000001,39)"	=-0.00000000000000000000000000000000000001
+	"ceiling(0.00000000000000000000000000000000000001,-6112)"	!INVALID_ARGUMENT 0..55 ceiling
+	"ceiling(-99999999999999999999999999999999999999,-6112)"	!INVALID_ARGUMENT 0..54 ceiling
+	"ceiling(0.00000000000000000000000000000000000001,-6111)"	!NUMBER_OVERFLOW 0..55 ceiling
+	"ceiling(-99999999999999999999999999999999999999,-6111)"	=0
+	"ceiling(0.00000000000000000000000000000000000001,-76)"	!NUMBER_OVERFLOW 0..53 ceiling
+	"ceiling(-99999999999999999999999999999999999999,-76)"	=0
+	"ceiling(0.00000000000000000000000000000000000001,-75)"	!NUMBER_OVERFLOW 0..53 ceiling
+	"ceiling(-99999999999999999999999999999999999999,-75)"	=0
+	"ceiling(0.00000000000000000000000000000000000001,6176)"	=0.00000000000000000000000000000000000001
+	"ceiling(-99999999999999999999999999999999999999,6176)"	=-99999999999999999999999999999999999999
+	"ceiling(0.00000000000000000000000000000000000001,6177)"	!INVALID_ARGUMENT 0..54 ceiling
+	"ceiling(-99999999999999999999999999999999999999,6177)"	!INVALID_ARGUMENT 0..53 ceiling
+	"round up(99999999999999999999999999999999999999,-39)"	!NUMBER_OVERFLOW 0..52 round up
+	"round up(-99999999999999999999999999999999999999,-39)"	!NUMBER_OVERFLOW 0..53 round up
+	"round up(50000000000000000000000000000000000000,-38)"	!NUMBER_OVERFLOW 0..52 round up
+	"round up(-50000000000000000000000000000000000000,-38)"	!NUMBER_OVERFLOW 0..53 round up
+	"round up(5000000000000000000000000000000000000,-37)"	=10000000000000000000000000000000000000
+	"round up(-5000000000000000000000000000000000000,-37)"	=-10000000000000000000000000000000000000
+	"round up(500,-3)"	=1000
+	"round up(-500,-3)"	=-1000
+	"round up(50,-2)"	=100
+	"round up(-50,-2)"	=-100
+	"round up(5,-1)"	=10
+	"round up(-5,-1)"	=-10
+	"round up(0.5,0)"	=1
+	"round up(-0.5,0)"	=-1
+	"round up(0.05,1)"	=0.1
+	"round up(-0.05,1)"	=-0.1
+	"round up(0.005,2)"	=0.01
+	"round up(-0.005,2)"	=-0.01
+	"round up(0.0005,3)"	=0.001
+	"round up(-0.0005,3)"	=-0.001
+	"round up(0.0000000000000000000000000000000000005,36)"	=0.000000000000000000000000000000000001
+	"round up(-0.0000000000000000000000000000000000005,36)"	=-0.000000000000000000000000000000000001
+	"round up(0.00000000000000000000000000000000000005,37)"	=0.0000000000000000000000000000000000001
+	"round up(-0.00000000000000000000000000000000000005,37)"	=-0.0000000000000000000000000000000000001
+	"round up(0.00000000000000000000000000000000000001,38)"	=0.00000000000000000000000000000000000001
+	"round up(-0.00000000000000000000000000000000000001,38)"	=-0.00000000000000000000000000000000000001
+	"round up(0.00000000000000000000000000000000000001,39)"	=0.00000000000000000000000000000000000001
+	"round up(-0.00000000000000000000000000000000000001,39)"	=-0.00000000000000000000000000000000000001
+	"round up(0.00000000000000000000000000000000000001,-6112)"	!INVALID_ARGUMENT 0..56 round up
+	"round up(-99999999999999999999999999999999999999,-6112)"	!INVALID_ARGUMENT 0..55 round up
+	"round up(0.00000000000000000000000000000000000001,-6111)"	!NUMBER_OVERFLOW 0..56 round up
+	"round up(-99999999999999999999999999999999999999,-6111)"	!NUMBER_OVERFLOW 0..55 round up
+	"round up(0.00000000000000000000000000000000000001,-76)"	!NUMBER_OVERFLOW 0..54 round up
+	"round up(-99999999999999999999999999999999999999,-76)"	!NUMBER_OVERFLOW 0..53 round up
+	"round up(0.00000000000000000000000000000000000001,-75)"	!NUMBER_OVERFLOW 0..54 round up
+	"round up(-99999999999999999999999999999999999999,-75)"	!NUMBER_OVERFLOW 0..53 round up
+	"round up(0.00000000000000000000000000000000000001,6176)"	=0.00000000000000000000000000000000000001
+	"round up(-99999999999999999999999999999999999999,6176)"	=-99999999999999999999999999999999999999
+	"round up(0.00000000000000000000000000000000000001,6177)"	!INVALID_ARGUMENT 0..55 round up
+	"round up(-99999999999999999999999999999999999999,6177)"	!INVALID_ARGUMENT 0..54 round up
+	"round down(99999999999999999999999999999999999999,-39)"	=0
+	"round down(-99999999999999999999999999999999999999,-39)"	=0
+	"round down(50000000000000000000000000000000000000,-38)"	=0
+	"round down(-50000000000000000000000000000000000000,-38)"	=0
+	"round down(5000000000000000000000000000000000000,-37)"	=0
+	"round down(-5000000000000000000000000000000000000,-37)"	=0
+	"round down(500,-3)"	=0
+	"round down(-500,-3)"	=0
+	"round down(50,-2)"	=0
+	"round down(-50,-2)"	=0
+	"round down(5,-1)"	=0
+	"round down(-5,-1)"	=0
+	"round down(0.5,0)"	=0
+	"round down(-0.5,0)"	=0
+	"round down(0.05,1)"	=0
+	"round down(-0.05,1)"	=0
+	"round down(0.005,2)"	=0
+	"round down(-0.005,2)"	=0
+	"round down(0.0005,3)"	=0
+	"round down(-0.0005,3)"	=0
+	"round down(0.0000000000000000000000000000000000005,36)"	=0
+	"round down(-0.0000000000000000000000000000000000005,36)"	=0
+	"round down(0.00000000000000000000000000000000000005,37)"	=0
+	"round down(-0.00000000000000000000000000000000000005,37)"	=0
+	"round down(0.00000000000000000000000000000000000001,38)"	=0.00000000000000000000000000000000000001
+	"round down(-0.00000000000000000000000000000000000001,38)"	=-0.00000000000000000000000000000000000001
+	"round down(0.00000000000000000000000000000000000001,39)"	=0.00000000000000000000000000000000000001
+	"round down(-0.00000000000000000000000000000000000001,39)"	=-0.00000000000000000000000000000000000001
+	"round down(0.00000000000000000000000000000000000001,-6112)"	!INVALID_ARGUMENT 0..58 round down
+	"round down(-99999999999999999999999999999999999999,-6112)"	!INVALID_ARGUMENT 0..57 round down
+	"round down(0.00000000000000000000000000000000000001,-6111)"	=0
+	"round down(-99999999999999999999999999999999999999,-6111)"	=0
+	"round down(0.00000000000000000000000000000000000001,-76)"	=0
+	"round down(-99999999999999999999999999999999999999,-76)"	=0
+	"round down(0.00000000000000000000000000000000000001,-75)"	=0
+	"round down(-99999999999999999999999999999999999999,-75)"	=0
+	"round down(0.00000000000000000000000000000000000001,6176)"	=0.00000000000000000000000000000000000001
+	"round down(-99999999999999999999999999999999999999,6176)"	=-99999999999999999999999999999999999999
+	"round down(0.00000000000000000000000000000000000001,6177)"	!INVALID_ARGUMENT 0..57 round down
+	"round down(-99999999999999999999999999999999999999,6177)"	!INVALID_ARGUMENT 0..56 round down
+	"round half up(99999999999999999999999999999999999999,-39)"	=0
+	"round half up(-99999999999999999999999999999999999999,-39)"	=0
+	"round half up(50000000000000000000000000000000000000,-38)"	!NUMBER_OVERFLOW 0..57 round half up
+	"round half up(-50000000000000000000000000000000000000,-38)"	!NUMBER_OVERFLOW 0..58 round half up
+	"round half up(5000000000000000000000000000000000000,-37)"	=10000000000000000000000000000000000000
+	"round half up(-5000000000000000000000000000000000000,-37)"	=-10000000000000000000000000000000000000
+	"round half up(500,-3)"	=1000
+	"round half up(-500,-3)"	=-1000
+	"round half up(50,-2)"	=100
+	"round half up(-50,-2)"	=-100
+	"round half up(5,-1)"	=10
+	"round half up(-5,-1)"	=-10
+	"round half up(0.5,0)"	=1
+	"round half up(-0.5,0)"	=-1
+	"round half up(0.05,1)"	=0.1
+	"round half up(-0.05,1)"	=-0.1
+	"round half up(0.005,2)"	=0.01
+	"round half up(-0.005,2)"	=-0.01
+	"round half up(0.0005,3)"	=0.001
+	"round half up(-0.0005,3)"	=-0.001
+	"round half up(0.0000000000000000000000000000000000005,36)"	=0.000000000000000000000000000000000001
+	"round half up(-0.0000000000000000000000000000000000005,36)"	=-0.000000000000000000000000000000000001
+	"round half up(0.00000000000000000000000000000000000005,37)"	=0.0000000000000000000000000000000000001
+	"round half up(-0.00000000000000000000000000000000000005,37)"	=-0.0000000000000000000000000000000000001
+	"round half up(0.00000000000000000000000000000000000001,38)"	=0.00000000000000000000000000000000000001
+	"round half up(-0.00000000000000000000000000000000000001,38)"	=-0.00000000000000000000000000000000000001
+	"round half up(0.00000000000000000000000000000000000001,39)"	=0.00000000000000000000000000000000000001
+	"round half up(-0.00000000000000000000000000000000000001,39)"	=-0.00000000000000000000000000000000000001
+	"round half up(0.00000000000000000000000000000000000001,-6112)"	!INVALID_ARGUMENT 0..61 round half up
+	"round half up(-99999999999999999999999999999999999999,-6112)"	!INVALID_ARGUMENT 0..60 round half up
+	"round half up(0.00000000000000000000000000000000000001,-6111)"	=0
+	"round half up(-99999999999999999999999999999999999999,-6111)"	=0
+	"round half up(0.00000000000000000000000000000000000001,-76)"	=0
+	"round half up(-99999999999999999999999999999999999999,-76)"	=0
+	"round half up(0.00000000000000000000000000000000000001,-75)"	=0
+	"round half up(-99999999999999999999999999999999999999,-75)"	=0
+	"round half up(0.00000000000000000000000000000000000001,6176)"	=0.00000000000000000000000000000000000001
+	"round half up(-99999999999999999999999999999999999999,6176)"	=-99999999999999999999999999999999999999
+	"round half up(0.00000000000000000000000000000000000001,6177)"	!INVALID_ARGUMENT 0..60 round half up
+	"round half up(-99999999999999999999999999999999999999,6177)"	!INVALID_ARGUMENT 0..59 round half up
+	"round half down(99999999999999999999999999999999999999,-39)"	=0
+	"round half down(-99999999999999999999999999999999999999,-39)"	=0
+	"round half down(50000000000000000000000000000000000000,-38)"	=0
+	"round half down(-50000000000000000000000000000000000000,-38)"	=0
+	"round half down(5000000000000000000000000000000000000,-37)"	=0
+	"round half down(-5000000000000000000000000000000000000,-37)"	=0
+	"round half down(500,-3)"	=0
+	"round half down(-500,-3)"	=0
+	"round half down(50,-2)"	=0
+	"round half down(-50,-2)"	=0
+	"round half down(5,-1)"	=0
+	"round half down(-5,-1)"	=0
+	"round half down(0.5,0)"	=0
+	"round half down(-0.5,0)"	=0
+	"round half down(0.05,1)"	=0
+	"round half down(-0.05,1)"	=0
+	"round half down(0.005,2)"	=0
+	"round half down(-0.005,2)"	=0
+	"round half down(0.0005,3)"	=0
+	"round half down(-0.0005,3)"	=0
+	"round half down(0.0000000000000000000000000000000000005,36)"	=0
+	"round half down(-0.0000000000000000000000000000000000005,36)"	=0
+	"round half down(0.00000000000000000000000000000000000005,37)"	=0
+	"round half down(-0.00000000000000000000000000000000000005,37)"	=0
+	"round half down(0.00000000000000000000000000000000000001,38)"	=0.00000000000000000000000000000000000001
+	"round half down(-0.00000000000000000000000000000000000001,38)"	=-0.00000000000000000000000000000000000001
+	"round half down(0.00000000000000000000000000000000000001,39)"	=0.00000000000000000000000000000000000001
+	"round half down(-0.00000000000000000000000000000000000001,39)"	=-0.00000000000000000000000000000000000001
+	"round half down(0.00000000000000000000000000000000000001,-6112)"	!INVALID_ARGUMENT 0..63 round half down
+	"round half down(-99999999999999999999999999999999999999,-6112)"	!INVALID_ARGUMENT 0..62 round half down
+	"round half down(0.00000000000000000000000000000000000001,-6111)"	=0
+	"round half down(-99999999999999999999999999999999999999,-6111)"	=0
+	"round half down(0.00000000000000000000000000000000000001,-76)"	=0
+	"round half down(-99999999999999999999999999999999999999,-76)"	=0
+	"round half down(0.00000000000000000000000000000000000001,-75)"	=0
+	"round half down(-99999999999999999999999999999999999999,-75)"	=0
+	"round half down(0.00000000000000000000000000000000000001,6176)"	=0.00000000000000000000000000000000000001
+	"round half down(-99999999999999999999999999999999999999,6176)"	=-99999999999999999999999999999999999999
+	"round half down(0.00000000000000000000000000000000000001,6177)"	!INVALID_ARGUMENT 0..62 round half down
+	"round half down(-99999999999999999999999999999999999999,6177)"	!INVALID_ARGUMENT 0..61 round half down
+	"div(99999999999999999999999999999999999999,0.00000000000000000000000000000000000003)"	!NUMBER_OVERFLOW 0..84 div
+	"div(99999999999999999999999999999999999999,-0.00000000000000000000000000000000000003)"	!NUMBER_OVERFLOW 0..85 div
+	"div(99999999999999999999999999999999999999,4.5)"	=22222222222222222222222222222222222222
+	"div(99999999999999999999999999999999999999,-4.5)"	=-22222222222222222222222222222222222222
+	"div(-99999999999999999999999999999999999999,0.00000000000000000000000000000000000003)"	!NUMBER_OVERFLOW 0..85 div
+	"div(-99999999999999999999999999999999999999,-0.00000000000000000000000000000000000003)"	!NUMBER_OVERFLOW 0..86 div
+	"div(-99999999999999999999999999999999999999,4.5)"	=-22222222222222222222222222222222222222
+	"div(-99999999999999999999999999999999999999,-4.5)"	=22222222222222222222222222222222222222
+	"div(10.1,0.00000000000000000000000000000000000003)"	!INVALID_NUMBER 0..50 div
+	"div(10.1,-0.00000000000000000000000000000000000003)"	!INVALID_NUMBER 0..51 div
+	"div(10.1,4.5)"	!INVALID_NUMBER 0..13 div
+	"div(10.1,-4.5)"	!INVALID_NUMBER 0..14 div
+	"div(-10.1,0.00000000000000000000000000000000000003)"	!INVALID_NUMBER 0..51 div
+	"div(-10.1,-0.00000000000000000000000000000000000003)"	!INVALID_NUMBER 0..52 div
+	"div(-10.1,4.5)"	!INVALID_NUMBER 0..14 div
+	"div(-10.1,-4.5)"	!INVALID_NUMBER 0..15 div
+	"divround(99999999999999999999999999999999999999,0.00000000000000000000000000000000000003)"	!NUMBER_OVERFLOW 0..89 divround
+	"divround(99999999999999999999999999999999999999,-0.00000000000000000000000000000000000003)"	!NUMBER_OVERFLOW 0..90 divround
+	"divround(99999999999999999999999999999999999999,4.5)"	=22222222222222222222222222222222222222
+	"divround(99999999999999999999999999999999999999,-4.5)"	=-22222222222222222222222222222222222222
+	"divround(-99999999999999999999999999999999999999,0.00000000000000000000000000000000000003)"	!NUMBER_OVERFLOW 0..90 divround
+	"divround(-99999999999999999999999999999999999999,-0.00000000000000000000000000000000000003)"	!NUMBER_OVERFLOW 0..91 divround
+	"divround(-99999999999999999999999999999999999999,4.5)"	=-22222222222222222222222222222222222222
+	"divround(-99999999999999999999999999999999999999,-4.5)"	=22222222222222222222222222222222222222
+	"divround(10.1,0.00000000000000000000000000000000000003)"	!NUMBER_OVERFLOW 0..55 divround
+	"divround(10.1,-0.00000000000000000000000000000000000003)"	!NUMBER_OVERFLOW 0..56 divround
+	"divround(10.1,4.5)"	=2.2444444444444444444
+	"divround(10.1,-4.5)"	=-2.2444444444444444444
+	"divround(-10.1,0.00000000000000000000000000000000000003)"	!NUMBER_OVERFLOW 0..56 divround
+	"divround(-10.1,-0.00000000000000000000000000000000000003)"	!NUMBER_OVERFLOW 0..57 divround
+	"divround(-10.1,4.5)"	=-2.2444444444444444444
+	"divround(-10.1,-4.5)"	=2.2444444444444444444
+	"modulo(99999999999999999999999999999999999999,0.00000000000000000000000000000000000003)"	=0
+	"modulo(99999999999999999999999999999999999999,-0.00000000000000000000000000000000000003)"	=0
+	"modulo(99999999999999999999999999999999999999,4.5)"	=0
+	"modulo(99999999999999999999999999999999999999,-4.5)"	=0
+	"modulo(-99999999999999999999999999999999999999,0.00000000000000000000000000000000000003)"	=0
+	"modulo(-99999999999999999999999999999999999999,-0.00000000000000000000000000000000000003)"	=0
+	"modulo(-99999999999999999999999999999999999999,4.5)"	=0
+	"modulo(-99999999999999999999999999999999999999,-4.5)"	=0
+	"modulo(10.1,0.00000000000000000000000000000000000003)"	=0.00000000000000000000000000000000000002
+	"modulo(10.1,-0.00000000000000000000000000000000000003)"	=-0.00000000000000000000000000000000000001
+	"modulo(10.1,4.5)"	=1.1
+	"modulo(10.1,-4.5)"	=-3.4
+	"modulo(-10.1,0.00000000000000000000000000000000000003)"	=0.00000000000000000000000000000000000001
+	"modulo(-10.1,-0.00000000000000000000000000000000000003)"	=-0.00000000000000000000000000000000000002
+	"modulo(-10.1,4.5)"	=3.4
+	"modulo(-10.1,-4.5)"	=-1.1
+	"sum([10000000000000000000000000000000000000,0.3,-10000000000000000000000000000000000000])"	=0.3
+{"xs":[10000000000000000000000000000000000000,0.3,-10000000000000000000000000000000000000]}	"sum(xs)"	=0.3
+	"sum([99999999999999999999999999999999999999,-99999999999999999999999999999999999999,0.00000000000000000000000000000000000001])"	=0.00000000000000000000000000000000000001
+{"xs":[99999999999999999999999999999999999999,-99999999999999999999999999999999999999,0.00000000000000000000000000000000000001]}	"sum(xs)"	=0.00000000000000000000000000000000000001
+	"sum([99999999999999999999999999999999999999,1])"	!NUMBER_OVERFLOW 0..47 sum
+{"xs":[99999999999999999999999999999999999999,1]}	"sum(xs)"	!NUMBER_OVERFLOW 0..7 sum
+	"product([99999999999999999999999999999999999999,99999999999999999999999999999999999999,99999999999999999999999999999999999999,0])"	=0
+{"xs":[99999999999999999999999999999999999999,99999999999999999999999999999999999999,99999999999999999999999999999999999999,0]}	"product(xs)"	=0
+	"product([10000000000000000000000000000000000000,10,0.1])"	=10000000000000000000000000000000000000
+{"xs":[10000000000000000000000000000000000000,10,0.1]}	"product(xs)"	=10000000000000000000000000000000000000
+	"product([99999999999999999999999999999999999999,99999999999999999999999999999999999999,99999999999999999999999999999999999999])"	!NUMBER_OVERFLOW 0..127 product
+{"xs":[99999999999999999999999999999999999999,99999999999999999999999999999999999999,99999999999999999999999999999999999999]}	"product(xs)"	!NUMBER_OVERFLOW 0..11 product
+	"product([0.00000000000000000000000000000000000001,0.00000000000000000000000000000000000001,99999999999999999999999999999999999999])"	!NUMBER_OVERFLOW 0..131 product
+{"xs":[0.00000000000000000000000000000000000001,0.00000000000000000000000000000000000001,99999999999999999999999999999999999999]}	"product(xs)"	!NUMBER_OVERFLOW 0..11 product
+	"median([0.00000000000000000000000000000000000001,0.00000000000000000000000000000000000002,0.00000000000000000000000000000000000003])"	=0.00000000000000000000000000000000000002
+{"xs":[0.00000000000000000000000000000000000001,0.00000000000000000000000000000000000002,0.00000000000000000000000000000000000003]}	"median(xs)"	=0.00000000000000000000000000000000000002
+	"median([99999999999999999999999999999999999999,99999999999999999999999999999999999999])"	=99999999999999999999999999999999999999
+{"xs":[99999999999999999999999999999999999999,99999999999999999999999999999999999999]}	"median(xs)"	=99999999999999999999999999999999999999
+	"median([1,2,4,8])"	=3
+{"xs":[1,2,4,8]}	"median(xs)"	=3
+	"mean([99999999999999999999999999999999999999,99999999999999999999999999999999999999])"	=99999999999999999999999999999999999999
+{"xs":[99999999999999999999999999999999999999,99999999999999999999999999999999999999]}	"mean(xs)"	=99999999999999999999999999999999999999
+	"mean([10000000000000000000000000000000000000,-10000000000000000000000000000000000000,1])"	=0.3333333333333333333
+{"xs":[10000000000000000000000000000000000000,-10000000000000000000000000000000000000,1]}	"mean(xs)"	=0.3333333333333333333
+	"mean([0.00000000000000000000000000000000000001,0.00000000000000000000000000000000000001,0.00000000000000000000000000000000000003])"	=0
+{"xs":[0.00000000000000000000000000000000000001,0.00000000000000000000000000000000000001,0.00000000000000000000000000000000000003]}	"mean(xs)"	=0
+	"mode([4,1,2])"	=[1,2,4]
+{"xs":[4,1,2]}	"mode(xs)"	=[1,2,4]
+	"mode([4,1,4,1,2])"	=[1,4]
+{"xs":[4,1,4,1,2]}	"mode(xs)"	=[1,4]
+	"mode([0.00000000000000000000000000000000000001,-0.00000000000000000000000000000000000001,0,0])"	=[0]
+{"xs":[0.00000000000000000000000000000000000001,-0.00000000000000000000000000000000000001,0,0]}	"mode(xs)"	=[0]
+	"stddev([1,2,3])"	=1
+{"xs":[1,2,3]}	"stddev(xs)"	=1
+	"stddev([0,0,0,4])"	=2
+{"xs":[0,0,0,4]}	"stddev(xs)"	=2
+	"stddev([1,1,1])"	=0
+{"xs":[1,1,1]}	"stddev(xs)"	=0
+	"stddev([99999999999999999999999999999999999998,99999999999999999999999999999999999997,99999999999999999999999999999999999996])"	=1
+{"xs":[99999999999999999999999999999999999998,99999999999999999999999999999999999997,99999999999999999999999999999999999996]}	"stddev(xs)"	=1
+	"stddev([-99999999999999999999999999999999999999,99999999999999999999999999999999999999])"	!NUMBER_OVERFLOW 0..88 stddev
+{"xs":[-99999999999999999999999999999999999999,99999999999999999999999999999999999999]}	"stddev(xs)"	!NUMBER_OVERFLOW 0..10 stddev
+	"01"	=1
+	".5"	=0.5
+	"1.00"	=1
+	"number(\"1.00\")"	=1
+	"1e2"	!!SYNTAX_ERROR 0..3
+	"number(\"1e2\")"	!INVALID_ARGUMENT 0..13 number
+	"1E-2"	!!SYNTAX_ERROR 0..4
+	"number(\"1E-2\")"	!INVALID_ARGUMENT 0..14 number
+	"000000000000000000000000000000000000000000"	!!INVALID_VALUE 0..42
+	"number(\"000000000000000000000000000000000000000000\")"	!INVALID_VALUE 0..52 number
+	"number(\"1.000000000000000000000000000000000000000\")"	!INVALID_VALUE 0..51 number
+	"number(\"100000000000000000000000000000000000000\")"	!INVALID_VALUE 0..49 number
+	"10.1111111111111111111111111111111111111"	!!NUMBER_OVERFLOW 0..40
+	"number(\"10.1111111111111111111111111111111111111\")"	!NUMBER_OVERFLOW 0..50 number
+	"100.11111111111111111111111111111111111111"	!!INVALID_VALUE 0..42
+	"number(\"100.11111111111111111111111111111111111111\")"	!INVALID_VALUE 0..52 number
+	"001.00000000000000000000000000000000000000"	!!INVALID_VALUE 0..42
+	"number(\"001.00000000000000000000000000000000000000\")"	!INVALID_VALUE 0..52 number
+	"number(\"+1\")"	!INVALID_ARGUMENT 0..12 number
+	"number(\" 1\")"	!INVALID_ARGUMENT 0..12 number
+	"number(\"1 \")"	!INVALID_ARGUMENT 0..12 number
+	"number(\"NaN\")"	!INVALID_ARGUMENT 0..13 number
+	"number(\"0x10\")"	!INVALID_ARGUMENT 0..14 number
+	"number(\"1.\")"	!INVALID_ARGUMENT 0..12 number
+	"number(\"1,000.50\")"	!INVALID_ARGUMENT 0..18 number
+	"number(\"1\\u202f000,5\")"	!INVALID_ARGUMENT 0..22 number
+	"number(\"1,234.5\",null,null)"	!INVALID_ARGUMENT 0..27 number
+	"number(\"1,234.5\",null,\".\")"	!INVALID_ARGUMENT 0..26 number
+	"number(\"1,234.5\",null,\",\")"	!INVALID_ARGUMENT 0..26 number
+	"number(\"1,234.5\",null,\" \")"	!INVALID_ARGUMENT 0..26 number
+	"number(\"1,234.5\",\".\",null)"	!INVALID_ARGUMENT 0..26 number
+	"number(\"1,234.5\",\".\",\".\")"	!INVALID_ARGUMENT 0..25 number
+	"number(\"1,234.5\",\".\",\",\")"	=1.2345
+	"number(\"1,234.5\",\".\",\" \")"	!INVALID_ARGUMENT 0..25 number
+	"number(\"1,234.5\",\",\",null)"	=1234.5
+	"number(\"1,234.5\",\",\",\".\")"	=1234.5
+	"number(\"1,234.5\",\",\",\",\")"	!INVALID_ARGUMENT 0..25 number
+	"number(\"1,234.5\",\",\",\" \")"	!INVALID_ARGUMENT 0..25 number
+	"number(\"1,234.5\",\" \",null)"	!INVALID_ARGUMENT 0..26 number
+	"number(\"1,234.5\",\" \",\".\")"	!INVALID_ARGUMENT 0..25 number
+	"number(\"1,234.5\",\" \",\",\")"	!INVALID_ARGUMENT 0..25 number
+	"number(\"1,234.5\",\" \",\" \")"	!INVALID_ARGUMENT 0..25 number
+	"number(\"1,234.5\",\"𐐷\",null)"	!INVALID_ARGUMENT 0..29 number
+	"number(\"1,234.5\",\"𐐷\",\".\")"	!INVALID_ARGUMENT 0..28 number
+	"number(\"1,234.5\",\"𐐷\",\",\")"	!INVALID_ARGUMENT 0..28 number
+	"number(\"1,234.5\",\"𐐷\",\" \")"	!INVALID_ARGUMENT 0..28 number
+	"number(\"1,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,\",null,null)"	!INVALID_VALUE 0..62 number
+	"number(\"1,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,\",null,\".\")"	!INVALID_VALUE 0..61 number
+	"number(\"1,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,\",null,\",\")"	!INVALID_VALUE 0..61 number
+	"number(\"1,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,\",null,\" \")"	!INVALID_VALUE 0..61 number
+	"number(\"1,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,\",\".\",null)"	!INVALID_VALUE 0..61 number
+	"number(\"1,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,\",\".\",\".\")"	!INVALID_VALUE 0..60 number
+	"number(\"1,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,\",\".\",\",\")"	!INVALID_VALUE 0..60 number
+	"number(\"1,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,\",\".\",\" \")"	!INVALID_VALUE 0..60 number
+	"number(\"1,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,\",\",\",null)"	!INVALID_VALUE 0..61 number
+	"number(\"1,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,\",\",\",\".\")"	!INVALID_VALUE 0..60 number
+	"number(\"1,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,\",\",\",\",\")"	!INVALID_VALUE 0..60 number
+	"number(\"1,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,\",\",\",\" \")"	!INVALID_VALUE 0..60 number
+	"number(\"1,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,\",\" \",null)"	!INVALID_VALUE 0..61 number
+	"number(\"1,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,\",\" \",\".\")"	!INVALID_VALUE 0..60 number
+	"number(\"1,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,\",\" \",\",\")"	!INVALID_VALUE 0..60 number
+	"number(\"1,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,\",\" \",\" \")"	!INVALID_VALUE 0..60 number
+	"number(\"1,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,\",\"𐐷\",null)"	!INVALID_VALUE 0..64 number
+	"number(\"1,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,\",\"𐐷\",\".\")"	!INVALID_VALUE 0..63 number
+	"number(\"1,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,\",\"𐐷\",\",\")"	!INVALID_VALUE 0..63 number
+	"number(\"1,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,\",\"𐐷\",\" \")"	!INVALID_VALUE 0..63 number
+	"6.0000"	=6
+	"string(6.0000)"	="6"
+	"-1"	=-1
+	"-0.000"	=0
+	"string(-0.000)"	="0"
+{"x":0.00000000000000000000000000000000000001}	"x"	=0.00000000000000000000000000000000000001
+{"x":99999999999999999999999999999999999999}	"x"	=99999999999999999999999999999999999999
+	"null**-1000000000"	!INVALID_ARGUMENT 0..17 **
+	"null**-3"	=null
+	"null**3"	=null
+	"null**38"	=null
+	"null**999999999"	=null
+	"0**-3"	!DIVISION_BY_ZERO 0..5 **
+	"0**3"	=0
+	"0**38"	=0
+	"0**999999999"	=0
+	"(-2)**-1000000000"	!INVALID_ARGUMENT 0..17 **
+	"(-2)**-3"	=-0.125
+	"(-2)**0"	=1
+	"(-2)**0.5"	!INVALID_ARGUMENT 0..9 **
+	"(-2)**3"	=-8
+	"(-2)**38"	=274877906944
+	"(-2)**999999999"	!NUMBER_OVERFLOW 0..15 **
+	"10**-1000000000"	!INVALID_ARGUMENT 0..15 **
+	"10**-3"	=0.001
+	"10**0"	=1
+	"10**0.5"	!INVALID_ARGUMENT 0..7 **
+	"10**3"	=1000
+	"10**999999999"	!NUMBER_OVERFLOW 0..13 **
+	"2**1.00"	=2
+	"(99999999999999999999999999999999999999+99999999999999999999999999999999999999)/2"	=99999999999999999999999999999999999999
+	"10000000000000000000000000000000000000*10000000000000000000000000000000000000"	!NUMBER_OVERFLOW 0..77 *
+	"(10000000000000000000000000000000000000*10000000000000000000000000000000000000)/10000000000000000000000000000000000000"	=10000000000000000000000000000000000000
+	"(10000000000000000000000000000000000000*10000000000000000000000000000000000000)*100"	!NUMBER_OVERFLOW 0..83 *
+	"((10000000000000000000000000000000000000*10000000000000000000000000000000000000)*100)/10000000000000000000000000000000000000"	!NUMBER_OVERFLOW 0..85 *
+	"0.00000000000000000000000000000000000001*0.00000000000000000000000000000000000001"	!NUMBER_OVERFLOW 0..81 *
+	"(0.00000000000000000000000000000000000001*0.00000000000000000000000000000000000001)/0.00000000000000000000000000000000000001"	=0.00000000000000000000000000000000000001
+	"(0.00000000000000000000000000000000000001*0.00000000000000000000000000000000000001)*0.1"	!NUMBER_OVERFLOW 0..87 *
+	"1+(0.00000000000000000000000000000000000001*0.00000000000000000000000000000000000001)"	!NUMBER_OVERFLOW 0..85 +
+	"(1+(0.00000000000000000000000000000000000001*0.00000000000000000000000000000000000001))-(0.00000000000000000000000000000000000001*0.00000000000000000000000000000000000001)"	!NUMBER_OVERFLOW 0..87 +
+	"sum([90000000000000000000000000000000000000*10000000000000000000000000000000000000,90000000000000000000000000000000000000*10000000000000000000000000000000000000,-(90000000000000000000000000000000000000*10000000000000000000000000000000000000),-(90000000000000000000000000000000000000*10000000000000000000000000000000000000),1])"	=1
+	"product(10000000000000000000000000000000000000,10000000000000000000000000000000000000,10000000000000000000000000000000000000,0.00000000000000000000000000000000000001,0.00000000000000000000000000000000000001)"	=100000000000000000000000000000000000
+	"product(0.00000000000000000000000000000000000001,0.00000000000000000000000000000000000001,0.00000000000000000000000000000000000001,10000000000000000000000000000000000000,10000000000000000000000000000000000000)"	!NUMBER_OVERFLOW 0..209 product
+	"mean(99999999999999999999999999999999999999,99999999999999999999999999999999999999)"	=99999999999999999999999999999999999999
+	"median(99999999999999999999999999999999999999,99999999999999999999999999999999999999)"	=99999999999999999999999999999999999999
+	"div(0.00000000000000000000000000000000000001*0.00000000000000000000000000000000000001,0.00000000000000000000000000000000000001)"	=0.00000000000000000000000000000000000001
+	"div(0.00000000000000000000000000000000000001*0.00000000000000000000000000000000000001,2)"	!NUMBER_OVERFLOW 0..88 div
+	"modulo(99999999999999999999999999999999999999*99999999999999999999999999999999999999,0.00000000000000000000000000000000000001*3)"	=0
+	"string(99999999999999999999999999999999999999+1)"	!NUMBER_OVERFLOW 0..48 string
+	"[1,0.00000000000000000000000000000000000001*0.00000000000000000000000000000000000001]"	!NUMBER_OVERFLOW 0..85 [
+	"{z:1,a:0.00000000000000000000000000000000000001*0.00000000000000000000000000000000000001}"	!NUMBER_OVERFLOW 0..89 {
+	"{arg:0.00000000000000000000000000000000000001*0.00000000000000000000000000000000000001,result:arg=(0.00000000000000000000000000000000000001*0.00000000000000000000000000000000000001)}.result"	=true
+	"[1,99999999999999999999999999999999999999+1]"	!NUMBER_OVERFLOW 0..44 [
+	"{z:1,a:99999999999999999999999999999999999999+1}"	!NUMBER_OVERFLOW 0..48 {
+	"{arg:99999999999999999999999999999999999999+1,result:arg=(99999999999999999999999999999999999999+1)}.result"	=true
+	"[1,0.00000000000000000000000000000000000001*1.1]"	!NUMBER_OVERFLOW 0..48 [
+	"{z:1,a:0.00000000000000000000000000000000000001*1.1}"	!NUMBER_OVERFLOW 0..52 {
+	"{arg:0.00000000000000000000000000000000000001*1.1,result:arg=(0.00000000000000000000000000000000000001*1.1)}.result"	=true
+	"1+0.00000000000000000000000000000000000001"	!NUMBER_OVERFLOW 0..42 +
+	"[1,1+0.00000000000000000000000000000000000001]"	!NUMBER_OVERFLOW 0..46 [
+	"{z:1,a:1+0.00000000000000000000000000000000000001}"	!NUMBER_OVERFLOW 0..50 {
+	"{arg:1+0.00000000000000000000000000000000000001,result:arg=(1+0.00000000000000000000000000000000000001)}.result"	=true
+	"sqrt(0.25)"	=0.5
+	"99999999999999999999999999999999999999+-99999999999999999999999999999999999999"	=0
+	"0.00000000000000000000000000000000000001*100"	=0.000000000000000000000000000000000001
+	"2-3"	=-1
+	"-null"	=null
+	"5/8"	=0.625
+	"mean(99999999999999999999999999999999999999,99999999999999999999999999999999999999,1)"	!NUMBER_OVERFLOW 0..85 mean
+	"divround(1,3)=0.3333333333333333333"	=true
+	"{z:6.0000,a:0.00000000000000000000000000000000000001,text:\"<&>𐐷\",b:-1}"	={"z":6,"a":0.00000000000000000000000000000000000001,"text":"\u003c\u0026\u003e𐐷","b":-1}
+{"x":2}	"min(x,2,2)"	=2
+	"{arg:2,result:min(arg,2,2)}.result"	=2
+{"x":2}	"min(2,x,2)"	=2
+	"{arg:2,result:min(2,arg,2)}.result"	=2
+{"x":2}	"min(2,2,x)"	=2
+	"{arg:2,result:min(2,2,arg)}.result"	=2
+{"x":[2,2,2]}	"min(x)"	=2
+	"{arg:[2,2,2],result:min(arg)}.result"	=2
+{"x":2}	"max(x,2,2)"	=2
+	"{arg:2,result:max(arg,2,2)}.result"	=2
+{"x":2}	"max(2,x,2)"	=2
+	"{arg:2,result:max(2,arg,2)}.result"	=2
+{"x":2}	"max(2,2,x)"	=2
+	"{arg:2,result:max(2,2,arg)}.result"	=2
+{"x":[2,2,2]}	"max(x)"	=2
+	"{arg:[2,2,2],result:max(arg)}.result"	=2
+{"x":2}	"sum(x,2,2)"	=6
+	"{arg:2,result:sum(arg,2,2)}.result"	=6
+{"x":2}	"sum(2,x,2)"	=6
+	"{arg:2,result:sum(2,arg,2)}.result"	=6
+{"x":2}	"sum(2,2,x)"	=6
+	"{arg:2,result:sum(2,2,arg)}.result"	=6
+{"x":[2,2,2]}	"sum(x)"	=6
+	"{arg:[2,2,2],result:sum(arg)}.result"	=6
+{"x":true}	"all(x,true,true)"	=true
+	"{arg:true,result:all(arg,true,true)}.result"	=true
+{"x":true}	"all(true,x,true)"	=true
+	"{arg:true,result:all(true,arg,true)}.result"	=true
+{"x":true}	"all(true,true,x)"	=true
+	"{arg:true,result:all(true,true,arg)}.result"	=true
+{"x":[true,true,true]}	"all(x)"	=true
+	"{arg:[true,true,true],result:all(arg)}.result"	=true
+{"x":true}	"any(x,true,true)"	=true
+	"{arg:true,result:any(arg,true,true)}.result"	=true
+{"x":true}	"any(true,x,true)"	=true
+	"{arg:true,result:any(true,arg,true)}.result"	=true
+{"x":true}	"any(true,true,x)"	=true
+	"{arg:true,result:any(true,true,arg)}.result"	=true
+{"x":[true,true,true]}	"any(x)"	=true
+	"{arg:[true,true,true],result:any(arg)}.result"	=true
+{"x":2}	"mean(x,2,2)"	=2
+	"{arg:2,result:mean(arg,2,2)}.result"	=2
+{"x":2}	"mean(2,x,2)"	=2
+	"{arg:2,result:mean(2,arg,2)}.result"	=2
+{"x":2}	"mean(2,2,x)"	=2
+	"{arg:2,result:mean(2,2,arg)}.result"	=2
+{"x":[2,2,2]}	"mean(x)"	=2
+	"{arg:[2,2,2],result:mean(arg)}.result"	=2
+{"x":2}	"median(x,2,2)"	=2
+	"{arg:2,result:median(arg,2,2)}.result"	=2
+{"x":2}	"median(2,x,2)"	=2
+	"{arg:2,result:median(2,arg,2)}.result"	=2
+{"x":2}	"median(2,2,x)"	=2
+	"{arg:2,result:median(2,2,arg)}.result"	=2
+{"x":[2,2,2]}	"median(x)"	=2
+	"{arg:[2,2,2],result:median(arg)}.result"	=2
+{"x":2}	"mode(x,2,2)"	=[2]
+	"{arg:2,result:mode(arg,2,2)}.result"	=[2]
+{"x":2}	"mode(2,x,2)"	=[2]
+	"{arg:2,result:mode(2,arg,2)}.result"	=[2]
+{"x":2}	"mode(2,2,x)"	=[2]
+	"{arg:2,result:mode(2,2,arg)}.result"	=[2]
+{"x":[2,2,2]}	"mode(x)"	=[2]
+	"{arg:[2,2,2],result:mode(arg)}.result"	=[2]
+{"x":2}	"product(x,2,2)"	=8
+	"{arg:2,result:product(arg,2,2)}.result"	=8
+{"x":2}	"product(2,x,2)"	=8
+	"{arg:2,result:product(2,arg,2)}.result"	=8
+{"x":2}	"product(2,2,x)"	=8
+	"{arg:2,result:product(2,2,arg)}.result"	=8
+{"x":[2,2,2]}	"product(x)"	=8
+	"{arg:[2,2,2],result:product(arg)}.result"	=8
+{"x":2}	"stddev(x,2,2)"	=0
+	"{arg:2,result:stddev(arg,2,2)}.result"	=0
+{"x":2}	"stddev(2,x,2)"	=0
+	"{arg:2,result:stddev(2,arg,2)}.result"	=0
+{"x":2}	"stddev(2,2,x)"	=0
+	"{arg:2,result:stddev(2,2,arg)}.result"	=0
+{"x":[2,2,2]}	"stddev(x)"	=0
+	"{arg:[2,2,2],result:stddev(arg)}.result"	=0
+{"x":2}	"decimal(x,0)"	=2
+	"{arg:2,result:decimal(arg,0)}.result"	=2
+{"x":0}	"decimal(2,x)"	=2
+	"{arg:0,result:decimal(2,arg)}.result"	=2
+{"x":2}	"floor(x,0)"	=2
+	"{arg:2,result:floor(arg,0)}.result"	=2
+{"x":0}	"floor(2,x)"	=2
+	"{arg:0,result:floor(2,arg)}.result"	=2
+{"x":2}	"floor(x)"	=2
+	"{arg:2,result:floor(arg)}.result"	=2
+{"x":2}	"ceiling(x,0)"	=2
+	"{arg:2,result:ceiling(arg,0)}.result"	=2
+{"x":0}	"ceiling(2,x)"	=2
+	"{arg:0,result:ceiling(2,arg)}.result"	=2
+{"x":2}	"ceiling(x)"	=2
+	"{arg:2,result:ceiling(arg)}.result"	=2
+{"x":2}	"abs(x)"	=2
+	"{arg:2,result:abs(arg)}.result"	=2
+{"x":2}	"odd(x)"	=false
+	"{arg:2,result:odd(arg)}.result"	=false
+{"x":2}	"even(x)"	=true
+	"{arg:2,result:even(arg)}.result"	=true
+{"x":4}	"modulo(x,2)"	=0
+	"{arg:4,result:modulo(arg,2)}.result"	=0
+{"x":2}	"modulo(4,x)"	=0
+	"{arg:2,result:modulo(4,arg)}.result"	=0
+{"x":4}	"sqrt(x)"	=2
+	"{arg:4,result:sqrt(arg)}.result"	=2
+{"x":0}	"exp(x)"	=1
+	"{arg:0,result:exp(arg)}.result"	=1
+{"x":4}	"div(x,2)"	=2
+	"{arg:4,result:div(arg,2)}.result"	=2
+{"x":2}	"div(4,x)"	=2
+	"{arg:2,result:div(4,arg)}.result"	=2
+{"x":4}	"divround(x,2)"	=2
+	"{arg:4,result:divround(arg,2)}.result"	=2
+{"x":2}	"divround(4,x)"	=2
+	"{arg:2,result:divround(4,arg)}.result"	=2
+{"x":"2"}	"number(x)"	=2
+	"{arg:\"2\",result:number(arg)}.result"	=2
+{"x":"2,500.5"}	"number(x,\",\",\".\")"	=2500.5
+	"{arg:\"2,500.5\",result:number(arg,\",\",\".\")}.result"	=2500.5
+{"x":","}	"number(\"2,500.5\",x,\".\")"	=2500.5
+	"{arg:\",\",result:number(\"2,500.5\",arg,\".\")}.result"	=2500.5
+{"x":"."}	"number(\"2,500.5\",\",\",x)"	=2500.5
+	"{arg:\".\",result:number(\"2,500.5\",\",\",arg)}.result"	=2500.5
+{"x":2}	"string(x)"	="2"
+	"{arg:2,result:string(arg)}.result"	="2"
+{"x":2}	"round up(x,0)"	=2
+	"{arg:2,result:round up(arg,0)}.result"	=2
+{"x":0}	"round up(2,x)"	=2
+	"{arg:0,result:round up(2,arg)}.result"	=2
+{"x":2}	"round up(x)"	=2
+	"{arg:2,result:round up(arg)}.result"	=2
+{"x":2}	"round down(x,0)"	=2
+	"{arg:2,result:round down(arg,0)}.result"	=2
+{"x":0}	"round down(2,x)"	=2
+	"{arg:0,result:round down(2,arg)}.result"	=2
+{"x":2}	"round down(x)"	=2
+	"{arg:2,result:round down(arg)}.result"	=2
+{"x":2}	"round half up(x,0)"	=2
+	"{arg:2,result:round half up(arg,0)}.result"	=2
+{"x":0}	"round half up(2,x)"	=2
+	"{arg:0,result:round half up(2,arg)}.result"	=2
+{"x":2}	"round half up(x)"	=2
+	"{arg:2,result:round half up(arg)}.result"	=2
+{"x":2}	"round half down(x,0)"	=2
+	"{arg:2,result:round half down(arg,0)}.result"	=2
+{"x":0}	"round half down(2,x)"	=2
+	"{arg:0,result:round half down(2,arg)}.result"	=2
+{"x":2}	"round half down(x)"	=2
+	"{arg:2,result:round half down(arg)}.result"	=2
+	"sum([1],2)"	!?SUBSET_UNSUPPORTED 0..10 sum
+	"{a:\"한𐐷\",b:sum([1],2)}"	!?SUBSET_UNSUPPORTED 15..25 sum
+	"all(true,[false])"	!?SUBSET_UNSUPPORTED 0..17 all
+	"{a:\"한𐐷\",b:all(true,[false])}"	!?SUBSET_UNSUPPORTED 15..32 all
+	"floor(null,0.5)"	!?SUBSET_UNSUPPORTED 0..15 floor
+	"{a:\"한𐐷\",b:floor(null,0.5)}"	!?SUBSET_UNSUPPORTED 15..30 floor
+	"floor(\"a\",0.5)"	!TYPE_MISMATCH 0..14 floor
+	"{a:\"한𐐷\",b:floor(\"a\",0.5)}"	!TYPE_MISMATCH 15..29 floor
+	"sum([1],null)"	!?SUBSET_UNSUPPORTED 0..13 sum
+	"{a:\"한𐐷\",b:sum([1],null)}"	!?SUBSET_UNSUPPORTED 15..28 sum
+	"sum([1],\"a\")"	!TYPE_MISMATCH 0..12 sum
+	"{a:\"한𐐷\",b:sum([1],\"a\")}"	!TYPE_MISMATCH 15..27 sum
+	"{a:\"한𐐷\",b:round half down(1,0.5)}"	!?SUBSET_UNSUPPORTED 15..37 round half down

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-use feelite::compile;
+use feelite::{EvaluationOutcome, compile};
 
 // Publication checks precision, magnitude and fractional width without rounding.
 #[test]
@@ -69,7 +69,7 @@ fn public_division_modes_keep_exact_and_rounded_results_distinct() {
 // most 38 significant digits and no exponent spelling.
 #[test]
 fn public_numeric_text_accepts_the_plain_input_boundary_without_rounding() {
-    use feelite::{EvaluationOutcome, JsonError, Value, ValueBuildError};
+    use feelite::{JsonError, Value, ValueBuildError};
 
     let plain = format!("-0.{}1", "0".repeat(37));
     assert_eq!(plain.len(), 41);
@@ -248,7 +248,7 @@ fn order_intermediates_when_decimal_alignment_exceeds_four_limbs() {
 
 #[test]
 fn automatic_rounding_limits_the_inexact_result_at_the_producer() {
-    use feelite::{DivisionMode, Environment, EvaluationOutcome, Value};
+    use feelite::{DivisionMode, Environment, Value};
     let wide = format!("1{} * 1{}", "0".repeat(36), "0".repeat(37));
     let env = Environment::from_declarations_with_division([], DivisionMode::DivRound, 4).unwrap();
     for (producer, operation, sign) in [
@@ -325,4 +325,90 @@ fn automatic_rounding_limits_the_inexact_result_at_the_producer() {
             other => panic!("{input}: {other:?}"),
         }
     }
+}
+
+// A value outside the public limits is refused for the first number that
+// breaks one, whichever operation built the value.
+#[test]
+fn a_value_reports_the_same_limit_however_it_was_built() {
+    const BIG: &str = "99999999999999999999999999999999999999 * 10";
+    const FINE: &str = "0.00000000000000000000000000000000000011 / 10";
+    const LONG: &str = "1234567890123456789012345678901234567.8 + 0.01";
+    let publish = |source: &str| {
+        let (big, fine, long) = (BIG, FINE, LONG);
+        let source = source
+            .replace("BIG", &format!("({big})"))
+            .replace("FINE", &format!("({fine})"))
+            .replace("LONG", &format!("({long})"));
+        match compile(&source).unwrap().evaluate().unwrap() {
+            EvaluationOutcome::NullWithError(error) => {
+                assert_eq!(error.code, "NUMBER_OVERFLOW", "{source}");
+                error.message
+            }
+            outcome => panic!("{source}: {outcome:?}"),
+        }
+    };
+    let messages = ["[BIG]", "[FINE]", "[LONG]"].map(publish);
+    assert_ne!(messages[0], messages[1]);
+    assert_ne!(messages[1], messages[2]);
+    assert_ne!(messages[0], messages[2]);
+    let mut failures = Vec::new();
+    for (literal, built) in [
+        ("[BIG, FINE]", "insert before([FINE], 1, BIG)"),
+        ("[FINE, BIG]", "insert before([BIG], 1, FINE)"),
+        ("[BIG, FINE, 1]", "insert before([BIG, 1], 2, FINE)"),
+        ("[FINE, BIG, LONG]", "insert before([FINE, LONG], 2, BIG)"),
+        ("[1, BIG, FINE]", "insert before([1, FINE], 2, BIG)"),
+        (
+            "[1, 2, LONG, 3, BIG]",
+            "insert before([1, 2, 3, BIG], 3, LONG)",
+        ),
+        ("[BIG, FINE]", "append([BIG], FINE)"),
+        ("[1, FINE, BIG]", "append([1], FINE, BIG)"),
+        ("[BIG, FINE, LONG]", "concatenate([BIG], [FINE], [LONG])"),
+        ("[1, LONG, BIG]", "concatenate([1], [LONG, BIG])"),
+        ("[BIG, LONG, FINE]", "reverse([FINE, LONG, BIG])"),
+        ("[FINE, BIG]", "sublist([BIG, FINE, BIG], 2)"),
+        ("[LONG]", "sublist([BIG, LONG, FINE], 2, 1)"),
+        ("[FINE, LONG]", "remove([BIG, FINE, LONG], 1)"),
+        ("[BIG, LONG]", "remove([BIG, FINE, LONG], 2)"),
+        ("[BIG, FINE]", "list replace([1, FINE], 1, BIG)"),
+        ("[1, FINE]", "list replace([BIG, FINE], 1, 1)"),
+        ("[FINE, LONG]", "list replace([FINE, BIG], 2, LONG)"),
+        ("[BIG, FINE]", "union([BIG, FINE], [BIG])"),
+        ("[FINE, BIG]", "distinct values([FINE, BIG, FINE])"),
+        ("[FINE, BIG]", "flatten([[1][item = 2], [[FINE]], BIG])"),
+        ("[BIG, FINE]", "[1, BIG, FINE][item != 1]"),
+        ("[FINE, BIG]", "for x in [FINE, BIG] return x"),
+        ("[[LONG], [BIG]]", "for x in [LONG, BIG] return [x]"),
+        ("[FINE, BIG]", "[{a: FINE}, {a: BIG}].a"),
+        ("[BIG, FINE]", "get entries({a: BIG, b: FINE}).value"),
+        ("{a: BIG, b: FINE}", "context put({a: BIG}, \"b\", FINE)"),
+        (
+            "{a: BIG, b: FINE}",
+            "context put({a: FINE, b: FINE}, \"a\", BIG)",
+        ),
+        (
+            "{a: 1, b: FINE}",
+            "context put({a: BIG, b: FINE}, \"a\", 1)",
+        ),
+        (
+            "{a: {b: LONG}, c: BIG}",
+            "context put({a: {b: 1}, c: BIG}, [\"a\", \"b\"], LONG)",
+        ),
+        (
+            "{a: LONG, b: FINE}",
+            "context merge([{a: BIG}, {a: LONG, b: FINE}])",
+        ),
+        (
+            "{a: FINE, b: BIG}",
+            "context([{key: \"a\", value: FINE}, {key: \"b\", value: BIG}])",
+        ),
+    ] {
+        let (required, actual) = (publish(literal), publish(built));
+        if required != actual {
+            failures.push(format!("{built}: {actual}, but {literal}: {required}"));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

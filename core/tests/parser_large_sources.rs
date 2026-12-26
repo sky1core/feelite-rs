@@ -3,10 +3,8 @@
 use feelite::{CompileOptions, compile, compile_with_options};
 
 #[test]
-fn compiler_preserves_raw_multiword_diagnostic_spelling() {
-    let trivia = format!("/*{}*/", "한".repeat(5_000));
-    let spelling = format!("string {trivia} length");
-    let source = format!("{spelling}(null)");
+fn a_diagnostic_names_the_builtin_without_the_comment_written_inside_it() {
+    let source = format!("string /*{}*/ length(null)", "한".repeat(5_000));
 
     // FEEL Table 75 (string length): null is not a nonnull string argument.
     let feelite::ValueEvaluationError::Diagnostic(error) =
@@ -18,7 +16,7 @@ fn compiler_preserves_raw_multiword_diagnostic_spelling() {
         panic!("expected a semantic error")
     };
     assert_eq!(error.code, "INVALID_ARGUMENT");
-    assert_eq!(error.operation.as_ref(), spelling);
+    assert_eq!(error.operation.as_ref(), "string length");
 }
 
 #[test]

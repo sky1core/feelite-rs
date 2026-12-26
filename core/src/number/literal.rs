@@ -18,42 +18,35 @@ pub(crate) enum LiteralFailure {
 impl LiteralFailure {
     pub(crate) fn bare_range_diagnostic(self, text: &str) -> Option<Diagnostic> {
         matches!(self, Self::OutsideNumericDomain).then(|| {
-            self.diagnostic(
-                Span {
-                    start: 0,
-                    end: text.len(),
-                    line: 1,
-                    column: 1,
-                },
-                text.strip_prefix('-').unwrap_or(text),
-            )
+            self.diagnostic(Span {
+                start: 0,
+                end: text.len(),
+                line: 1,
+                column: 1,
+            })
         })
     }
 
-    pub(crate) fn diagnostic(self, span: Span, operation: &str) -> Diagnostic {
+    pub(crate) fn diagnostic(self, span: Span) -> Diagnostic {
         match self {
             Self::OutsideNumericDomain => Diagnostic::new(
                 span,
                 "NUMBER_OVERFLOW",
                 crate::number::NUMERIC_RANGE_MESSAGE,
             )
-            .at_operation(operation)
             .with_cause(DECIMAL_CAUSE),
             Self::TooLong => {
                 Diagnostic::new(span, "INVALID_VALUE", "numeric text exceeds 41 bytes")
-                    .at_operation(operation)
             }
             Self::TooManyWrittenDigits => Diagnostic::new(
                 span,
                 "INVALID_VALUE",
                 "numeric text exceeds 38 written digits in the integer or fractional part",
-            )
-            .at_operation(operation),
-            Self::InvalidSeparator(message) => Diagnostic::new(span, "INVALID_ARGUMENT", message)
-                .at_operation(operation)
-                .with_cause(DECIMAL_CAUSE),
-            Self::InvalidText => Diagnostic::new(span, "INVALID_VALUE", "invalid decimal input")
-                .at_operation(operation),
+            ),
+            Self::InvalidSeparator(message) => {
+                Diagnostic::new(span, "INVALID_ARGUMENT", message).with_cause(DECIMAL_CAUSE)
+            }
+            Self::InvalidText => Diagnostic::new(span, "INVALID_VALUE", "invalid decimal input"),
         }
     }
 }

@@ -223,10 +223,7 @@ fn unparenthesized_expressions_have_their_calculated_values() {
         (r#"1 + context put({a:0}, "a", 2).a"#, "3"),
         ("1 instance of number = true", "true"),
         ("1 instance of number instance of boolean", "true"),
-        (
-            "1 instance of number[1]",
-            "invalid SUBSET_UNSUPPORTED instance",
-        ),
+        ("1 instance of number[1]", "invalid SUBSET_UNSUPPORTED ["),
         ("if true then [7] else [8][1]", "[7]"),
         ("{x:0, r:some x in [1] satisfies true and x = 1}.r", "true"),
         ("{f:function() [10,20][2], r:f()}.r", "20"),

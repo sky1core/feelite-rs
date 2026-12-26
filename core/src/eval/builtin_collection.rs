@@ -63,6 +63,14 @@ impl ListBuilder {
     }
 }
 
+pub(super) fn checked_list(span: Span, name: &str, values: Vec<Value>) -> EvaluationResult<Value> {
+    let list = Collection::of_values(values);
+    list.layout()
+        .check_size()
+        .map_err(|limit| super::collection_size_limit(limit, span, name))?;
+    Ok(Value::List(list))
+}
+
 fn list_items(args: &[Value]) -> impl Iterator<Item = &Value> {
     args.iter().filter_map(Value::as_list).flatten()
 }

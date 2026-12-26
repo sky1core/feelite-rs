@@ -135,19 +135,18 @@ fn member_projection_does_not_depend_on_unselected_payloads() {
 }
 
 // Non-null scalar receivers are unsupported in filters and iteration.
-// Check their original source spans after evaluating the preceding filters.
 #[test]
-fn nested_filter_and_iteration_diagnostics_use_original_source_text() {
-    for (input, offending) in [
+fn a_scalar_from_nested_filters_is_refused_by_the_construct_that_reads_it() {
+    for (input, operation) in [
         ("[[1]] [1] [1] [1]", "["),
-        ("for x in [1] [1] return x", "["),
+        ("for x in [1] [1] return x", "for"),
     ] {
         let actual = feelite::compile(input).unwrap().evaluate().unwrap();
         let EvaluationOutcome::Invalid { error, .. } = actual else {
             panic!("scalar source was not rejected: {actual:?}");
         };
         assert_eq!(error.code, "SUBSET_UNSUPPORTED");
-        assert_eq!(error.operation.as_ref(), offending);
+        assert_eq!(error.operation.as_ref(), operation);
     }
 }
 

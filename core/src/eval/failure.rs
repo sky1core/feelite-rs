@@ -41,6 +41,13 @@ pub(super) fn arity_error(span: Span, op: &str) -> EvaluationFailure {
     )
 }
 
+/// Refuses a value whose use the subset excludes.
+pub(super) fn subset_stop(span: Span, op: &str, message: &str) -> EvaluationFailure {
+    EvaluationFailure::SubsetStop(
+        Diagnostic::new(span, "SUBSET_UNSUPPORTED", message).at_operation(op),
+    )
+}
+
 pub(super) fn semantic_stop(diagnostic: Diagnostic) -> EvaluationFailure {
     EvaluationFailure::SemanticStop(diagnostic)
 }

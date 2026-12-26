@@ -134,7 +134,7 @@ impl IntegerSlots {
 pub(super) fn validate_call(
     span: Span,
     builtin: RegularBuiltin,
-    operation: &Arc<str>,
+    operation: &str,
     args: BuiltinArguments<'_>,
 ) -> EvaluationResult<()> {
     if let RegularBuiltin::Collection(collection) = builtin {
@@ -257,7 +257,7 @@ fn collection_contract(operation: C) -> CollectionContract {
 fn check_collection_arguments(
     span: Span,
     operation: C,
-    name: &Arc<str>,
+    name: &str,
     args: BuiltinArguments<'_>,
 ) -> EvaluationResult<()> {
     let matched = match collection_contract(operation) {

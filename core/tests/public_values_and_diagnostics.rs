@@ -245,40 +245,40 @@ fn get_entries_preserves_source_key_text() {
 }
 
 #[test]
-fn builtin_failures_preserve_the_call_spelling_and_public_diagnostic() {
+fn builtin_failures_name_the_builtin_and_locate_the_call() {
     const CAUSE: &str = "DMN 1.6 Tables 75, 76, 81, 82";
     for (call, operation, code, message, cause) in [
         (
             "insert\t before([1],0,2)",
-            "insert\t before",
+            "insert before",
             "INVALID_ARGUMENT",
             "the requested position is zero or outside the input",
             CAUSE,
         ),
         (
             "string  length(null)",
-            "string  length",
+            "string length",
             "INVALID_ARGUMENT",
             "a string value is required",
             CAUSE,
         ),
         (
             "context  put({}, [null], 1)",
-            "context  put",
+            "context put",
             "INVALID_ARGUMENT",
             "every key path element must have string type",
             CAUSE,
         ),
         (
             "list  contains(null,1)",
-            "list  contains",
+            "list contains",
             "INVALID_ARGUMENT",
             "a list value is required",
             CAUSE,
         ),
         (
             "distinct  values(1,2)",
-            "distinct  values",
+            "distinct values",
             "INVALID_ARITY",
             "the call has an unsupported number of arguments",
             "",

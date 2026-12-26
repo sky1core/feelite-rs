@@ -39,7 +39,6 @@ impl From<WireError> for JsonError {
                         code,
                         message,
                     )
-                    .at_operation("number")
                     .with_cause(crate::number::literal::DECIMAL_CAUSE),
                 )
             }

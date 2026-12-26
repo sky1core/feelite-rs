@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
-use super::{builtin_collection::failure as invalid, *};
+use super::{
+    builtin_collection::{checked_list, failure as invalid},
+    *,
+};
+use crate::ValueKind;
 use crate::syntax::{ContextBuiltin, identifier};
 use crate::value::context_key_position;
-use crate::{ValueKind, value::ValueLayout};
 use std::collections::BTreeSet;
 
 const ENTRY_KEY_FIELD: &str = "key";
 const ENTRY_VALUE_FIELD: &str = "value";
 
-fn unsupported(span: Span, name: &str, message: &str) -> EvaluationFailure {
-    EvaluationFailure::SubsetStop(
-        Diagnostic::new(span, "SUBSET_UNSUPPORTED", message).at_operation(name),
-    )
-}
-
-fn resource(span: Span, name: &str, message: &str) -> EvaluationFailure {
-    Diagnostic::new(span, "RESOURCE_LIMIT", message)
-        .at_operation(name)
-        .into()
+fn checked_context(span: Span, operation: &str, entries: Vec<Entry>) -> EvaluationResult<Value> {
+    let context = Collection::of_entries(entries);
+    context
+        .layout()
+        .check_size()
+        .map_err(|limit| collection_size_limit(limit, span, operation))?;
+    Ok(Value::Context(context))
 }
 
 pub(super) fn evaluate(
@@ -84,46 +84,28 @@ pub(super) fn evaluate(
 }
 
 fn get_entries(span: Span, name: &str, entries: &[Entry]) -> EvaluationResult<Value> {
-    let mut size = iteration_output::Size::new();
-    let mut rows = Vec::new();
     let key_name: Arc<str> = ENTRY_KEY_FIELD.into();
     let value_name: Arc<str> = ENTRY_VALUE_FIELD.into();
-    for entry in entries {
-        let key = Value::String(Arc::clone(&entry.name));
-        let mut record_layout = ValueLayout::empty();
-        record_layout.push(key.layout(), key.kind(), Some(ENTRY_KEY_FIELD));
-        record_layout.push(
-            entry.value.layout(),
-            entry.value.kind(),
-            Some(ENTRY_VALUE_FIELD),
-        );
-        size.check_child_layout(record_layout, ValueKind::Context)
-            .map_err(|limit| collection_size_limit(limit, span, name))?;
+    let record = |entry: &Entry| {
         let record = vec![
             Entry {
                 name: Arc::clone(&key_name),
-                value: key,
+                value: Value::String(Arc::clone(&entry.name)),
             },
             Entry {
                 name: Arc::clone(&value_name),
                 value: entry.value.clone(),
             },
         ];
-        rows.push(Value::Context(Collection::with_layout(
-            record,
-            record_layout,
-        )));
-    }
-    Ok(Value::List(Collection::with_layout(
-        rows,
-        size.collection_layout(),
-    )))
+        checked_context(span, name, record)
+    };
+    let records = entries.iter().map(record).collect::<Result<_, _>>()?;
+    checked_list(span, name, records)
 }
 
 fn from_entries(name: &str, span: Span, rows: &[Value]) -> EvaluationResult<Value> {
-    let mut size = iteration_output::Size::new();
     let mut keys = BTreeSet::<&str>::default();
-    let mut entries = Vec::new();
+    let mut output = Vec::with_capacity(rows.len());
     for input in rows {
         if input.kind() != ValueKind::Context {
             return Err(invalid(
@@ -149,17 +131,12 @@ fn from_entries(name: &str, span: Span, rows: &[Value]) -> EvaluationResult<Valu
                 "a context key was defined more than once",
             ));
         }
-        size.push_entry(key, value)
-            .map_err(|_| resource(span, name, "resulting value size"))?;
-        entries.push(Entry {
+        output.push(Entry {
             name: Arc::clone(key),
             value: value.clone(),
         });
     }
-    Ok(Value::Context(Collection::with_layout(
-        entries,
-        size.collection_layout(),
-    )))
+    checked_context(span, name, output)
 }
 
 fn build_merged_context(
@@ -167,7 +144,6 @@ fn build_merged_context(
     name: &str,
     input: &[(&Arc<str>, &Value)],
 ) -> EvaluationResult<Value> {
-    let mut size = iteration_output::Size::new();
     let count = input.len();
     let mut order = Vec::with_capacity(count);
     order.extend(0..count);
@@ -177,23 +153,17 @@ fn build_merged_context(
     for group in order.chunk_by(|&a, &b| input[a].0 == input[b].0) {
         last_at_first[group[0]] = group.last().copied();
     }
-    let mut entries = Vec::new();
-    for (&(key, _), last) in input.iter().zip(last_at_first) {
-        let Some(last) = last else {
-            continue;
-        };
-        let value = input[last].1;
-        size.push_entry(key, value)
-            .map_err(|_| resource(span, name, "resulting value size"))?;
-        entries.push(Entry {
-            name: Arc::clone(key),
-            value: value.clone(),
+    let merged = input
+        .iter()
+        .zip(last_at_first)
+        .filter_map(|(&(key, _), last)| {
+            let (_, value) = input[last?];
+            Some(Entry {
+                name: Arc::clone(key),
+                value: value.clone(),
+            })
         });
-    }
-    Ok(Value::Context(Collection::with_layout(
-        entries,
-        size.collection_layout(),
-    )))
+    checked_context(span, name, merged.collect())
 }
 
 fn validated_context_key<'a>(
@@ -202,33 +172,30 @@ fn validated_context_key<'a>(
     key: &'a Arc<str>,
 ) -> EvaluationResult<&'a Arc<str>> {
     if !identifier(key) {
-        return Err(unsupported(span, name, "context keys must be identifiers"));
+        return Err(subset_stop(span, name, "context keys must be identifiers"));
     }
     Ok(key)
 }
 
-fn replace_entry(
+fn with_entry(
+    span: Span,
+    operation: &str,
     context: &Collection<Entry>,
     index: usize,
+    name: &Arc<str>,
     value: &Value,
-    added: ValueLayout,
-    mut layout: ValueLayout,
-) -> Value {
-    let entries = context.as_slice();
-    let mut rows = Vec::with_capacity(entries.len());
-    for (i, entry) in entries.iter().enumerate() {
-        let (row, child) = if i == index {
-            (value, added)
-        } else {
-            (&entry.value, entry.value.layout())
-        };
-        layout.record_sized_child(child, row.kind(), Some(&entry.name));
-        rows.push(Entry {
-            name: Arc::clone(&entry.name),
-            value: row.clone(),
-        });
-    }
-    Value::Context(Collection::with_layout(rows, layout))
+) -> EvaluationResult<Value> {
+    let rows = context.as_slice();
+    let entry = Entry {
+        name: Arc::clone(name),
+        value: value.clone(),
+    };
+    let entries = rows[..index]
+        .iter()
+        .chain([&entry])
+        .chain(rows.iter().skip(index + 1))
+        .cloned();
+    checked_context(span, operation, entries.collect())
 }
 
 struct PutPath<'a> {
@@ -275,7 +242,6 @@ fn put(
     keys: PutPath<'_>,
     value: &Value,
 ) -> EvaluationResult<Value> {
-    let root = context.layout();
     let PutPath { prefix, last } = keys;
     let mut spine = Vec::with_capacity(prefix.len().min(context.layout().height));
     let mut reads = RowReads::default();
@@ -292,45 +258,11 @@ fn put(
     let key = put_path_key(state, &mut reads, last, span, name)?;
     let rows = context.as_slice();
     reads.lookup(state, span, name, rows, key)?;
-    let replacement = context_key_position(rows, key);
-    let added = value.layout();
-    let removed = replacement.map(|i| rows[i].value.layout().usage);
-    let key_bytes = if replacement.is_some() { 0 } else { key.len() };
-    let leaf = if replacement.is_none() {
-        let mut layout = context.layout();
-        layout.push(added, value.kind(), Some(key));
-        layout
-    } else {
-        context.layout().begin_edit(removed, added, 0, 0)
-    };
-    let total = if spine.is_empty() {
-        leaf
-    } else {
-        root.begin_edit(removed, added, key_bytes, spine.len())
-    };
-    total
-        .check_size()
-        .map_err(|limit| super::collection_size_limit(limit, span, name))?;
-    let mut result = if let Some(index) = replacement {
-        replace_entry(context, index, value, added, leaf)
-    } else {
-        let mut entries = Vec::with_capacity(rows.len() + 1);
-        entries.extend_from_slice(rows);
-        entries.push(Entry {
-            name: Arc::clone(key),
-            value: value.clone(),
-        });
-        Value::Context(Collection::with_layout(entries, leaf))
-    };
-    for (level, (ancestor, index)) in spine.into_iter().rev().enumerate() {
-        let layout = if level + 1 == prefix.len() {
-            total
-        } else {
-            ancestor
-                .layout()
-                .begin_edit(removed, added, key_bytes, level + 1)
-        };
-        result = replace_entry(ancestor, index, &result, result.layout(), layout);
+    let index = context_key_position(rows, key).unwrap_or(rows.len());
+    let mut result = with_entry(span, name, context, index, key, value)?;
+    for (context, index) in spine.into_iter().rev() {
+        let key = &context.as_slice()[index].name;
+        result = with_entry(span, name, context, index, key, &result)?;
     }
     Ok(result)
 }
@@ -342,7 +274,7 @@ fn path_context<'a>(
 ) -> EvaluationResult<&'a Collection<Entry>> {
     match value {
         Value::Context(context) => Ok(context),
-        Value::List(items) if matches!(items.as_slice(), [Value::Context(_)]) => Err(unsupported(
+        Value::List(items) if matches!(items.as_slice(), [Value::Context(_)]) => Err(subset_stop(
             span,
             name,
             "a path can traverse only context values",

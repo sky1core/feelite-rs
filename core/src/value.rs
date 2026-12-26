@@ -41,6 +41,12 @@ impl From<i64> for Value {
     }
 }
 
+/// ```compile_fail
+/// let _ = std::iter::empty::<feelite::Value>().collect::<feelite::Collection<_>>();
+/// ```
+/// ```compile_fail
+/// let _ = std::iter::empty::<feelite::Entry>().collect::<feelite::Collection<_>>();
+/// ```
 pub struct Collection<T> {
     pub(crate) rows: Arc<CollectionBacking<T>>,
 }
@@ -87,29 +93,35 @@ impl<T> Collection<T> {
     }
 }
 
+impl Collection<Entry> {
+    pub(crate) fn of_entries(entries: Vec<Entry>) -> Self {
+        let mut layout = ValueLayout::empty();
+        for Entry { name, value } in &entries {
+            layout.push(value.layout(), value.kind(), Some(name));
+        }
+        Self::with_layout(entries, layout)
+    }
+}
+
 impl Collection<Value> {
+    pub(crate) fn of_values(values: Vec<Value>) -> Self {
+        let mut layout = ValueLayout::empty();
+        for value in &values {
+            layout.push(value.layout(), value.kind(), None);
+        }
+        Self::with_layout(values, layout)
+    }
+
     pub(crate) fn inserted(&self, at: usize, extra: &[Value]) -> Result<Self, SizeLimit> {
-        let (before, after) = self.as_slice().split_at(at);
         let mut layout = self.layout();
-        let check_order = !after.is_empty() && layout.numeric_domain.is_some();
-        let mut inserted_domain = None;
         for value in extra {
-            let child = value.layout();
-            layout.push_checked(child, value.kind(), None)?;
-            if check_order {
-                inserted_domain = inserted_domain.or(child.numeric_domain);
-            }
+            layout.push_checked(value.layout(), value.kind(), None)?;
         }
-        let mut rows = Vec::with_capacity(self.as_slice().len() + extra.len());
-        for value in before {
-            if inserted_domain.is_some() && value.numeric_domain().is_some() {
-                inserted_domain = None;
-            }
-            rows.push(value.clone());
+        let (before, after) = self.as_slice().split_at(at);
+        let rows = [before, extra, after].concat();
+        if layout.numeric_domain.is_some() {
+            layout.numeric_domain = rows.iter().find_map(Value::numeric_domain);
         }
-        layout.numeric_domain = inserted_domain.or(layout.numeric_domain);
-        rows.extend_from_slice(extra);
-        rows.extend_from_slice(after);
         Ok(Self::with_layout(rows, layout))
     }
 }
@@ -252,33 +264,6 @@ impl ValueLayout {
             self.usage.append(child.usage, key_bytes),
             self.height.max(child.height.saturating_add(1)),
         )
-    }
-
-    pub(crate) fn begin_edit(
-        self,
-        removed: Option<LayoutUse>,
-        added: Self,
-        key_bytes: usize,
-        ancestors: usize,
-    ) -> Self {
-        let mut kept = Self::empty();
-        kept.usage.items = self.usage.items;
-        kept.usage.bytes = self.usage.bytes;
-        if let Some(old) = removed {
-            kept.usage.items -= old.items;
-            kept.usage.bytes -= old.bytes;
-        }
-        let mut result = kept.with_child_size(added, key_bytes);
-        result.height += ancestors;
-        result
-    }
-
-    pub(crate) fn record_sized_child(&mut self, child: Self, kind: ValueKind, key: Option<&str>) {
-        let usage = LayoutUse {
-            largest_string: self.usage.largest_string.max(child.usage.largest_string),
-            ..self.usage
-        };
-        self.push_sized(child, kind, key, usage, self.height.max(child.height + 1));
     }
 
     fn push_sized(

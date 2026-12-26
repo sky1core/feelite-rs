@@ -127,8 +127,9 @@ fn wide_range_preserves_all_nine_rows() {
 fn nonnumeric_iteration_endpoints_report_a_type_error() {
     use feelite::EvaluationOutcome;
 
-    let diagnose = |endpoints: &str| {
+    let diagnose = |endpoints: &str, refused: &str| {
         let source = format!("for i in {endpoints} return i");
+        let start = source.find(refused).unwrap();
         let program = feelite::compile(&source).unwrap();
         let mut diagnostic = None;
         evaluation_outcomes::assert_outcome(&program, None, |outcome| {
@@ -137,21 +138,32 @@ fn nonnumeric_iteration_endpoints_report_a_type_error() {
             };
             assert_eq!(
                 error.span.start..error.span.end,
-                0..source.len(),
+                start..start + refused.len(),
                 "{source}"
             );
-            assert_eq!((error.span.line, error.span.column), (1, 1), "{source}");
+            assert_eq!(
+                (error.span.line, error.span.column),
+                (1, start + 1),
+                "{source}"
+            );
             diagnostic = Some(error.clone());
         });
         diagnostic.unwrap()
     };
-    let expected = diagnose("[1,2]..3");
+    let expected = diagnose("[1,2]..3", "[1,2]");
     assert_eq!(expected.code, "TYPE_MISMATCH");
     assert_eq!(expected.operation.as_ref(), "for");
-    for endpoints in [
-        "[1]..3", "1..[3]", "[1]..[3]", "\"a\"..3", "null..3", "1..null", "true..3",
+    for (endpoints, refused) in [
+        ("[1]..3", "[1]"),
+        ("1..[3]", "[3]"),
+        ("[1]..[3]", "[1]"),
+        ("\"a\"..3", "\"a\""),
+        ("null..3", "null"),
+        ("1..null", "null"),
+        ("1.5..null", "null"),
+        ("true..3", "true"),
     ] {
-        let diagnostic = diagnose(endpoints);
+        let diagnostic = diagnose(endpoints, refused);
         assert_eq!(diagnostic.code, expected.code, "{endpoints}");
         assert_eq!(diagnostic.operation, expected.operation, "{endpoints}");
         assert_eq!(diagnostic.message, expected.message, "{endpoints}");

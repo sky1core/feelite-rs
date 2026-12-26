@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 use super::{
     builtin_binding::IntegerSlots,
-    builtin_collection::{failure, require_list, require_list_collection},
+    builtin_collection::{checked_list, failure, require_list, require_list_collection},
     *,
 };
 use crate::syntax::{BooleanListBuiltin, ListBuiltin as L};
@@ -42,15 +42,7 @@ fn position(
 }
 
 fn shrink_rows<'a>(rows: impl IntoIterator<Item = &'a Value>) -> Value {
-    let mut layout = crate::value::ValueLayout::empty();
-    let values = rows
-        .into_iter()
-        .map(|value| {
-            layout.push(value.layout(), value.kind(), None);
-            value.clone()
-        })
-        .collect();
-    Value::List(Collection::with_layout(values, layout))
+    Value::List(Collection::of_values(rows.into_iter().cloned().collect()))
 }
 
 fn count(rows: &[Value]) -> Value {
@@ -130,25 +122,16 @@ pub(super) fn evaluate(
         L::Replace => {
             let list = list()?;
             let at = position(span, name, integer, list.len())?;
-            let added = args[2].layout();
-            let mut layout =
-                args[0]
-                    .layout()
-                    .begin_edit(Some(list[at].layout().usage), added, 0, 0);
-            layout
-                .check_size()
-                .map_err(|limit| super::collection_size_limit(limit, span, name))?;
-            let mut rows = Vec::with_capacity(list.len());
-            for (i, value) in list.iter().enumerate() {
-                let (row, child) = if i == at {
-                    (&args[2], added)
-                } else {
-                    (value, value.layout())
-                };
-                layout.record_sized_child(child, row.kind(), None);
-                rows.push(row.clone());
-            }
-            Ok(Value::List(Collection::with_layout(rows, layout)))
+            checked_list(
+                span,
+                name,
+                list[..at]
+                    .iter()
+                    .chain([&args[2]])
+                    .chain(&list[at + 1..])
+                    .cloned()
+                    .collect(),
+            )
         }
         L::Reverse => {
             let list = list()?;
@@ -165,23 +148,19 @@ pub(super) fn evaluate(
 }
 
 fn flatten(rows: &[Value], depth: usize) -> Value {
-    let mut layout = crate::value::ValueLayout::empty();
     let mut values = Vec::new();
     let mut frames = Vec::with_capacity(depth);
     frames.push(rows.iter());
     while let Some(frame) = frames.last_mut() {
         match frame.next() {
             Some(Value::List(list)) => frames.push(list.as_slice().iter()),
-            Some(value) => {
-                layout.push(value.layout(), value.kind(), None);
-                values.push(value.clone());
-            }
+            Some(value) => values.push(value.clone()),
             None => {
                 frames.pop();
             }
         }
     }
-    Value::List(Collection::with_layout(values, layout))
+    Value::List(Collection::of_values(values))
 }
 
 pub(super) fn evaluate_boolean(items: &[Value], mode: BooleanListBuiltin) -> Value {

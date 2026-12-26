@@ -23,7 +23,7 @@ fn refuses_out_of_slice_and_excess_nesting() {
             filtered.span.start,
             filtered.span.end
         ),
-        ("SUBSET_UNSUPPORTED", "1", 0, 1)
+        ("SUBSET_UNSUPPORTED", "[", 0, 1)
     );
     let disallowed_numeric_suffix = "1e2\u{300}";
     assert!(matches!(

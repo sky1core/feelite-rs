@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #[path = "support/rounded_slash.rs"]
 mod rounded_slash;
-use feelite::{EvaluationContext, EvaluationOutcome, RuntimeFailure, Value};
+use feelite::{Environment, EvaluationContext, EvaluationOutcome, RuntimeFailure, Value};
 use rounded_slash::compile_rounded as compile;
 fn render(value: &Value, tagged: bool) -> String {
     match value {
@@ -368,7 +368,7 @@ fn observed_runtime_stop_preserves_the_diagnostic_at_the_root() {
         .err()
         .expect("overwidth literal must fail compilation");
     assert_eq!(error.code, "INVALID_VALUE");
-    assert_eq!(error.operation.as_ref(), tiny);
+    assert_eq!(error.operation.as_ref(), "");
     assert_eq!(
         (
             error.span.start,
@@ -538,4 +538,50 @@ fn union_checks_cancellation_even_with_empty_inputs() {
         program.evaluate_with_context(None, &context),
         Err(RuntimeFailure::Cancelled)
     ));
+}
+
+// Values of every kind and of one size, mixed so that a value and its
+// repetition stand far apart. The text of a value identifies it here.
+#[test]
+fn distinct_values_and_union_keep_the_first_of_each_value_of_every_kind() {
+    let mut scalars = ["null", "true", "false"].map(str::to_owned).to_vec();
+    scalars.extend((0..20).map(|n| n.to_string()));
+    scalars.extend(('a'..='z').map(|ch| format!("\"{ch}\"")));
+    // A number has the logical size of its longest text, 41 bytes.
+    scalars.extend(('a'..='z').map(|ch| format!("\"{}\"", ch.to_string().repeat(41))));
+    let mut texts = scalars.clone();
+    for scalar in &scalars {
+        texts.push(format!("[{scalar}]"));
+        texts.push(format!("{{\"a\":{scalar}}}"));
+        texts.push(format!("{{\"b\":{scalar}}}"));
+    }
+    let count = texts.len();
+    let env = Environment::new(["xs", "ys"]).unwrap();
+    let distinct = env.compile("distinct values(xs)").unwrap();
+    let union = env.compile("union(xs, ys)").unwrap();
+    for step in [1, 7, 89, 131, 211] {
+        let rows = (0..3 * count)
+            .map(|n| texts[(n * step + n / count * 5) % count].as_str())
+            .collect::<Vec<_>>();
+        let mut first = Vec::new();
+        for row in &rows {
+            if !first.contains(row) {
+                first.push(row);
+            }
+        }
+        let list =
+            |rows: &[&str]| Value::from_json(format!("[{}]", rows.join(",")).as_bytes()).unwrap();
+        let (xs, ys) = rows.split_at(count + 40);
+        let expected = list(&first).to_json().unwrap();
+        let input = env
+            .prepare_input([("xs", list(&rows)), ("ys", list(&[]))])
+            .unwrap();
+        let actual = distinct.evaluate_prepared_value(&input).unwrap();
+        assert_eq!(actual.to_json().unwrap(), expected, "step {step}");
+        let input = env
+            .prepare_input([("xs", list(xs)), ("ys", list(ys))])
+            .unwrap();
+        let actual = union.evaluate_prepared_value(&input).unwrap();
+        assert_eq!(actual.to_json().unwrap(), expected, "step {step}");
+    }
 }
