@@ -4,7 +4,7 @@ use crate::Number;
 use crate::NumberFormatError;
 
 use feelite_decnum::{
-    Uint256, fixed_decimal_coefficient::coefficient_into_decimal, fixed_exact::FixedExactDecimal,
+    Uint256, fixed_decimal_coefficient::significant_digit_range, fixed_exact::FixedExactDecimal,
 };
 
 use super::render_segments;
@@ -115,16 +115,11 @@ pub(super) fn render_public(number: FixedExactDecimal) -> PlainDecimal {
         len: 0,
     };
     let mut buffer = [0; MAX_PUBLIC_FORMAT_BYTES];
-    let first = coefficient_into_decimal(coefficient, &mut buffer);
-    let digits = &buffer[first..];
-    let keep = digits[1..]
-        .iter()
-        .rposition(|&digit| digit != b'0')
-        .map_or(1, |index| index + 2);
-    let exp = exponent + (digits.len() - keep) as i64;
-    let adjusted = keep as i128 + exp as i128 - 1;
+    let significant = significant_digit_range(coefficient, &mut buffer);
+    let exp = exponent + (buffer.len() - significant.end) as i64;
+    let digits = &buffer[significant];
+    let adjusted = digits.len() as i128 + exp as i128 - 1;
     let end_position = exp.min(0) as i128;
-    let digits = &digits[..keep];
     let mut index = 0;
     if negative {
         rendered.bytes[index] = b'-';
@@ -137,8 +132,7 @@ pub(super) fn render_public(number: FixedExactDecimal) -> PlainDecimal {
         }
         let digit = usize::try_from(adjusted - position)
             .ok()
-            .and_then(|i| digits.get(i))
-            .copied()
+            .and_then(|i| digits.get(i).copied())
             .unwrap_or(b'0');
         rendered.bytes[index] = digit;
         index += 1;
@@ -401,7 +395,10 @@ mod fixed_numeric_text_kani {
         ($name:ident, $case:literal) => {
             #[kani::proof]
             #[kani::unwind(80)]
-            #[kani::stub(coefficient_into_decimal, symbolic_coefficient_text)]
+            #[kani::stub(
+                feelite_decnum::fixed_decimal_coefficient::coefficient_into_decimal,
+                symbolic_coefficient_text
+            )]
             fn $name() {
                 canonical_placement::<$case>();
             }

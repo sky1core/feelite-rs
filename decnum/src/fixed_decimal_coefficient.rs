@@ -2,7 +2,16 @@
 use crate::Uint256;
 
 #[doc(hidden)]
-pub fn coefficient_into_decimal(input: Uint256, out: &mut [u8; 78]) -> usize {
+pub fn significant_digit_range(input: Uint256, out: &mut [u8; 78]) -> core::ops::Range<usize> {
+    let first = coefficient_into_decimal(input, out);
+    let end = out[first..]
+        .iter()
+        .rposition(|&byte| byte != b'0')
+        .map_or(first, |index| first + index + 1);
+    first..end
+}
+
+pub(crate) fn coefficient_into_decimal(input: Uint256, out: &mut [u8; 78]) -> usize {
     let mut first = out.len();
     let mut top = input.split_decimal_blocks(|mut word| {
         let end = first;

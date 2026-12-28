@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use crate::{
-    DecimalScale, Uint256, fixed_exact::FixedExactDecimal, positive_decimal::PositiveDecimal,
+    DecimalScale, Uint256, fixed_decimal_coefficient::significant_digit_range,
+    fixed_exact::FixedExactDecimal, positive_decimal::PositiveDecimal,
 };
 #[cfg(verus_keep_ghost)]
 use {crate::big_decimal::power10, vstd::prelude::*};
@@ -106,19 +107,10 @@ struct Bound<'a> {
     exp: i128,
 }
 
-fn nonzero_coefficient_range(words: Uint256, ascii: &mut [u8; 78]) -> core::ops::Range<usize> {
-    let first = crate::fixed_decimal_coefficient::coefficient_into_decimal(words, ascii);
-    let end = ascii[first..]
-        .iter()
-        .rposition(|&byte| byte != b'0')
-        .map_or(first, |index| first + index + 1);
-    first..end
-}
-
 impl<'a> Bound<'a> {
     fn from_nonzero_words(storage: &'a mut [u8], words: [u64; 4], exp: i64) -> Self {
         let mut ascii = [0; 78];
-        let range = nonzero_coefficient_range(Uint256(words), &mut ascii);
+        let range = significant_digit_range(Uint256(words), &mut ascii);
         let len = range.len();
         let trailing = ascii.len() - range.end;
         for (digit, &byte) in storage[..len].iter_mut().zip(ascii[range].iter().rev()) {
@@ -621,7 +613,7 @@ pub fn integer_power_stage_bound(
     let squarings_per_endpoint = exponent.ilog2() as usize;
     let multiplications_per_endpoint = squarings_per_endpoint;
     let reciprocals_per_endpoint = usize::from(inverse);
-    let digits = nonzero_coefficient_range(base.get().coefficient, &mut [0; 78]).len();
+    let digits = significant_digit_range(base.get().coefficient, &mut [0; 78]).len();
     let width = (precision.get() as u128).min(digits as u128 * u128::from(exponent));
     (
         2 * (squarings_per_endpoint + multiplications_per_endpoint + reciprocals_per_endpoint),
