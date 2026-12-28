@@ -150,69 +150,6 @@ fn actual_fixed_i64_u8_boundary_unwind6() {
     kani::cover!(actual == FixedI64::Range);
 }
 
-/// Reduced numerator and denominator are the input divided by their greatest
-/// common positive divisor; factors 2 and 5 exhaust the decimal radix.
-#[kani::proof]
-#[kani::unwind(8)]
-fn actual_reduce_denominator_u4_unwind8() {
-    use core::num::NonZeroU64;
-
-    let numerator = kani::any::<u8>() & 15;
-    let denominator = kani::any::<u8>() & 15;
-    kani::assume(denominator != 0);
-    let actual = crate::decimal_factors::reduce_denominator(
-        u64::from(numerator),
-        NonZeroU64::new(u64::from(denominator)).unwrap(),
-    );
-
-    // Exhaust all positive divisor candidates rather than using Euclid.
-    const DIVISORS: [u16; 16] = {
-        let mut table = [0; 16];
-        let mut value = 0;
-        while value < table.len() {
-            let mut d = 1;
-            while d <= 15 {
-                if value % d == 0 {
-                    table[value] |= 1 << d;
-                }
-                d += 1;
-            }
-            value += 1;
-        }
-        table
-    };
-    let common = DIVISORS[usize::from(numerator)] & DIVISORS[usize::from(denominator)];
-    let gcd = (15 - common.leading_zeros()) as u8;
-    let d = denominator / gcd;
-    let (twos, power_of_two) = if d % 8 == 0 {
-        (3, 8)
-    } else if d % 4 == 0 {
-        (2, 4)
-    } else if d % 2 == 0 {
-        (1, 2)
-    } else {
-        (0, 1)
-    };
-    let (fives, power_of_five) = if d % 5 == 0 { (1, 5) } else { (0, 1) };
-
-    assert_eq!(
-        actual.numerator,
-        u64::from(numerator / gcd),
-        "reduced numerator"
-    );
-    assert_eq!(actual.denominator, u64::from(d), "reduced denominator");
-    assert_eq!(actual.twos, twos, "maximal power of two");
-    assert_eq!(actual.fives, fives, "maximal power of five");
-    assert_eq!(
-        actual.residual,
-        u64::from(d / (power_of_two * power_of_five)),
-        "radix residual"
-    );
-    kani::cover!(numerator == 0 && actual.denominator == 1);
-    kani::cover!(actual.residual > 1);
-    kani::cover!(actual.twos > 0 && actual.fives > 0);
-}
-
 fn check_div_word<const N: usize>(divisor: u64) -> u64 {
     let original: [u64; N] = kani::any();
     let mut quotient = original;

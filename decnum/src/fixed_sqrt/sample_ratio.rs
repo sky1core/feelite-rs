@@ -4,7 +4,6 @@ use super::{FixedSqrtError, compare, restoring_root_into, store_scaled_root};
 use crate::{
     DecimalScale,
     decimal_discard::discard,
-    decimal_factors::reduce_denominator,
     fixed_division::mean_quotient::{append_stream_digit, decimal_digit_words, divide_and_trim},
     fixed_exact::FixedExactDecimal,
 };
@@ -22,7 +21,6 @@ fn workspace(words: &[u64], capacity: usize) -> Vec<u64> {
 #[derive(Clone, Copy)]
 enum RatioScaling {
     RoundedZero,
-    ExactOnly,
     Scaled(ScaleDirection),
 }
 
@@ -32,53 +30,15 @@ enum ScaleDirection {
     Up(i128),
 }
 
-fn exact_only_shift(words: i128) -> i128 {
-    words * 20 + 400
-}
-
 fn ratio_scaling(words: &[u64], exponent: i128, scale: DecimalScale) -> RatioScaling {
-    // With N < 10^(20*words), 1 <= d < 10^20, and shift > 20*words+400,
-    // a fitting rounded root q = K*10^j (K < 10^78) is only possible
-    // if exact: q must be within 1/2 of t = sqrt(N*10^shift/d).
-    // From t/2 < q < 2*t we have 2j > shift-178. Unless zero, the
-    // difference N*10^shift - d*q² has magnitude >=10^min(shift,2j),
-    // while rounding demands a magnitude <= d*(q+1/4)
-    // < 10^(21+(20*words+shift)/2). The bounds cannot overlap.
-    // Compare in the original exponent coordinate. Only the
-    // middle interval needs the shifted exponent, and its endpoints fit.
-    let offset = 2 * i128::from(scale.get());
-    let length = words.len() as i128;
-    if exponent > exact_only_shift(length) - offset {
-        RatioScaling::ExactOnly
-    } else if exponent < -(length * 20 + 2) - offset {
+    let shift = exponent + 2 * i128::from(scale.get());
+    if shift < -(words.len() as i128 * 20 + 2) {
         RatioScaling::RoundedZero
+    } else if shift < 0 {
+        RatioScaling::Scaled(ScaleDirection::Down(-shift))
     } else {
-        let shift = exponent + offset;
-        RatioScaling::Scaled(if shift < 0 {
-            ScaleDirection::Down(-shift)
-        } else {
-            ScaleDirection::Up(shift)
-        })
+        RatioScaling::Scaled(ScaleDirection::Up(shift))
     }
-}
-
-fn exact_target(coefficient: &mut Vec<u64>, exponent: i128, mut delta: i128) -> Option<i128> {
-    // Decimal zero padding can hide a fitting square. The exponent of
-    // a normalized decimal square is even, because its root has an
-    // integral decimal exponent and its squared coefficient still ends
-    // in a nonzero digit. Remove a zero rather than adding one to make
-    // an odd exponent even; adding it can overflow an eight-word square.
-
-    while coefficient.len() > 8 || (exponent ^ delta) & 1 != 0 {
-        if divide_and_trim(coefficient, NonZeroU64::new(10).unwrap()) != 0 {
-            return None;
-        }
-
-        delta += 1;
-    }
-    // The normalization loop leaves an even exponent.
-
-    Some((exponent >> 1u32) + (((exponent & 1) + delta) >> 1u32))
 }
 
 struct PreparedRadicand {
@@ -86,69 +46,48 @@ struct PreparedRadicand {
     remainder: u64,
     discarded: u64,
     sticky: bool,
-    target: i128,
 }
 
 fn prepare_radicand(
     words: &[u64],
     denominator: NonZeroU64,
-    exponent: i128,
-    target: i64,
-    grid: Option<ScaleDirection>,
-) -> Option<PreparedRadicand> {
-    let (mut coefficient, discarded, sticky) = match grid {
-        Some(ScaleDirection::Down(places)) => {
+    grid: ScaleDirection,
+) -> PreparedRadicand {
+    let (mut input, discarded, sticky, places) = match grid {
+        ScaleDirection::Down(places) => {
             let mut coefficient = words.to_vec();
             let dropped = discard(&mut coefficient, places as u128);
             coefficient.truncate(dropped.used);
-            (coefficient, dropped.leading_two, dropped.sticky)
+            (coefficient, dropped.leading_two, dropped.sticky, 0)
         }
-        Some(ScaleDirection::Up(places)) => {
+        ScaleDirection::Up(places) => {
             let appended = ((places + 18) / 19) as usize;
-            (workspace(words, words.len() + appended + 1), 0, false)
-        }
-        None => (workspace(words, words.len() + 5), 0, false),
-    };
-    let remainder = divide_and_trim(&mut coefficient, denominator);
-    let (mut remainder, divisor, places) = match grid {
-        Some(ScaleDirection::Down(_)) => (remainder, denominator.get(), 0),
-        Some(ScaleDirection::Up(places)) => (remainder, denominator.get(), places),
-        None => {
-            let parts = reduce_denominator(remainder, denominator);
-            if parts.residual != 1 {
-                return None;
-            }
             (
-                parts.numerator,
-                parts.denominator,
-                i128::from(parts.twos.max(parts.fives)),
+                workspace(words, words.len() + appended + 1),
+                0,
+                false,
+                places,
             )
         }
     };
-    let divisor = u128::from(divisor);
+    let mut remainder = divide_and_trim(&mut input, denominator);
+    let divisor = u128::from(denominator.get());
     for _ in 0..places {
         let (digit, rest) = decimal_digit_words(remainder, divisor);
-        append_stream_digit(&mut coefficient, digit);
+        append_stream_digit(&mut input, digit);
         remainder = rest;
     }
-    let target = match grid {
-        Some(_) => i128::from(target),
-        None => {
-            debug_assert_eq!(remainder, 0);
-            exact_target(&mut coefficient, exponent, -places)?
-        }
-    };
-    Some(PreparedRadicand {
-        input: coefficient,
+    PreparedRadicand {
+        input,
         remainder,
         discarded,
         sticky,
-        target,
-    })
+    }
 }
 
 /// Round sqrt(words * 10^exponent / denominator); compare the
-/// discarded fraction with the midpoint exactly.
+/// discarded fraction with the midpoint exactly. For a nonzero numerator
+/// `exponent` is at most 152, twice the 76 digits of a stored value.
 pub fn sample_ratio(
     words: &[u64],
     denominator: NonZeroU64,
@@ -159,27 +98,19 @@ pub fn sample_ratio(
     if significant_words == 0 {
         return Ok(FixedExactDecimal::from_u64(0));
     }
+    debug_assert!(exponent <= 152);
 
     let grid = match ratio_scaling(words, exponent, scale) {
-        RatioScaling::ExactOnly => None,
         RatioScaling::RoundedZero => return Ok(FixedExactDecimal::from_u64(0)),
-        RatioScaling::Scaled(grid) => Some(grid),
+        RatioScaling::Scaled(grid) => grid,
     };
-    let target = -i64::from(scale.get());
     let PreparedRadicand {
         input,
         remainder,
         discarded,
         sticky,
-        target: stored_exponent,
-    } = prepare_radicand(
-        &words[..significant_words],
-        denominator,
-        exponent,
-        target,
-        grid,
-    )
-    .ok_or(FixedSqrtError::CoefficientOverflow)?;
+    } = prepare_radicand(&words[..significant_words], denominator, grid);
+    let stored_exponent = -i128::from(scale.get());
     let root_len = (input.len()).div_ceil(2) + 1;
 
     let total = root_len * 3 + 2;
@@ -197,9 +128,6 @@ pub fn sample_ratio(
     if exact {
         return store_scaled_root(root, integer_remainder, stored_exponent);
     }
-    let Some(_) = grid else {
-        return Err(FixedSqrtError::CoefficientOverflow);
-    };
     trial[..root_len].copy_from_slice(root);
     trial[root_len] = 0;
     let midpoint = match compare(integer_remainder, trial) {
@@ -308,7 +236,7 @@ mod tests {
                 }
                 let (expected, remainder) = quotient(numerator, divisor.get());
                 let direction = ScaleDirection::Up(places);
-                let actual = prepare_radicand(&words, divisor, 0, 0, Some(direction)).unwrap();
+                let actual = prepare_radicand(&words, divisor, direction);
                 let mut bytes: Vec<_> = actual
                     .input
                     .iter()
@@ -331,11 +259,8 @@ mod tests {
         let scaled = prepare_radicand(
             &words,
             NonZeroU64::new(7).unwrap(),
-            0,
-            0,
-            Some(ScaleDirection::Down(1340)),
-        )
-        .unwrap();
+            ScaleDirection::Down(1340),
+        );
         assert!(scaled.input.is_empty());
         assert_eq!((scaled.remainder, scaled.discarded), (0, 0));
         assert!(scaled.sticky);
@@ -355,136 +280,22 @@ mod tests {
         );
     }
 
-    // Squaring the bounds shows that no storable tick lies
-    // within ±2 ULP after normalization at scale 38.
     #[test]
-    fn exact_fraction_keeps_its_exponent_even_when_scaled_scratch_cannot_fit() {
-        let run = |n, d, e, scale| {
-            run_ratio(
-                &[n],
-                NonZeroU64::new(d).unwrap(),
-                e,
+    fn exact_fraction_keeps_or_rounds_its_decimal_root() {
+        // (3/4)^2 = 9/16.
+        for (scale, expected) in [(38, ([75, 0, 0, 0], -2)), (1, ([8, 0, 0, 0], -1))] {
+            let root = run_ratio(
+                &[9],
+                NonZeroU64::new(16).unwrap(),
+                0,
                 DecimalScale::new(scale).unwrap(),
             )
-        };
-        // (3/4)^2 = 9/16; scale can retain or round that exact root.
-        assert_eq!(
-            crate::test_support::decimal_parts(&run(9, 16, 0, 38).unwrap()),
-            ([75, 0, 0, 0], -2, false)
-        );
-        assert_eq!(
-            crate::test_support::decimal_parts(&run(9, 16, 0, 1).unwrap()),
-            ([8, 0, 0, 0], -1, false)
-        );
-        // sqrt((9/4) * 10^500) = 15 * 10^249.
-        assert_eq!(
-            crate::test_support::decimal_parts(&run(9, 4, 500, 38).unwrap()),
-            ([15, 0, 0, 0], 249, false)
-        );
-        // sqrt((63/28) × 10^500) = 15 × 10^249.
-        assert_eq!(
-            crate::test_support::decimal_parts(&run(63, 28, 500, 38).unwrap()),
-            ([15, 0, 0, 0], 249, false)
-        );
-        // At scale 38 the squared tick is N = 3×10^576/4. Its floor
-        // root has 288 digits, so any storable tick needs at least 211
-        // trailing zeros. The squares of the bounding multiples of
-        // 10^211, shifted inward by 2, still straddle N.
-        assert_eq!(
-            run(3, 4, 500, 38).err(),
-            Some(FixedSqrtError::CoefficientOverflow)
-        );
-    }
-
-    #[test]
-    fn exact_root_retains_coefficient_padding_at_maximum_exponent() {
-        // sqrt(100 × 10^(2 × MAX)) = 10 × 10^MAX. Removing the
-        // final zero would require an exponent that storage cannot encode.
-        let value = run_ratio(
-            &[100],
-            NonZeroU64::MIN,
-            2 * i128::from(i64::MAX),
-            DecimalScale::new(0).unwrap(),
-        )
-        .unwrap();
-        assert_eq!(
-            crate::test_support::decimal_parts(&value),
-            ([10, 0, 0, 0], i64::MAX, false)
-        );
-    }
-
-    #[test]
-    fn exact_root_pads_above_maximum_exponent_when_storage_allows_it() {
-        // sqrt(100 × 10^(2 × (MAX+1))) = 100 × 10^MAX.
-        let value = run_ratio(
-            &[100],
-            NonZeroU64::MIN,
-            2 * (i128::from(i64::MAX) + 1),
-            DecimalScale::new(0).unwrap(),
-        )
-        .unwrap();
-        assert_eq!(
-            crate::test_support::decimal_parts(&value),
-            ([100, 0, 0, 0], i64::MAX, false)
-        );
-    }
-
-    #[test]
-    fn sample_ratio_handles_both_stored_operand_exponent_limits() {
-        // For samples [-a, 0, a], the product variance numerator is
-        // 6*a^2 and the divisor is 6. Take a = 10 * 10^MAX and
-        // a = 1 * 10^MIN, both storable as input coefficients.
-        let divisor = NonZeroU64::new(6).unwrap();
-        let scale = DecimalScale::new(38).unwrap();
-        let tiny = run_ratio(&[6], divisor, 2 * i128::from(i64::MIN), scale).unwrap();
-        // The nonzero exact root is smaller than half of the quantum.
-        assert_eq!(
-            crate::test_support::decimal_parts(&tiny),
-            ([0, 0, 0, 0], 0, false)
-        );
-
-        let wide = run_ratio(&[600], divisor, 2 * i128::from(i64::MAX), scale).unwrap();
-        // Taking even one zero from the root coefficient would require
-        // a stored exponent above MAX, so the exact root keeps it.
-        assert_eq!(
-            crate::test_support::decimal_parts(&wide),
-            ([10, 0, 0, 0], i64::MAX, false)
-        );
-    }
-
-    #[test]
-    fn exact_only_removes_zeros_until_both_width_and_parity_fit() {
-        // N = 100*(2*10^76-1)^2. N is 514 bits; N/10 is 511 bits
-        // but an exponent of 1001 is odd. One more decimal reduction
-        // permits the exact root to fit.
-        let input = [
-            0x0000000000000064,
-            0x582cb6be87170000,
-            0x310d039071ef3235,
-            0x89a3144156136bff,
-            0x9f2f4bf988517bfe,
-            0x7291f93e23514dc4,
-            0xabed543feb3f63e9,
-            0xfbbbed612bfe180e,
-            0x0000000000000002,
-        ];
-        let value = run_ratio(
-            &input,
-            NonZeroU64::MIN,
-            1000,
-            DecimalScale::new(38).unwrap(),
-        )
-        .unwrap();
-        assert_eq!(value.exponent(), 501);
-        assert_eq!(
-            value.coefficient.0,
-            [
-                0xffffffffffffffff,
-                0xeeeb4be2e32a1fff,
-                0x0ec96957d0ca52f2,
-                0x2c37994e23322b6a,
-            ]
-        );
+            .unwrap();
+            assert_eq!(
+                crate::test_support::decimal_parts(&root),
+                (expected.0, expected.1, false)
+            );
+        }
     }
 
     #[test]

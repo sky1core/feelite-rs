@@ -66,28 +66,42 @@ fn accepts(actual: &str, reference: &Decimal<'_>, scale: usize, public: bool) ->
     if actual.fraction.trim_end_matches('0').len() > scale || (public && !actual.public_width()) {
         return false;
     }
-    let a = actual.ticks(scale);
-    let b = reference.ticks(scale);
-    let width = a.len().max(b.len());
-    let signed_digit = |digits: &[u8], negative, i: usize| {
-        let digit = i.checked_sub(width - digits.len()).map_or(0, |j| digits[j]);
-        if negative {
-            -i16::from(digit)
-        } else {
-            i16::from(digit)
-        }
-    };
-    let difference = (0..width).fold(0, |difference, i| {
-        // Once a prefix differs by more than two ticks, later digits cannot bring it back.
-        (difference * 10 + signed_digit(&a, actual.negative, i)
-            - signed_digit(&b, reference.negative, i))
-        .clamp(-4, 4)
-    });
-    if reference.negative {
-        (-2..=1).contains(&difference)
-    } else {
-        (-1..=2).contains(&difference)
+    let ticks = significant(&actual.ticks(scale)).to_vec();
+    (ticks.is_empty() || actual.negative == reference.negative)
+        && admissible(reference, scale)
+            .iter()
+            .any(|candidate| significant(candidate) == ticks)
+}
+
+fn significant(digits: &[u8]) -> &[u8] {
+    let zeros = digits.iter().take_while(|&&digit| digit == 0).count();
+    &digits[zeros..]
+}
+
+fn advance(mut digits: Vec<u8>, ticks: u8) -> Vec<u8> {
+    let mut carry = ticks;
+    for digit in digits.iter_mut().rev() {
+        let sum = *digit + carry;
+        *digit = sum % 10;
+        carry = sum / 10;
     }
+    if carry != 0 {
+        digits.insert(0, carry);
+    }
+    digits
+}
+
+// The admissible ticks around a strictly inexact result whose toward-zero tick is
+// `reference.ticks(scale)`: that tick, the next two, and the previous one unless it changes sign.
+fn admissible(reference: &Decimal<'_>, scale: usize) -> Vec<Vec<u8>> {
+    let mut below = reference.ticks(scale);
+    let mut ticks: Vec<_> = (0..=2).map(|n| advance(below.clone(), n)).collect();
+    if let Some(last) = below.iter().rposition(|&digit| digit != 0) {
+        below[last] -= 1;
+        below[last + 1..].fill(9);
+        ticks.push(below);
+    }
+    ticks
 }
 
 fn as_decimal(digits: &[u8], scale: usize, negative: bool) -> String {
@@ -113,20 +127,18 @@ fn check(actual: &str, reference: &str, scale: u32, source: &str, public: bool) 
     );
 
     let ticks = reference.ticks(scale);
-    let mut distant = ticks.clone();
-    let mut carry = 4;
-    for digit in distant.iter_mut().rev() {
-        let sum = *digit + carry;
-        *digit = sum % 10;
-        carry = sum / 10;
-    }
-    if carry != 0 {
-        distant.insert(0, carry);
-    }
+    let distant = advance(ticks.clone(), 4);
     let outside = as_decimal(&distant, scale, reference.negative);
     assert!(
         !accepts(&outside, &reference, scale, false),
         "{source}: accepted candidate more than three ULP away: {outside}"
+    );
+    let mut opposite = vec![0; scale + 1];
+    opposite[scale] = 1;
+    let opposite = as_decimal(&opposite, scale, !reference.negative);
+    assert!(
+        !accepts(&opposite, &reference, scale, false),
+        "{source}: accepted candidate of the opposite sign: {opposite}"
     );
     let mut off_grid = ticks;
     off_grid.push(1);
@@ -141,6 +153,15 @@ fn check(actual: &str, reference: &str, scale: u32, source: &str, public: bool) 
 #[track_caller]
 pub fn assert_general(actual: &str, reference: &str, scale: u32, source: &str) {
     check(actual, reference, scale, source, true);
+}
+
+/// `stored` is the computed result that publication refused.
+#[allow(dead_code)]
+#[track_caller]
+pub fn assert_general_refused(stored: &str, reference: &str, scale: u32, source: &str) {
+    check(stored, reference, scale, source, false);
+    let publishable = Decimal::parse(stored).is_some_and(|value| value.public_width());
+    assert!(!publishable, "{source}: publication refused {stored}");
 }
 
 #[allow(dead_code)]

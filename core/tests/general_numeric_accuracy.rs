@@ -176,17 +176,20 @@ fn sample_deviation_normalizes_three_scaled_coefficients() {
 #[test]
 fn general_result_beside_unpublishable_candidates_is_the_publishable_one_or_overflow() {
     let env = Environment::from_declarations_with_automatic_rounding_scale([], 38).unwrap();
-    match env
-        .compile("exp(0.000000000000000000000000000000000001)")
-        .unwrap()
-        .evaluate()
-        .unwrap()
-    {
+    const REFERENCE: &str = "1.000000000000000000000000000000000001000000000000";
+    let source = "exp(0.000000000000000000000000000000000001)";
+    match env.compile(source).unwrap().evaluate().unwrap() {
         EvaluationOutcome::Value(value) => assert_eq!(
             value.to_json().unwrap(),
             b"1.000000000000000000000000000000000001"
         ),
-        EvaluationOutcome::NullWithError(d) => assert_eq!(d.code, "NUMBER_OVERFLOW"),
+        EvaluationOutcome::NullWithError(d) => {
+            assert_eq!(d.code, "NUMBER_OVERFLOW");
+            // The stored result is publishable without its whole part.
+            let rest = decimal_result(&env, &format!("{source}-1"));
+            let stored = format!("1{}", rest.strip_prefix('0').unwrap());
+            general_decimal::assert_general_refused(&stored, REFERENCE, 38, source);
+        }
         other => panic!("{other:?}"),
     }
 }

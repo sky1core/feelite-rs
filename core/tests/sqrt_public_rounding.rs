@@ -106,6 +106,11 @@ fn inexact_roots_follow_the_general_error_bound() {
         ),
         (
             38,
+            "10",
+            "3.1622776601683793319988935444327185337195551393252168268575048527925944386392382213442481",
+        ),
+        (
+            38,
             "9.9999999999999999999999999999999999999",
             "3.1622776601683793319988935444327185337037437510243749301975103850704308459706009171768699",
         ),
@@ -116,17 +121,26 @@ fn inexact_roots_follow_the_general_error_bound() {
         ),
     ] {
         let source = format!("sqrt({input})");
-        let value = environment(scale)
-            .compile(&source)
-            .unwrap()
-            .evaluate_value()
-            .unwrap();
-        general_decimal::assert_general(
-            &value.as_number().unwrap().to_decimal_text().unwrap(),
-            reference,
-            scale as u32,
-            &source,
-        );
+        let env = environment(scale);
+        match env.compile(&source).unwrap().evaluate().unwrap() {
+            EvaluationOutcome::Value(value) => {
+                let text = value.as_number().unwrap().to_decimal_text().unwrap();
+                general_decimal::assert_general(&text, reference, scale as u32, &source);
+            }
+            EvaluationOutcome::NullWithError(d) => {
+                assert_eq!(d.code, "NUMBER_OVERFLOW", "{source}");
+                // The whole and fractional parts of the stored root are publishable.
+                let part = |source: &str| {
+                    let value = env.compile(source).unwrap().evaluate_value().unwrap();
+                    value.as_number().unwrap().to_decimal_text().unwrap()
+                };
+                let whole = part(&format!("floor({source})"));
+                let fraction = part(&format!("{source}-floor({source})"));
+                let stored = format!("{whole}{}", fraction.strip_prefix('0').unwrap());
+                general_decimal::assert_general_refused(&stored, reference, scale as u32, &source);
+            }
+            other => panic!("{source}: {other:?}"),
+        }
     }
 }
 

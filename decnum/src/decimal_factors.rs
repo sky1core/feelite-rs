@@ -8,48 +8,11 @@ use crate::{
     div_word::{div_word, div_word_in_place},
     payload::integer_words,
 };
-use core::num::NonZeroU64;
 #[cfg(verus_keep_ghost)]
 use vstd::{arithmetic::power::pow, prelude::*};
 
 #[cfg(verus_keep_ghost)]
 pub(crate) mod proof_math;
-
-/// A rational number reduced by its GCD. Its denominator is decomposed as
-/// `denominator = 2^twos * 5^fives * residual`.
-///
-/// Decimal termination is equivalent to `residual == 1`; the number of
-/// decimal places is then `max(twos, fives)`.
-pub(crate) struct ReducedDenominator {
-    pub(crate) denominator: u64,
-    pub(crate) numerator: u64,
-    pub(crate) twos: u32,
-    pub(crate) fives: u32,
-    pub(crate) residual: u64,
-}
-
-pub(crate) fn reduce_denominator(numerator: u64, denominator: NonZeroU64) -> ReducedDenominator {
-    let mut common = denominator;
-    let mut remainder = numerator;
-    while let Some(next) = NonZeroU64::new(remainder) {
-        (common, remainder) = (next, common.get() % next);
-    }
-    let denominator = denominator.get() / common;
-    let twos = denominator.trailing_zeros();
-    let mut residual = denominator >> twos;
-    let mut fives = 0;
-    while residual.is_multiple_of(5) {
-        residual /= 5;
-        fives += 1;
-    }
-    ReducedDenominator {
-        denominator,
-        numerator: numerator / common,
-        twos,
-        fives,
-        residual,
-    }
-}
 
 #[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy)]
@@ -349,30 +312,6 @@ mod tests {
         let (quotient, removed) = strip_decimal_trailing_zeros(&mut words, &mut scratch, 20);
         assert_eq!((quotient, removed), (&[22][..], 18));
         assert_eq!(quotient.as_ptr(), input_start);
-    }
-
-    #[test]
-    fn rational_reduction_reports_radix_and_coprime_factors() {
-        for (n, d, want) in [
-            (0, u64::MAX, (1, 0, 0, 1)),
-            (7, 280, (40, 3, 1, 1)),
-            (56, 700, (25, 0, 2, 1)),
-            (2, 84, (42, 1, 0, 21)),
-            (1, 1 << 63, (1 << 63, 63, 0, 1)),
-            (
-                1,
-                7_450_580_596_923_828_125,
-                (7_450_580_596_923_828_125, 0, 27, 1),
-            ),
-            (u64::MAX - 1, u64::MAX, (u64::MAX, 0, 1, u64::MAX / 5)),
-        ] {
-            let out = reduce_denominator(n, NonZeroU64::new(d).unwrap());
-            assert_eq!((out.denominator, out.twos, out.fives, out.residual), want);
-            assert_eq!(
-                u128::from(n) * u128::from(want.0),
-                u128::from(d) * u128::from(out.numerator)
-            );
-        }
     }
 
     #[test]

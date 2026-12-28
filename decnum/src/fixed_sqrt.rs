@@ -68,6 +68,7 @@ fn restoring_root_into(input: &[u64], root: &mut [u64], remainder: &mut [u64], t
 }
 
 /// Compute sqrt(input) at the requested fractional scale, half-even.
+/// The exponent of a nonzero input is at most 152.
 #[doc(hidden)]
 pub fn decimal_sqrt(
     input: NonnegativeRadicand,
@@ -305,30 +306,20 @@ mod tests {
                 &format!("sqrt({coefficient}*10^{exponent})"),
             );
         }
-        let exact = sqrt(positive(4, 100), 38).unwrap();
-        assert_eq!(parts(exact), ([2, 0, 0, 0], 50, false));
+        let exact = sqrt(positive(4, 74), 38).unwrap();
+        assert_eq!(parts(exact), ([2, 0, 0, 0], 37, false));
     }
 
-    // Squaring the bounds shows that no storable tick lies within
-    // ±2 ULP after normalization at scale 38.
     #[test]
     fn a_perfect_square_has_one_canonical_value_across_exponents() {
         // sqrt(400 * 10^-2) = 2, the same logical value as sqrt(4).
         let normal = sqrt(positive(400, -2), 38).unwrap();
         assert_eq!(parts(normal), ([2, 0, 0, 0], 0, false));
         assert_eq!(parts(normal), parts(sqrt(positive(4, 0), 38).unwrap()));
-        for exp in [384, 424, 500] {
+        for exp in [-76, -40, 38, 74] {
             let exact = sqrt(positive(4, exp), 38).unwrap();
             assert_eq!(parts(exact), ([2, 0, 0, 0], exp / 2, false));
         }
-        // For N = 3×10^576, floor(sqrt(N)) has 289 digits. A storable
-        // tick needs at least 212 trailing zeros. Squaring the adjacent
-        // multiples of 10^212, shifted inward by 2, shows neither can
-        // be within 2 ticks of sqrt(N).
-        assert_eq!(
-            sqrt(positive(3, 500), 38).err(),
-            Some(FixedSqrtError::CoefficientOverflow)
-        );
     }
 
     #[test]
@@ -348,11 +339,13 @@ mod tests {
 
     #[test]
     fn exact_root_preserves_wide_radicand_value() {
-        // The 2^254 coefficient times 10^388 has exact root 2^127 * 10^194.
-        let coefficient = [0, 0, 0, 1 << 62];
-        let root = sqrt(decimal(coefficient, 388, false), 38).unwrap();
-        assert_eq!(root.coefficient.0, [0, 1 << 63, 0, 0]);
-        assert_eq!(root.exponent, 194);
+        // 2^252 has 76 digits; 2^252 * 10^-76 has exact root 2^126 * 10^-38.
+        let coefficient = [0, 0, 0, 1 << 60];
+        for (exponent, expected) in [(0, 0), (-76, -38)] {
+            let root = sqrt(decimal(coefficient, exponent, false), 38).unwrap();
+            assert_eq!(root.coefficient.0, [0, 1 << 62, 0, 0]);
+            assert_eq!(root.exponent, expected);
+        }
     }
 
     #[test]

@@ -105,7 +105,6 @@ DECNUM = {
     "block_traversal": 2,
     "fixed_quantum_agrees_with_integer_neighbors": 3,
     "actual_fixed_i64_u8_boundary_unwind6": 3,
-    "actual_reduce_denominator_u4_unwind8": 3,
     "scale_matches_reference_for_any_multiply": 3,
     "fixed_parts_order_matches_reference_for_any_scale": 3,
 }

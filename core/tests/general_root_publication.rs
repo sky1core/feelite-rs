@@ -41,22 +41,26 @@ fn inexact_roots_are_a_publishable_two_ulp_neighbor_or_overflow() {
             17947873825156270425612047428269099941,
         ),
     ] {
+        // The stored root is publishable without its whole part.
+        let rest = env.compile(&format!("({source})-{whole}")).unwrap();
+        let rest = rest.evaluate_value().unwrap();
+        let rest = rest.as_number().unwrap().to_decimal_text().unwrap();
+        let (integer, stored) = split_at_scale_38(&rest);
+        assert_eq!(integer, 0, "{source}");
         // An inexact root is strictly between floor and floor+1, so the
         // admissible grid range is floor-1..=floor+2.
+        assert!((floor - 1..=floor + 2).contains(&stored), "{source}");
+        let past_38_digits = 10u128.pow(whole.to_string().len() as u32);
+        let publishable = stored % past_38_digits == 0;
         match env.compile(source).unwrap().evaluate().unwrap() {
             EvaluationOutcome::Value(Value::Number(number)) => {
-                let (integer, fraction) = split_at_scale_38(&number.to_decimal_text().unwrap());
-                assert_eq!(integer, whole, "{source}");
-                assert!((floor - 1..=floor + 2).contains(&fraction), "{source}");
-                let past_38_digits = 10u128.pow(integer.to_string().len() as u32);
-                assert_eq!(
-                    fraction % past_38_digits,
-                    0,
-                    "{source}: more than 38 significant digits"
-                );
+                assert!(publishable, "{source}: more than 38 significant digits");
+                let text = number.to_decimal_text().unwrap();
+                assert_eq!(split_at_scale_38(&text), (whole, stored), "{source}");
             }
             EvaluationOutcome::NullWithError(d) => {
                 assert_eq!(d.code, "NUMBER_OVERFLOW", "{source}");
+                assert!(!publishable, "{source}: publication refused {stored}");
             }
             other => panic!("{source}: {other:?}"),
         }
