@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
-use crate::Uint256;
 #[cfg(verus_keep_ghost)]
 use crate::magnitude;
+use crate::{
+    Uint256,
+    decimal_limb::{POWER10_CHUNK_DIGITS, small_power10},
+    div_word::{div_word, div_word_in_place},
+    payload::integer_words,
+};
 use core::num::NonZeroU64;
 #[cfg(verus_keep_ghost)]
 use vstd::{arithmetic::power::pow, prelude::*};
@@ -51,7 +56,6 @@ pub(crate) fn reduce_denominator(numerator: u64, denominator: NonZeroU64) -> Red
 pub(crate) enum DecimalFactor {
     Two,
     Five,
-    Ten,
 }
 
 #[cfg(verus_keep_ghost)]
@@ -60,7 +64,6 @@ verus! {
         match factor {
             DecimalFactor::Two => 2,
             DecimalFactor::Five => 5,
-            DecimalFactor::Ten => 10,
         }
     }
 }
@@ -73,14 +76,69 @@ impl DecimalFactor {
         match self {
             Self::Two => value.div_word(2),
             Self::Five => value.div_word(5),
-            Self::Ten => value.div10(),
         }
     }
 }
 
+pub(crate) fn strip_word_trailing_zeros(mut word: u64) -> (u64, u32) {
+    debug_assert!(word != 0);
+    let mut removed = 0;
+    while word.is_multiple_of(10) {
+        word /= 10;
+        removed += 1;
+    }
+    (word, removed)
+}
+
+pub(crate) fn strip_decimal_trailing_zeros<'a>(
+    mut words: &'a mut [u64],
+    mut scratch: &'a mut [u64],
+    max_removed: i128,
+) -> (&'a [u64], i128) {
+    let mut removed = 0;
+    while !words.is_empty() && removed < max_removed {
+        let places = (max_removed - removed).min(i128::from(
+            words[0].trailing_zeros().min(POWER10_CHUNK_DIGITS),
+        ));
+        if places == 0 {
+            break;
+        }
+        let divisor = small_power10(places as u32);
+        let remainder = div_word(words, divisor, scratch);
+        if remainder == 0 {
+            let used = integer_words(&scratch[..words.len()]);
+            core::mem::swap(&mut words, &mut scratch);
+            words = &mut words[..used];
+            removed += places;
+        } else {
+            let (_, places) = strip_word_trailing_zeros(remainder);
+            if places != 0 {
+                let exact_remainder = div_word_in_place(words, small_power10(places));
+                debug_assert_eq!(exact_remainder, 0);
+                let used = integer_words(words);
+                words = &mut words[..used];
+                removed += i128::from(places);
+            }
+            break;
+        }
+    }
+    (words, removed)
+}
+
 impl Uint256 {
+    pub(crate) fn remove_decimal_padding(self, max_removed: u64) -> (Self, u32) {
+        let mut words = self.0;
+        let used = integer_words(&words);
+        let mut scratch = [0; 4];
+        let (words, removed) =
+            strip_decimal_trailing_zeros(&mut words[..used], &mut scratch, i128::from(max_removed));
+        let mut coefficient = [0; 4];
+        coefficient[..words.len()].copy_from_slice(words);
+        (Self(coefficient), removed as u32)
+    }
+
     pub fn trailing_decimal_zeros(self, limit: u64) -> u32 {
-        remove_factors(self, DecimalFactor::Ten, limit).1
+        self.remove_decimal_padding(limit).1
     }
 }
 
@@ -165,6 +223,133 @@ pub(crate) fn remove_factors(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::radix_carry::multiply_add;
+
+    fn padded<const N: usize>(unpadded: u64, zeros: u32) -> [u64; N] {
+        let mut words = [0; N];
+        words[0] = unpadded;
+        for _ in 0..zeros {
+            assert_eq!(multiply_add(&mut words, 10, 0), 0);
+        }
+        words
+    }
+
+    #[test]
+    fn adapter_removes_padding_up_to_the_bound_across_chunk_boundaries() {
+        for zeros in [18, 19, 20, 37, 38, 39, 76, 77] {
+            let coefficient = Uint256(padded(1, zeros));
+            for bound in [0, 1, 18, 19, 20, zeros - 1, zeros, zeros + 1] {
+                let removed = zeros.min(bound);
+                assert_eq!(
+                    coefficient.remove_decimal_padding(u64::from(bound)),
+                    (Uint256(padded(1, zeros - removed)), removed),
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn adapter_counts_zero_as_having_no_padding() {
+        let zero = Uint256([0; 4]);
+        for bound in [0, 1, u64::MAX] {
+            assert_eq!(zero.remove_decimal_padding(bound), (zero, 0));
+            assert_eq!(zero.trailing_decimal_zeros(bound), 0);
+        }
+    }
+
+    #[test]
+    fn kernel_removes_padding_from_five_and_six_word_coefficients() {
+        for (width, zeros) in [(5, 78), (6, 100)] {
+            for bound in [zeros - 1, zeros, zeros + 1] {
+                let mut words = padded::<6>(1, zeros);
+                let mut scratch = [0; 6];
+                let removed = zeros.min(bound);
+                let expected = padded::<1>(1, zeros - removed);
+                assert_eq!(
+                    strip_decimal_trailing_zeros(
+                        &mut words[..width],
+                        &mut scratch,
+                        i128::from(bound),
+                    ),
+                    (&expected[..], i128::from(removed)),
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn kernel_returns_empty_input_with_no_removal() {
+        let mut words = [];
+        let mut scratch = [];
+        assert_eq!(
+            strip_decimal_trailing_zeros(&mut words, &mut scratch, 20),
+            (&[][..], 0)
+        );
+    }
+
+    #[test]
+    fn kernel_leaves_nonzero_input_intact_at_nonpositive_bounds() {
+        let expected = padded::<2>(3, 20);
+        for bound in [0, -1, i128::MIN] {
+            let mut words = expected;
+            let mut scratch = [0; 2];
+            assert_eq!(
+                strip_decimal_trailing_zeros(&mut words, &mut scratch, bound),
+                (&expected[..], 0),
+            );
+        }
+    }
+
+    #[test]
+    fn kernel_leaves_a_coefficient_with_an_odd_low_word_intact() {
+        let expected = [3, 1];
+        let mut words = expected;
+        let mut scratch = [0; 2];
+        assert_eq!(
+            strip_decimal_trailing_zeros(&mut words, &mut scratch, i128::MAX),
+            (&expected[..], 0),
+        );
+    }
+
+    #[test]
+    fn kernel_removes_padding_through_a_zero_low_word() {
+        let mut words = padded::<4>(1, 64);
+        let mut scratch = [0; 4];
+        assert_eq!(
+            strip_decimal_trailing_zeros(&mut words, &mut scratch, 65),
+            (&[1][..], 64),
+        );
+    }
+
+    #[test]
+    fn kernel_uses_the_available_low_word_zero_bits_for_a_short_chunk() {
+        let mut words = padded::<1>(3, 18);
+        let mut scratch = [0];
+        assert_eq!(
+            strip_decimal_trailing_zeros(&mut words, &mut scratch, 20),
+            (&[3][..], 18),
+        );
+    }
+
+    #[test]
+    fn kernel_returns_an_exact_chunk_quotient_in_scratch() {
+        let mut words = padded::<2>(3, 19);
+        let mut scratch = [0; 2];
+        let scratch_start = scratch.as_ptr();
+        let (quotient, removed) = strip_decimal_trailing_zeros(&mut words, &mut scratch, 20);
+        assert_eq!((quotient, removed), (&[3][..], 19));
+        assert_eq!(quotient.as_ptr(), scratch_start);
+    }
+
+    #[test]
+    fn kernel_returns_a_partial_chunk_quotient_in_the_input_buffer() {
+        let mut words = padded::<2>(22, 18);
+        let mut scratch = [0; 2];
+        let input_start = words.as_ptr();
+        let (quotient, removed) = strip_decimal_trailing_zeros(&mut words, &mut scratch, 20);
+        assert_eq!((quotient, removed), (&[22][..], 18));
+        assert_eq!(quotient.as_ptr(), input_start);
+    }
 
     #[test]
     fn rational_reduction_reports_radix_and_coprime_factors() {

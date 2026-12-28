@@ -92,14 +92,6 @@ impl Uint256 {
         proof! { crate::payload::fixed_magnitude_bridge(low); }
         (Self(low), remainder)
     }
-
-    #[cfg_attr(verus_keep_ghost, verus_spec(out =>
-        ensures out.1 < 10,
-            crate::magnitude(self) == crate::magnitude(out.0) * 10 + out.1 as int,
-    ))]
-    pub fn div10(self) -> (Self, u64) {
-        self.div_word(10)
-    }
 }
 
 /// Grow a little-endian prefix by powers of ten. A nonzero carry means
@@ -122,33 +114,35 @@ pub(crate) fn scale_words(words: &mut [u64], mut used: usize, mut places: u64) -
     (used, 0)
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+const WORD_POWERS10: [u64; 20] = [
+    1,
+    10,
+    100,
+    1000,
+    10000,
+    100000,
+    1000000,
+    10000000,
+    100000000,
+    1000000000,
+    10000000000,
+    100000000000,
+    1000000000000,
+    10000000000000,
+    100000000000000,
+    1000000000000000,
+    10000000000000000,
+    100000000000000000,
+    1000000000000000000,
+    10000000000000000000,
+];
+
 #[cfg_attr(verus_keep_ghost, verus_spec(out =>
     requires n <= 19,
     ensures out > 0, out as int == pow(10, n as nat),
 ))]
 pub fn small_power10(n: u32) -> u64 {
-    let table = [
-        1u64,
-        10u64,
-        100u64,
-        1000u64,
-        10000u64,
-        100000u64,
-        1000000u64,
-        10000000u64,
-        100000000u64,
-        1000000000u64,
-        10000000000u64,
-        100000000000u64,
-        1000000000000u64,
-        10000000000000u64,
-        100000000000000u64,
-        1000000000000000u64,
-        10000000000000000u64,
-        100000000000000000u64,
-        1000000000000000000u64,
-        10000000000000000000u64,
-    ];
     #[cfg(verus_keep_ghost)]
     proof! {
         reveal_with_fuel(pow, 21);
@@ -194,5 +188,5 @@ pub fn small_power10(n: u32) -> u64 {
                 assert(pow(10, 19) == 10000000000000000000int);
             }
     }
-    table[n as usize]
+    WORD_POWERS10[n as usize]
 }

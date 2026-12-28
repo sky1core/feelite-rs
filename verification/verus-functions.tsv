@@ -5,7 +5,6 @@ feelite_decnum::DecimalScale::new
 feelite_decnum::DecimalScale::valid
 feelite_decnum::DecimalScale::value
 feelite_decnum::Uint256::clone
-feelite_decnum::Uint256::div10
 feelite_decnum::Uint256::div_word
 feelite_decnum::Uint256::is_zero
 feelite_decnum::actual_render_segments::fits_output
@@ -20,6 +19,7 @@ feelite_decnum::decimal_factors::factor_value
 feelite_decnum::decimal_factors::proof_math::factor_cap_complete
 feelite_decnum::decimal_factors::proof_math::factor_power_lower_bound
 feelite_decnum::decimal_factors::remove_factors
+feelite_decnum::decimal_limb::WORD_POWERS10
 feelite_decnum::decimal_limb::small_power10
 feelite_decnum::div_word::compose_word_division
 feelite_decnum::div_word::div_word

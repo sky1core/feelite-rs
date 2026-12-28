@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Decimal square roots share the restoring kernel and ratio rounding path.
 
-use crate::div_word::div_word_in_place;
 use crate::payload::compare_equal_width as compare;
 #[cfg(verus_keep_ghost)]
 use crate::payload::{magnitude as mag, power2};
@@ -11,7 +10,11 @@ use vstd::prelude::*;
 mod sample_ratio;
 pub use sample_ratio::sample_ratio;
 
-use crate::{DecimalScale, Uint256, fixed_exact::FixedExactDecimal, radix_carry::LimbOp};
+use crate::{
+    DecimalScale,
+    fixed_exact::{FixedExactDecimal, normalize_words},
+    radix_carry::LimbOp,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[doc(hidden)]
@@ -64,25 +67,6 @@ fn restoring_root_into(input: &[u64], root: &mut [u64], remainder: &mut [u64], t
     }
 }
 
-const INPUT_WORDS: usize = 4;
-
-fn stored_root(coefficient: Uint256, exponent: i64) -> FixedExactDecimal {
-    if coefficient.is_zero() {
-        FixedExactDecimal {
-            coefficient,
-            exponent: 0,
-            negative: false,
-        }
-    } else {
-        FixedExactDecimal {
-            coefficient,
-            exponent,
-            negative: false,
-        }
-        .without_padding()
-    }
-}
-
 /// Compute sqrt(input) at the requested fractional scale, half-even.
 #[doc(hidden)]
 pub fn decimal_sqrt(
@@ -100,21 +84,14 @@ pub fn decimal_sqrt(
     )
 }
 
-fn store_scaled_root(root: &mut [u64], mut exponent: i128) -> Option<FixedExactDecimal> {
-    let mut used = crate::payload::integer_words(root);
-    while used > INPUT_WORDS {
-        if div_word_in_place(&mut root[..used], 10) != 0 {
-            return None;
-        }
-        exponent += 1;
-        used = crate::payload::integer_words(&root[..used]);
-    }
-    let mut coefficient = [0; INPUT_WORDS];
-    coefficient[..used].copy_from_slice(&root[..used]);
-    match i64::try_from(exponent) {
-        Ok(exponent) => Some(stored_root(Uint256(coefficient), exponent)),
-        Err(_) => crate::fixed_exact::normalize_fixed(Uint256(coefficient), exponent, false).ok(),
-    }
+fn store_scaled_root(
+    root: &mut [u64],
+    scratch: &mut [u64],
+    exponent: i128,
+) -> Result<FixedExactDecimal, FixedSqrtError> {
+    let used = crate::payload::integer_words(root);
+    normalize_words(&mut root[..used], scratch, exponent, false)
+        .map_err(|_| FixedSqrtError::CoefficientOverflow)
 }
 
 #[cfg(kani)]
@@ -161,7 +138,7 @@ mod tests {
     }
     fn decimal(words: [u64; 4], exponent: i64, negative: bool) -> FixedExactDecimal {
         FixedExactDecimal {
-            coefficient: Uint256(words),
+            coefficient: crate::Uint256(words),
             exponent,
             negative,
         }

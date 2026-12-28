@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use crate::{
-    Uint256,
-    decimal_factors::{DecimalFactor, remove_factors},
-    decimal_limb::scale_words,
+    Uint256, decimal_factors::strip_decimal_trailing_zeros, decimal_limb::scale_words,
     radix_carry::LimbOp,
 };
 use std::cmp::Ordering;
@@ -128,51 +126,22 @@ fn normalize(
 
 #[inline]
 pub(crate) fn normalize_words<'a>(
-    mut words: &'a mut [u64],
-    mut scratch: &'a mut [u64],
-    mut exponent: i128,
+    words: &'a mut [u64],
+    scratch: &'a mut [u64],
+    exponent: i128,
     negative: bool,
 ) -> Result<FixedExactDecimal, FixedExactError> {
-    let max = i128::from(i64::MAX);
-    while !words.is_empty() && exponent < max {
-        let places = (max - exponent).min(i128::from(words[0].trailing_zeros().min(19)));
-        if places == 0 {
-            break;
-        }
-        let divisor = crate::decimal_limb::small_power10(places as u32);
-        let mut remainder = crate::div_word::div_word(words, divisor, scratch);
-        if remainder == 0 {
-            let used = crate::payload::integer_words(&scratch[..words.len()]);
-            core::mem::swap(&mut words, &mut scratch);
-            words = &mut words[..used];
-            exponent += places;
-        } else {
-            let mut places = 0;
-            while remainder.is_multiple_of(10) {
-                remainder /= 10;
-                places += 1;
-            }
-            if places != 0 {
-                let exact_remainder = crate::div_word::div_word_in_place(
-                    words,
-                    crate::decimal_limb::small_power10(places),
-                );
-                debug_assert_eq!(exact_remainder, 0);
-                let used = crate::payload::integer_words(words);
-                words = &mut words[..used];
-                exponent += i128::from(places);
-            }
-            break;
-        }
+    if words.is_empty() {
+        return Ok(FixedExactDecimal::from_parts(Uint256([0; 4]), 0, false));
     }
+    let max = i128::from(i64::MAX);
+    let (words, removed) = strip_decimal_trailing_zeros(words, scratch, max - exponent);
+    let exponent = exponent + removed;
     if words.len() > 4 {
         return Err(Unrepresentable);
     }
     let mut coefficient = Uint256([0; 4]);
     coefficient.0[..words.len()].copy_from_slice(words);
-    if words.is_empty() {
-        return Ok(FixedExactDecimal::from_parts(coefficient, 0, false));
-    }
     if exponent > max {
         let distance = u64::try_from(exponent - max).map_err(|_| Unrepresentable)?;
         let (scaled, fits) = coefficient.scale(distance);
@@ -192,14 +161,9 @@ impl FixedExactDecimal {
     /// Zero retains its exponent and sign.
     #[doc(hidden)]
     pub fn without_padding(self) -> Self {
-        if self.coefficient.is_zero() {
-            return self;
-        }
-        let (coefficient, removed) = remove_factors(
-            self.coefficient,
-            DecimalFactor::Ten,
-            i64::MAX.abs_diff(self.exponent),
-        );
+        let (coefficient, removed) = self
+            .coefficient
+            .remove_decimal_padding(i64::MAX.abs_diff(self.exponent));
         Self {
             coefficient,
             exponent: self.exponent + i64::from(removed),
@@ -209,7 +173,7 @@ impl FixedExactDecimal {
 }
 
 fn exponent_without_padding(words: Uint256, exp: i128) -> (Uint256, i128) {
-    let (coefficient, removed) = remove_factors(words, DecimalFactor::Ten, 255);
+    let (coefficient, removed) = words.remove_decimal_padding(u64::MAX);
     (coefficient, exp + i128::from(removed))
 }
 

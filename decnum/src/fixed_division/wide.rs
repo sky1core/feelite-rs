@@ -6,7 +6,7 @@ use super::{
 };
 use crate::{
     Uint256,
-    decimal_factors::{DecimalFactor, remove_factors},
+    decimal_factors::{DecimalFactor, remove_factors, strip_word_trailing_zeros},
     decimal_limb::{POWER10_CHUNK_DIGITS, scale_words, small_power10},
     fixed_exact::FixedExactDecimal,
 };
@@ -110,10 +110,9 @@ fn quantum_quotient(
         );
         let ([mut digits, ..], next) = fixed_limb_div_rem(scaled, denominator);
         if next.is_zero() {
-            while digits.is_multiple_of(10) {
-                digits /= 10;
-                places -= 1;
-            }
+            let (stripped, removed) = strip_word_trailing_zeros(digits);
+            digits = stripped;
+            places -= removed;
         }
         if crate::radix_carry::multiply_add(&mut q.0, small_power10(places), digits) != 0 {
             return Err(CompactDivisionError::Unrepresentable);
@@ -184,14 +183,14 @@ fn exact_quotient(
     delta: i128,
     negative: bool,
 ) -> Result<FixedExactDecimal, CompactDivisionError> {
-    let (n, numerator_tens) = factor_valuation(NonzeroDivisor(numerator), DecimalFactor::Ten);
-    let (d, denominator_tens) = factor_valuation(denominator, DecimalFactor::Ten);
-    let (d, twos) = factor_valuation(d, DecimalFactor::Two);
+    let (n, numerator_tens) = numerator.remove_decimal_padding(u64::MAX);
+    let (d, denominator_tens) = denominator.value().remove_decimal_padding(u64::MAX);
+    let (d, twos) = factor_valuation(NonzeroDivisor(d), DecimalFactor::Two);
     let (residual, fives) = factor_valuation(d, DecimalFactor::Five);
     // A decimal can absorb powers of two and five but no other prime
     // factor of the divisor. One quotient/remainder by the residual
     // coprime-to-ten part decides exact termination, without a GCD pass.
-    let (n, remainder) = fixed_scaled_div_rem(n.0, residual);
+    let (n, remainder) = fixed_scaled_div_rem(n, residual);
     if !remainder.is_zero() {
         return Err(CompactDivisionError::NonTerminating);
     }

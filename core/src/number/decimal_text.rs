@@ -650,7 +650,11 @@ mod public_text_path {
 
     fn trailing_decimal_zeros(words: Uint256, limit: u64) -> u32 {
         assert_input(words);
-        ((77 - LAST.load(Relaxed)) as u64).min(limit) as u32
+        if words.is_zero() {
+            0
+        } else {
+            ((77 - LAST.load(Relaxed)) as u64).min(limit) as u32
+        }
     }
 
     fn must_not_render(_: FixedExactDecimal) -> PlainDecimal {

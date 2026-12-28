@@ -4,7 +4,6 @@
 
 use crate::{
     Uint256,
-    decimal_factors::{DecimalFactor, remove_factors},
     fixed_division::{DivisorAlignment, NonzeroDivisor, fixed_limb_div_rem},
     fixed_exact::{FixedExactDecimal, product_coefficient_words},
 };
@@ -85,7 +84,7 @@ pub fn decimal_modulo(
     // whether a complement needs too much storage. Once A is not divisible
     // by ten and the scale gap is positive, B*10^gap-A cannot end in zero.
     let (a, ea) = if ea < eb {
-        let (coefficient, removed) = remove_factors(a, DecimalFactor::Ten, ea.abs_diff(eb));
+        let (coefficient, removed) = a.remove_decimal_padding(ea.abs_diff(eb));
         (coefficient, ea + i64::from(removed))
     } else {
         (a, ea)
