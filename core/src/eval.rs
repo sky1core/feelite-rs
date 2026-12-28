@@ -749,6 +749,7 @@ pub(crate) fn evaluate_host_aware(
     input: Option<&Arc<crate::PreparedInputData>>,
     environment: Option<&crate::Environment>,
     context: &EvaluationContext,
+    registers: &mut Vec<Value>,
 ) -> Result<EvaluationOutcome, RuntimeFailure> {
     let scale = environment.map_or(feelite_decnum::DecimalScale::DEFAULT, |env| {
         env.automatic_rounding_scale
@@ -757,7 +758,7 @@ pub(crate) fn evaluate_host_aware(
     state.division_mode =
         environment.map_or(crate::DivisionMode::default(), |env| env.division_mode);
     state.callbacks = environment.map_or(&[], |env| &env.callbacks);
-    let value = source_eval::evaluate(&mut state, program);
+    let value = source_eval::evaluate(&mut state, program, registers);
     let result = value.and_then(|value| {
         publication::validate(
             &value,

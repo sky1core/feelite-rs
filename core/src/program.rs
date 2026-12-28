@@ -138,6 +138,15 @@ impl Program {
         input: Option<&PreparedInput>,
         context: &EvaluationContext,
     ) -> Result<EvaluationOutcome, RuntimeFailure> {
+        self.run(input, context, &mut Vec::new())
+    }
+
+    fn run(
+        &self,
+        input: Option<&PreparedInput>,
+        context: &EvaluationContext,
+        registers: &mut Vec<Value>,
+    ) -> Result<EvaluationOutcome, RuntimeFailure> {
         if let Some(input) = input
             && !self
                 .environment
@@ -152,6 +161,7 @@ impl Program {
             input.map(|v| &v.backing),
             self.environment.as_ref(),
             context,
+            registers,
         ) {
             Ok(EvaluationOutcome::NullWithError(d)) => {
                 Ok(EvaluationOutcome::NullWithError(stamp(d)))
@@ -173,5 +183,27 @@ impl Program {
             Err(failure) => Err(failure),
             Ok(outcome) => Ok(outcome),
         }
+    }
+}
+
+/// Evaluates programs one after another in a register vector that it keeps. The outcome is that
+/// of [`Program::evaluate_with_context`]. The vector holds no value between evaluations.
+#[derive(Default)]
+pub struct Evaluator {
+    registers: Vec<Value>,
+}
+
+impl Evaluator {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn evaluate(
+        &mut self,
+        program: &Program,
+        input: Option<&PreparedInput>,
+        context: &EvaluationContext,
+    ) -> Result<EvaluationOutcome, RuntimeFailure> {
+        program.run(input, context, &mut self.registers)
     }
 }

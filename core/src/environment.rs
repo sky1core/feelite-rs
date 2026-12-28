@@ -124,16 +124,20 @@ impl Environment {
         compile_input(Some(self), source, options)
     }
 
+    #[inline]
+    fn slot(&self, name: &str) -> Result<usize, BindingError> {
+        self.names
+            .binary_search_by(|n| n.as_ref().cmp(name))
+            .map_err(|_| BindingError::UndeclaredInput)
+    }
+
     pub fn prepare_input<'a>(
         &self,
         values: impl IntoIterator<Item = (&'a str, Value)>,
     ) -> Result<PreparedInput, BindingError> {
         let mut slots = Slots::default();
         for (name, value) in values {
-            let slot = self
-                .names
-                .binary_search_by(|n| n.as_ref().cmp(name))
-                .map_err(|_| BindingError::UndeclaredInput)?;
+            let slot = self.slot(name)?;
             let std::collections::hash_map::Entry::Vacant(entry) = slots.entry(slot) else {
                 return Err(BindingError::DuplicateInput);
             };
@@ -176,6 +180,19 @@ pub struct PreparedInput {
     pub(crate) backing: Arc<PreparedInputData>,
 }
 
+impl PreparedInput {
+    /// Binds a declared input, replacing the value it had. An error changes nothing, and clones
+    /// made before the call keep their values.
+    pub fn set(&mut self, name: &str, value: Value) -> Result<(), BindingError> {
+        let environment = &self.backing.environment;
+        let slot = environment.slot(name)?;
+        environment.shapes[slot].check_prepared_value(&value)?;
+        Arc::make_mut(&mut self.backing).slots.insert(slot, value);
+        Ok(())
+    }
+}
+
+#[derive(Clone)]
 pub(crate) struct PreparedInputData {
     pub(crate) environment: Environment,
     pub(crate) slots: Slots,

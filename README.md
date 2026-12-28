@@ -29,6 +29,30 @@ value or diagnostics. Use these methods to keep warnings. `evaluate_value` and
 errors (`ValueEvaluationError::Diagnostic`) from runtime failures
 (`ValueEvaluationError::Runtime`).
 
+To evaluate a program many times, change single values of the prepared input
+with `PreparedInput::set` and keep the registers, which hold operands and
+intermediate results, allocated between evaluations with an `Evaluator`:
+
+```rust
+use feelite::{Environment, EvaluationContext, Evaluator, Value};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let env = Environment::new(["price", "limit"])?;
+    let program = env.compile("price > limit")?;
+    let mut input = env.prepare_input([("limit", Value::from(10))])?;
+    let context = EvaluationContext::new();
+    let mut evaluator = Evaluator::new();
+    for price in [5, 15] {
+        input.set("price", Value::from(price))?;
+        println!("{:?}", evaluator.evaluate(&program, Some(&input), &context)?);
+    }
+    Ok(())
+}
+```
+
+`set` keeps the values of the other names, and an error leaves the input
+unchanged.
+
 For cancellation, call
 `program.evaluate_with_context(Some(&input), &context)`. Use `None` for a
 program without prepared input. `EvaluationContext::cancellable()` returns

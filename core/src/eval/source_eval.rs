@@ -7,7 +7,7 @@ use super::linear::{
 use super::state::{StepBudget, StepRefusal};
 use super::*;
 use crate::syntax::NamedArguments;
-use std::mem::replace;
+use std::mem::{replace, take};
 use std::ops::Range;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -29,9 +29,10 @@ struct Machine {
 }
 
 impl Machine {
-    fn new(program: &LinearProgram) -> Self {
+    fn new(program: &LinearProgram, mut registers: Vec<Value>) -> Self {
+        registers.resize(program.registers as usize, Value::Null);
         Self {
-            registers: vec![Value::Null; program.registers as usize],
+            registers,
             base: 0,
             pc: 0,
             returns: Vec::new(),
@@ -147,14 +148,27 @@ enum Progress {
     Finish(Reg),
 }
 
+/// `registers` is empty before and after the call and keeps its capacity.
 pub(super) fn evaluate(
     state: &mut Evaluation<'_>,
     program: &LinearProgram,
+    registers: &mut Vec<Value>,
 ) -> EvaluationResult<Value> {
-    let mut machine = Machine::new(program);
+    let mut machine = Machine::new(program, take(registers));
+    let result = run(state, program, &mut machine);
+    machine.registers.clear();
+    *registers = machine.registers;
+    result
+}
+
+fn run(
+    state: &mut Evaluation<'_>,
+    program: &LinearProgram,
+    machine: &mut Machine,
+) -> EvaluationResult<Value> {
     let mut budget = StepBudget::new();
     loop {
-        if let Progress::Finish(result) = step(state, program, &mut machine, &mut budget)? {
+        if let Progress::Finish(result) = step(state, program, machine, &mut budget)? {
             return Ok(machine.take_temp(result));
         }
     }
