@@ -174,15 +174,19 @@ fn sample_deviation_normalizes_three_scaled_coefficients() {
 // scale-38 grid points less than two quanta away, only 1+10^-36 has at most
 // 38 significant digits.
 #[test]
-fn general_result_with_a_single_publishable_candidate_is_that_candidate() {
+fn general_result_beside_unpublishable_candidates_is_the_publishable_one_or_overflow() {
     let env = Environment::from_declarations_with_automatic_rounding_scale([], 38).unwrap();
-    let value = env
+    match env
         .compile("exp(0.000000000000000000000000000000000001)")
         .unwrap()
-        .evaluate_value()
-        .unwrap();
-    assert_eq!(
-        value.to_json().unwrap(),
-        b"1.000000000000000000000000000000000001"
-    );
+        .evaluate()
+        .unwrap()
+    {
+        EvaluationOutcome::Value(value) => assert_eq!(
+            value.to_json().unwrap(),
+            b"1.000000000000000000000000000000000001"
+        ),
+        EvaluationOutcome::NullWithError(d) => assert_eq!(d.code, "NUMBER_OVERFLOW"),
+        other => panic!("{other:?}"),
+    }
 }

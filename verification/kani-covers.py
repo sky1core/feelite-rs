@@ -84,8 +84,6 @@ DECNUM = {
     **{f"word_division_exact_w1_k{k}": 1 for k in range(15, 20)},
     **{f"writer_frame{n}": 1 for n in range(5)},
     **{f"writer_start{n}": 3 for n in range(5)},
-    "nearby_five": 8,
-    "nearby_seven": 8,
     **{f"writer_exact_{w}": 1 for w in ("1_7", "8_8", "9_9")},
     "compact_decimal_order_matches_common_quantum": 2,
     "normalize_empty": 3,

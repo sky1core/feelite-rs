@@ -1,4 +1,4 @@
-214
+213
 feelite_decnum::DecimalScale::clone
 feelite_decnum::DecimalScale::get
 feelite_decnum::DecimalScale::new
@@ -87,7 +87,6 @@ feelite_decnum::fixed_exact::product::split_factors
 feelite_decnum::fixed_exp_log::GRID
 feelite_decnum::fixed_exp_log::N
 feelite_decnum::fixed_exp_log::four_word_magnitude
-feelite_decnum::fixed_exp_log::one
 feelite_decnum::fixed_exp_log::store_rounded_interval
 feelite_decnum::magnitude
 feelite_decnum::mul_words::change_word

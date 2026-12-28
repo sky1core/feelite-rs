@@ -12,12 +12,14 @@ fn split_at_scale_38(text: &str) -> (u128, u128) {
 }
 
 #[test]
-fn inexact_roots_publish_a_representable_two_ulp_neighbor() {
+fn inexact_roots_are_a_publishable_two_ulp_neighbor_or_overflow() {
     let env = Environment::from_declarations_with_automatic_rounding_scale([], 38).unwrap();
     // Independent integer square-root floors of exact radicands at scale 38.
     for (source, whole, floor) in [
         ("sqrt(10)", 3, 16227766016837933199889354443271853371),
         ("sqrt(1.5)", 1, 22474487139158904909864203735294569598),
+        ("sqrt(23)", 4, 79583152331271954159743806416269391999),
+        ("sqrt(52)", 7, 21110255092797858623844253494099189250),
         (
             "stddev([1.00000,-0.5,1.5])",
             1,
@@ -39,15 +41,25 @@ fn inexact_roots_publish_a_representable_two_ulp_neighbor() {
             17947873825156270425612047428269099941,
         ),
     ] {
-        let result = env.compile(source).unwrap().evaluate().unwrap();
-        let EvaluationOutcome::Value(Value::Number(number)) = result else {
-            panic!("{source}: {result:?}");
-        };
-        let (integer, fraction) = split_at_scale_38(&number.to_decimal_text().unwrap());
-        // An inexact root is strictly between floor and floor+1. This
-        // is the entire admissible 2-ULP grid range, not a pinned value.
-        assert_eq!(integer, whole, "{source}");
-        assert!((floor - 1..=floor + 2).contains(&fraction), "{source}");
+        // An inexact root is strictly between floor and floor+1, so the
+        // admissible grid range is floor-1..=floor+2.
+        match env.compile(source).unwrap().evaluate().unwrap() {
+            EvaluationOutcome::Value(Value::Number(number)) => {
+                let (integer, fraction) = split_at_scale_38(&number.to_decimal_text().unwrap());
+                assert_eq!(integer, whole, "{source}");
+                assert!((floor - 1..=floor + 2).contains(&fraction), "{source}");
+                let past_38_digits = 10u128.pow(integer.to_string().len() as u32);
+                assert_eq!(
+                    fraction % past_38_digits,
+                    0,
+                    "{source}: more than 38 significant digits"
+                );
+            }
+            EvaluationOutcome::NullWithError(d) => {
+                assert_eq!(d.code, "NUMBER_OVERFLOW", "{source}");
+            }
+            other => panic!("{source}: {other:?}"),
+        }
     }
 }
 

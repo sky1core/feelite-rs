@@ -9,8 +9,6 @@ use crate::payload::compare_equal_width as cmp;
 use crate::quantize::{RoundingMode, quantize_increment, retained_coefficient_is_odd};
 use crate::{DecimalScale, Uint256, radix_carry::LimbOp};
 #[cfg(verus_keep_ghost)]
-use crate::{mul_words::zero_value, payload::magnitude as limb_value};
-#[cfg(verus_keep_ghost)]
 use vstd::prelude::*;
 
 const GRID_DIGITS: i128 = 100;
@@ -61,26 +59,6 @@ const LN10: Words = [
     0x2a1b,
     0,
 ];
-
-#[cfg_attr(verus_keep_ghost, verus_spec(out =>
-    requires N>0,
-    ensures limb_value(out@)==1,
-))]
-fn one<const N: usize>() -> [u64; N] {
-    let mut words = [0; N];
-
-    words[0] = 1;
-
-    #[cfg(verus_keep_ghost)]
-    proof! {
-        let z=Seq::<u64>::new(N as nat, |i:int| 0u64);
-        assert(words@ =~= z.update(0,1u64));
-        zero_value(z);
-        crate::payload::power2_zero();
-        crate::mul_words::change_word(z,0,1u64);
-    }
-    words
-}
 
 const LOG_TERMS: usize = 112;
 const EXP_TERMS: usize = 128;
@@ -281,71 +259,15 @@ fn exp_reduced(reduced: ReducedExp) -> Interval {
 // output uses at most 38+37, so at least one decimal digit is removed.
 // The quotient plus one is strictly within the original binary width.
 // Domain: N > 0 and discarded > 0.
-fn rounded_lower(mut lower: Words, discarded: usize) -> (Words, Words) {
+fn rounded_lower(mut lower: Words, discarded: usize) -> Words {
     let dropped = crate::decimal_discard::discard(&mut lower, discarded as u128);
-    let mut preferred = lower;
     let last = dropped.top();
     let sticky = dropped.below_top();
     let retained_is_odd = retained_coefficient_is_odd(&lower);
     if quantize_increment(RoundingMode::HalfEven, false, retained_is_odd, last, sticky) {
-        crate::radix_carry::add_one(&mut preferred);
+        crate::radix_carry::add_one(&mut lower);
     }
-    (lower, preferred)
-}
-
-// Domain: N >= 5, 0 <= scale <= 38, preferred and upper bound fit four words.
-fn nearby_general_value<const N: usize>(
-    original: [u64; N],
-    low: [u64; N],
-    high: [u64; N],
-    scale: i32,
-    negative: bool,
-) -> FixedExactDecimal {
-    let preferred = store_rounded_interval(original, scale, negative).without_padding();
-    let public = |value: FixedExactDecimal| {
-        let digits = value.coefficient.digits();
-        digits <= 38 && i128::from(digits) + i128::from(value.exponent) <= 38
-    };
-    let in_range =
-        |candidate: &[u64; N]| cmp(candidate, &low).is_ge() && cmp(candidate, &high).is_le();
-    if public(preferred) && in_range(&original) {
-        return preferred;
-    }
-    let one = one::<N>();
-    let mut two = [0; N];
-    two[0] = 2;
-    for offset in [one, two] {
-        for point in [
-            nonnegative_difference(original, offset),
-            grid_add(original, offset),
-        ] {
-            if in_range(&point) {
-                let candidate = store_rounded_interval(point, scale, negative).without_padding();
-                if public(candidate) {
-                    return candidate;
-                }
-            }
-        }
-    }
-    // An intermediate can be wider than the public numeric shape. If no
-    // public neighbor is admissible, preserve the bounded approximation
-    // here and let normal final publication enforce its own range.
-    preferred
-}
-
-/// Select an admissible public tick for an inexact square root whose
-/// floor at the requested quantum is known. A floor and its successor
-/// enclose the true value, so the common 2-ULP tick bounds are
-/// [floor-1, floor+2], clamped to nonnegative magnitudes.
-pub(crate) fn nearby_root_value(floor: [u64; 5], round_up: bool, scale: i32) -> FixedExactDecimal {
-    let one = one::<5>();
-    let low = nonnegative_difference(floor, one);
-    let mut high = grid_add(floor, one);
-    let preferred = if round_up { high } else { floor };
-    crate::radix_carry::add_one(&mut high);
-    let max = [u64::MAX, u64::MAX, u64::MAX, u64::MAX, 0];
-    let cap = |tick: [u64; 5]| if tick[4] == 0 { tick } else { max };
-    nearby_general_value(cap(preferred), low, cap(high), scale, false)
+    lower
 }
 
 #[cfg(verus_keep_ghost)]
@@ -368,11 +290,11 @@ verus! {
     }
 }
 
-// The candidate ticks of a positive exp are at most 10^76+1 after
-// the public-range check and the two neighboring ticks. A negative exp
-// is at most one, and |log| from an i64 decimal exponent is below 10^20.
-// Thus the candidate already fits; dividing its high words would hide an
-// out-of-domain caller, not normalize a reachable stored value.
+// The rounded tick of a positive exp is below 10^(38+scale) <= 10^76
+// after the magnitude check. A negative exp is at most one, and |log|
+// from an i64 decimal exponent is below 10^20. Thus the tick already
+// fits four words; dividing its high words would hide an out-of-domain
+// caller, not normalize a reachable stored value.
 #[cfg_attr(verus_keep_ghost, verus_spec(out =>
     requires N >= 4, 0 <= scale <= 38,
         forall|i:int| 4 <= i < N ==> #[trigger] original@[i] == 0,
@@ -406,51 +328,23 @@ fn discarded_places(decade: i128, scale: i32) -> usize {
     (GRID_DIGITS - decade - i128::from(scale)) as usize
 }
 
-fn round_general(
-    lower: Words,
-    mut upper: Words,
-    preferred: Words,
-    discarded: usize,
-    scale: i32,
-    negative: bool,
-) -> FixedExactDecimal {
-    if crate::decimal_discard::discard(&mut upper, discarded as u128).nonzero() {
-        crate::radix_carry::add_one(&mut upper);
-    }
-    let mut two = [0; N];
-    two[0] = 2;
-    // Any integer tick in this closed range is within two quanta of
-    // every real number in the independently enclosed interval.
-    let low = nonnegative_difference(upper, two);
-    let high = grid_add(lower, two);
-    nearby_general_value(preferred, low, high, scale, negative)
-}
-
 fn round_exp(
-    interval: Interval,
+    lower: Words,
     decade: i128,
     scale: i32,
     positive_exponent: bool,
 ) -> Result<FixedExactDecimal> {
-    let discarded = discarded_places(decade, scale);
-    let (lower, preferred) = rounded_lower(interval.lo, discarded);
+    let rounded = rounded_lower(lower, discarded_places(decade, scale));
     if positive_exponent {
         let mut limit = [0; N];
         limit[0] = 1;
         // Every intermediate is at most 10^76 < 2^256.
         scale_words(&mut limit, 1, (38 + scale) as u64);
-        if !matches!(cmp(&preferred, &limit), core::cmp::Ordering::Less) {
+        if !matches!(cmp(&rounded, &limit), core::cmp::Ordering::Less) {
             return Err(FixedExpLogError::MagnitudeOverflow);
         }
     }
-    Ok(round_general(
-        lower,
-        interval.hi,
-        preferred,
-        discarded,
-        scale,
-        false,
-    ))
+    Ok(store_rounded_interval(rounded, scale, false).without_padding())
 }
 
 pub fn decimal_exp(input: FixedExactDecimal, scale: DecimalScale) -> Result<FixedExactDecimal> {
@@ -490,7 +384,7 @@ pub fn decimal_exp(input: FixedExactDecimal, scale: DecimalScale) -> Result<Fixe
     } else {
         (mantissa, decade)
     };
-    round_exp(restored, signed_decade, scale, !negative)
+    round_exp(restored.lo, signed_decade, scale, !negative)
 }
 
 pub fn decimal_log(input: PositiveDecimal, scale: DecimalScale) -> FixedExactDecimal {
@@ -500,8 +394,8 @@ pub fn decimal_log(input: PositiveDecimal, scale: DecimalScale) -> FixedExactDec
         FixedExactDecimal::from_u64(0)
     } else {
         let discarded = discarded_places(0, scale);
-        let (lower, preferred) = rounded_lower(value.lo, discarded);
-        round_general(lower, value.hi, preferred, discarded, scale, negative)
+        let rounded = rounded_lower(value.lo, discarded);
+        store_rounded_interval(rounded, scale, negative).without_padding()
     }
 }
 
@@ -779,10 +673,8 @@ mod tests {
     #[test]
     fn supplied_padded_tick_stores_exact_one() {
         let exact = exp_at(number(0, 0, false), scale(1)).unwrap();
-        // Exercise the finalizer with exactly one candidate tick X=10
-        // at scale one, not exp's choice among GENERAL candidates.
         let tick = [10, 0, 0, 0, 0, 0, 0];
-        let stored = nearby_general_value(tick, tick, tick, 1, false);
+        let stored = store_rounded_interval(tick, 1, false).without_padding();
         assert_eq!(parts(exact), (0, 1, 0, false));
         assert_eq!(parts(stored), (0, 1, 0, false));
     }
@@ -823,44 +715,18 @@ mod tests {
             assert_stored_general(value, reference, 0, &format!("log(10^{exponent})"));
         }
     }
-    // Test intervals just below, straddling, and entirely above the public upper bound.
     #[test]
-    fn exp_rounding_distinguishes_straddling_and_out_of_range_intervals() {
+    fn exp_rounding_rejects_a_lower_endpoint_at_the_magnitude_limit() {
         let limit = mul_word(GRID, 10);
         let mut output_step = ONE;
         for _ in 0..25 {
             output_step = mul_word(output_step, 10);
         }
         let below = nonnegative_difference(limit, output_step);
-        let above = grid_add(limit, output_step);
-        assert!(round_exp(Interval::exact(below), 37, 38, true).is_ok());
-        assert!(
-            round_exp(
-                Interval {
-                    lo: below,
-                    hi: above
-                },
-                37,
-                38,
-                true,
-            )
-            .is_ok()
-        );
+        assert!(round_exp(below, 37, 38, true).is_ok());
         assert_eq!(
-            round_exp(
-                Interval {
-                    lo: limit,
-                    hi: above
-                },
-                37,
-                38,
-                true,
-            )
-            .err(),
+            round_exp(limit, 37, 38, true).err(),
             Some(FixedExpLogError::MagnitudeOverflow)
         );
     }
 }
-
-#[cfg(kani)]
-mod nearby_checks;

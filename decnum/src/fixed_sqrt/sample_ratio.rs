@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-use super::{
-    FixedSqrtError, compare, decimal_grid_bits_upper, general_root_publication,
-    restoring_root_into, store_scaled_root,
-};
+use super::{FixedSqrtError, compare, restoring_root_into, store_scaled_root};
 use crate::{
     DecimalScale,
     decimal_discard::discard,
@@ -26,7 +23,7 @@ fn workspace(words: &[u64], capacity: usize) -> Vec<u64> {
 enum RatioScaling {
     RoundedZero,
     ExactOnly,
-    Scaled(ScaledGrid),
+    Scaled(ScaleDirection),
 }
 
 #[derive(Clone, Copy)]
@@ -35,49 +32,11 @@ enum ScaleDirection {
     Up(i128),
 }
 
-#[derive(Clone, Copy)]
-struct ScaledGrid {
-    direction: ScaleDirection,
-    extra_root_places: i128,
-    general_candidates: bool,
-}
-
-// Strict directed bounds on log2(10), with one simple rational grid.
-// The ratio workspace domain bounds shifted exponents before calling.
-const DECIMAL_BITS_DENOMINATOR: i128 = 1_000_000;
-const DECIMAL_BITS_LOWER: i128 = 3_321_928;
-
-fn removed_decimal_bits(places: i128) -> i128 {
-    places * DECIMAL_BITS_LOWER / DECIMAL_BITS_DENOMINATOR
-}
-
-fn general_grid_may_need_neighbor(words: &[u64], shift: i128, denominator: NonZeroU64) -> bool {
-    // The leading word gives a bound without scanning the coefficient.
-    // A zero final word simply lowers the length-only bound by one word.
-    let bits = (words.len() as i128) * 64
-        - words
-            .last()
-            .map_or(0, |top| i128::from(top.leading_zeros()));
-    let scaled = if shift < 0 {
-        bits - removed_decimal_bits(-shift)
-    } else {
-        bits + decimal_grid_bits_upper(shift)
-    };
-    // 2^252 < 10^76 - 4*10^38. If the radicand is below that
-    // power of two, its rounded root is safely below 10^38 ticks.
-    scaled - i128::from(denominator.get().ilog2()) > 252
-}
-
 fn exact_only_shift(words: i128) -> i128 {
     words * 20 + 400
 }
 
-fn ratio_scaling(
-    words: &[u64],
-    exponent: i128,
-    denominator: NonZeroU64,
-    scale: DecimalScale,
-) -> RatioScaling {
+fn ratio_scaling(words: &[u64], exponent: i128, scale: DecimalScale) -> RatioScaling {
     // With N < 10^(20*words), 1 <= d < 10^20, and shift > 20*words+400,
     // a fitting rounded root q = K*10^j (K < 10^78) is only possible
     // if exact: q must be within 1/2 of t = sqrt(N*10^shift/d).
@@ -95,28 +54,10 @@ fn ratio_scaling(
         RatioScaling::RoundedZero
     } else {
         let shift = exponent + offset;
-        // If a 38-digit publication could matter, keep enough additional
-        // places to distinguish an exact finite root from an irrational
-        // or recurring root in the SAME restoring pass. A finite ratio's
-        // denominator divides 10^floor(log2(d)), and a decimal square
-        // normalized to an integer has even decimal scale.
-        let general_candidates = general_grid_may_need_neighbor(words, shift, denominator);
-        let extra_root_places = if general_candidates {
-            let needed = (i128::from(denominator.get().ilog2()) - shift).max(0);
-            (needed + 1) / 2
+        RatioScaling::Scaled(if shift < 0 {
+            ScaleDirection::Down(-shift)
         } else {
-            0
-        };
-        let fine_shift = shift + 2 * extra_root_places;
-        let direction = if fine_shift < 0 {
-            ScaleDirection::Down(-fine_shift)
-        } else {
-            ScaleDirection::Up(fine_shift)
-        };
-        RatioScaling::Scaled(ScaledGrid {
-            direction,
-            extra_root_places,
-            general_candidates,
+            ScaleDirection::Up(shift)
         })
     }
 }
@@ -153,9 +94,9 @@ fn prepare_radicand(
     denominator: NonZeroU64,
     exponent: i128,
     target: i64,
-    grid: Option<ScaledGrid>,
+    grid: Option<ScaleDirection>,
 ) -> Option<PreparedRadicand> {
-    let (mut coefficient, discarded, sticky) = match grid.map(|grid| grid.direction) {
+    let (mut coefficient, discarded, sticky) = match grid {
         Some(ScaleDirection::Down(places)) => {
             let mut coefficient = words.to_vec();
             let dropped = discard(&mut coefficient, places as u128);
@@ -169,7 +110,7 @@ fn prepare_radicand(
         None => (workspace(words, words.len() + 5), 0, false),
     };
     let remainder = divide_and_trim(&mut coefficient, denominator);
-    let (mut remainder, divisor, places) = match grid.map(|grid| grid.direction) {
+    let (mut remainder, divisor, places) = match grid {
         Some(ScaleDirection::Down(_)) => (remainder, denominator.get(), 0),
         Some(ScaleDirection::Up(places)) => (remainder, denominator.get(), places),
         None => {
@@ -190,11 +131,12 @@ fn prepare_radicand(
         append_stream_digit(&mut coefficient, digit);
         remainder = rest;
     }
-    let target = if grid.is_some() {
-        i128::from(target)
-    } else {
-        debug_assert_eq!(remainder, 0);
-        exact_target(&mut coefficient, exponent, -places)?
+    let target = match grid {
+        Some(_) => i128::from(target),
+        None => {
+            debug_assert_eq!(remainder, 0);
+            exact_target(&mut coefficient, exponent, -places)?
+        }
     };
     Some(PreparedRadicand {
         input: coefficient,
@@ -218,7 +160,7 @@ pub fn sample_ratio(
         return Ok(FixedExactDecimal::from_u64(0));
     }
 
-    let grid = match ratio_scaling(words, exponent, denominator, scale) {
+    let grid = match ratio_scaling(words, exponent, scale) {
         RatioScaling::ExactOnly => None,
         RatioScaling::RoundedZero => return Ok(FixedExactDecimal::from_u64(0)),
         RatioScaling::Scaled(grid) => Some(grid),
@@ -252,45 +194,30 @@ pub fn sample_ratio(
         && remainder == 0
         && discarded == 0
         && !sticky;
-    let Some(grid) = grid else {
-        if !exact {
-            return Err(FixedSqrtError::CoefficientOverflow);
-        }
+    if exact {
         return store_scaled_root(root, stored_exponent).ok_or(FixedSqrtError::CoefficientOverflow);
-    };
-    let (up, on_grid) = if grid.extra_root_places != 0 {
-        let dropped = discard(root, grid.extra_root_places as u128);
-        let midpoint = dropped.midpoint(!exact);
-        let up =
-            crate::round::half_even_increment(midpoint.is_gt(), midpoint.is_eq(), root[0] & 1 != 0);
-        (up, exact && !dropped.nonzero())
-    } else if exact {
-        (false, true)
-    } else {
-        trial[..root_len].copy_from_slice(root);
-        trial[root_len] = 0;
-        let midpoint = match compare(integer_remainder, trial) {
-            Ordering::Equal => {
-                let compare = (400 * u128::from(remainder) + 4 * u128::from(discarded))
-                    .cmp(&(100 * u128::from(denominator.get())));
-                if compare == Ordering::Equal && sticky {
-                    Ordering::Greater
-                } else {
-                    compare
-                }
-            }
-            order => order,
-        };
-        (
-            crate::round::half_even_increment(midpoint.is_gt(), midpoint.is_eq(), root[0] & 1 != 0),
-            false,
-        )
-    };
-    if !on_grid && !crate::round::automatic_coefficient_fits(root, up) {
-        return Err(FixedSqrtError::CoefficientOverflow);
     }
-    if grid.general_candidates && !exact {
-        return general_root_publication(root, up, target);
+    let Some(_) = grid else {
+        return Err(FixedSqrtError::CoefficientOverflow);
+    };
+    trial[..root_len].copy_from_slice(root);
+    trial[root_len] = 0;
+    let midpoint = match compare(integer_remainder, trial) {
+        Ordering::Equal => {
+            let compare = (400 * u128::from(remainder) + 4 * u128::from(discarded))
+                .cmp(&(100 * u128::from(denominator.get())));
+            if compare == Ordering::Equal && sticky {
+                Ordering::Greater
+            } else {
+                compare
+            }
+        }
+        order => order,
+    };
+    let up =
+        crate::round::half_even_increment(midpoint.is_gt(), midpoint.is_eq(), root[0] & 1 != 0);
+    if !crate::round::automatic_coefficient_fits(root, up) {
+        return Err(FixedSqrtError::CoefficientOverflow);
     }
     if up {
         crate::radix_carry::add_one(root);
@@ -381,18 +308,7 @@ mod tests {
                 }
                 let (expected, remainder) = quotient(numerator, divisor.get());
                 let direction = ScaleDirection::Up(places);
-                let actual = prepare_radicand(
-                    &words,
-                    divisor,
-                    0,
-                    0,
-                    Some(ScaledGrid {
-                        direction,
-                        extra_root_places: 0,
-                        general_candidates: false,
-                    }),
-                )
-                .unwrap();
+                let actual = prepare_radicand(&words, divisor, 0, 0, Some(direction)).unwrap();
                 let mut bytes: Vec<_> = actual
                     .input
                     .iter()
@@ -417,11 +333,7 @@ mod tests {
             NonZeroU64::new(7).unwrap(),
             0,
             0,
-            Some(ScaledGrid {
-                direction: ScaleDirection::Down(1340),
-                extra_root_places: 0,
-                general_candidates: false,
-            }),
+            Some(ScaleDirection::Down(1340)),
         )
         .unwrap();
         assert!(scaled.input.is_empty());

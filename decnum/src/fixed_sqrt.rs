@@ -64,38 +64,7 @@ fn restoring_root_into(input: &[u64], root: &mut [u64], remainder: &mut [u64], t
     }
 }
 
-fn general_root_publication(
-    root: &mut [u64],
-    round_up: bool,
-    target: i64,
-) -> Result<FixedExactDecimal, FixedSqrtError> {
-    let used = crate::payload::integer_words(root);
-    if used <= INPUT_WORDS || root[..used] == [0, 0, 0, 0, 1] {
-        let mut floor = [0; INPUT_WORDS + 1];
-        floor[..used].copy_from_slice(&root[..used]);
-        return Ok(crate::fixed_exp_log::nearby_root_value(
-            floor,
-            round_up,
-            -target as i32,
-        ));
-    }
-    match div_word_in_place(root, 10) {
-        0 | 1 => {}
-        8 | 9 => {
-            crate::radix_carry::add_one(root);
-        }
-        _ => return Err(FixedSqrtError::CoefficientOverflow),
-    }
-    store_scaled_root(root, i128::from(target) + 1).ok_or(FixedSqrtError::CoefficientOverflow)
-}
-
 const INPUT_WORDS: usize = 4;
-
-// Outward fixed-point ceiling for log2(10); places is nonnegative
-// and bounded by the selected radicand domain before this is called.
-fn decimal_grid_bits_upper(places: i128) -> i128 {
-    (places * 3_321_929 + 999_999) / 1_000_000
-}
 
 fn stored_root(coefficient: Uint256, exponent: i64) -> FixedExactDecimal {
     if coefficient.is_zero() {
