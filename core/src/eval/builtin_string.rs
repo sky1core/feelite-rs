@@ -45,50 +45,29 @@ impl Call<'_> {
     }
 
     fn substring(&self, text: &str, integers: &IntegerSlots) -> EvaluationResult<Value> {
-        let bytes = text.len();
         let (from_end, offset) =
-            builtin_list::position_from_edge(self.span, self.name, integers.first, bytes)?;
-        let length_error = || {
-            self.domain(
-                "the requested string length must fit from the start position and exceed zero",
-            )
-        };
-        let length = if let Some(length) = integers.length {
-            Some(
-                length
-                    .and_then(|n| usize::try_from(n).ok())
-                    .filter(|&n| n != 0 && n <= bytes)
-                    .ok_or_else(length_error)?,
-            )
+            builtin_list::position_from_edge(self.span, self.name, integers.first, text.len())?;
+        let start = if from_end {
+            text.char_indices().rev().nth(offset)
         } else {
-            None
+            text.char_indices().nth(offset)
         };
-        let outside = || self.domain("the requested substring is outside the input");
-        let (first, end) = if from_end {
-            let length = length.unwrap_or(offset + 1);
-            let suffix = (offset + 1).checked_sub(length).ok_or_else(length_error)?;
-            let mut chars = text.char_indices().rev();
-            let end = if suffix == 0 {
-                bytes
-            } else {
-                chars.nth(suffix - 1).ok_or_else(outside)?.0
-            };
-            let first = chars.nth(length - 1).ok_or_else(outside)?.0;
-            (first, end)
-        } else {
-            let mut chars = text.char_indices();
-            let (first, initial) = chars.nth(offset).ok_or_else(outside)?;
-            let end = match length {
-                None => bytes,
-                Some(1) => first + initial.len_utf8(),
-                Some(n) => {
-                    let (last, ch) = chars.nth(n - 2).ok_or_else(outside)?;
-                    last + ch.len_utf8()
-                }
-            };
-            (first, end)
+        let (first, _) =
+            start.ok_or_else(|| builtin_list::position_outside(self.span, self.name))?;
+        let rest = &text[first..];
+        let end = match integers.length {
+            None => rest.len(),
+            Some(length) => length
+                .and_then(|n| usize::try_from(n).ok())
+                .and_then(|n| rest.char_indices().nth(n.checked_sub(1)?))
+                .map(|(last, c)| last + c.len_utf8())
+                .ok_or_else(|| {
+                    self.domain(
+                        "the requested string length must fit from the start position and exceed zero",
+                    )
+                })?,
         };
-        Ok(Value::String(text[first..end].into()))
+        Ok(Value::String(rest[..end].into()))
     }
 
     fn push_mapped(&self, output: &mut String, c: char) -> EvaluationResult<()> {

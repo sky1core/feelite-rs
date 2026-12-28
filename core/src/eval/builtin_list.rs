@@ -6,6 +6,14 @@ use super::{
 };
 use crate::syntax::{BooleanListBuiltin, ListBuiltin as L};
 
+pub(super) fn position_outside(span: Span, name: &str) -> EvaluationFailure {
+    failure(
+        span,
+        name,
+        "the requested position is zero or outside the input",
+    )
+}
+
 pub(super) fn position_from_edge(
     span: Span,
     name: &str,
@@ -18,13 +26,7 @@ pub(super) fn position_from_edge(
             let offset = usize::try_from(n.unsigned_abs() - 1).ok()?;
             (offset < length).then_some((n < 0, offset))
         })
-        .ok_or_else(|| {
-            failure(
-                span,
-                name,
-                "the requested position is zero or outside the input",
-            )
-        })
+        .ok_or_else(|| position_outside(span, name))
 }
 
 fn position(
