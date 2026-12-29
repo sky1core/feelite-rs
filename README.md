@@ -23,6 +23,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 Compile the program and prepare its input with the same environment.
 Names must be in Unicode NFC and match exactly, including case.
+A context key, function parameter or loop variable cannot take the name of a
+function that is visible there. A function defined in an expression cannot take
+the name of a declared input. Both are compile errors. A key that is repeated in
+one context is an evaluation error.
 `evaluate` and `evaluate_prepared` return an `EvaluationOutcome` with the
 value or diagnostics. Use these methods to keep warnings. `evaluate_value` and
 `evaluate_prepared_value` return a value on success. They distinguish FEEL

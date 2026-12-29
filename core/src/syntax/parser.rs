@@ -335,6 +335,7 @@ impl<'a> Parser<'a> {
         if reserved_definition(name) {
             return Err(reserved());
         }
+        self.reject_visible_function_name(name, span, &self.scopes)?;
         if matches!(self.current().kind, TokenKind::Word("return" | "satisfies")) {
             return Err(self.unexpected_token(self.current()));
         }
@@ -425,6 +426,7 @@ impl<'a> Parser<'a> {
                         "a reserved identifier cannot be declared",
                     ));
                 }
+                self.reject_visible_function_name(name, span, &self.scopes)?;
 
                 let position = match formals.find(name) {
                     Ok(_) => {
@@ -1121,7 +1123,29 @@ impl<'a> Parser<'a> {
                 "a reserved identifier cannot be declared",
             ));
         }
+        self.reject_visible_function_name(raw, key.span, &self.scopes[..self.scopes.len() - 1])?;
         Ok((raw, key.span))
+    }
+
+    fn reject_visible_function_name(
+        &self,
+        name: &str,
+        span: Span,
+        scopes: &[LocalScope<'_>],
+    ) -> Result<(), Diagnostic> {
+        let local = scopes.iter().rev().find_map(|scope| scope.get(name));
+        if local.is_some_and(|binding| binding.function.is_some())
+            || find_ordered_name(self.callbacks.len(), |index| {
+                self.callbacks[index].name.as_ref().cmp(name)
+            })
+            .is_ok()
+        {
+            return Err(unsupported(
+                span,
+                "a visible function name cannot be declared",
+            ));
+        }
+        Ok(())
     }
 
     fn definition_name(

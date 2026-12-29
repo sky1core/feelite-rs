@@ -1929,7 +1929,7 @@
 	"{f: function() r, r: f()}.r"	!!SUBSET_UNSUPPORTED 15..16
 	"missing"	!!SUBSET_UNSUPPORTED 0..7
 	"if false then missing else 1"	!!SUBSET_UNSUPPORTED 14..21
-	"{f: function() 1, r: for f in [2] return f()}.r"	!!SUBSET_UNSUPPORTED 41..42
+	"{f: function() 1, r: for f in [2] return f()}.r"	!!SUBSET_UNSUPPORTED 25..26
 {"qty":2}	"[{qty: 1}][item.qty = qty]"	=[]
 {"qty":2}	"[{qty: 1}][qty = 2]"	!!SUBSET_UNSUPPORTED 11..18
 {"qty":2}	"[{qty: 1}][qty]"	=null
