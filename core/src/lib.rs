@@ -51,6 +51,7 @@ pub use json_interchange::JsonError;
 pub use number::{Number, NumberFormatError};
 pub use outcome::{EvaluationOutcome, RuntimeFailure, ValueEvaluationError};
 pub use program::{Evaluator, ParsedExpression, Program, SourceRef, compile, compile_with_options};
+pub use syntax::{is_declarable_name, is_field_name, is_identifier};
 pub use value::{Collection, Entry, FunctionValue, Value, ValueBuildError, ValueKind};
 
 pub(crate) use environment::PreparedInputData;

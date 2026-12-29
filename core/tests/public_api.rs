@@ -1,8 +1,143 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use feelite::{
-    Environment, EvaluationContext, EvaluationOutcome, RuntimeFailure, SourceRef, Value, compile,
+    Declaration, Entry, Environment, EvaluationContext, EvaluationOutcome, HostCallReport,
+    HostFunction, RuntimeFailure, Shape, SourceRef, Value, compile, is_declarable_name,
+    is_field_name, is_identifier,
 };
+
+const YES: Option<bool> = Some(true);
+const NO: Option<bool> = Some(false);
+type NameCase = (&'static str, Option<bool>, Option<bool>, Option<bool>);
+const NAME_CASES: &[NameCase] = &[
+    ("a", YES, YES, YES),
+    ("_", YES, YES, YES),
+    ("_a1", YES, None, YES),
+    ("A9", YES, YES, YES),
+    ("고객등급", YES, YES, YES),
+    ("pr\u{e9}nom", YES, None, YES),
+    ("a\u{b7}b", YES, None, None),
+    ("名\u{661}", YES, None, None),
+    ("if", YES, NO, NO),
+    ("item", YES, YES, NO),
+    ("sum", YES, YES, NO),
+    ("", NO, NO, NO),
+    ("1a", NO, NO, NO),
+    (" a", NO, None, None),
+    ("a b", NO, NO, NO),
+    ("a-b", NO, NO, None),
+    ("a.b", NO, None, None),
+    ("a?", NO, None, None),
+    ("\u{b7}a", NO, None, None),
+    ("\u{661}", NO, None, None),
+    ("e\u{301}", NO, NO, NO),
+    ("a\u{200d}b", NO, None, None),
+    ("\u{3164}", NO, NO, NO),
+    ("\u{aa}", NO, None, None),
+    ("\u{b5}", NO, None, None),
+    ("partial", None, YES, NO),
+    ("div", None, YES, NO),
+    ("number", None, YES, NO),
+    ("If", None, YES, YES),
+    ("iff", None, YES, YES),
+    ("then", None, NO, None),
+    ("of", None, NO, None),
+    ("null", None, NO, NO),
+    ("true", None, NO, NO),
+    ("false", None, NO, None),
+    ("between", None, NO, None),
+    ("function", None, NO, None),
+    ("items", None, None, YES),
+    ("Sum", None, None, YES),
+    ("summary", None, None, YES),
+    ("count", None, None, NO),
+    ("string", None, None, NO),
+    ("not", None, None, NO),
+    ("context", None, None, NO),
+    ("divround", None, None, NO),
+];
+
+#[test]
+fn is_identifier_decides_the_form_of_a_name() {
+    for &(name, expected, _, _) in NAME_CASES {
+        if let Some(expected) = expected {
+            assert_eq!(is_identifier(name), expected, "{name:?}");
+        }
+    }
+}
+
+#[test]
+fn is_field_name_excludes_only_keywords() {
+    for &(name, _, expected, _) in NAME_CASES {
+        if let Some(expected) = expected {
+            assert_eq!(is_field_name(name), expected, "{name:?}");
+        }
+    }
+}
+
+#[test]
+fn is_declarable_name_excludes_reserved_names() {
+    for &(name, _, _, expected) in NAME_CASES {
+        if let Some(expected) = expected {
+            assert_eq!(is_declarable_name(name), expected, "{name:?}");
+        }
+    }
+}
+
+#[test]
+fn name_predicates_agree_with_the_places_that_take_names() {
+    let environment = Environment::new(std::iter::empty::<&str>()).unwrap();
+    for &(name, _, _, _) in NAME_CASES {
+        let value = Value::new_context(vec![Entry {
+            name: name.into(),
+            value: Value::Null,
+        }]);
+        let required = Shape::context([(name, Shape::any())], []);
+        let optional = Shape::context([], [(name, Shape::any())]);
+        let declaration = Environment::from_declarations([Declaration::new(name, Shape::any())]);
+        let function = HostFunction::new(name, &[], |_, _| {
+            Ok(HostCallReport::Success {
+                value: Value::Null,
+                warnings: vec![],
+            })
+        });
+        let parameter = HostFunction::new("f", &[name], |_, _| {
+            Ok(HostCallReport::Success {
+                value: Value::Null,
+                warnings: vec![],
+            })
+        });
+        let function = environment.clone().with_host_functions(vec![function]);
+        let parameter = environment.clone().with_host_functions(vec![parameter]);
+        for (place, predicate, admitted) in [
+            ("context key", is_identifier(name), value.is_ok()),
+            (
+                "json key",
+                is_identifier(name),
+                Value::from_json(format!(r#"{{"{name}":null}}"#).as_bytes()).is_ok(),
+            ),
+            (
+                "tagged json key",
+                is_identifier(name),
+                Value::from_tagged_json(
+                    format!(r#"["feelite/v1",["context",[["{name}",["number","1"]]]]]"#).as_bytes(),
+                )
+                .is_ok(),
+            ),
+            ("required field", is_field_name(name), required.is_ok()),
+            ("optional field", is_field_name(name), optional.is_ok()),
+            ("declaration", is_declarable_name(name), declaration.is_ok()),
+            ("host function", is_declarable_name(name), function.is_ok()),
+            (
+                "host parameter",
+                is_declarable_name(name),
+                parameter.is_ok(),
+            ),
+        ] {
+            assert_eq!(predicate, admitted, "{name:?} at {place}");
+        }
+    }
+}
 
 // Prepared and plain expressions share division and list-domain diagnostics
 // and check cancellation at the evaluator boundary.
