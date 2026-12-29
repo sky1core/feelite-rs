@@ -341,7 +341,7 @@ mod product_fixed_division_tests {
         b: &FixedExactDecimal,
         kind: CompactDivisionKind,
     ) -> Result<FixedExactDecimal, CompactDivisionError> {
-        let result = divide_fixed(*a, *b, kind)?;
+        let result = divide_fixed(a.as_operand(), b.as_operand(), kind)?.into_fixed();
         Ok(FixedExactDecimal::from_parts(
             result.coefficient,
             result.exponent,
@@ -515,7 +515,9 @@ mod product_fixed_division_tests {
         expected: &[u8],
         negative: bool,
     ) {
-        let result = divide_fixed(*a, *b, half_even(38)).expect("bounded scaled quotient");
+        let result = divide_fixed(a.as_operand(), b.as_operand(), half_even(38))
+            .expect("bounded scaled quotient")
+            .into_fixed();
         assert_eq!(result.negative, negative);
         let mut actual = coefficient_text(result.coefficient.0);
         if actual != [0] {
@@ -618,7 +620,11 @@ mod product_fixed_division_tests {
                 CompactDivisionError::Unrepresentable,
             ),
         ] {
-            assert_eq!(divide_fixed(a, b, kind).err(), Some(expected), "{kind:?}");
+            assert_eq!(
+                divide_fixed(a.as_operand(), b.as_operand(), kind).err(),
+                Some(expected),
+                "{kind:?}"
+            );
         }
     }
 }

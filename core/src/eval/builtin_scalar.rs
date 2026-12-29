@@ -5,10 +5,9 @@ use super::{
     numeric::integer_argument,
     semantic_stop,
 };
-use crate::syntax::ScalarBuiltin;
+use crate::{number::WideSlots, syntax::ScalarBuiltin};
 use feelite_decnum::{
     fixed_division::{CompactDivisionError, CompactDivisionKind, divide_fixed},
-    fixed_exact::FixedExactDecimal,
     fixed_modulo::{FixedModuloError, decimal_modulo},
     quantize::{RoundingMode, quantize_fixed},
 };
@@ -63,6 +62,7 @@ fn issue(span: Span, name: &str, code: &'static str, message: &str) -> Evaluatio
 const INVALID_DECIMAL_MESSAGE: &str = "the numeric operation has no valid decimal result";
 
 pub(super) fn evaluate(
+    slots: &mut WideSlots,
     scale: feelite_decnum::DecimalScale,
     builtin: ScalarBuiltin,
     name: &str,
@@ -86,12 +86,12 @@ pub(super) fn evaluate(
         (Round(mode), [Value::Number(a)]) | (Round(mode), [Value::Number(a), Value::Number(_)]) => {
             let target = quantize_target(span, name, values.len() == 2, integer_scale)?;
 
-            round(span, name, mode, a, target).map(Value::Number)
+            round(slots, span, name, mode, a, target).map(Value::Number)
         }
-        (Abs, [Value::Number(a)]) => Ok(Value::Number(a.absolute())),
+        (Abs, [Value::Number(a)]) => Ok(Value::Number(a.absolute(slots))),
         (Parity(test), [Value::Number(a)]) => parity(span, test, name, a).map(Value::Boolean),
         (Modulo, [Value::Number(a), Value::Number(b)]) => {
-            modulo(span, name, a, b).map(Value::Number)
+            modulo(slots, span, name, a, b).map(Value::Number)
         }
         (Divide | DivideRounded, [Value::Number(a), Value::Number(b)]) => {
             let kind = if matches!(operation, Divide) {
@@ -99,7 +99,7 @@ pub(super) fn evaluate(
             } else {
                 CompactDivisionKind::HalfEven(scale)
             };
-            fixed_division(span, name, [a, b], kind).map(Value::Number)
+            fixed_division(slots, span, name, [a, b], kind).map(Value::Number)
         }
         _ => Err(issue(
             span,
@@ -133,28 +133,21 @@ fn quantize_target(
 }
 
 fn round(
+    slots: &mut WideSlots,
     span: Span,
     name: &str,
     mode: RoundingMode,
     input: &Number,
     target: i64,
 ) -> EvaluationResult<Number> {
-    let raw_input = input.exact_operand();
-    let (coefficient, exponent) = quantize_fixed(
-        raw_input.coefficient,
-        raw_input.exponent,
-        target,
-        mode,
-        raw_input.negative,
-    );
-    let stored = FixedExactDecimal::from_parts(coefficient, exponent, raw_input.negative);
-    super::numeric::store(span, name, stored.without_padding())
+    let result = quantize_fixed(input.exact_operand_ref(), target, mode);
+    super::numeric::store_exact(slots, span, name, result)
 }
 
 fn parity(span: Span, test: ParityTest, name: &str, input: &Number) -> EvaluationResult<bool> {
     use feelite_decnum::fixed_index::{IntegerParity, integer_parity};
 
-    match (integer_parity(input.exact_operand()), test) {
+    match (integer_parity(input.exact_operand_ref()), test) {
         (IntegerParity::Odd, ParityTest::Odd) | (IntegerParity::Even, ParityTest::Even) => Ok(true),
         (IntegerParity::Even, ParityTest::Odd) | (IntegerParity::Odd, ParityTest::Even) => {
             Ok(false)
@@ -168,13 +161,19 @@ fn parity(span: Span, test: ParityTest, name: &str, input: &Number) -> Evaluatio
     }
 }
 
-fn modulo(span: Span, name: &str, a: &Number, b: &Number) -> EvaluationResult<Number> {
-    let result = decimal_modulo(a.exact_operand(), b.exact_operand());
+fn modulo(
+    slots: &mut WideSlots,
+    span: Span,
+    name: &str,
+    a: &Number,
+    b: &Number,
+) -> EvaluationResult<Number> {
+    let result = decimal_modulo(a.exact_operand_ref(), b.exact_operand_ref());
     let number = result.map_err(|error| match error {
         FixedModuloError::DivisionByZero => modulo_zero_divisor(span, name),
         FixedModuloError::CoefficientOverflow => super::numeric::range_overflow(span, name),
     })?;
-    super::numeric::store(span, name, number)
+    super::numeric::store_exact(slots, span, name, number)
 }
 
 fn modulo_zero_divisor(span: Span, name: &str) -> EvaluationFailure {
@@ -196,22 +195,25 @@ fn zero_divisor(span: Span, name: &str) -> EvaluationFailure {
 }
 
 pub(super) fn fixed_division(
+    slots: &mut WideSlots,
     span: Span,
     operation: &str,
     [a, b]: [&Number; 2],
     kind: CompactDivisionKind,
 ) -> EvaluationResult<Number> {
     let result =
-        divide_fixed(a.exact_operand(), b.exact_operand(), kind).map_err(|error| match error {
-            CompactDivisionError::ZeroDivisor => zero_divisor(span, operation),
-            CompactDivisionError::Unrepresentable => {
-                super::numeric::range_overflow(span, operation)
-            }
-            CompactDivisionError::NonTerminating => {
-                issue(span, operation, "INVALID_NUMBER", INVALID_DECIMAL_MESSAGE)
+        divide_fixed(a.exact_operand_ref(), b.exact_operand_ref(), kind).map_err(|error| {
+            match error {
+                CompactDivisionError::ZeroDivisor => zero_divisor(span, operation),
+                CompactDivisionError::Unrepresentable => {
+                    super::numeric::range_overflow(span, operation)
+                }
+                CompactDivisionError::NonTerminating => {
+                    issue(span, operation, "INVALID_NUMBER", INVALID_DECIMAL_MESSAGE)
+                }
             }
         })?;
-    super::numeric::store(span, operation, result)
+    super::numeric::store_exact(slots, span, operation, result)
 }
 
 #[cfg(test)]
@@ -290,6 +292,7 @@ mod tests {
         for text in ["3".to_owned(), format!("3.{}", "0".repeat(74))] {
             let value = crate::plain_decimal_expectations::internal_decimal(&text);
             let result = round(
+                &mut WideSlots::default(),
                 SITE,
                 "round up",
                 RoundingMode::AwayFromZero,
@@ -309,6 +312,7 @@ mod tests {
                 "1".repeat(kept - 1)
             ));
             let result = round(
+                &mut WideSlots::default(),
                 SITE,
                 "decimal",
                 RoundingMode::HalfEven,
@@ -375,15 +379,20 @@ fn pure_scalar_kernels_keep_values_and_zero_divisor_errors() {
     let eleven = Number::from_i64(11);
     let three = Number::from_i64(3);
     let zero = Number::from_i64(0);
-    assert_eq!(Number::from_i64(-11).absolute().compare(&eleven), 0);
     assert_eq!(
-        modulo(span, "modulo", &eleven, &three)
+        Number::from_i64(-11)
+            .absolute(&mut WideSlots::default())
+            .compare(&eleven),
+        0
+    );
+    assert_eq!(
+        modulo(&mut WideSlots::default(), span, "modulo", &eleven, &three)
             .unwrap_or_else(|e| panic!("{}", e.into_diagnostic()))
             .compare(&Number::from_i64(2)),
         0
     );
     assert_eq!(
-        modulo(span, "modulo", &eleven, &zero)
+        modulo(&mut WideSlots::default(), span, "modulo", &eleven, &zero)
             .unwrap_err()
             .into_diagnostic()
             .code,
@@ -395,14 +404,20 @@ fn pure_scalar_kernels_keep_values_and_zero_divisor_errors() {
         CompactDivisionKind::Exact,
         CompactDivisionKind::HalfEven(feelite_decnum::DecimalScale::DEFAULT),
     ] {
-        let value = fixed_division(span, "div", [&eight, &two], kind)
+        let value = fixed_division(&mut WideSlots::default(), span, "div", [&eight, &two], kind)
             .unwrap_or_else(|e| panic!("{}", e.into_diagnostic()));
         assert_eq!(value.compare(&Number::from_i64(4)), 0);
         assert_eq!(
-            fixed_division(span, "div", [&eight, &zero], kind)
-                .unwrap_err()
-                .into_diagnostic()
-                .code,
+            fixed_division(
+                &mut WideSlots::default(),
+                span,
+                "div",
+                [&eight, &zero],
+                kind
+            )
+            .unwrap_err()
+            .into_diagnostic()
+            .code,
             "DIVISION_BY_ZERO"
         );
     }

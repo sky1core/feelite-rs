@@ -86,13 +86,12 @@ pub fn decimal_sqrt(
 }
 
 fn store_scaled_root(
-    root: &mut [u64],
-    scratch: &mut [u64],
+    words: Vec<u64>,
+    root_len: usize,
     exponent: i128,
 ) -> Result<FixedExactDecimal, FixedSqrtError> {
-    let used = crate::payload::integer_words(root);
-    normalize_words(&mut root[..used], scratch, exponent, false)
-        .map_err(|_| FixedSqrtError::CoefficientOverflow)
+    let used = crate::payload::integer_words(&words[..root_len]);
+    normalize_words(words, used, exponent, false).map_err(|_| FixedSqrtError::CoefficientOverflow)
 }
 
 #[cfg(kani)]

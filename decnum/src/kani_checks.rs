@@ -85,11 +85,14 @@ fn actual_fixed_i64_u8_boundary_unwind6() {
 
     #[inline(always)]
     fn project<const EXPONENT: i64>(magnitude: u64, negative: bool) -> FixedI64 {
-        fixed_i64(FixedExactDecimal {
-            coefficient: Uint256([magnitude, 0, 0, 0]),
-            exponent: EXPONENT,
-            negative,
-        })
+        fixed_i64(
+            FixedExactDecimal {
+                coefficient: Uint256([magnitude, 0, 0, 0]),
+                exponent: EXPONENT,
+                negative,
+            }
+            .as_operand(),
+        )
     }
     let (actual, expected) = match lane {
         0 => (
@@ -1618,11 +1621,14 @@ fn iteration_endpoint_integer() {
 
     let words: [u64; 4] = kani::any();
     let negative: bool = kani::any();
-    let result = bounded_integer_endpoint(FixedExactDecimal {
-        coefficient: Uint256(words),
-        exponent: 0,
-        negative,
-    });
+    let result = bounded_integer_endpoint(
+        FixedExactDecimal {
+            coefficient: Uint256(words),
+            exponent: 0,
+            negative,
+        }
+        .as_operand(),
+    );
     let [low, a, b, c] = words;
     let limit = 10_u64.pow(18);
     let expected = if a == 0 && b == 0 && c == 0 && low < limit {
@@ -1649,11 +1655,14 @@ fn iteration_endpoint_tenths() {
 
     let low: u8 = kani::any();
     let negative: bool = kani::any();
-    let result = bounded_integer_endpoint(FixedExactDecimal {
-        coefficient: Uint256([u64::from(low), 0, 0, 0]),
-        exponent: -1,
-        negative,
-    });
+    let result = bounded_integer_endpoint(
+        FixedExactDecimal {
+            coefficient: Uint256([u64::from(low), 0, 0, 0]),
+            exponent: -1,
+            negative,
+        }
+        .as_operand(),
+    );
     let expected = if low.is_multiple_of(10) {
         let value = i64::from(low / 10);
         Ok(if negative { -value } else { value })

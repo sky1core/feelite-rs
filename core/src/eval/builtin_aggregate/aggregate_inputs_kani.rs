@@ -4,22 +4,84 @@ use super::{
     Value, inputs, median_pair,
 };
 use crate::value::Kinds;
+use feelite_decnum::fixed_exact::{ExactDecimalRef, MedianPositions};
+use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering::Relaxed};
+
+static EXPECTED_COUNT: AtomicUsize = AtomicUsize::new(0);
+static CHECKED_POSITION: AtomicUsize = AtomicUsize::new(0);
+static EXPECTED_VALUE: AtomicI64 = AtomicI64::new(0);
+static HIGHER_POSITION: AtomicUsize = AtomicUsize::new(usize::MAX);
+static LOWER_POSITION: AtomicUsize = AtomicUsize::new(usize::MAX);
+
+fn median_positions_model<'a>(
+    operands: impl Iterator<Item = ExactDecimalRef<'a>> + Clone,
+    count: usize,
+) -> MedianPositions {
+    assert_eq!(count, EXPECTED_COUNT.load(Relaxed));
+    let mut operands_for_value = operands.clone();
+    assert_eq!(operands.count(), count);
+    let operand = operands_for_value
+        .nth(CHECKED_POSITION.load(Relaxed))
+        .unwrap();
+    let raw = EXPECTED_VALUE.load(Relaxed);
+    assert_eq!(operand.is_zero(), raw == 0);
+    let (words, exponent, negative) = operand.kani_parts();
+    assert_eq!(words.len(), usize::from(raw != 0));
+    if raw != 0 {
+        assert_eq!(words[0], raw.unsigned_abs());
+    }
+    assert_eq!(exponent, 0);
+    assert_eq!(negative, raw < 0);
+    let higher = usize::from(kani::any::<u8>());
+    kani::assume(higher < count);
+    let lower = if count.is_multiple_of(2) {
+        let position = usize::from(kani::any::<u8>());
+        kani::assume(position < count);
+        Some(position)
+    } else {
+        None
+    };
+    HIGHER_POSITION.store(higher, Relaxed);
+    LOWER_POSITION.store(lower.unwrap_or(usize::MAX), Relaxed);
+    MedianPositions { higher, lower }
+}
 
 #[kani::proof]
 #[kani::unwind(9)]
+#[kani::stub(super::median_positions, median_positions_model)]
 fn median_central_references() {
-    let numbers = kani::any::<[i64; 8]>().map(Number::from_i64);
-    let order = numbers.each_ref();
-    let n: usize = kani::any();
-    kani::assume(1 <= n && n <= order.len());
-    let side = (n - 1) / 2;
-    let right = n - 1 - side;
-    let (high, low) = median_pair(&order[..n]);
-    assert!(std::ptr::eq(high, order[right]));
-    if right == side {
-        assert!(low.is_none());
+    let raw: [i64; 8] = kani::any();
+    let [a, b, c, d, e, f, g, h] = raw;
+    let values = core::mem::ManuallyDrop::new([
+        Value::Number(Number::from_i64(a)),
+        Value::Number(Number::from_i64(b)),
+        Value::Number(Number::from_i64(c)),
+        Value::Number(Number::from_i64(d)),
+        Value::Number(Number::from_i64(e)),
+        Value::Number(Number::from_i64(f)),
+        Value::Number(Number::from_i64(g)),
+        Value::Number(Number::from_i64(h)),
+    ]);
+    let n = usize::from(kani::any::<u8>());
+    kani::assume((1..=8).contains(&n));
+    let checked = usize::from(kani::any::<u8>());
+    kani::assume(checked < n);
+    EXPECTED_COUNT.store(n, Relaxed);
+    CHECKED_POSITION.store(checked, Relaxed);
+    EXPECTED_VALUE.store(raw[checked], Relaxed);
+
+    let (higher, lower) = median_pair(&values[..n]);
+    assert!(std::ptr::eq(
+        higher,
+        values[HIGHER_POSITION.load(Relaxed)].as_number().unwrap()
+    ));
+    if n.is_multiple_of(2) {
+        assert!(std::ptr::eq(
+            lower.unwrap(),
+            values[LOWER_POSITION.load(Relaxed)].as_number().unwrap()
+        ));
     } else {
-        assert!(std::ptr::eq(low.unwrap(), order[side]));
+        assert!(lower.is_none());
     }
     kani::cover!(n == 1);
     kani::cover!(n == 2);

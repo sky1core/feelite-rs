@@ -377,7 +377,7 @@ pub(crate) fn reference_order(a: (Uint256, i64, bool), b: (Uint256, i64, bool)) 
 // callee, including the product one that a separate harness matches to its
 // reference.
 #[cfg(kani)]
-mod product_equivalence {
+pub(crate) mod product_equivalence {
     use super::{reference_mul_word, reference_order, reference_scale};
     use crate::Uint256;
     use core::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::Relaxed};
@@ -525,18 +525,25 @@ mod product_equivalence {
     }
 
     fn product_scale_stub(this: Uint256, n: u64) -> (Uint256, bool) {
+        if n == 0 {
+            return (this, true);
+        }
         let (out, fit) = arbitrary_scale(this.0, n);
         (Uint256(out), fit)
     }
 
-    fn reference_scale_stub(x: [u64; 4], n: u64) -> ([u64; 4], bool) {
+    pub(crate) fn reference_scale_stub(x: [u64; 4], n: u64) -> ([u64; 4], bool) {
         arbitrary_scale(x, n)
     }
 
     #[kani::proof]
-    #[kani::unwind(6)]
+    #[kani::unwind(5)]
     #[kani::stub(crate::Uint256::scale, product_scale_stub)]
     #[kani::stub(super::reference_scale, reference_scale_stub)]
+    #[kani::stub(
+        crate::fixed_compare::scaled_narrow_order,
+        crate::fixed_compare::narrow_equivalence::scaled_order_via_reference
+    )]
     fn fixed_parts_order_matches_reference_for_any_scale() {
         let a: ([u64; 4], i64, bool) = kani::any();
         let b: ([u64; 4], i64, bool) = kani::any();
@@ -548,5 +555,101 @@ mod product_equivalence {
         kani::cover!(nonzero && a.1 > b.1);
         kani::cover!(nonzero && a.1 < b.1);
         kani::cover!(nonzero && a.1 == b.1 && order == 0);
+    }
+
+    pub(crate) type Operand = (Uint256, i64, bool);
+
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    pub(crate) enum ComparisonCase {
+        BySignOrWideShift,
+        SameExponent,
+        OneWordShift,
+        TwoWordShift,
+    }
+
+    pub(crate) fn comparison_case(a: Operand, b: Operand) -> ComparisonCase {
+        let (Uint256(a_words), ae, an) = a;
+        let (Uint256(b_words), be, bn) = b;
+        if same_words(a_words, [0; 4]) || same_words(b_words, [0; 4]) || an != bn {
+            ComparisonCase::BySignOrWideShift
+        } else if ae == be {
+            ComparisonCase::SameExponent
+        } else if a_words[2] | a_words[3] | b_words[2] | b_words[3] != 0 {
+            ComparisonCase::BySignOrWideShift
+        } else if a_words[1] | b_words[1] != 0 {
+            ComparisonCase::TwoWordShift
+        } else {
+            ComparisonCase::OneWordShift
+        }
+    }
+
+    fn any_operand() -> Operand {
+        (Uint256(kani::any()), kani::any(), kani::any())
+    }
+
+    fn assert_order_matches_reference(a: Operand, b: Operand) -> i8 {
+        let order = crate::fixed_compare::fixed_parts_order(a, b);
+        assert!(order == reference_order(a, b));
+        order
+    }
+
+    fn unexpected_word_factor(_: u32) -> u64 {
+        panic!("one-word scaling outside the one-word shift case");
+    }
+
+    fn unexpected_double_word_factor(_: u32) -> u128 {
+        panic!("two-word scaling outside the two-word shift case");
+    }
+
+    #[kani::proof]
+    #[kani::unwind(6)]
+    #[kani::stub(crate::decimal_limb::small_power10, unexpected_word_factor)]
+    #[kani::stub(crate::decimal_limb::power10_u128, unexpected_double_word_factor)]
+    #[kani::stub(crate::Uint256::scale, product_scale_stub)]
+    #[kani::stub(super::reference_scale, reference_scale_stub)]
+    fn fixed_order_sign_or_wide_shift_matches_reference() {
+        let (a, b) = (any_operand(), any_operand());
+        kani::assume(comparison_case(a, b) == ComparisonCase::BySignOrWideShift);
+        assert_order_matches_reference(a, b);
+        kani::cover!(!a.0.is_zero() && !b.0.is_zero() && a.2 == b.2 && a.1 > b.1);
+        kani::cover!(!a.0.is_zero() && !b.0.is_zero() && a.2 == b.2 && a.1 < b.1);
+        kani::cover!(a.0.is_zero() && a.2);
+        kani::cover!(!a.0.is_zero() && !b.0.is_zero() && a.2 != b.2);
+    }
+
+    #[kani::proof]
+    #[kani::unwind(6)]
+    #[kani::stub(crate::decimal_limb::small_power10, unexpected_word_factor)]
+    #[kani::stub(crate::decimal_limb::power10_u128, unexpected_double_word_factor)]
+    fn fixed_order_same_exponent_matches_reference() {
+        let (a, b) = (any_operand(), any_operand());
+        let b = (b.0, a.1, b.2);
+        kani::assume(comparison_case(a, b) == ComparisonCase::SameExponent);
+        let order = assert_order_matches_reference(a, b);
+        let (Uint256(words), _, _) = a;
+        kani::cover!(order == 0 && words[2] | words[3] != 0);
+    }
+
+    fn any_operand_up_to_two_words() -> Operand {
+        (
+            Uint256([kani::any(), kani::any(), 0, 0]),
+            kani::any(),
+            kani::any(),
+        )
+    }
+
+    #[kani::proof]
+    #[kani::unwind(6)]
+    fn fixed_order_narrow_shift_above_reference_limit_matches_reference() {
+        let (a, b) = (any_operand_up_to_two_words(), any_operand_up_to_two_words());
+        let case = comparison_case(a, b);
+        kani::assume(matches!(
+            case,
+            ComparisonCase::OneWordShift | ComparisonCase::TwoWordShift
+        ));
+        let gap = a.1.abs_diff(b.1);
+        kani::assume(gap > 77);
+        assert_order_matches_reference(a, b);
+        kani::cover!(gap == u64::MAX);
     }
 }

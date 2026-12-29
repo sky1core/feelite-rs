@@ -4,8 +4,14 @@
 
 use crate::{
     Uint256,
+    decimal_factors::{strip_u64_trailing_zeros, strip_u128_trailing_zeros},
+    decimal_limb::{MAX_POWER10_SHIFT, power10_u128, scaled_bit_bound, small_power10},
     fixed_division::{DivisorAlignment, NonzeroDivisor, fixed_limb_div_rem},
-    fixed_exact::{FixedExactDecimal, product_coefficient_words},
+    fixed_exact::{
+        ExactDecimal, ExactDecimalRef,
+        normalized::{Coefficient, Width, normalize},
+        product_coefficient_words,
+    },
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -15,7 +21,6 @@ pub enum FixedModuloError {
     CoefficientOverflow,
 }
 
-const ZERO: Uint256 = Uint256([0; 4]);
 fn remainder(n: Uint256, modulus: NonzeroDivisor) -> Uint256 {
     fixed_limb_div_rem(n.0, modulus).1
 }
@@ -42,82 +47,238 @@ fn shifted_remainder(n: Uint256, mut shift: u64, modulus: NonzeroDivisor) -> Uin
     r
 }
 
-fn floor_remainder(remainder: Uint256, divisor: Uint256, opposite: bool) -> Uint256 {
+enum AlignedDivisor<M, C> {
+    Exact(M),
+    OneCarry(C),
+    Wider,
+}
+
+trait Workspace: Coefficient {
+    type Modulus: Copy;
+
+    fn modulus_value(modulus: Self::Modulus) -> Self;
+    fn align(modulus: Self::Modulus, gap: u64) -> AlignedDivisor<Self::Modulus, Self>;
+    fn shifted(self, gap: u64, modulus: Self::Modulus) -> Self;
+    fn less_than(&self, other: &Self) -> bool;
+    fn subtract(self, other: Self) -> Self;
+}
+
+macro_rules! scalar_workspace {
+    ($scalar:ty, $power:ident) => {
+        impl Workspace for $scalar {
+            type Modulus = Self;
+
+            fn modulus_value(modulus: Self::Modulus) -> Self {
+                modulus
+            }
+
+            fn align(modulus: Self::Modulus, gap: u64) -> AlignedDivisor<Self::Modulus, Self> {
+                AlignedDivisor::Exact(modulus * $power(gap as u32))
+            }
+
+            fn shifted(self, gap: u64, modulus: Self::Modulus) -> Self {
+                let aligned = if gap == 0 {
+                    self
+                } else {
+                    self * $power(gap as u32)
+                };
+                aligned % modulus
+            }
+
+            fn less_than(&self, other: &Self) -> bool {
+                self < other
+            }
+
+            fn subtract(self, other: Self) -> Self {
+                self.wrapping_sub(other)
+            }
+        }
+    };
+}
+
+scalar_workspace!(u64, small_power10);
+scalar_workspace!(u128, power10_u128);
+
+impl Workspace for Uint256 {
+    type Modulus = NonzeroDivisor;
+
+    fn modulus_value(modulus: Self::Modulus) -> Self {
+        modulus.value()
+    }
+
+    fn align(modulus: Self::Modulus, gap: u64) -> AlignedDivisor<Self::Modulus, Self> {
+        match modulus.decimal_shift(gap) {
+            DivisorAlignment::Exact(scaled) => AlignedDivisor::Exact(scaled),
+            DivisorAlignment::OneCarry(low) => AlignedDivisor::OneCarry(low),
+            DivisorAlignment::Wider => AlignedDivisor::Wider,
+        }
+    }
+
+    fn shifted(self, gap: u64, modulus: Self::Modulus) -> Self {
+        shifted_remainder(self, gap, modulus)
+    }
+
+    fn less_than(&self, other: &Self) -> bool {
+        self.cmp_mag(*other) < 0
+    }
+
+    fn subtract(self, other: Self) -> Self {
+        self.wrapping_sub(other)
+    }
+}
+
+fn floor_remainder<W: Workspace>(remainder: W, divisor: W, opposite: bool) -> W {
     if opposite && !remainder.is_zero() {
-        divisor.wrapping_sub(remainder)
+        divisor.subtract(remainder)
     } else {
         remainder
     }
 }
 
-fn result(coefficient: Uint256, exponent: i64, negative: bool) -> FixedExactDecimal {
-    if coefficient.is_zero() {
-        return FixedExactDecimal {
-            coefficient: ZERO,
-            exponent: 0,
-            negative: false,
-        };
-    }
-    FixedExactDecimal {
-        coefficient,
-        exponent,
-        negative,
-    }
-    .without_padding()
+fn result<W: Workspace>(
+    coefficient: W,
+    exponent: i64,
+    negative: bool,
+) -> Result<ExactDecimal, FixedModuloError> {
+    normalize(coefficient, i128::from(exponent), negative)
+        .map_err(|_| FixedModuloError::CoefficientOverflow)
 }
 
-#[doc(hidden)]
-pub fn decimal_modulo(
-    dividend: FixedExactDecimal,
-    divisor: FixedExactDecimal,
-) -> Result<FixedExactDecimal, FixedModuloError> {
-    let (a, b) = (dividend.coefficient, divisor.coefficient);
-    let modulus = NonzeroDivisor::new(b).ok_or(FixedModuloError::DivisionByZero)?;
-    if a.is_zero() {
-        return Ok(result(ZERO, 0, false));
-    }
-    let ea = dividend.exponent;
-    let eb = divisor.exponent;
-    let opposite = dividend.negative != divisor.negative;
+enum Alignment {
+    Dividend(u64),
+    Divisor(u64),
+}
 
-    // Remove factors common to both aligned coefficients before deciding
-    // whether a complement needs too much storage. Once A is not divisible
-    // by ten and the scale gap is positive, B*10^gap-A cannot end in zero.
-    let (a, ea) = if ea < eb {
-        let (coefficient, removed) = a.remove_decimal_padding(ea.abs_diff(eb));
-        (coefficient, ea + i64::from(removed))
-    } else {
-        (a, ea)
+#[inline]
+fn modulo_in<W: Workspace>(
+    a: W,
+    b: W::Modulus,
+    alignment: Alignment,
+    exponent: i64,
+    opposite: bool,
+    negative: bool,
+) -> Result<ExactDecimal, FixedModuloError> {
+    let (gap, aligned) = match alignment {
+        Alignment::Dividend(gap) => (gap, AlignedDivisor::Exact(b)),
+        Alignment::Divisor(gap) => (0, W::align(b, gap)),
     };
-    let gap = ea.abs_diff(eb);
-    let (r, exponent) = if ea >= eb {
-        (
-            floor_remainder(shifted_remainder(a, gap, modulus), b, opposite),
-            eb,
-        )
-    } else {
-        match modulus.decimal_shift(gap) {
-            DivisorAlignment::Exact(scaled) => (
-                floor_remainder(remainder(a, scaled), scaled.value(), opposite),
-                ea,
-            ),
-            DivisorAlignment::OneCarry(_) | DivisorAlignment::Wider if !opposite => (a, ea),
-            DivisorAlignment::OneCarry(low) if low.cmp_mag(a) < 0 => {
-                // The subtraction borrows the sole extra bit; the
-                // mathematical complement fits in four words.
-                (low.wrapping_sub(a), ea)
-            }
-            DivisorAlignment::OneCarry(_) | DivisorAlignment::Wider => {
-                return Err(FixedModuloError::CoefficientOverflow);
-            }
+    let r = match aligned {
+        AlignedDivisor::Exact(modulus) => {
+            floor_remainder(a.shifted(gap, modulus), W::modulus_value(modulus), opposite)
+        }
+        AlignedDivisor::OneCarry(_) | AlignedDivisor::Wider if !opposite => a,
+        AlignedDivisor::OneCarry(low) if low.less_than(&a) => low.subtract(a),
+        AlignedDivisor::OneCarry(_) | AlignedDivisor::Wider => {
+            return Err(FixedModuloError::CoefficientOverflow);
         }
     };
-    Ok(result(r, exponent, divisor.negative))
+    result(r, exponent, negative)
+}
+
+#[inline]
+fn modulo_aligned(
+    dividend: ExactDecimalRef<'_>,
+    divisor: ExactDecimalRef<'_>,
+    gap: u64,
+    removed: u32,
+) -> Result<ExactDecimal, FixedModuloError> {
+    let (a, ea, na) = dividend.parts();
+    let ea = ea + i64::from(removed);
+    let gap = gap - u64::from(removed);
+    let (b, eb, nb) = divisor.parts();
+    let (alignment, exponent, scaled_bits, unscaled_bits) = if ea >= eb {
+        (
+            Alignment::Dividend(gap),
+            eb,
+            dividend.bit_len(),
+            divisor.bit_len(),
+        )
+    } else {
+        (
+            Alignment::Divisor(gap),
+            ea,
+            divisor.bit_len(),
+            dividend.bit_len(),
+        )
+    };
+    let width = if gap <= MAX_POWER10_SHIFT {
+        Width::for_bits(scaled_bit_bound(scaled_bits, gap as usize).max(unscaled_bits))
+    } else {
+        Width::EightWords
+    };
+    let opposite = na != nb;
+    match width {
+        Width::Word => modulo_in(
+            u64::read(a),
+            u64::read(b),
+            alignment,
+            exponent,
+            opposite,
+            nb,
+        ),
+        Width::DoubleWord => modulo_in(
+            u128::read(a),
+            u128::read(b),
+            alignment,
+            exponent,
+            opposite,
+            nb,
+        ),
+        Width::EightWords => {
+            let modulus =
+                NonzeroDivisor::new(Uint256::read(b)).ok_or(FixedModuloError::DivisionByZero)?;
+            modulo_in(Uint256::read(a), modulus, alignment, exponent, opposite, nb)
+        }
+    }
+}
+
+#[inline]
+#[doc(hidden)]
+pub fn decimal_modulo(
+    dividend: ExactDecimalRef<'_>,
+    divisor: ExactDecimalRef<'_>,
+) -> Result<ExactDecimal, FixedModuloError> {
+    if divisor.is_zero() {
+        return Err(FixedModuloError::DivisionByZero);
+    }
+    if dividend.is_zero() {
+        return Ok(ExactDecimal::ZERO);
+    }
+    let (words, ea, negative) = dividend.parts();
+    let (_, eb, _) = divisor.parts();
+    let gap = ea.abs_diff(eb);
+    if ea >= eb {
+        return modulo_aligned(dividend, divisor, gap, 0);
+    }
+
+    // Removing shared padding first preserves a complement that fits only
+    // after its trailing decimal zeros have been removed.
+    let narrow;
+    let wide;
+    let (dividend, removed) = match words.len() {
+        1 => {
+            let (coefficient, removed) = strip_u64_trailing_zeros(words[0], gap);
+            narrow = [coefficient, 0];
+            (ExactDecimalRef::from_narrow(&narrow, ea, negative), removed)
+        }
+        2 => {
+            let (coefficient, removed) = strip_u128_trailing_zeros(u128::read(words), gap);
+            narrow = [coefficient as u64, (coefficient >> 64) as u64];
+            (ExactDecimalRef::from_narrow(&narrow, ea, negative), removed)
+        }
+        _ => {
+            let (coefficient, removed) = Uint256::read(words).remove_decimal_padding(gap);
+            wide = coefficient.0;
+            (ExactDecimalRef::from_wide(&wide, ea, negative), removed)
+        }
+    };
+    modulo_aligned(dividend, divisor, gap, removed)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fixed_exact::FixedExactDecimal;
 
     #[test]
     fn modulo_of_equivalent_cohorts_preserves_the_remainder() {
@@ -132,7 +293,9 @@ mod tests {
         let b_padded = positive(170, -1);
         // 123 = 7 × 17 + 4, independent of either stored cohort.
         for (dividend, divisor) in [(a, b), (a_padded, b), (a, b_padded), (a_padded, b_padded)] {
-            let result = decimal_modulo(dividend, divisor).unwrap();
+            let result = decimal_modulo(dividend.as_operand(), divisor.as_operand())
+                .unwrap()
+                .into_fixed();
             assert_eq!(result.coefficient, Uint256([4, 0, 0, 0]));
             assert_eq!(result.exponent, 0);
         }
@@ -161,7 +324,10 @@ mod tests {
                             x.div_euclid(y)
                         };
                         let expected = x - y * floor;
-                        let n = decimal_modulo(number(a, ea), number(b, eb)).unwrap();
+                        let n =
+                            decimal_modulo(number(a, ea).as_operand(), number(b, eb).as_operand())
+                                .unwrap()
+                                .into_fixed();
                         if expected == 0 {
                             assert_eq!(crate::test_support::decimal_parts(&n), ([0; 4], 0, false));
                             continue;
@@ -182,11 +348,105 @@ mod tests {
         }
     }
 
+    #[test]
+    fn modulo_preserves_coefficients_across_workspace_widths() {
+        let divisor = number(17, 0);
+        for (words, remainder) in [
+            ([u64::MAX, 0, 0, 0], 0),
+            ([0, 1, 0, 0], 1),
+            ([u64::MAX, u64::MAX, 0, 0], 0),
+            ([0, 0, 1, 0], 1),
+        ] {
+            let dividend = FixedExactDecimal::from_parts(Uint256(words), 0, false);
+            let value = decimal_modulo(dividend.as_operand(), divisor.as_operand())
+                .unwrap()
+                .into_fixed();
+            assert_eq!(
+                crate::test_support::decimal_parts(&value),
+                ([remainder, 0, 0, 0], 0, false)
+            );
+        }
+
+        for bound in [1u128 << 60, 1u128 << 124] {
+            for (coefficient, remainder) in [(bound - 1, 14), (bound, 7)] {
+                let words = [coefficient as u64, (coefficient >> 64) as u64];
+                let scaled = ExactDecimalRef::from_narrow(&words, 1, false);
+                let value = decimal_modulo(scaled, divisor.as_operand())
+                    .unwrap()
+                    .into_fixed();
+                assert_eq!(
+                    crate::test_support::decimal_parts(&value),
+                    ([remainder, 0, 0, 0], 0, false)
+                );
+
+                let aligned_complement = 10 * coefficient - 7;
+                let value = decimal_modulo(number(-7, 0).as_operand(), scaled)
+                    .unwrap()
+                    .into_fixed();
+                assert_eq!(
+                    crate::test_support::decimal_parts(&value),
+                    (
+                        [
+                            aligned_complement as u64,
+                            (aligned_complement >> 64) as u64,
+                            0,
+                            0
+                        ],
+                        0,
+                        false
+                    )
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn wide_modulo_uses_the_same_storage_as_scalar_modulo() {
+        let wide = FixedExactDecimal::from_parts(Uint256([0, 0, 1, 0]), 0, false);
+        let small = number(4, 0);
+        let divisor = number(3, 0);
+        for dividend in [small, wide] {
+            let value = decimal_modulo(dividend.as_operand(), divisor.as_operand()).unwrap();
+            let ExactDecimal::Narrow(value) = value else {
+                panic!("the remainder 1 fits in a narrow coefficient");
+            };
+            assert_eq!(
+                (value.coefficient, value.exponent, value.negative),
+                (1, 0, false)
+            );
+        }
+    }
+
+    #[test]
+    fn modulo_preserves_zero_and_padding_at_exponent_ceiling() {
+        let divisor = number(-100, i64::MAX);
+        for (dividend, parts) in [
+            (number(-30, i64::MAX), ([30, 0, 0, 0], i64::MAX, true)),
+            (number(200, i64::MAX), ([0; 4], 0, false)),
+            (number(0, 0), ([0; 4], 0, false)),
+        ] {
+            let value = decimal_modulo(dividend.as_operand(), divisor.as_operand())
+                .unwrap()
+                .into_fixed();
+            assert_eq!(crate::test_support::decimal_parts(&value), parts);
+        }
+        let dividend = number(0, 0);
+        assert_eq!(
+            decimal_modulo(dividend.as_operand(), dividend.as_operand()).err(),
+            Some(FixedModuloError::DivisionByZero)
+        );
+    }
+
     // For negative input and positive divisor, the exact floor remainder
     // has wide coefficient from extreme exponent separation.
     #[test]
     fn extreme_exponent_gaps_preserve_sign_and_width() {
-        let n = decimal_modulo(number(7, i64::MAX), number(97, i64::MIN)).unwrap();
+        let n = decimal_modulo(
+            number(7, i64::MAX).as_operand(),
+            number(97, i64::MIN).as_operand(),
+        )
+        .unwrap()
+        .into_fixed();
         // Independently derived as 7 * pow(10, 2^64-1, 97) % 97.
         assert_eq!(
             crate::test_support::decimal_parts(&n),
@@ -198,7 +458,9 @@ mod tests {
             false,
         );
         let m = FixedExactDecimal::from_parts(Uint256([145, 0, 0, 1 << 63]), i64::MIN, true);
-        let n = decimal_modulo(x, m).unwrap();
+        let n = decimal_modulo(x.as_operand(), m.as_operand())
+            .unwrap()
+            .into_fixed();
         // Independently derived as (2^255+145) minus the nonzero truncated
         // magnitude (2^256-12)*10^(2^64-1) mod (2^255+145).
         assert_eq!(
@@ -212,7 +474,12 @@ mod tests {
         );
         assert_eq!(n.exponent(), i64::MIN);
         assert!(n.negative());
-        let n = decimal_modulo(number(-7, i64::MIN), number(-1, i64::MAX)).unwrap();
+        let n = decimal_modulo(
+            number(-7, i64::MIN).as_operand(),
+            number(-1, i64::MAX).as_operand(),
+        )
+        .unwrap()
+        .into_fixed();
         assert_eq!(
             crate::test_support::decimal_parts(&n),
             ([7, 0, 0, 0], i64::MIN, true)
@@ -221,7 +488,11 @@ mod tests {
         // aligned coefficient is 10^(MAX−MIN)−7. It ends in 3 and
         // is far wider than four words, with no decimal factor to strip.
         assert_eq!(
-            decimal_modulo(number(-7, i64::MIN), number(1, i64::MAX)).err(),
+            decimal_modulo(
+                number(-7, i64::MIN).as_operand(),
+                number(1, i64::MAX).as_operand()
+            )
+            .err(),
             Some(FixedModuloError::CoefficientOverflow),
         );
     }
@@ -241,22 +512,26 @@ mod tests {
             false,
         );
         // b = 2^256 + 4. The floor remainder for -7 is 2^256 - 3.
-        let value = decimal_modulo(number(-7, 0), b).unwrap();
+        let value = decimal_modulo(number(-7, 0).as_operand(), b.as_operand())
+            .unwrap()
+            .into_fixed();
         assert_eq!(
             value.coefficient.0,
             [u64::MAX - 2, u64::MAX, u64::MAX, u64::MAX]
         );
         assert_eq!(value.exponent(), 0);
-        let normalized = decimal_modulo(number(-70, -1), b).unwrap();
+        let normalized = decimal_modulo(number(-70, -1).as_operand(), b.as_operand())
+            .unwrap()
+            .into_fixed();
         assert_eq!(normalized.exponent(), 0);
         assert_eq!(normalized.coefficient.0, value.coefficient.0);
         assert_eq!(
-            decimal_modulo(number(-3, 0), b).err(),
+            decimal_modulo(number(-3, 0).as_operand(), b.as_operand()).err(),
             Some(FixedModuloError::CoefficientOverflow)
         );
         // Modulo requires a nonzero divisor.
         assert_eq!(
-            decimal_modulo(number(1, 0), number(0, 0)).err(),
+            decimal_modulo(number(1, 0).as_operand(), number(0, 0).as_operand()).err(),
             Some(FixedModuloError::DivisionByZero)
         );
     }

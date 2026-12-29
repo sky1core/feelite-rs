@@ -84,3 +84,134 @@ fn exact_54_word_alignment_retains_the_residual_before_rounding() {
     assert_eq!(one.coefficient_words(), &[1]);
     assert_eq!(borrow_fixed_wide(&residual).coefficient_words(), &[1]);
 }
+
+fn evaluate_numbers(
+    operation: NumericAggregate,
+    values: &[Number],
+    scale: i32,
+) -> ([u64; 4], i64, bool) {
+    let values: Vec<_> = values.iter().cloned().map(Value::Number).collect();
+    let Ok(value) = evaluate(
+        &mut WideSlots::default(),
+        BoundAggregate::Numeric(operation, &values),
+        DecimalScale::new(scale).unwrap(),
+        Span {
+            start: 0,
+            end: 0,
+            line: 1,
+            column: 1,
+        },
+        "aggregate test",
+    ) else {
+        panic!("numeric aggregate failed");
+    };
+    let actual = value.as_number().unwrap().exact_operand();
+    (actual.coefficient.0, actual.exponent, actual.negative)
+}
+
+fn representation(coefficient: u64, exponent: i64, negative: bool) -> ([u64; 4], i64, bool) {
+    ([coefficient, 0, 0, 0], exponent, negative)
+}
+
+#[test]
+fn sum_preserves_exact_cancellation_across_signed_widths() {
+    for shift in [59, 60, 123, 124] {
+        let magnitude = 1u128 << shift;
+        let a = Number::from_parsed_literal(magnitude, 0, false);
+        let b = Number::from_parsed_literal(magnitude, 0, true);
+        let c = Number::from_i64(7);
+        for values in [
+            [a.clone(), b.clone(), c.clone()],
+            [c.clone(), a.clone(), b.clone()],
+            [b, c, a],
+        ] {
+            assert_eq!(
+                evaluate_numbers(NumericAggregate::Sum, &values, 19),
+                representation(7, 0, false)
+            );
+        }
+    }
+    let mut slots = WideSlots::default();
+    let a = Number::from_fixed(&mut slots, Uint256([9, 0, 0, 0]), 75, false);
+    let b = Number::from_fixed(&mut slots, Uint256([9, 0, 0, 0]), 75, true);
+    let values = [a.clone(), a, b.clone(), b, Number::from_i64(1)];
+    assert_eq!(
+        evaluate_numbers(NumericAggregate::Sum, &values, 19),
+        representation(1, 0, false)
+    );
+}
+
+#[test]
+fn sum_normalizes_zeros_exponents_and_a_wide_coefficient() {
+    let mut slots = WideSlots::default();
+    let zero = Number::from_parsed_literal(0, -17, true);
+    let wide_one = Number::from_fixed(
+        &mut slots,
+        Uint256([6_873_995_514_006_732_800, 17_316_620_476_856_118_468, 2, 0]),
+        -39,
+        false,
+    );
+    let a = Number::from_parsed_literal(1200, -2, false);
+    let b = Number::from_parsed_literal(250, -3, true);
+    for (values, expected) in [
+        (
+            vec![zero.clone(), zero.clone()],
+            representation(0, 0, false),
+        ),
+        (
+            vec![b.clone(), zero.clone(), a.clone()],
+            representation(1175, -2, false),
+        ),
+        (
+            vec![wide_one, a.clone(), b],
+            representation(1275, -2, false),
+        ),
+        (vec![a], representation(12, 0, false)),
+    ] {
+        assert_eq!(
+            evaluate_numbers(NumericAggregate::Sum, &values, 19),
+            expected
+        );
+    }
+}
+
+#[test]
+fn aggregate_division_handles_half_even_and_exact_cohorts() {
+    for operation in [NumericAggregate::Mean, NumericAggregate::Median] {
+        for (a, b, expected) in [(1, 0, 0), (1, 2, 2), (-2, -1, -2), (-1, 0, 0), (4, 2, 3)] {
+            let values = [Number::from_i64(a), Number::from_i64(b)];
+            let expected: i64 = expected;
+            assert_eq!(
+                evaluate_numbers(operation, &values, 0),
+                representation(expected.abs_diff(0), 0, expected < 0)
+            );
+        }
+        let values = [Number::from_parsed_literal(125, -3, false)];
+        let expected = if operation == NumericAggregate::Mean {
+            representation(12, -2, false)
+        } else {
+            representation(125, -3, false)
+        };
+        assert_eq!(evaluate_numbers(operation, &values, 2), expected);
+    }
+
+    let values = [40, 5, 10, 2].map(Number::from_i64);
+    assert_eq!(
+        evaluate_numbers(NumericAggregate::Median, &values, 19),
+        representation(75, -1, false)
+    );
+    let mut slots = WideSlots::default();
+    for exponent in [0, 20, 75] {
+        let values = [
+            Number::from_fixed(&mut slots, Uint256([2, 0, 0, 0]), exponent, false),
+            Number::from_parsed_literal(100, -2, false),
+            Number::from_i64(1),
+            Number::from_i64(0),
+            Number::from_parsed_literal(10, -1, false),
+        ];
+        assert_eq!(
+            evaluate_numbers(NumericAggregate::Median, &values, 19),
+            representation(1, 0, false)
+        );
+    }
+}

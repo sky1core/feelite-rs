@@ -2,7 +2,13 @@
 
 use core::cmp::Ordering;
 
-use crate::{decimal_limb::small_power10, div_word::div_word_in_place, payload::integer_words};
+use crate::{
+    Uint256,
+    decimal_limb::{power10_u128, small_power10},
+    div_word::div_word_in_place,
+    fixed_exact::normalized::Coefficient,
+    payload::integer_words,
+};
 
 pub(crate) struct Discard {
     pub used: usize,
@@ -28,6 +34,80 @@ impl Discard {
             Ordering::Equal if sticky || self.below_top() => Ordering::Greater,
             order => order,
         }
+    }
+}
+
+pub(crate) trait DiscardCoefficient: Coefficient {
+    fn discard(self, places: u128) -> (Self, Discard);
+    fn is_odd(self) -> bool;
+    fn add_one(self) -> (Self, bool);
+}
+
+macro_rules! scalar_discard {
+    ($scalar:ty, $power:ident, $max_places:literal) => {
+        impl DiscardCoefficient for $scalar {
+            #[inline]
+            fn discard(self, places: u128) -> (Self, Discard) {
+                if places == 0 || self == 0 || places > $max_places + 2 {
+                    return (
+                        if places == 0 { self } else { 0 },
+                        Discard {
+                            used: if places == 0 {
+                                ((Self::BITS + 63 - self.leading_zeros()) >> 6) as usize
+                            } else {
+                                0
+                            },
+                            leading_two: 0,
+                            sticky: places != 0 && self != 0,
+                        },
+                    );
+                }
+                let (quotient, remainder) = if places <= $max_places {
+                    let divisor = $power(places as u32);
+                    let quotient = self / divisor;
+                    (quotient, self - quotient * divisor)
+                } else {
+                    (0, self)
+                };
+                let split = $power((places as u32).saturating_sub(2));
+                let leading = remainder / split;
+                (
+                    quotient,
+                    Discard {
+                        used: ((Self::BITS + 63 - quotient.leading_zeros()) >> 6) as usize,
+                        leading_two: leading as u64 * if places == 1 { 10 } else { 1 },
+                        sticky: remainder != leading * split,
+                    },
+                )
+            }
+
+            fn is_odd(self) -> bool {
+                self & 1 != 0
+            }
+
+            fn add_one(self) -> (Self, bool) {
+                (self.wrapping_add(1), false)
+            }
+        }
+    };
+}
+
+scalar_discard!(u64, small_power10, 19);
+scalar_discard!(u128, power10_u128, 38);
+
+impl DiscardCoefficient for Uint256 {
+    fn discard(mut self, places: u128) -> (Self, Discard) {
+        let discarded = discard(&mut self.0, places);
+        (self, discarded)
+    }
+
+    fn is_odd(self) -> bool {
+        crate::quantize::retained_coefficient_is_odd(&self.0)
+    }
+
+    fn add_one(mut self) -> (Self, bool) {
+        let carry = crate::radix_carry::add_one(&mut self.0);
+        (self, carry)
     }
 }
 

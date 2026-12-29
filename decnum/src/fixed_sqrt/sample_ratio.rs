@@ -126,7 +126,7 @@ pub fn sample_ratio(
         && discarded == 0
         && !sticky;
     if exact {
-        return store_scaled_root(root, integer_remainder, stored_exponent);
+        return store_scaled_root(scratch, root_len, stored_exponent);
     }
     trial[..root_len].copy_from_slice(root);
     trial[root_len] = 0;
@@ -150,7 +150,7 @@ pub fn sample_ratio(
     if up {
         crate::radix_carry::add_one(root);
     }
-    store_scaled_root(root, integer_remainder, stored_exponent)
+    store_scaled_root(scratch, root_len, stored_exponent)
 }
 
 #[cfg(test)]
@@ -269,7 +269,7 @@ mod tests {
     #[test]
     fn supplied_padded_root_tick_and_exact_ratio_store_one() {
         let exact = run_ratio(&[1], NonZeroU64::MIN, 0, DecimalScale::new(1).unwrap()).unwrap();
-        let stored = store_scaled_root(&mut [10, 0], &mut [0; 2], -1).unwrap();
+        let stored = store_scaled_root(vec![10, 0, 0, 0], 2, -1).unwrap();
         assert_eq!(
             crate::test_support::decimal_parts(&exact),
             ([1, 0, 0, 0], 0, false)

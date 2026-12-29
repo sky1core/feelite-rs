@@ -678,8 +678,12 @@ mod tests {
         let pattern = parse("a", Flags::default()).unwrap();
         let vm = Vm::new(&pattern);
         let (context, cancel) = EvaluationContext::cancellable();
-        let mut state =
-            Evaluation::with_context(None, feelite_decnum::DecimalScale::DEFAULT, &context);
+        let mut state = Evaluation::with_context(
+            None,
+            feelite_decnum::DecimalScale::DEFAULT,
+            &context,
+            crate::number::WideSlots::default(),
+        );
         let mut boundary = MatchBoundary {
             state: &mut state,
             span: Span {

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 use crate::{Diagnostic, Number, Span};
-use feelite_decnum::Uint256;
 #[cfg(verus_keep_ghost)]
 use vstd::prelude::*;
 
@@ -151,7 +150,7 @@ pub(crate) fn digits(raw: &str, style: TextStyle<'_>) -> Result<DecimalDigits, L
     Ok(DecimalDigits {
         digits,
         kept,
-        exponent: (significant - kept) as i64 - fractional as i64,
+        exponent: (significant - kept) as i32 - fractional as i32,
         negative,
     })
 }
@@ -164,7 +163,7 @@ const DECIMAL_DIGITS: usize = 38;
 pub(crate) struct DecimalDigits {
     digits: [u8; DECIMAL_DIGITS],
     kept: usize,
-    exponent: i64,
+    exponent: i32,
     negative: bool,
 }
 
@@ -176,11 +175,7 @@ impl DecimalDigits {
         let coefficient = self.digits[..self.kept]
             .iter()
             .fold(0u128, |value, digit| value * 10 + u128::from(*digit));
-        Number::from_parsed_literal(
-            Uint256([coefficient as u64, (coefficient >> 64) as u64, 0, 0]),
-            self.exponent,
-            self.negative,
-        )
+        Number::from_parsed_literal(coefficient, self.exponent, self.negative)
     }
 }
 

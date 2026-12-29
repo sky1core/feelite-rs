@@ -1,8 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use crate::{
-    Uint256, decimal_factors::strip_decimal_trailing_zeros, decimal_limb::scale_words,
-    radix_carry::LimbOp,
+    Uint256,
+    decimal_factors::{
+        strip_decimal_trailing_zeros, strip_u64_trailing_zeros, strip_u128_trailing_zeros,
+    },
+    decimal_limb::{
+        MAX_POWER10_SHIFT, POWER10_BITS, coefficient_u128, power10_u128, scale_words,
+        scaled_bit_bound, small_power10,
+    },
+    payload::{compare_equal_width, integer_words, read_u64, read_u128, read_uint256},
+    radix_carry::{LimbOp, combine},
 };
 use std::cmp::Ordering;
 
@@ -31,13 +39,9 @@ pub enum FixedExactError {
 }
 
 use FixedExactError::Unrepresentable;
-use FixedExactOperation::{Add, Multiply, Subtract};
+use FixedExactOperation::{Multiply, Subtract};
 
 type Scratch = [u64; 8];
-
-fn scratch(Uint256([a, b, c, d]): Uint256) -> Scratch {
-    [a, b, c, d, 0, 0, 0, 0]
-}
 
 impl FixedExactDecimal {
     #[cfg_attr(verus_keep_ghost, verus_verify)]
@@ -106,54 +110,14 @@ impl FixedExactDecimal {
     }
 }
 
-pub(crate) fn normalize_fixed(
-    original: Uint256,
-    exp: i128,
-    negative: bool,
-) -> Result<FixedExactDecimal, FixedExactError> {
-    normalize(scratch(original), exp, negative)
-}
-
-fn normalize(
-    original: Scratch,
-    exp: i128,
-    negative: bool,
-) -> Result<FixedExactDecimal, FixedExactError> {
-    let mut words = original;
-    let used = crate::payload::integer_words(&words);
-    normalize_words(&mut words[..used], &mut [0; 8], exp, negative)
-}
-
 #[inline]
-pub(crate) fn normalize_words<'a>(
-    words: &'a mut [u64],
-    scratch: &'a mut [u64],
+pub(crate) fn normalize_words(
+    words: Vec<u64>,
+    used: usize,
     exponent: i128,
     negative: bool,
 ) -> Result<FixedExactDecimal, FixedExactError> {
-    if words.is_empty() {
-        return Ok(FixedExactDecimal::from_parts(Uint256([0; 4]), 0, false));
-    }
-    let max = i128::from(i64::MAX);
-    let (words, removed) = strip_decimal_trailing_zeros(words, scratch, max - exponent);
-    let exponent = exponent + removed;
-    if words.len() > 4 {
-        return Err(Unrepresentable);
-    }
-    let mut coefficient = Uint256([0; 4]);
-    coefficient.0[..words.len()].copy_from_slice(words);
-    if exponent > max {
-        let distance = u64::try_from(exponent - max).map_err(|_| Unrepresentable)?;
-        let (scaled, fits) = coefficient.scale(distance);
-        return fits
-            .then(|| FixedExactDecimal::from_parts(scaled, i64::MAX, negative))
-            .ok_or(Unrepresentable);
-    }
-    Ok(FixedExactDecimal {
-        coefficient,
-        exponent: i64::try_from(exponent).map_err(|_| Unrepresentable)?,
-        negative,
-    })
+    normalize(WideNormalization { words, used }, exponent, negative).map(ExactDecimal::into_fixed)
 }
 
 impl FixedExactDecimal {
@@ -177,22 +141,10 @@ fn exponent_without_padding(words: Uint256, exp: i128) -> (Uint256, i128) {
     (coefficient, exp + i128::from(removed))
 }
 
-// A gap through 77 means (2^256 - 1) * (10^77 + 1) < 2^512,
-// so the aligned operands and their sum fit the scratch width exactly.
-
-fn align(words: Uint256, gap: u32) -> Scratch {
-    let mut out = scratch(words);
-    let (_, carry) = scale_words(&mut out, 4, u64::from(gap));
-    debug_assert_eq!(carry, 0);
-    out
-}
-
 pub(crate) fn product_coefficient_words(a: Uint256, b: Uint256) -> Scratch {
     let al = crate::payload::integer_words(&a.0);
     let bl = crate::payload::integer_words(&b.0);
-    let mut out = [0; 8];
-    mul_active(&a.0[..al], &b.0[..bl], &mut out);
-    out
+    Scratch::product(&a.0[..al], &b.0[..bl])
 }
 
 /// Multiply two radix-2^64 prefixes into a zeroed destination covering
@@ -204,15 +156,9 @@ pub(crate) fn mul_active(a: &[u64], b: &[u64], out: &mut [u64]) {
         for (word, &x) in words.iter_mut().zip(a) {
             (*word, carry) = x.carrying_mul_add(y, carry, *word);
         }
-        debug_assert_eq!(rest[0], 0);
+        debug_assert!(rest[0] == 0);
         rest[0] = carry;
     }
-}
-
-fn combine(a: Scratch, b: Scratch, op: LimbOp) -> Scratch {
-    let (value, propagated) = crate::radix_carry::combine(a, b, op);
-    debug_assert!(!propagated);
-    value
 }
 
 /// Whether two nonzero decimal bands force a wider-than-storable exact sum.
@@ -239,88 +185,592 @@ pub fn separated_fixed_sum_cannot_fit(gap: u128) -> bool {
     separated_exact_sum_cannot_fit(gap, 78, 0)
 }
 
-fn nonzero_sum(
-    mut a: Uint256,
-    mut ae: i128,
-    an: bool,
-    mut b: Uint256,
-    mut be: i128,
-    bn: bool,
-) -> Result<FixedExactDecimal, FixedExactError> {
-    if separated_fixed_sum_cannot_fit((ae - be).unsigned_abs()) {
-        (a, ae) = exponent_without_padding(a, ae);
-        (b, be) = exponent_without_padding(b, be);
-        // The low operand is now indivisible by ten. The exact sum is
-        // indivisible too, and even subtraction of the largest possible
-        // low coefficient cannot make 10^78 fit four words.
-        if separated_fixed_sum_cannot_fit((ae - be).unsigned_abs()) {
+#[derive(Clone, Copy)]
+pub struct ExactDecimalRef<'a> {
+    coefficient: &'a [u64],
+    exponent: i64,
+    negative: bool,
+}
+
+impl<'a> ExactDecimalRef<'a> {
+    #[inline]
+    pub fn from_narrow(words_le: &'a [u64; 2], exponent: i64, negative: bool) -> Self {
+        Self::from_words(words_le, exponent, negative)
+    }
+
+    #[inline]
+    pub fn from_wide(words_le: &'a [u64; 4], exponent: i64, negative: bool) -> Self {
+        Self::from_words(words_le, exponent, negative)
+    }
+
+    #[inline]
+    fn from_words(words_le: &'a [u64], exponent: i64, negative: bool) -> Self {
+        let used = integer_words(words_le);
+        Self {
+            coefficient: &words_le[..used],
+            exponent,
+            negative,
+        }
+    }
+
+    pub(crate) fn parts(self) -> (&'a [u64], i64, bool) {
+        (self.coefficient, self.exponent, self.negative)
+    }
+
+    #[inline]
+    pub fn is_zero(self) -> bool {
+        self.coefficient.is_empty()
+    }
+
+    #[inline]
+    pub(crate) fn bit_len(self) -> u32 {
+        let last = self.coefficient.len() - 1;
+        (last as u32) * 64 + 64 - self.coefficient[last].leading_zeros()
+    }
+}
+
+impl FixedExactDecimal {
+    #[inline]
+    pub fn as_operand(&self) -> ExactDecimalRef<'_> {
+        ExactDecimalRef::from_wide(&self.coefficient.0, self.exponent, self.negative)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NarrowDecimal {
+    pub coefficient: u128,
+    pub exponent: i64,
+    pub negative: bool,
+}
+
+#[derive(Clone, Copy)]
+pub enum ExactDecimal {
+    Narrow(NarrowDecimal),
+    Wide(FixedExactDecimal),
+}
+
+impl ExactDecimal {
+    pub(crate) const ZERO: Self = Self::Narrow(NarrowDecimal {
+        coefficient: 0,
+        exponent: 0,
+        negative: false,
+    });
+
+    #[inline]
+    #[doc(hidden)]
+    pub fn from_fixed(value: FixedExactDecimal) -> Self {
+        StoredCoefficient::from_wide(value.coefficient).decimal(value.exponent, value.negative)
+    }
+
+    #[inline]
+    #[doc(hidden)]
+    pub fn into_fixed(self) -> FixedExactDecimal {
+        match self {
+            Self::Narrow(NarrowDecimal {
+                coefficient,
+                exponent,
+                negative,
+            }) => FixedExactDecimal {
+                coefficient: Uint256([coefficient as u64, (coefficient >> 64) as u64, 0, 0]),
+                exponent,
+                negative,
+            },
+            Self::Wide(value) => value,
+        }
+    }
+}
+
+pub(crate) enum StoredCoefficient {
+    Narrow(u128),
+    Wide(Uint256),
+}
+
+impl StoredCoefficient {
+    pub(crate) fn from_words(words: &[u64]) -> Result<Self, FixedExactError> {
+        match words.len() {
+            0 => Ok(Self::Narrow(0)),
+            1 => Ok(Self::Narrow(u128::from(words[0]))),
+            2 => Ok(Self::Narrow(coefficient_u128(words[0], words[1]))),
+            3 | 4 => Ok(Self::Wide(read_uint256(words))),
+            _ => Err(Unrepresentable),
+        }
+    }
+
+    fn from_wide(coefficient: Uint256) -> Self {
+        match coefficient.0 {
+            [low, high, 0, 0] => Self::Narrow(coefficient_u128(low, high)),
+            _ => Self::Wide(coefficient),
+        }
+    }
+
+    fn pad_wide(coefficient: Uint256, places: u64) -> Result<Self, FixedExactError> {
+        let (scaled, fits) = coefficient.scale(places);
+        if !fits {
             return Err(Unrepresentable);
         }
+        Ok(Self::from_wide(scaled))
     }
 
-    let exp = ae.min(be);
+    #[inline]
+    fn decimal(self, exponent: i64, negative: bool) -> ExactDecimal {
+        match self {
+            Self::Narrow(0) => ExactDecimal::ZERO,
+            Self::Narrow(coefficient) => ExactDecimal::Narrow(NarrowDecimal {
+                coefficient,
+                exponent,
+                negative,
+            }),
+            Self::Wide(coefficient) => ExactDecimal::Wide(FixedExactDecimal {
+                coefficient,
+                exponent,
+                negative,
+            }),
+        }
+    }
+}
 
-    let a = align(a, (ae - exp) as u32);
-    let b = align(b, (be - exp) as u32);
-    if an == bn {
-        normalize(combine(a, b, LimbOp::Add), exp, an)
+pub(crate) trait Normalization: Sized {
+    fn is_zero(&self) -> bool;
+    fn strip(self, limit: i128) -> Result<(StoredCoefficient, i128), FixedExactError>;
+    fn pad(self, places: u64) -> Result<StoredCoefficient, FixedExactError>;
+}
+
+#[inline]
+pub(crate) fn normalize<C: Normalization>(
+    coefficient: C,
+    exponent: i128,
+    negative: bool,
+) -> Result<ExactDecimal, FixedExactError> {
+    if coefficient.is_zero() {
+        return Ok(ExactDecimal::ZERO);
+    }
+    let max = i128::from(i64::MAX);
+    if exponent > max {
+        let places = u64::try_from(exponent - max).map_err(|_| Unrepresentable)?;
+        return Ok(coefficient.pad(places)?.decimal(i64::MAX, negative));
+    }
+    let (coefficient, removed) = coefficient.strip(max - exponent)?;
+    let exponent = i64::try_from(exponent + removed).map_err(|_| Unrepresentable)?;
+    Ok(coefficient.decimal(exponent, negative))
+}
+
+struct WideNormalization<W> {
+    words: W,
+    used: usize,
+}
+
+trait NormalizationBuffer {
+    fn words_mut(&mut self) -> &mut [u64];
+}
+
+impl NormalizationBuffer for Scratch {
+    #[inline]
+    fn words_mut(&mut self) -> &mut [u64] {
+        self
+    }
+}
+
+impl NormalizationBuffer for Vec<u64> {
+    #[inline]
+    fn words_mut(&mut self) -> &mut [u64] {
+        self.as_mut_slice()
+    }
+}
+
+impl<W: NormalizationBuffer> Normalization for WideNormalization<W> {
+    fn is_zero(&self) -> bool {
+        self.used == 0
+    }
+
+    fn strip(mut self, limit: i128) -> Result<(StoredCoefficient, i128), FixedExactError> {
+        let words = &mut self.words.words_mut()[..self.used];
+        if self.used <= 8 {
+            strip_to_stored(words, &mut [0; 8], limit)
+        } else {
+            strip_to_stored(words, &mut vec![0; self.used], limit)
+        }
+    }
+
+    fn pad(mut self, places: u64) -> Result<StoredCoefficient, FixedExactError> {
+        if self.used > 4 {
+            return Err(Unrepresentable);
+        }
+        StoredCoefficient::pad_wide(read_uint256(&self.words.words_mut()[..self.used]), places)
+    }
+}
+
+#[inline]
+fn strip_to_stored(
+    words: &mut [u64],
+    scratch: &mut [u64],
+    limit: i128,
+) -> Result<(StoredCoefficient, i128), FixedExactError> {
+    let (words, removed) = strip_decimal_trailing_zeros(words, scratch, limit);
+    Ok((StoredCoefficient::from_words(words)?, removed))
+}
+
+pub(crate) trait Coefficient: Normalization + Copy {
+    fn read(words: &[u64]) -> Self;
+    fn bit_len(self) -> u32;
+    fn low_word(self) -> u64;
+    fn low_double_word(self) -> u128;
+    fn into_wide(self) -> Uint256;
+    fn strip_padding(self, limit: u64) -> (Self, u32);
+    fn stored(self) -> StoredCoefficient;
+
+    #[inline]
+    fn into_decimal(self, exponent: i64, negative: bool) -> ExactDecimal {
+        self.stored().decimal(exponent, negative)
+    }
+}
+
+impl Coefficient for Uint256 {
+    fn read(words: &[u64]) -> Self {
+        read_uint256(words)
+    }
+
+    fn bit_len(self) -> u32 {
+        crate::payload::coefficient_width(&self.0) as u32
+    }
+
+    fn low_word(self) -> u64 {
+        read_u64(&self.0)
+    }
+
+    fn low_double_word(self) -> u128 {
+        read_u128(&self.0)
+    }
+
+    fn into_wide(self) -> Uint256 {
+        self
+    }
+
+    fn strip_padding(self, limit: u64) -> (Self, u32) {
+        self.remove_decimal_padding(limit)
+    }
+
+    fn stored(self) -> StoredCoefficient {
+        StoredCoefficient::from_wide(self)
+    }
+}
+
+impl Normalization for Uint256 {
+    fn is_zero(&self) -> bool {
+        Uint256::is_zero(*self)
+    }
+
+    fn strip(self, limit: i128) -> Result<(StoredCoefficient, i128), FixedExactError> {
+        let (coefficient, removed) = self.strip_padding(limit.min(i128::from(u64::MAX)) as u64);
+        Ok((coefficient.stored(), i128::from(removed)))
+    }
+
+    fn pad(self, places: u64) -> Result<StoredCoefficient, FixedExactError> {
+        StoredCoefficient::pad_wide(self, places)
+    }
+}
+
+trait Workspace: Sized {
+    fn from_words(words: &[u64]) -> Self;
+    fn scale(self, gap: u32) -> Self;
+    fn product(a: &[u64], b: &[u64]) -> Self;
+    fn cmp(&self, rhs: &Self) -> Ordering;
+    fn combine(self, rhs: Self, op: LimbOp) -> Self;
+    fn normalize(self, exponent: i128, negative: bool) -> Result<ExactDecimal, FixedExactError>;
+}
+
+macro_rules! scalar_workspace {
+    ($scalar:ty, $read:ident, $power:ident, $strip:ident, $max_places:literal) => {
+        impl Workspace for $scalar {
+            fn from_words(words: &[u64]) -> Self {
+                Self::read(words)
+            }
+
+            fn scale(self, gap: u32) -> Self {
+                self * $power(gap)
+            }
+
+            fn product(a: &[u64], b: &[u64]) -> Self {
+                Self::from_words(a) * Self::from_words(b)
+            }
+
+            fn cmp(&self, rhs: &Self) -> Ordering {
+                Ord::cmp(self, rhs)
+            }
+
+            fn combine(self, rhs: Self, op: LimbOp) -> Self {
+                match op {
+                    LimbOp::Add => self + rhs,
+                    LimbOp::Subtract => self - rhs,
+                }
+            }
+
+            #[inline]
+            fn normalize(
+                self,
+                exponent: i128,
+                negative: bool,
+            ) -> Result<ExactDecimal, FixedExactError> {
+                normalize(self, exponent, negative)
+            }
+        }
+
+        impl Coefficient for $scalar {
+            fn read(words: &[u64]) -> Self {
+                $read(words)
+            }
+
+            fn bit_len(self) -> u32 {
+                Self::BITS - self.leading_zeros()
+            }
+
+            fn low_word(self) -> u64 {
+                self as u64
+            }
+
+            fn low_double_word(self) -> u128 {
+                u128::from(self)
+            }
+
+            fn into_wide(self) -> Uint256 {
+                let coefficient = u128::from(self);
+                Uint256([coefficient as u64, (coefficient >> 64) as u64, 0, 0])
+            }
+
+            fn strip_padding(self, limit: u64) -> (Self, u32) {
+                $strip(self, limit)
+            }
+
+            fn stored(self) -> StoredCoefficient {
+                StoredCoefficient::Narrow(u128::from(self))
+            }
+        }
+
+        impl Normalization for $scalar {
+            fn is_zero(&self) -> bool {
+                *self == 0
+            }
+
+            fn strip(self, limit: i128) -> Result<(StoredCoefficient, i128), FixedExactError> {
+                let (coefficient, removed) =
+                    self.strip_padding(limit.min(i128::from(u64::MAX)) as u64);
+                Ok((coefficient.stored(), i128::from(removed)))
+            }
+
+            fn pad(self, places: u64) -> Result<StoredCoefficient, FixedExactError> {
+                if places <= $max_places
+                    && self.bit_len() + POWER10_BITS[places as usize] <= Self::BITS
+                {
+                    return Ok(self.scale(places as u32).stored());
+                }
+                StoredCoefficient::pad_wide(self.into_wide(), places)
+            }
+        }
+    };
+}
+
+scalar_workspace!(u64, read_u64, small_power10, strip_u64_trailing_zeros, 19);
+scalar_workspace!(u128, read_u128, power10_u128, strip_u128_trailing_zeros, 38);
+
+impl Workspace for Scratch {
+    fn from_words(words: &[u64]) -> Self {
+        let mut buffer = [0; 8];
+        buffer[..words.len()].copy_from_slice(words);
+        buffer
+    }
+
+    fn scale(mut self, gap: u32) -> Self {
+        let used = integer_words(&self);
+        let (_, carry) = scale_words(&mut self, used, u64::from(gap));
+        debug_assert!(carry == 0);
+        self
+    }
+
+    fn product(a: &[u64], b: &[u64]) -> Self {
+        let mut out = [0; 8];
+        mul_active(a, b, &mut out);
+        out
+    }
+
+    fn cmp(&self, rhs: &Self) -> Ordering {
+        compare_equal_width(self, rhs)
+    }
+
+    fn combine(self, rhs: Self, op: LimbOp) -> Self {
+        let (value, carry) = combine(self, rhs, op);
+        debug_assert!(!carry);
+        value
+    }
+
+    fn normalize(self, exponent: i128, negative: bool) -> Result<ExactDecimal, FixedExactError> {
+        let used = integer_words(&self);
+        normalize(WideNormalization { words: self, used }, exponent, negative)
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Width {
+    Word,
+    DoubleWord,
+    EightWords,
+}
+
+impl Width {
+    pub(crate) fn for_bits(bits: u32) -> Self {
+        match bits {
+            0..=64 => Self::Word,
+            65..=128 => Self::DoubleWord,
+            _ => Self::EightWords,
+        }
+    }
+}
+
+#[inline]
+fn sum_width(high_bits: u32, low_bits: u32, gap: u32, op: LimbOp) -> Width {
+    let high_bits = scaled_bit_bound(high_bits, gap as usize);
+    Width::for_bits(high_bits.max(low_bits) + u32::from(matches!(op, LimbOp::Add)))
+}
+
+#[inline]
+fn product_width(a: ExactDecimalRef<'_>, b: ExactDecimalRef<'_>) -> Width {
+    Width::for_bits(a.bit_len() + b.bit_len())
+}
+
+#[inline]
+fn sum<W: Workspace>(
+    high: ExactDecimalRef<'_>,
+    low: ExactDecimalRef<'_>,
+    gap: u32,
+    exponent: i128,
+    op: LimbOp,
+) -> Result<ExactDecimal, FixedExactError> {
+    let a = W::from_words(high.coefficient);
+    let a = if gap == 0 { a } else { a.scale(gap) };
+    let b = W::from_words(low.coefficient);
+    if matches!(op, LimbOp::Add) {
+        return a.combine(b, op).normalize(exponent, high.negative);
+    }
+    let (larger, smaller, negative) = match a.cmp(&b) {
+        Ordering::Less => (b, a, low.negative),
+        Ordering::Equal | Ordering::Greater => (a, b, high.negative),
+    };
+    larger.combine(smaller, op).normalize(exponent, negative)
+}
+
+fn separated_sum(
+    high: ExactDecimalRef<'_>,
+    low: ExactDecimalRef<'_>,
+    op: LimbOp,
+) -> Result<ExactDecimal, FixedExactError> {
+    let without_padding = |value: ExactDecimalRef<'_>| {
+        exponent_without_padding(read_uint256(value.coefficient), i128::from(value.exponent))
+    };
+    let (a, ae) = without_padding(high);
+    let (b, be) = without_padding(low);
+    let gap = (ae - be).unsigned_abs();
+    if separated_fixed_sum_cannot_fit(gap) {
+        return Err(Unrepresentable);
+    }
+    let a = ExactDecimalRef::from_wide(&a.0, high.exponent, high.negative);
+    let b = ExactDecimalRef::from_wide(&b.0, low.exponent, low.negative);
+    if ae >= be {
+        sum::<Scratch>(a, b, gap as u32, be, op)
     } else {
-        match crate::payload::compare_equal_width(&a, &b) {
-            Ordering::Equal => Ok(FixedExactDecimal::from_parts(Uint256([0; 4]), 0, false)),
-            Ordering::Greater => normalize(combine(a, b, LimbOp::Subtract), exp, an),
-            Ordering::Less => normalize(combine(b, a, LimbOp::Subtract), exp, bn),
-        }
+        sum::<Scratch>(b, a, gap as u32, ae, op)
     }
 }
 
-fn multiply_exact(
-    a: FixedExactDecimal,
-    b: FixedExactDecimal,
-) -> Result<FixedExactDecimal, FixedExactError> {
-    normalize(
-        product_coefficient_words(a.coefficient, b.coefficient),
-        i128::from(a.exponent) + i128::from(b.exponent),
-        a.negative != b.negative,
-    )
+#[inline]
+fn product<W: Workspace>(
+    a: ExactDecimalRef<'_>,
+    b: ExactDecimalRef<'_>,
+    exponent: i128,
+) -> Result<ExactDecimal, FixedExactError> {
+    W::product(a.coefficient, b.coefficient).normalize(exponent, a.negative != b.negative)
 }
 
-/// Computes a single exact sum, difference or product without rounding.
-/// Eight words suffice for all possibly representable nonzero outcomes;
-/// the result uses one exact storage policy at either exponent boundary.
-#[doc(hidden)]
-pub fn fixed_decimal_arithmetic(
+#[inline]
+fn normalize_operand<W: Workspace>(
+    operand: ExactDecimalRef<'_>,
+) -> Result<ExactDecimal, FixedExactError> {
+    W::from_words(operand.coefficient).normalize(i128::from(operand.exponent), operand.negative)
+}
+
+#[inline]
+pub fn exact_arithmetic(
     op: FixedExactOperation,
-    a: FixedExactDecimal,
-    b: FixedExactDecimal,
-) -> Result<FixedExactDecimal, FixedExactError> {
-    let (an, bn) = (a.negative, b.negative != (op == Subtract));
-    match (op, a.coefficient.is_zero(), b.coefficient.is_zero()) {
-        (Add | Subtract, true, true) | (Multiply, true, _) | (Multiply, _, true) => {
-            Ok(FixedExactDecimal::from_parts(Uint256([0; 4]), 0, false))
+    a: ExactDecimalRef<'_>,
+    mut b: ExactDecimalRef<'_>,
+) -> Result<ExactDecimal, FixedExactError> {
+    let a_zero = a.is_zero();
+    let b_zero = b.is_zero();
+    if op == Multiply {
+        if a_zero || b_zero {
+            return Ok(ExactDecimal::ZERO);
         }
-        (Add | Subtract, false, true) => normalize_fixed(a.coefficient, i128::from(a.exponent), an),
-        (Add | Subtract, true, false) => normalize_fixed(b.coefficient, i128::from(b.exponent), bn),
-        (Add | Subtract, false, false) => nonzero_sum(
-            a.coefficient,
-            a.exponent.into(),
-            an,
-            b.coefficient,
-            b.exponent.into(),
-            bn,
-        ),
-        (Multiply, false, false) => multiply_exact(a, b),
+        let exponent = i128::from(a.exponent) + i128::from(b.exponent);
+        return match product_width(a, b) {
+            Width::Word => product::<u64>(a, b, exponent),
+            Width::DoubleWord => product::<u128>(a, b, exponent),
+            Width::EightWords => product::<Scratch>(a, b, exponent),
+        };
+    }
+
+    b.negative ^= op == Subtract;
+    if a_zero || b_zero {
+        let operand = if a_zero { b } else { a };
+        return match operand.coefficient.len() {
+            0 => Ok(ExactDecimal::ZERO),
+            1 => normalize_operand::<u64>(operand),
+            2 => normalize_operand::<u128>(operand),
+            _ => normalize_operand::<Scratch>(operand),
+        };
+    }
+    let (high, low) = if a.exponent >= b.exponent {
+        (a, b)
+    } else {
+        (b, a)
+    };
+    let gap = (high.exponent as u64).wrapping_sub(low.exponent as u64);
+    let magnitude_op = if high.negative == low.negative {
+        LimbOp::Add
+    } else {
+        LimbOp::Subtract
+    };
+    if gap > MAX_POWER10_SHIFT {
+        return separated_sum(high, low, magnitude_op);
+    }
+
+    let gap = gap as u32;
+    let exponent = i128::from(low.exponent);
+    match sum_width(high.bit_len(), low.bit_len(), gap, magnitude_op) {
+        Width::Word => sum::<u64>(high, low, gap, exponent, magnitude_op),
+        Width::DoubleWord => sum::<u128>(high, low, gap, exponent, magnitude_op),
+        Width::EightWords => sum::<Scratch>(high, low, gap, exponent, magnitude_op),
     }
 }
 
 #[cfg(test)]
+mod width_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
+    use FixedExactOperation::Add;
+
     fn input(words: [u64; 4], exponent: i64, negative: bool) -> FixedExactDecimal {
         FixedExactDecimal {
             coefficient: Uint256(words),
             exponent,
             negative,
         }
+    }
+
+    fn calculate(
+        op: FixedExactOperation,
+        a: &FixedExactDecimal,
+        b: &FixedExactDecimal,
+    ) -> Result<FixedExactDecimal, FixedExactError> {
+        exact_arithmetic(op, a.as_operand(), b.as_operand()).map(ExactDecimal::into_fixed)
     }
 
     fn run(
@@ -334,7 +784,7 @@ mod tests {
             b'*' => Multiply,
             _ => panic!("test operation"),
         };
-        fixed_decimal_arithmetic(op, *a, *b)
+        calculate(op, a, b)
     }
 
     fn scalar(x: u128) -> [u64; 4] {
@@ -345,6 +795,49 @@ mod tests {
         assert_eq!(
             (actual.coefficient.0, actual.exponent, actual.negative),
             (words, exp, neg)
+        );
+    }
+
+    #[test]
+    fn normalization_preserves_full_decimal_strip_limit() {
+        struct PowerOfTen(i128);
+
+        impl Normalization for PowerOfTen {
+            fn is_zero(&self) -> bool {
+                false
+            }
+
+            fn strip(self, limit: i128) -> Result<(StoredCoefficient, i128), FixedExactError> {
+                let removed = self.0.min(limit);
+                let coefficient = 10_u128.pow(u32::try_from(self.0 - removed).unwrap());
+                Ok((StoredCoefficient::Narrow(coefficient), removed))
+            }
+
+            fn pad(self, _places: u64) -> Result<StoredCoefficient, FixedExactError> {
+                unreachable!()
+            }
+        }
+
+        const TWO_TO_64: i128 = 1 << 64;
+        let min = i128::from(i64::MIN);
+        let actual = [
+            (TWO_TO_64, min - 1),
+            (TWO_TO_64 - 1, min),
+            (TWO_TO_64, min - 2),
+        ]
+        .map(|(zeros, exponent)| {
+            normalize(PowerOfTen(zeros), exponent, false).map(|value| {
+                let fixed = value.into_fixed();
+                (fixed.coefficient.0, fixed.exponent, fixed.negative)
+            })
+        });
+        assert_eq!(
+            actual,
+            [
+                Ok((scalar(1), i64::MAX, false)),
+                Ok((scalar(1), i64::MAX, false)),
+                Ok((scalar(1), i64::MAX - 1, false)),
+            ],
         );
     }
 
@@ -565,36 +1058,23 @@ mod tests {
         let y = input([5, 0, 1, 0], 0, false);
         let minus_x = input(x.coefficient.0, x.exponent, true);
         let z = input([11, 0, 0, 0], -3, true);
+        check(calculate(Add, &x, &y).unwrap(), [35, 0, 11, 0], 0, false);
         check(
-            fixed_decimal_arithmetic(Add, x, y).unwrap(),
-            [35, 0, 11, 0],
-            0,
-            false,
-        );
-        check(
-            fixed_decimal_arithmetic(Add, y, minus_x).unwrap(),
+            calculate(Add, &y, &minus_x).unwrap(),
             [25, 0, 9, 0],
             0,
             true,
         );
+        check(calculate(Subtract, &y, &x).unwrap(), [25, 0, 9, 0], 0, true);
         check(
-            fixed_decimal_arithmetic(Subtract, y, x).unwrap(),
-            [25, 0, 9, 0],
-            0,
-            true,
-        );
-        check(
-            fixed_decimal_arithmetic(Multiply, x, z).unwrap(),
+            calculate(Multiply, &x, &z).unwrap(),
             [33, 0, 11, 0],
             -2,
             true,
         );
         // After removing the factor ten from x, the product of the
         // two odd coefficients exceeds 2^256 and is 9×1 ≡ 9 mod 10.
-        assert!(matches!(
-            fixed_decimal_arithmetic(Multiply, x, y),
-            Err(Unrepresentable)
-        ));
+        assert!(matches!(calculate(Multiply, &x, &y), Err(Unrepresentable)));
     }
 
     #[test]
@@ -605,12 +1085,7 @@ mod tests {
         // All three operations have the exact value 12/10. No input
         // padding decides which storage representation the result uses.
         for (op, other) in [(Add, zero), (Subtract, zero), (Multiply, one)] {
-            check(
-                fixed_decimal_arithmetic(op, x, other).unwrap(),
-                scalar(12),
-                -1,
-                false,
-            );
+            check(calculate(op, &x, &other).unwrap(), scalar(12), -1, false);
         }
 
         let one = input(scalar(1), 0, false);
@@ -634,7 +1109,7 @@ mod tests {
         ] {
             for (op, other) in [(Add, zero), (Subtract, zero), (Multiply, one)] {
                 check(
-                    fixed_decimal_arithmetic(op, raw, other).unwrap(),
+                    calculate(op, &raw, &other).unwrap(),
                     expected.coefficient.0,
                     expected.exponent,
                     expected.negative,

@@ -235,8 +235,12 @@ pub(super) fn matching_indices<'a>(
 #[cfg(kani)]
 mod number_equality_kani {
     use super::{Pending, compare_expression};
-    use crate::eval::number_comparison_kani::{arbitrary_order, parts, signed_zero_with_exponent};
+    use crate::eval::number_comparison_kani::{
+        arbitrary_narrow_order, arbitrary_order, arbitrary_ref_order, operand_parts, parts,
+        signed_zero_with_exponent,
+    };
     use crate::{Entry, Number, Span, Value};
+    use feelite_decnum::fixed_exact::ExactDecimalRef;
 
     // Symbolic execution walks the list and context arms, which two numbers
     // never reach. These stubs panic, so a reachable call fails the harness
@@ -258,11 +262,16 @@ mod number_equality_kani {
 
     // The `Value`s are forgotten, as in `number_comparison_kani`.
     #[kani::proof]
-    #[kani::unwind(3)]
+    #[kani::unwind(5)]
     #[kani::stub(
-        feelite_decnum::fixed_compare::fixed_parts_order,
-        crate::eval::number_comparison_kani::arbitrary_order
+        feelite_decnum::fixed_compare::exact_decimal_order,
+        arbitrary_ref_order
     )]
+    #[kani::stub(
+        feelite_decnum::fixed_compare::narrow_decimal_order,
+        arbitrary_narrow_order
+    )]
+    #[kani::stub(operand_parts, ExactDecimalRef::parts)]
     #[kani::stub(super::match_context_keys, context_keys_unreachable)]
     #[kani::stub(super::first_child, first_child_unreachable)]
     fn numeric_equality_follows_the_order() {

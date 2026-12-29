@@ -6,15 +6,24 @@ use super::{
 };
 use crate::{
     Uint256,
-    decimal_factors::{DecimalFactor, remove_factors, strip_word_trailing_zeros},
-    decimal_limb::{POWER10_CHUNK_DIGITS, scale_words, small_power10},
-    fixed_exact::FixedExactDecimal,
+    decimal_discard::DiscardCoefficient,
+    decimal_factors::{
+        DecimalFactor, remove_factors, remove_u64_factors, remove_u128_factors,
+        strip_word_trailing_zeros,
+    },
+    decimal_limb::{
+        MAX_POWER10_SHIFT, POWER10_CHUNK_DIGITS, power10_u128, scale_words, scaled_bit_bound,
+        small_power10,
+    },
+    fixed_exact::{
+        ExactDecimal, ExactDecimalRef,
+        normalized::{Coefficient, Width, normalize},
+    },
 };
 use core::cmp::Ordering;
 
 #[cfg(verus_keep_ghost)]
 use vstd::prelude::*;
-const ZERO: Uint256 = Uint256([0, 0, 0, 0]);
 
 #[cfg_attr(verus_keep_ghost, verus_spec(out =>
     ensures out.is_ok() <==> crate::magnitude(coefficient) > 0,
@@ -72,73 +81,209 @@ fn multiply_factor(mut value: Uint256, factor: u64, mut count: u32) -> Option<Ui
     Some(value)
 }
 
-struct QuantumQuotient {
-    coefficient: Uint256,
+trait DivisionCoefficient: DiscardCoefficient {
+    const BITS: u32;
+
+    fn div_rem(self, divisor: Self) -> Result<(Self, Self), CompactDivisionError>;
+    fn scaled_div_rem(
+        self,
+        divisor: Self,
+        shift: i128,
+    ) -> Result<(Self, Self, i128), CompactDivisionError>;
+    fn midpoint(self, divisor: Self) -> Ordering;
+    fn automatic_fits(self, increment: bool) -> bool;
+    fn valuation(self, factor: DecimalFactor) -> (Self, u32);
+    fn remove_factor(self, factor: DecimalFactor, limit: u32) -> (Self, u32);
+    fn multiply(self, factor: DecimalFactor, count: u32) -> Option<Self>;
+}
+
+macro_rules! scalar_division {
+    ($scalar:ty, $power:ident, $remove:ident) => {
+        impl DivisionCoefficient for $scalar {
+            const BITS: u32 = <$scalar>::BITS;
+
+            #[inline]
+            fn div_rem(self, divisor: Self) -> Result<(Self, Self), CompactDivisionError> {
+                let quotient = self / divisor;
+                Ok((quotient, self - quotient * divisor))
+            }
+
+            #[inline]
+            fn scaled_div_rem(
+                self,
+                divisor: Self,
+                shift: i128,
+            ) -> Result<(Self, Self, i128), CompactDivisionError> {
+                let scaled = self.wrapping_mul($power(shift as u32));
+                let (quotient, remainder) = scaled.div_rem(divisor)?;
+                if remainder != 0 || shift == 0 {
+                    return Ok((quotient, remainder, 0));
+                }
+                let twos = divisor.trailing_zeros();
+                let (_, fives) = divisor.valuation(DecimalFactor::Five);
+                let padding = (shift as u32).saturating_sub(twos.max(fives));
+                Ok((quotient / $power(padding), remainder, i128::from(padding)))
+            }
+
+            fn midpoint(self, divisor: Self) -> Ordering {
+                self.cmp(&(divisor - self))
+            }
+
+            fn automatic_fits(self, _increment: bool) -> bool {
+                true
+            }
+
+            #[inline]
+            fn valuation(self, factor: DecimalFactor) -> (Self, u32) {
+                self.remove_factor(factor, Self::BITS - 1)
+            }
+
+            #[inline]
+            fn remove_factor(self, factor: DecimalFactor, limit: u32) -> (Self, u32) {
+                $remove(self, factor, limit)
+            }
+
+            #[inline]
+            fn multiply(self, factor: DecimalFactor, count: u32) -> Option<Self> {
+                Some(match factor {
+                    DecimalFactor::Two => self.wrapping_shl(count),
+                    DecimalFactor::Five => self.wrapping_mul((5 as Self).wrapping_pow(count)),
+                })
+            }
+        }
+    };
+}
+
+scalar_division!(u64, small_power10, remove_u64_factors);
+scalar_division!(u128, power10_u128, remove_u128_factors);
+
+impl DivisionCoefficient for Uint256 {
+    const BITS: u32 = 256;
+
+    fn div_rem(self, divisor: Self) -> Result<(Self, Self), CompactDivisionError> {
+        Ok(fixed_scaled_div_rem(self, checked_divisor(divisor)?))
+    }
+
+    fn scaled_div_rem(
+        self,
+        divisor: Self,
+        shift: i128,
+    ) -> Result<(Self, Self, i128), CompactDivisionError> {
+        let denominator = checked_divisor(divisor)?;
+        let (mut q, mut r) = fixed_scaled_div_rem(self, denominator);
+        let mut places_left = shift;
+        while places_left > 0 && !r.is_zero() {
+            let mut places = places_left.min(i128::from(POWER10_CHUNK_DIGITS)) as u32;
+            let [a, b, c, d] = r.0;
+            let mut scaled = [a, b, c, d, 0];
+            scale_words(
+                &mut scaled,
+                crate::payload::integer_words(&r.0),
+                u64::from(places),
+            );
+            let ([mut digits, ..], next) = fixed_limb_div_rem(scaled, denominator);
+            if next.is_zero() {
+                let (stripped, removed) = strip_word_trailing_zeros(digits);
+                digits = stripped;
+                places -= removed;
+            }
+            if crate::radix_carry::multiply_add(&mut q.0, small_power10(places), digits) != 0 {
+                return Err(CompactDivisionError::Unrepresentable);
+            }
+            r = next;
+            places_left -= i128::from(places);
+        }
+
+        Ok((q, r, places_left))
+    }
+
+    fn midpoint(self, divisor: Self) -> Ordering {
+        let complement = divisor.wrapping_sub(self);
+        crate::payload::compare_equal_width(&self.0, &complement.0)
+    }
+
+    fn automatic_fits(self, increment: bool) -> bool {
+        crate::round::automatic_coefficient_fits(&self.0, increment)
+    }
+
+    fn valuation(self, factor: DecimalFactor) -> (Self, u32) {
+        if let [_, _, 0, 0] = self.0 {
+            return self.remove_factor(factor, Self::BITS - 1);
+        }
+        let (residual, count) = factor_valuation(NonzeroDivisor(self), factor);
+        (residual.value(), count)
+    }
+
+    fn remove_factor(self, factor: DecimalFactor, limit: u32) -> (Self, u32) {
+        if limit == 0 {
+            return (self, 0);
+        }
+        match self.0 {
+            [word, 0, 0, 0] => {
+                let (coefficient, count) = word.remove_factor(factor, limit);
+                (coefficient.into_wide(), count)
+            }
+            [_, _, 0, 0] => {
+                let (coefficient, count) = self.low_double_word().remove_factor(factor, limit);
+                (coefficient.into_wide(), count)
+            }
+            _ => remove_factors(self, factor, u64::from(limit)),
+        }
+    }
+
+    fn multiply(self, factor: DecimalFactor, count: u32) -> Option<Self> {
+        multiply_factor(
+            self,
+            match factor {
+                DecimalFactor::Two => 2,
+                DecimalFactor::Five => 5,
+            },
+            count,
+        )
+    }
+}
+
+struct QuantumQuotient<W> {
+    coefficient: W,
     exponent: i128,
     midpoint: Ordering,
     inexact: bool,
 }
 
-fn quantum_quotient(
-    numerator: Uint256,
-    denominator: NonzeroDivisor,
+#[inline]
+fn quantum_quotient<W: DivisionCoefficient>(
+    numerator: W,
+    denominator: W,
     delta: i128,
     quantum: i128,
-) -> Result<QuantumQuotient, CompactDivisionError> {
+) -> Result<QuantumQuotient<W>, CompactDivisionError> {
     let shift = delta - quantum;
-    let divisor = denominator.0;
-
-    let (mut q, mut r) = fixed_scaled_div_rem(numerator, denominator);
     if shift < 0 {
-        let dropped = crate::decimal_discard::discard(&mut q.0, (-shift) as u128);
+        let (q, r) = numerator.div_rem(denominator)?;
+        let (coefficient, dropped) = q.discard((-shift) as u128);
         return Ok(QuantumQuotient {
-            coefficient: q,
+            coefficient,
             exponent: quantum,
             midpoint: dropped.midpoint(!r.is_zero()),
             inexact: dropped.nonzero() || !r.is_zero(),
         });
     }
-    let mut place = delta;
-    while place > quantum && !r.is_zero() {
-        let mut places = (place - quantum).min(i128::from(POWER10_CHUNK_DIGITS)) as u32;
-        let [a, b, c, d] = r.0;
-        let mut scaled = [a, b, c, d, 0];
-        scale_words(
-            &mut scaled,
-            crate::payload::integer_words(&r.0),
-            u64::from(places),
-        );
-        let ([mut digits, ..], next) = fixed_limb_div_rem(scaled, denominator);
-        if next.is_zero() {
-            let (stripped, removed) = strip_word_trailing_zeros(digits);
-            digits = stripped;
-            places -= removed;
-        }
-        if crate::radix_carry::multiply_add(&mut q.0, small_power10(places), digits) != 0 {
-            return Err(CompactDivisionError::Unrepresentable);
-        }
-        r = next;
-        place -= i128::from(places);
-    }
-
-    let complement = divisor.wrapping_sub(r);
-    let midpoint = crate::payload::compare_equal_width(&r.0, &complement.0);
+    let (coefficient, remainder, places_left) = numerator.scaled_div_rem(denominator, shift)?;
     Ok(QuantumQuotient {
-        coefficient: q,
-        exponent: place,
-        midpoint,
-        inexact: !r.is_zero(),
+        coefficient,
+        exponent: quantum + places_left,
+        midpoint: remainder.midpoint(denominator),
+        inexact: !remainder.is_zero(),
     })
 }
 
-fn result(
-    coefficient: Uint256,
+#[inline]
+fn result<W: DivisionCoefficient>(
+    coefficient: W,
     exponent: i128,
     negative: bool,
-) -> Result<FixedExactDecimal, CompactDivisionError> {
-    use crate::fixed_exact::normalize_fixed;
-    normalize_fixed(coefficient, exponent, negative)
-        .map_err(|_| CompactDivisionError::Unrepresentable)
+) -> Result<ExactDecimal, CompactDivisionError> {
+    normalize(coefficient, exponent, negative).map_err(|_| CompactDivisionError::Unrepresentable)
 }
 
 #[derive(Clone, Copy)]
@@ -148,11 +293,12 @@ enum QuantumRounding {
     HalfEven,
 }
 
-fn finish_rounded_quantum(
-    value: QuantumQuotient,
+#[inline]
+fn finish_rounded_quantum<W: DivisionCoefficient>(
+    value: QuantumQuotient<W>,
     mode: QuantumRounding,
     negative: bool,
-) -> Result<FixedExactDecimal, CompactDivisionError> {
+) -> Result<ExactDecimal, CompactDivisionError> {
     let mut q = value.coefficient;
     let exponent = value.exponent;
     let increment = value.inexact
@@ -162,70 +308,165 @@ fn finish_rounded_quantum(
             QuantumRounding::HalfEven => crate::round::half_even_increment(
                 matches!(value.midpoint, Ordering::Greater),
                 matches!(value.midpoint, Ordering::Equal),
-                q.0[0] & 1 != 0,
+                q.is_odd(),
             ),
         };
-    if value.inexact
-        && matches!(mode, QuantumRounding::HalfEven)
-        && !crate::round::automatic_coefficient_fits(&q.0, increment)
-    {
+    if value.inexact && matches!(mode, QuantumRounding::HalfEven) && !q.automatic_fits(increment) {
         return Err(CompactDivisionError::Unrepresentable);
     }
-    if increment && crate::radix_carry::add_one(&mut q.0) {
-        return Err(CompactDivisionError::Unrepresentable);
+    if increment {
+        let (incremented, carry) = q.add_one();
+        if carry {
+            return Err(CompactDivisionError::Unrepresentable);
+        }
+        q = incremented;
     }
     result(q, exponent, negative)
 }
 
-fn exact_quotient(
-    numerator: Uint256,
-    denominator: NonzeroDivisor,
+#[inline]
+fn exact_quotient<W: DivisionCoefficient>(
+    numerator: W,
+    denominator: W,
     delta: i128,
     negative: bool,
-) -> Result<FixedExactDecimal, CompactDivisionError> {
-    let (n, numerator_tens) = numerator.remove_decimal_padding(u64::MAX);
-    let (d, denominator_tens) = denominator.value().remove_decimal_padding(u64::MAX);
-    let (d, twos) = factor_valuation(NonzeroDivisor(d), DecimalFactor::Two);
-    let (residual, fives) = factor_valuation(d, DecimalFactor::Five);
+) -> Result<ExactDecimal, CompactDivisionError> {
+    let (n, numerator_tens) = numerator.strip_padding(u64::MAX);
+    let (d, denominator_tens) = denominator.strip_padding(u64::MAX);
+    let (d, twos) = d.valuation(DecimalFactor::Two);
+    let (residual, fives) = d.valuation(DecimalFactor::Five);
+    let exponent = delta + i128::from(numerator_tens) - i128::from(denominator_tens);
+    let width = if W::BITS == u64::BITS {
+        Width::Word
+    } else {
+        let numerator_bits = n.bit_len();
+        if numerator_bits > u128::BITS {
+            Width::EightWords
+        } else {
+            Width::for_bits(numerator_bits.max(residual.bit_len()))
+        }
+    };
+    match width {
+        Width::Word => reduce_and_complete(
+            n.low_word(),
+            residual.low_word(),
+            twos,
+            fives,
+            exponent,
+            negative,
+        ),
+        Width::DoubleWord => reduce_and_complete(
+            n.low_double_word(),
+            residual.low_double_word(),
+            twos,
+            fives,
+            exponent,
+            negative,
+        ),
+        Width::EightWords => reduce_and_complete(
+            n.into_wide(),
+            residual.into_wide(),
+            twos,
+            fives,
+            exponent,
+            negative,
+        ),
+    }
+}
+
+#[inline]
+fn reduce_and_complete<W: DivisionCoefficient>(
+    n: W,
+    residual: W,
+    twos: u32,
+    fives: u32,
+    exponent: i128,
+    negative: bool,
+) -> Result<ExactDecimal, CompactDivisionError> {
     // A decimal can absorb powers of two and five but no other prime
     // factor of the divisor. One quotient/remainder by the residual
     // coprime-to-ten part decides exact termination, without a GCD pass.
-    let (n, remainder) = fixed_scaled_div_rem(n, residual);
+    let (n, remainder) = n.div_rem(residual)?;
     if !remainder.is_zero() {
         return Err(CompactDivisionError::NonTerminating);
     }
-    let (n, cancelled_twos) = remove_factors(n, DecimalFactor::Two, u64::from(twos));
-    let (n, cancelled_fives) = remove_factors(n, DecimalFactor::Five, u64::from(fives));
+    let (n, cancelled_twos) = n.remove_factor(DecimalFactor::Two, twos);
+    let (n, cancelled_fives) = n.remove_factor(DecimalFactor::Five, fives);
     let twos = twos - cancelled_twos;
     let fives = fives - cancelled_fives;
-
-    // Only one factor is missing. The reduced numerator is coprime to
-    // the remaining denominator, so this cannot introduce a trailing zero.
     let places = twos.max(fives);
-    let coefficient = multiply_factor(n, 2, places - twos)
-        .and_then(|n| multiply_factor(n, 5, places - fives))
-        .ok_or(CompactDivisionError::Unrepresentable)?;
-    let exponent =
-        delta + i128::from(numerator_tens) - i128::from(denominator_tens) - i128::from(places);
+    let exponent = exponent - i128::from(places);
 
-    result(coefficient, exponent, negative)
+    // The reduced numerator is coprime to the remaining denominator.
+    if places == 0 {
+        return reduced_quotient_result(n, exponent, negative);
+    }
+    let (factor, count, growth) = if twos > fives {
+        let count = twos - fives;
+        (DecimalFactor::Five, count, 1 + (count * 137) / 59)
+    } else {
+        let count = fives - twos;
+        (DecimalFactor::Two, count, count)
+    };
+    match Width::for_bits(n.bit_len() + growth) {
+        Width::Word => finish_exact(n.low_word(), factor, count, exponent, negative),
+        Width::DoubleWord => finish_exact(n.low_double_word(), factor, count, exponent, negative),
+        Width::EightWords => finish_exact(n.into_wide(), factor, count, exponent, negative),
+    }
+}
+
+#[inline]
+fn finish_exact<W: DivisionCoefficient>(
+    coefficient: W,
+    factor: DecimalFactor,
+    count: u32,
+    exponent: i128,
+    negative: bool,
+) -> Result<ExactDecimal, CompactDivisionError> {
+    let coefficient = coefficient
+        .multiply(factor, count)
+        .ok_or(CompactDivisionError::Unrepresentable)?;
+    reduced_quotient_result(coefficient, exponent, negative)
+}
+
+#[inline]
+fn reduced_quotient_result<W: DivisionCoefficient>(
+    coefficient: W,
+    exponent: i128,
+    negative: bool,
+) -> Result<ExactDecimal, CompactDivisionError> {
+    if let Ok(exponent) = i64::try_from(exponent) {
+        return Ok(coefficient.into_decimal(exponent, negative));
+    }
+    if exponent > i128::from(i64::MAX) {
+        return result(coefficient, exponent, negative);
+    }
+    Err(CompactDivisionError::Unrepresentable)
 }
 
 pub fn divide_fixed(
-    a: FixedExactDecimal,
-    b: FixedExactDecimal,
+    a: ExactDecimalRef<'_>,
+    b: ExactDecimalRef<'_>,
     kind: CompactDivisionKind,
-) -> Result<FixedExactDecimal, CompactDivisionError> {
-    let denominator = checked_divisor(b.coefficient)?;
-    if a.coefficient.is_zero() {
-        return result(ZERO, 0, false);
+) -> Result<ExactDecimal, CompactDivisionError> {
+    if b.is_zero() {
+        return Err(CompactDivisionError::ZeroDivisor);
+    }
+    if a.is_zero() {
+        return Ok(ExactDecimal::ZERO);
     }
 
-    let negative = a.negative != b.negative;
-    let delta = i128::from(a.exponent) - i128::from(b.exponent);
+    let (n, ae, an) = a.parts();
+    let (d, be, bn) = b.parts();
+    let negative = an != bn;
+    let delta = i128::from(ae) - i128::from(be);
     let (quantum, rounding) = match kind {
         CompactDivisionKind::Exact => {
-            return exact_quotient(a.coefficient, denominator, delta, negative);
+            return match n.len().max(d.len()) {
+                1 => exact_quotient(u64::read(n), u64::read(d), delta, negative),
+                2 => exact_quotient(u128::read(n), u128::read(d), delta, negative),
+                _ => exact_quotient(Uint256::read(n), Uint256::read(d), delta, negative),
+            };
         }
         CompactDivisionKind::Floor if negative => (0, QuantumRounding::AwayFromZero),
         CompactDivisionKind::Ceil if !negative => (0, QuantumRounding::AwayFromZero),
@@ -234,9 +475,55 @@ pub fn divide_fixed(
             (-i128::from(scale.get()), QuantumRounding::HalfEven)
         }
     };
+    let shift = delta - quantum;
+    let width = if shift <= i128::from(MAX_POWER10_SHIFT) {
+        let scaled_bits = scaled_bit_bound(a.bit_len(), shift.max(0) as usize);
+        Width::for_bits(scaled_bits.max(b.bit_len()))
+    } else {
+        Width::EightWords
+    };
+    match width {
+        Width::Word => rounded(
+            u64::read(n),
+            u64::read(d),
+            delta,
+            quantum,
+            rounding,
+            negative,
+        ),
+        Width::DoubleWord => rounded(
+            u128::read(n),
+            u128::read(d),
+            delta,
+            quantum,
+            rounding,
+            negative,
+        ),
+        Width::EightWords => rounded(
+            Uint256::read(n),
+            Uint256::read(d),
+            delta,
+            quantum,
+            rounding,
+            negative,
+        ),
+    }
+}
 
-    let value = quantum_quotient(a.coefficient, denominator, delta, quantum)?;
-    finish_rounded_quantum(value, rounding, negative)
+#[inline]
+fn rounded<W: DivisionCoefficient>(
+    numerator: W,
+    denominator: W,
+    delta: i128,
+    quantum: i128,
+    mode: QuantumRounding,
+    negative: bool,
+) -> Result<ExactDecimal, CompactDivisionError> {
+    finish_rounded_quantum(
+        quantum_quotient(numerator, denominator, delta, quantum)?,
+        mode,
+        negative,
+    )
 }
 
 #[cfg(kani)]
@@ -248,18 +535,92 @@ mod premises_native;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::DecimalScale;
+    use crate::{DecimalScale, fixed_exact::FixedExactDecimal, test_support::decimal_limbs};
+
+    fn decimal_words(text: &str) -> [u64; 4] {
+        let words = decimal_limbs(text);
+        crate::payload::read_uint256(&words).0
+    }
+
+    #[test]
+    fn scaled_quotient_crosses_scalar_widths() {
+        let denominator = number([3, 0, 0, 0], 0, false);
+        let kind = CompactDivisionKind::HalfEven(DecimalScale::new(0).unwrap());
+        for (n, expected, e) in [
+            ("1152921504606846975", "384307168202282325", 1),
+            ("1152921504606846976", "3843071682022823253", 0),
+            (
+                "21267647932558653966460912964485513215",
+                "7089215977519551322153637654828504405",
+                1,
+            ),
+            (
+                "21267647932558653966460912964485513216",
+                "70892159775195513221536376548285044053",
+                0,
+            ),
+        ] {
+            let numerator = number(decimal_words(n), 1, false);
+            assert_eq!(
+                divide(&numerator, &denominator, kind),
+                Ok((decimal_words(expected), e, false)),
+                "{n} * 10 / 3"
+            );
+        }
+    }
+
+    #[test]
+    fn exact_completion_crosses_scalar_widths() {
+        let one = number([1, 0, 0, 0], 0, false);
+        for (power, five_power) in [
+            (27, "7450580596923828125"),
+            (28, "37252902984619140625"),
+            (54, "55511151231257827021181583404541015625"),
+            (56, "1387778780781445675529539585113525390625"),
+        ] {
+            let divisor = number([1 << power, 0, 0, 0], 0, false);
+            assert_eq!(
+                divide(&one, &divisor, CompactDivisionKind::Exact),
+                Ok((decimal_words(five_power), -power, false))
+            );
+        }
+    }
+
+    #[test]
+    fn terminating_quotient_keeps_the_canonical_exponent_and_sign() {
+        let kind = CompactDivisionKind::HalfEven(DecimalScale::new(19).unwrap());
+        let eight = number([8, 0, 0, 0], 0, false);
+        let one = number([1, 0, 0, 0], 0, true);
+        assert_eq!(divide(&one, &eight, kind), Ok(([125, 0, 0, 0], -3, true)));
+
+        let upper = number([1, 0, 0, 0], i64::MAX, false);
+        let shifted_eight = number([8, 0, 0, 0], -4, false);
+        let expected = Ok(([1250, 0, 0, 0], i64::MAX, false));
+        assert_eq!(divide(&upper, &shifted_eight, kind), expected);
+        assert_eq!(
+            divide(&upper, &shifted_eight, CompactDivisionKind::Exact),
+            expected
+        );
+
+        let zero = number([0; 4], i64::MAX, true);
+        assert_eq!(divide(&zero, &eight, kind), Ok(([0; 4], 0, false)));
+        assert_eq!(
+            divide(&zero, &zero, kind),
+            Err(CompactDivisionError::ZeroDivisor)
+        );
+    }
 
     #[test]
     fn exact_full_width_and_inexact_carry_at_automatic_bound() {
         let numerator = 10u128.pow(38) - 1;
         let words = [numerator as u64, (numerator >> 64) as u64, 0, 0];
         let exact = divide_fixed(
-            number(words, 0, false),
-            number([1, 0, 0, 0], 0, false),
+            number(words, 0, false).as_operand(),
+            number([1, 0, 0, 0], 0, false).as_operand(),
             CompactDivisionKind::Exact,
         )
-        .unwrap();
+        .unwrap()
+        .into_fixed();
         assert_eq!(exact.coefficient.0, words);
 
         // Python integer divmod independently gives round_half_even(
@@ -279,7 +640,12 @@ mod tests {
         );
         let mode = CompactDivisionKind::HalfEven(crate::DecimalScale::new(38).unwrap());
         assert_eq!(
-            divide_fixed(number([1, 0, 0, 0], 115, false), divisor, mode).err(),
+            divide_fixed(
+                number([1, 0, 0, 0], 115, false).as_operand(),
+                divisor.as_operand(),
+                mode
+            )
+            .err(),
             Some(CompactDivisionError::Unrepresentable)
         );
     }
@@ -297,7 +663,10 @@ mod tests {
         right: &FixedExactDecimal,
         kind: CompactDivisionKind,
     ) -> Result<([u64; 4], i64, bool), CompactDivisionError> {
-        divide_fixed(*left, *right, kind).map(|v| (v.coefficient.0, v.exponent, v.negative))
+        divide_fixed(left.as_operand(), right.as_operand(), kind).map(|v| {
+            let v = v.into_fixed();
+            (v.coefficient.0, v.exponent, v.negative)
+        })
     }
 
     // 15/9 × 10^-1 reduces to 1/6 with denominator 2 × 3; no finite

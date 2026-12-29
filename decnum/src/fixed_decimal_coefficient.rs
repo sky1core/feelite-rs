@@ -1,5 +1,48 @@
 // SPDX-License-Identifier: Apache-2.0
-use crate::Uint256;
+pub use crate::decimal_factors::strip_u128_trailing_zeros;
+
+use crate::{Uint256, decimal_limb::digits_u128};
+
+#[doc(hidden)]
+pub trait DecimalCoefficient: Copy {
+    fn is_zero(self) -> bool;
+    fn digits(self) -> i64;
+    fn trailing_decimal_zeros(self, limit: u64) -> u32;
+}
+
+impl DecimalCoefficient for u128 {
+    #[inline]
+    fn is_zero(self) -> bool {
+        self == 0
+    }
+
+    #[inline]
+    fn digits(self) -> i64 {
+        digits_u128(self)
+    }
+
+    #[inline]
+    fn trailing_decimal_zeros(self, limit: u64) -> u32 {
+        strip_u128_trailing_zeros(self, limit).1
+    }
+}
+
+impl DecimalCoefficient for Uint256 {
+    #[inline]
+    fn is_zero(self) -> bool {
+        self.is_zero()
+    }
+
+    #[inline]
+    fn digits(self) -> i64 {
+        self.digits()
+    }
+
+    #[inline]
+    fn trailing_decimal_zeros(self, limit: u64) -> u32 {
+        self.trailing_decimal_zeros(limit)
+    }
+}
 
 #[doc(hidden)]
 pub fn significant_digit_range(input: Uint256, out: &mut [u8; 78]) -> core::ops::Range<usize> {
@@ -430,4 +473,30 @@ fn fixed_decimal_converts_the_entire_256_bit_magnitude() {
         &bytes[start..],
         b"115792089237316195423570985008687907853269984665640564039457584007913129639935",
     );
+}
+
+#[test]
+fn narrow_decimal_digits_and_padding_match_decimal_text() {
+    let mut coefficients = vec![0, 1, u64::MAX as u128, 1 << 64, u128::MAX];
+    for exponent in 1..=38 {
+        let power = 10u128.pow(exponent);
+        coefficients.extend([power - 1, power, power + 1]);
+    }
+    for coefficient in coefficients {
+        let text = coefficient.to_string();
+        let digits = text.len() as i64;
+        let zeros = if coefficient == 0 {
+            0
+        } else {
+            (text.len() - text.trim_end_matches('0').len()) as u32
+        };
+        let wide = Uint256([coefficient as u64, (coefficient >> 64) as u64, 0, 0]);
+        assert_eq!(digits_u128(coefficient), digits);
+        assert_eq!(wide.digits(), digits);
+        for limit in (0..=40).chain([u64::MAX]) {
+            let expected = u64::from(zeros).min(limit) as u32;
+            assert_eq!(coefficient.trailing_decimal_zeros(limit), expected);
+            assert_eq!(wide.trailing_decimal_zeros(limit), expected);
+        }
+    }
 }

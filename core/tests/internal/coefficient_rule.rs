@@ -52,8 +52,16 @@ fn oversized_rounded_quotient_is_rejected_before_any_consumer() {
 // Exact multiplication keeps all internal digits and final unsupported precision is a semantic range error.
 #[test]
 fn exact_multiply_preserves_the_raw_value_without_implicitly_rounding_at_publication() {
-    use feelite_decnum::fixed_exact::{FixedExactOperation, fixed_decimal_arithmetic};
-    let multiply = |a, b| fixed_decimal_arithmetic(FixedExactOperation::Multiply, a, b).unwrap();
+    use feelite_decnum::fixed_exact::{FixedExactDecimal, FixedExactOperation, exact_arithmetic};
+    let multiply = |a: FixedExactDecimal, b: FixedExactDecimal| {
+        exact_arithmetic(
+            FixedExactOperation::Multiply,
+            a.as_operand(),
+            b.as_operand(),
+        )
+        .unwrap()
+        .into_fixed()
+    };
     let raw_expected =
         "0.1975308641975308642370370370370370370400000000000000000000987654320987654321";
     let raw_factor = plain_numeric_assert::raw_number("0.6666666666666666667");
@@ -65,6 +73,7 @@ fn exact_multiply_preserves_the_raw_value_without_implicitly_rounding_at_publica
     }
     let product = multiply(product, input(&plain_numeric_assert::raw_number("1")));
     let product = Value::Number(feelite::Number::from_fixed(
+        &mut crate::number::WideSlots::default(),
         product.coefficient,
         product.exponent,
         product.negative,
@@ -305,12 +314,14 @@ fn exact_division_preserves_values_with_padded_operands() {
 fn raw_exact_quotient(left: &feelite::Number, right: &feelite::Number) -> Value {
     use feelite_decnum::fixed_division::{CompactDivisionKind, divide_fixed};
     let result = divide_fixed(
-        left.exact_operand(),
-        right.exact_operand(),
+        left.exact_operand_ref(),
+        right.exact_operand_ref(),
         CompactDivisionKind::Exact,
     )
-    .unwrap();
+    .unwrap()
+    .into_fixed();
     Value::Number(feelite::Number::from_fixed(
+        &mut crate::number::WideSlots::default(),
         result.coefficient,
         result.exponent,
         result.negative,

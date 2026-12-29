@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
+use crate::{Uint256, decimal_limb::coefficient_u128};
 #[cfg(verus_keep_ghost)]
 use vstd::prelude::*;
 
@@ -50,6 +51,25 @@ pub(crate) fn compare_equal_width<T: Ord>(left: &[T], right: &[T]) -> core::cmp:
     left.iter().rev().cmp(right.iter().rev())
 }
 
+pub(crate) fn read_u64(words: &[u64]) -> u64 {
+    words[0]
+}
+
+pub(crate) fn read_u128(words: &[u64]) -> u128 {
+    if words.len() == 1 {
+        u128::from(words[0])
+    } else {
+        coefficient_u128(words[0], words[1])
+    }
+}
+
+pub(crate) fn read_uint256(words: &[u64]) -> Uint256 {
+    let mut coefficient = Uint256([0; 4]);
+    coefficient.0[..words.len()].copy_from_slice(words);
+    coefficient
+}
+
+#[inline]
 pub fn integer_words(words: &[u64]) -> usize {
     words
         .iter()

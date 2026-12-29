@@ -52,6 +52,7 @@ if ! (cd "$root" && cargo kani -p feelite -Z stubbing \
     --harness decimal_text_kani --harness number_string_kani \
     --harness aggregate_inputs_kani --harness sum_guard_kani \
     --harness number_comparison_kani --harness number_equality_kani \
+    --harness wide_slots_kani \
     --target-dir "$out/kani-core-target" --output-format terse -j "$jobs") >kani-core.log 2>&1; then
     cat kani-core.log >&2
     exit 1

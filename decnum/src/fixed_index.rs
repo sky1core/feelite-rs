@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
+#[cfg(test)]
+use crate::fixed_exact::FixedExactDecimal;
 use crate::{
-    Uint256, decimal_discard::discard, decimal_limb::MAX_POWER10_SHIFT,
-    fixed_exact::FixedExactDecimal,
-};
-#[cfg(verus_keep_ghost)]
-use {
-    crate::magnitude as coefficient_value,
-    vstd::{arithmetic::power::pow, prelude::*},
+    Uint256,
+    decimal_discard::discard,
+    decimal_limb::{MAX_POWER10_SHIFT, power10_u128, small_power10},
+    fixed_exact::ExactDecimalRef,
+    payload::{read_u128, read_uint256},
 };
 
 /// Integer classification for a coefficient whose width is already known.
@@ -18,42 +18,34 @@ pub enum FixedI64 {
 }
 
 /// Project a bounded decimal to i64 without rounding or coefficient checks.
-pub fn fixed_i64(
-    FixedExactDecimal {
-        coefficient: mut magnitude,
-        exponent,
-        negative,
-    }: FixedExactDecimal,
-) -> FixedI64 {
-    if magnitude.is_zero() {
+#[inline]
+pub fn fixed_i64(input: ExactDecimalRef<'_>) -> FixedI64 {
+    let (words, exponent, negative) = input.parts();
+    let value = if words.is_empty() {
         return FixedI64::Integer(0);
-    }
-    if exponent < 0 {
-        let Some(whole) = strip_fraction(
-            magnitude,
-            if exponent < 0 {
-                0_u64.wrapping_sub(exponent as u64)
-            } else {
-                exponent as u64
-            },
-        ) else {
-            return FixedI64::Fractional;
-        };
-        magnitude = whole;
+    } else if exponent < 0 {
+        match strip_fraction(words, 0_u64.wrapping_sub(exponent as u64)) {
+            Some(WholeMagnitude {
+                low,
+                fits_word: true,
+            }) => low,
+            Some(_) => return FixedI64::Range,
+            None => return FixedI64::Fractional,
+        }
     } else {
-        if exponent >= 19 {
+        if words.len() != 1 {
             return FixedI64::Range;
         }
-        let (scaled, ok) = magnitude.scale(exponent as u64);
-        if !ok {
-            return FixedI64::Range;
+        let word = words[0];
+        match exponent {
+            0 => word,
+            1..=18 => match word.checked_mul(small_power10(exponent as u32)) {
+                Some(scaled) => scaled,
+                None => return FixedI64::Range,
+            },
+            _ => return FixedI64::Range,
         }
-        magnitude = scaled;
-    }
-    let [value, h1, h2, h3] = magnitude.0;
-    if h1 | h2 | h3 != 0 {
-        return FixedI64::Range;
-    }
+    };
     let limit = if negative {
         1u64 << 63
     } else {
@@ -79,33 +71,26 @@ pub enum IntegerParity {
     Fractional,
 }
 
-pub fn integer_parity(input: FixedExactDecimal) -> IntegerParity {
-    let FixedExactDecimal {
-        coefficient,
-        exponent,
-        ..
-    } = input;
-    if coefficient.is_zero() {
+#[inline]
+pub fn integer_parity(input: ExactDecimalRef<'_>) -> IntegerParity {
+    let (words, exponent, _) = input.parts();
+    let Some(&low) = words.first() else {
         return IntegerParity::Even;
-    }
-    if exponent >= 0 {
-        return if exponent == 0 && coefficient.0[0] & 1 != 0 {
-            IntegerParity::Odd
-        } else {
-            IntegerParity::Even
-        };
-    }
-    match strip_fraction(
-        coefficient,
-        if exponent < 0 {
-            0_u64.wrapping_sub(exponent as u64)
-        } else {
-            exponent as u64
-        },
-    ) {
-        Some(value) if value.0[0] & 1 != 0 => IntegerParity::Odd,
-        Some(_) => IntegerParity::Even,
-        None => IntegerParity::Fractional,
+    };
+    let word = match exponent.cmp(&0) {
+        std::cmp::Ordering::Greater => return IntegerParity::Even,
+        std::cmp::Ordering::Equal => low,
+        std::cmp::Ordering::Less => {
+            match strip_fraction(words, 0_u64.wrapping_sub(exponent as u64)) {
+                Some(whole) => whole.low,
+                None => return IntegerParity::Fractional,
+            }
+        }
+    };
+    if word & 1 != 0 {
+        IntegerParity::Odd
+    } else {
+        IntegerParity::Even
     }
 }
 
@@ -115,7 +100,7 @@ pub enum IntegerEndpointError {
     Magnitude,
 }
 
-pub fn bounded_integer_endpoint(input: FixedExactDecimal) -> Result<i64, IntegerEndpointError> {
+pub fn bounded_integer_endpoint(input: ExactDecimalRef<'_>) -> Result<i64, IntegerEndpointError> {
     const LIMIT: i64 = 1_000_000_000_000_000_000;
     match fixed_i64(input) {
         FixedI64::Integer(n) if -LIMIT < n && n < LIMIT => Ok(n),
@@ -124,21 +109,70 @@ pub fn bounded_integer_endpoint(input: FixedExactDecimal) -> Result<i64, Integer
     }
 }
 
-fn strip_fraction(mut magnitude: Uint256, drop: u64) -> Option<Uint256> {
+struct WholeMagnitude {
+    low: u64,
+    fits_word: bool,
+}
+
+trait IntegerCoefficient {
+    fn divide_exact(self, drop: u64) -> Option<WholeMagnitude>;
+}
+
+macro_rules! scalar_coefficient {
+    ($scalar:ty, $max_drop:literal, $power:ident) => {
+        impl IntegerCoefficient for $scalar {
+            fn divide_exact(self, drop: u64) -> Option<WholeMagnitude> {
+                if drop > $max_drop {
+                    return None;
+                }
+                let divisor = $power(drop as u32);
+                if !self.is_multiple_of(divisor) {
+                    return None;
+                }
+                let whole = self / divisor;
+                let low = whole as u64;
+                Some(WholeMagnitude {
+                    low,
+                    fits_word: whole == <$scalar>::from(low),
+                })
+            }
+        }
+    };
+}
+
+scalar_coefficient!(u64, 19, small_power10);
+scalar_coefficient!(u128, 38, power10_u128);
+
+impl IntegerCoefficient for Uint256 {
+    fn divide_exact(mut self, drop: u64) -> Option<WholeMagnitude> {
+        if discard(&mut self.0, u128::from(drop)).nonzero() {
+            return None;
+        }
+        let [low, h1, h2, h3] = self.0;
+        Some(WholeMagnitude {
+            low,
+            fits_word: h1 | h2 | h3 == 0,
+        })
+    }
+}
+
+fn strip_fraction(words: &[u64], drop: u64) -> Option<WholeMagnitude> {
     if drop > MAX_POWER10_SHIFT {
         return None;
     }
-    (!discard(&mut magnitude.0, u128::from(drop)).nonzero()).then_some(magnitude)
+    match words.len() {
+        1 => words[0].divide_exact(drop),
+        2 => read_u128(words).divide_exact(drop),
+        _ => read_uint256(words).divide_exact(drop),
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     fn fixed(words: &[u64], exponent: i64, negative: bool) -> FixedExactDecimal {
-        let mut coefficient = [0; 4];
-        coefficient[..words.len()].copy_from_slice(words);
         FixedExactDecimal {
-            coefficient: Uint256(coefficient),
+            coefficient: read_uint256(words),
             exponent,
             negative,
         }
@@ -149,10 +183,13 @@ mod tests {
         use IntegerEndpointError::*;
 
         let padded = fixed(&[12_000], -3, true);
-        assert_eq!(bounded_integer_endpoint(padded), Ok(-12));
+        assert_eq!(bounded_integer_endpoint(padded.as_operand()), Ok(-12));
 
         let implicit = fixed(&[5], 17, false);
-        assert_eq!(bounded_integer_endpoint(implicit), Ok(5 * 10i64.pow(17)));
+        assert_eq!(
+            bounded_integer_endpoint(implicit.as_operand()),
+            Ok(5 * 10i64.pow(17))
+        );
         let cases = [
             (fixed(&[1], 18, false), Magnitude),
             (fixed(&[1], 18, true), Magnitude),
@@ -162,9 +199,14 @@ mod tests {
             (fixed(&[12_001], -3, true), Fractional),
         ];
         for (value, expected) in cases {
-            assert!(matches!(bounded_integer_endpoint(value), Err(got) if got == expected));
+            assert!(
+                matches!(bounded_integer_endpoint(value.as_operand()), Err(got) if got == expected)
+            );
         }
-        assert_eq!(bounded_integer_endpoint(fixed(&[0], i64::MIN, true)), Ok(0));
+        assert_eq!(
+            bounded_integer_endpoint(fixed(&[0], i64::MIN, true).as_operand()),
+            Ok(0)
+        );
     }
 
     #[test]
@@ -179,7 +221,10 @@ mod tests {
             (&[0, 0, 0, 1][..], 0, IntegerParity::Even),
         ] {
             for negative in [false, true] {
-                assert_eq!(integer_parity(fixed(words, exponent, negative)), expected);
+                assert_eq!(
+                    integer_parity(fixed(words, exponent, negative).as_operand()),
+                    expected
+                );
             }
         }
     }
@@ -199,11 +244,14 @@ mod tests {
             ([1, 0, 0, 0], i64::MIN, true, FixedI64::Fractional),
         ] {
             assert_eq!(
-                fixed_i64(FixedExactDecimal {
-                    coefficient: Uint256(coefficient),
-                    exponent,
-                    negative
-                }),
+                fixed_i64(
+                    FixedExactDecimal {
+                        coefficient: Uint256(coefficient),
+                        exponent,
+                        negative
+                    }
+                    .as_operand()
+                ),
                 expected
             );
         }
@@ -228,7 +276,10 @@ mod tests {
                 FixedI64::Integer(-2),
             ),
         ] {
-            assert_eq!(fixed_i64(fixed(words, exponent, negative)), expected);
+            assert_eq!(
+                fixed_i64(fixed(words, exponent, negative).as_operand()),
+                expected
+            );
         }
     }
 }

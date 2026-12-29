@@ -54,7 +54,7 @@ fn check_packet(
 ) -> (Ordering, bool) {
     let result = quantum_quotient(
         Uint256([n, 0, 0, 0]),
-        NonzeroDivisor(Uint256([d, 0, 0, 0])),
+        Uint256([d, 0, 0, 0]),
         i128::from(quantum) + i128::from(shift),
         i128::from(quantum),
     )
@@ -97,6 +97,123 @@ fn quantum_small_both_shifts() {
     kani::cover!(!inexact);
 }
 
+fn check_scalar_packet<W: super::DivisionCoefficient>(
+    n: W,
+    d: W,
+    shift: i8,
+    quantum: i8,
+    expected: (u128, i128, Ordering, bool),
+) -> (Ordering, bool) {
+    let result = quantum_quotient::<W>(
+        n,
+        d,
+        i128::from(quantum) + i128::from(shift),
+        i128::from(quantum),
+    )
+    .unwrap();
+    assert_eq!(result.coefficient.low_double_word(), expected.0);
+    assert_eq!(result.exponent, expected.1);
+    assert_eq!(result.midpoint, expected.2);
+    assert_eq!(result.inexact, expected.3);
+    (result.midpoint, result.inexact)
+}
+
+macro_rules! scalar_quantum_small_nonpositive_shifts {
+    ($name:ident, $word:ty) => {
+        #[kani::proof]
+        #[kani::unwind(12)]
+        #[kani::solver(kissat)]
+        fn $name() {
+            let (n, d, shift, quantum): (u8, u8, i8, i8) = kani::any();
+            kani::assume((1..=7).contains(&n) && (1..=7).contains(&d));
+            kani::assume((-1..=0).contains(&shift) && (-38..=0).contains(&quantum));
+            let (mid, inexact) = check_scalar_packet(
+                <$word>::from(n),
+                <$word>::from(d),
+                shift,
+                quantum,
+                oracle(n.into(), d.into(), shift, quantum),
+            );
+            kani::cover!(inexact && mid == Ordering::Less);
+            kani::cover!(inexact && mid == Ordering::Equal);
+            kani::cover!(inexact && mid == Ordering::Greater);
+            kani::cover!(!inexact);
+        }
+    };
+}
+
+scalar_quantum_small_nonpositive_shifts!(quantum_scalar_u64_small_nonpositive_shifts, u64);
+scalar_quantum_small_nonpositive_shifts!(quantum_scalar_u128_small_nonpositive_shifts, u128);
+
+fn check_positive_scalar<W: super::DivisionCoefficient>(
+    n: W,
+    d: W,
+    delta: i128,
+    quantum: i128,
+    scaled: u16,
+    divisor: u16,
+    negative: bool,
+) -> (Ordering, bool) {
+    use super::{QuantumRounding, finish_rounded_quantum};
+
+    let quotient = scaled / divisor;
+    let remainder = scaled % divisor;
+    let midpoint = (2 * remainder).cmp(&divisor);
+    let inexact = remainder != 0;
+    let packet = quantum_quotient(n, d, delta, quantum).unwrap();
+    assert_eq!(packet.midpoint, midpoint);
+    assert_eq!(packet.inexact, inexact);
+    let increment =
+        midpoint == Ordering::Greater || midpoint == Ordering::Equal && quotient % 2 != 0;
+    let actual = finish_rounded_quantum(packet, QuantumRounding::HalfEven, negative)
+        .unwrap()
+        .into_fixed();
+
+    let mut coefficient = quotient + u16::from(increment);
+    let mut exponent = quantum;
+    if coefficient == 0 {
+        exponent = 0;
+    } else {
+        for _ in 0..2 {
+            if coefficient % 10 == 0 {
+                coefficient /= 10;
+                exponent += 1;
+            }
+        }
+    }
+    let [low, high, upper, top] = actual.coefficient.0;
+    assert_eq!(low, u64::from(coefficient));
+    assert_eq!(high | upper | top, 0);
+    assert_eq!(i128::from(actual.exponent), exponent);
+    assert_eq!(actual.negative, coefficient != 0 && negative);
+    (midpoint, inexact)
+}
+
+#[kani::proof]
+#[kani::unwind(12)]
+#[kani::solver(kissat)]
+fn quantum_scalar_u64_small_positive_shifts() {
+    let (n, d, shift, negative): (u8, u8, i8, bool) = kani::any();
+    let quantum: i8 = kani::any();
+    kani::assume((1..=7).contains(&n) && (1..=7).contains(&d));
+    kani::assume((1..=2).contains(&shift) && (-38..=0).contains(&quantum));
+    let scaled = u16::from(n) * if shift == 1 { 10 } else { 100 };
+    let (mid, inexact) = check_positive_scalar(
+        u64::from(n),
+        u64::from(d),
+        i128::from(quantum) + i128::from(shift),
+        i128::from(quantum),
+        scaled,
+        u16::from(d),
+        negative,
+    );
+    kani::cover!(inexact && mid == Ordering::Less);
+    kani::cover!(inexact && mid == Ordering::Equal);
+    kani::cover!(inexact && mid == Ordering::Greater);
+    kani::cover!(!inexact && shift == 1);
+    kani::cover!(!inexact && shift == 2);
+}
+
 // Closed form for the high-word-fixed slice n=(2^256-1)-offset, d=11, shift=2.
 // Q floor tables are derived from integer Euclidean division, never Rust helpers.
 fn check_width(offset: u64) {
@@ -114,7 +231,7 @@ fn check_width(offset: u64) {
     }
 
     let n = Uint256([u64::MAX - offset, u64::MAX, u64::MAX, u64::MAX]);
-    let result = quantum_quotient(n, NonzeroDivisor(Uint256([11, 0, 0, 0])), 2, 0);
+    let result = quantum_quotient(n, Uint256([11, 0, 0, 0]), 2, 0);
     let r0 = (19 - offset % 11) % 11;
     let r1 = (10 * r0) % 11;
     let digit = 10 * r1 / 11;
@@ -204,13 +321,8 @@ fn quantum_tenths_zero_shift() {
 fn check_euclidean<const SHIFT: i8>(n: u64, d: u64, quantum: i8) -> (Ordering, bool) {
     let quantum = i128::from(quantum);
     let delta = quantum + i128::from(SHIFT);
-    let out = quantum_quotient(
-        Uint256([n, 0, 0, 0]),
-        NonzeroDivisor(Uint256([d, 0, 0, 0])),
-        delta,
-        quantum,
-    )
-    .unwrap();
+    let out =
+        quantum_quotient(Uint256([n, 0, 0, 0]), Uint256([d, 0, 0, 0]), delta, quantum).unwrap();
     assert!(out.coefficient.0[2] == 0 && out.coefficient.0[3] == 0);
     let q = (u128::from(out.coefficient.0[1]) << 64) | u128::from(out.coefficient.0[0]);
     let (numerator, denominator, advanced) = if SHIFT < 0 {

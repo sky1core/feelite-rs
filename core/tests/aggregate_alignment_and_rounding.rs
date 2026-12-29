@@ -136,3 +136,78 @@ fn mean_at_the_public_minimum_quantum_rounds_once() {
         assert_eq!(result.to_decimal_text().unwrap(), expected);
     }
 }
+
+#[test]
+fn median_preserves_exact_order_and_the_middle_input_representation() {
+    let env = Environment::from_declarations([]).unwrap();
+    for (source, middle, expected) in [
+        ("median([5,1,1.0,1.00,-3])", "1.0", "1"),
+        ("median([1,0,-0.00,0.0,-1])", "-0.00", "0"),
+        ("median([2.25,-3.0,0.125])", "0.125", "0.125"),
+    ] {
+        let result = env.compile(source).unwrap().evaluate_value().unwrap();
+        let input = env.compile(middle).unwrap().evaluate_value().unwrap();
+        let number = result.as_number().unwrap();
+        assert_eq!(number.to_decimal_text().unwrap(), expected, "{source}");
+        assert_eq!(
+            format!("{number:?}"),
+            format!("{:?}", input.as_number().unwrap()),
+            "{source}"
+        );
+    }
+    let result = env
+        .compile("median([-7.25,-1.25,0.5,4])")
+        .unwrap()
+        .evaluate_value()
+        .unwrap();
+    assert_eq!(
+        result.as_number().unwrap().to_decimal_text().unwrap(),
+        "-0.375"
+    );
+}
+
+#[test]
+fn even_median_rounds_at_signed_sum_boundaries() {
+    let env = Environment::from_declarations_with_automatic_rounding_scale([], 0).unwrap();
+    for bit in [62, 126] {
+        let half = 1i128 << bit;
+        for (a, b, expected) in [(half - 1, half, half), (-half, -half, -half)] {
+            let source = format!("median([{a},{b}])");
+            let value = env.compile(&source).unwrap().evaluate_value().unwrap();
+            assert_eq!(
+                value.as_number().unwrap().to_decimal_text().unwrap(),
+                expected.to_string(),
+                "{source}"
+            );
+        }
+    }
+}
+
+#[test]
+fn median_orders_values_with_coefficients_wider_than_128_bits() {
+    for (list, expected) in [("[1,wide,3]", "3"), ("[wide,1,5,3]", "4")] {
+        let source = format!(
+            "{{wide:100000000000000000001 * 100000000000000000001,result:median({list})}}.result"
+        );
+        let value = feelite::compile(&source).unwrap().evaluate_value().unwrap();
+        assert_eq!(
+            value.as_number().unwrap().to_decimal_text().unwrap(),
+            expected,
+            "{source}"
+        );
+    }
+}
+
+#[test]
+fn wide_median_preserves_input_order_for_equal_values_across_large_exponent_gaps() {
+    let power = format!("1{}", "0".repeat(37));
+    let tiny = format!("0.{}1", "0".repeat(37));
+    let tied = "1,1.0,1.00,".repeat(5) + "1,1.0";
+    let source = format!("median([{power} * {power},{tiny},{tied}])");
+    let result = feelite::compile(&source).unwrap().evaluate_value().unwrap();
+    let expected = Value::new_number("1.00").unwrap();
+    assert_eq!(
+        format!("{:?}", result.as_number().unwrap()),
+        format!("{:?}", expected.as_number().unwrap())
+    );
+}

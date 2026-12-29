@@ -9,6 +9,7 @@ fn number_formatting_uses_canonical_decimal_text() {
         (1200, -6, true, "-0.0012"),
     ] {
         let number = Number::from_fixed(
+            &mut crate::number::WideSlots::default(),
             feelite_decnum::Uint256([coefficient, 0, 0, 0]),
             exponent,
             negative,

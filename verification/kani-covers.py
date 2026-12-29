@@ -91,6 +91,11 @@ DECNUM = {
     "normalize_odd_below": 2,
     "normalize_odd_upper_pad": 2,
     "normalize_odd_two_words": 2,
+    "normalize_scalar_u64_bounds_zero_and_odd": 5,
+    "normalize_scalar_u64_bounds_upper": 4,
+    "normalize_scalar_u64_bounds_lower_pair": 2,
+    **{f"normalize_scalar_u64_odd_upper_{places:02}": 2 for places in (1, 19, 20, 38, 39, 58, 59)},
+    "normalize_scalar_u128_odd_two_words": 2,
     "normalize_pair_at_lower_limit": 2,
     "normalize_any_word_at_upper_limits": 2,
     "irreducible_wide_coefficient_is_rejected": 4,
@@ -107,9 +112,28 @@ DECNUM = {
     "actual_fixed_i64_u8_boundary_unwind6": 3,
     "scale_matches_reference_for_any_multiply": 3,
     "fixed_parts_order_matches_reference_for_any_scale": 3,
+    "fixed_order_sign_or_wide_shift_matches_reference": 4,
+    "fixed_order_same_exponent_matches_reference": 1,
+    "fixed_order_narrow_shift_above_reference_limit_matches_reference": 1,
+    "narrow_entry_matches_reference": 3,
+    "exact_order_dispatches_by_coefficient_width": 3,
+    "narrow_scaled_order_matches_reference_projection": 6,
+    **{
+        f"median_positions_{width}_len_{n}": 2 + (n > 1)
+        for width in ("word", "double_word", "wide")
+        for n in range(1, 9)
+    },
+}
+
+SCALAR_QUOTIENTS = {
+    "quantum_scalar_u64_small_nonpositive_shifts": 4,
+    "quantum_scalar_u128_small_nonpositive_shifts": 4,
+    "quantum_scalar_u64_small_positive_shifts": 5,
 }
 
 CORE = {
+    "wide_slots_store_from_arbitrary_state": 5,
+    "wide_slots_store_three_from_empty": 1,
     "median_central_references": 4,
     "sum_scalar_arguments": 11,
     **{f"separated_bands_width_{n}": 6 for n in range(1, 9)},
@@ -122,6 +146,7 @@ CORE = {
     "render_public_zero_any_exponent_and_sign": 2,
     "actual_rendered_decimal_matches_independent_positional_bytes": 1,
     "actual_decimal_placement_at_public_extremes": 1,
+    "comparison_word_count_matches_product": 2,
     "numeric_ordering_follows_the_order": 3,
     "numeric_operator_lt_follows_the_order": 3,
     "numeric_operator_le_follows_the_order": 3,
@@ -185,6 +210,6 @@ def check(log, expected):
 if __name__ == "__main__":
     suite, path = sys.argv[1:]
     try:
-        check(Path(path).read_text(), {"decnum": DECNUM, "core": CORE}[suite])
+        check(Path(path).read_text(), {"decnum": DECNUM, "core": CORE, "scalar-quotients": SCALAR_QUOTIENTS}[suite])
     except ValueError as error:
         sys.exit(f"Kani {suite}: {error}")
