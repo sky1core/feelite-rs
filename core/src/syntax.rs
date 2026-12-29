@@ -9,7 +9,7 @@ pub(crate) use ast::{
     Arguments, CalleeKind, Conversion, Expr, ExprKind, FilterMode, IterationKind, NamedArguments,
     Op, ScalarConversion, SourceType,
 };
-pub(crate) use forms::{Element, Form, Formal, collection_forms};
+pub(crate) use forms::{Element, Form, Formal, NamedForms, collection_forms};
 pub(crate) use names::{
     Aggregate, BooleanListBuiltin, Builtin, BulkListBuiltin, CollectionBuiltin, CollectionRelation,
     ContextBuiltin, Extremum, ListBuiltin, NumericAggregate, RegexBuiltin, RegularBuiltin,

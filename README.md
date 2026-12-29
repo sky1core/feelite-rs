@@ -53,6 +53,37 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 `set` keeps the values of the other names, and an error leaves the input
 unchanged.
 
+To restrict what an expression may contain, parse it first, check the
+read-only expression, and compile the same parsed expression:
+
+```rust
+use feelite::{CalledFunction, CompileOptions, Environment, Expression, ExpressionKind};
+
+fn allowed(expression: Expression<'_>) -> bool {
+    match expression.kind() {
+        ExpressionKind::Number(_) | ExpressionKind::Input(_) => true,
+        ExpressionKind::Binary { left, right, .. } => allowed(left) && allowed(right),
+        ExpressionKind::Call(call) => {
+            call.function() == CalledFunction::Builtin("abs")
+                && call.arguments().all(|argument| allowed(argument.value))
+        }
+        _ => false,
+    }
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let env = Environment::new(["price"])?;
+    let parsed = env.parse(b"abs(price) + 1", CompileOptions::default())?;
+    assert!(allowed(parsed.expression()));
+    let program = parsed.compile();
+    assert_eq!(program.source(), "abs(price) + 1");
+    Ok(())
+}
+```
+
+`expression` returns lists, contexts, conditions, loops and function definitions
+as `ExpressionKind::Other`, without their contents.
+
 For cancellation, call
 `program.evaluate_with_context(Some(&input), &context)`. Use `None` for a
 program without prepared input. `EvaluationContext::cancellable()` returns

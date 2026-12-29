@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 use crate::number::WideSlots;
 use crate::{
-    CompileOptions, Diagnostic, Environment, EvaluationContext, EvaluationOutcome, PreparedInput,
-    RuntimeFailure, Span, Value, ValueEvaluationError, compile_options, eval, syntax,
+    CompileOptions, Diagnostic, Environment, EvaluationContext, EvaluationOutcome, Expression,
+    PreparedInput, RuntimeFailure, Span, Value, ValueEvaluationError, compile_options, eval,
+    syntax,
 };
 use std::sync::Arc;
 #[derive(Clone, Debug, Default)]
@@ -60,6 +61,30 @@ pub struct Program {
     pub(crate) source: Arc<SourceRecord>,
 }
 
+pub struct ParsedExpression {
+    root: syntax::Expr,
+    environment: Option<Environment>,
+    source: Arc<SourceRecord>,
+}
+
+impl ParsedExpression {
+    pub fn expression(&self) -> Expression<'_> {
+        let callbacks = match &self.environment {
+            Some(env) => env.callbacks.as_ref(),
+            None => &[],
+        };
+        Expression::new(&self.root, callbacks)
+    }
+
+    pub fn compile(self) -> Program {
+        Program {
+            program: eval::LinearProgram::lower(&self.root),
+            environment: self.environment,
+            source: self.source,
+        }
+    }
+}
+
 pub fn compile(source: &str) -> Result<Program, Diagnostic> {
     compile_with_options(source.as_bytes(), CompileOptions::default())
 }
@@ -68,14 +93,14 @@ pub fn compile_with_options(
     source: &[u8],
     options: CompileOptions<'_>,
 ) -> Result<Program, Diagnostic> {
-    compile_input(None, source, options)
+    Ok(parse_input(None, source, options)?.compile())
 }
 
-pub(crate) fn compile_input(
+pub(crate) fn parse_input(
     environment: Option<&Environment>,
     source: &[u8],
     options: CompileOptions<'_>,
-) -> Result<Program, Diagnostic> {
+) -> Result<ParsedExpression, Diagnostic> {
     let (source, source_id) = compile_options::check_source_options(source, options)?;
     let tokens = syntax::CompileTokens::scan(source)
         .map_err(|err| err.at_source(&source_id.map(Arc::<str>::from)))?;
@@ -89,9 +114,8 @@ pub(crate) fn compile_input(
     let source_id = source_id.map(Arc::<str>::from);
     let root = syntax::parse_declared(source, tokens, names, shapes, callbacks)
         .map_err(|err| err.at_source(&source_id))?;
-    let program = eval::LinearProgram::lower(&root);
-    Ok(Program {
-        program,
+    Ok(ParsedExpression {
+        root,
         environment: environment.cloned(),
         source: SourceRecord::new(source.into(), source_id),
     })

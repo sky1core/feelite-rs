@@ -8,6 +8,7 @@ mod diagnostic;
 mod environment;
 mod eval;
 mod evaluation_context;
+mod expression;
 mod host_callbacks;
 mod host_shapes;
 mod iteration;
@@ -41,6 +42,7 @@ pub use compile_options::CompileOptions;
 pub use diagnostic::{Diagnostic, Span};
 pub use environment::{BindingError, DivisionMode, Environment, PreparedInput};
 pub use evaluation_context::{CancellationSignal, ContextKey, EvaluationContext};
+pub use expression::{Argument, BinaryOperator, Call, CalledFunction, Expression, ExpressionKind};
 pub use host_callbacks::{
     HostCallReport, HostCallback, HostFunction, HostIssue, HostRegistrationError,
 };
@@ -48,7 +50,7 @@ pub use host_shapes::{Declaration, Shape};
 pub use json_interchange::JsonError;
 pub use number::{Number, NumberFormatError};
 pub use outcome::{EvaluationOutcome, RuntimeFailure, ValueEvaluationError};
-pub use program::{Evaluator, Program, SourceRef, compile, compile_with_options};
+pub use program::{Evaluator, ParsedExpression, Program, SourceRef, compile, compile_with_options};
 pub use value::{Collection, Entry, FunctionValue, Value, ValueBuildError, ValueKind};
 
 pub(crate) use environment::PreparedInputData;
