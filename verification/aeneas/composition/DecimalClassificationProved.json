@@ -1,0 +1,65 @@
+{
+  "absent": [],
+  "conclusions": {
+    "Feelite.DecimalClassificationProved.Calls.contracts": [
+      "Feelite.PublicClassificationPremises.Contracts"
+    ],
+    "Feelite.DecimalClassificationProved.classifyNumber": [
+      "Feelite.PublicClassificationSpec.ClassifyNumberTarget",
+      "feelite.number.decimal_text.classify_number"
+    ],
+    "Feelite.DecimalClassificationProved.contracts": [
+      "Feelite.PublicClassificationPremises.Contracts"
+    ],
+    "Feelite.DecimalClassificationProved.digitCount": [
+      "Feelite.PublicClassificationPremises.DigitCountPremise",
+      "feelite.feelite_decnum.decimal_limb.Uint256.digits"
+    ],
+    "Feelite.DecimalClassificationProved.fromExact": [
+      "Feelite.NumberStorageSpec.ExactFields",
+      "feelite.number.Number.from_exact",
+      "Feelite.NumberStorageSpec.ReturnsAt",
+      "Feelite.RestatementView.Run"
+    ],
+    "Feelite.DecimalClassificationProved.storage": [
+      "Feelite.DecimalStoredNumber.StorageResult",
+      "feelite.number.decimal_text.stored_number"
+    ]
+  },
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "WordDivisionInPlace.div_word.div_word_in_place",
+      "feelite.feelite_decnum.decimal_factors.Uint256.trailing_decimal_zeros",
+      "feelite.feelite_decnum.decimal_factors.strip_decimal_trailing_zeros",
+      "feelite.feelite_decnum.decimal_limb.POWERS10",
+      "feelite.feelite_decnum.decimal_limb.Uint256.digits",
+      "feelite.feelite_decnum.decimal_limb.powers10",
+      "feelite.feelite_decnum.decimal_limb.powers10_loop0",
+      "feelite.feelite_decnum.decimal_limb.powers10_loop0.body",
+      "feelite.feelite_decnum.decimal_limb.powers10_loop0_loop0",
+      "feelite.feelite_decnum.decimal_limb.powers10_loop0_loop0.body",
+      "feelite.feelite_decnum.payload.coefficient_width"
+    ],
+    "inductive": [],
+    "thm": [
+      "Feelite.CorePadding.padding",
+      "Feelite.DecimalStoredNumber.storage",
+      "Feelite.DecimalTrailingZeros.of_padding",
+      "Feelite.NumberStorageProof.from_exact",
+      "classifyNumber_holds",
+      "feelite.Feelite.DecimalPowerTable.powers10_correct",
+      "feelite.Feelite.LimbDigitCount.computed"
+    ]
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.DecimalClassificationProved.Calls.contracts",
+    "Feelite.DecimalClassificationProved.classifyNumber",
+    "Feelite.DecimalClassificationProved.contracts",
+    "Feelite.DecimalClassificationProved.digitCount",
+    "Feelite.DecimalClassificationProved.fromExact",
+    "Feelite.DecimalClassificationProved.storage"
+  ]
+}

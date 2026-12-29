@@ -1,0 +1,8 @@
+'Feelite.DivisionWordOrder.equalWidth' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default]
+'Feelite.DivisionWordOrder.premise' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default]

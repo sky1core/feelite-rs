@@ -1,0 +1,135 @@
+'Feelite.StoragePremiseWitness.wideReads_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.alloc.rcs.arc.Arc.Insts.CoreOpsDerefDeref.deref]
+'Feelite.StoragePremiseWitness.wideCopyValue_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.alloc.rcs.arc.Arc.Insts.CoreCloneClone.clone]
+'Feelite.StoragePremiseWitness.wideNewValue_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.alloc.rcs.arc.Arc.new]
+'Feelite.StoragePremiseWitness.wideGetMut_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.alloc.rcs.arc.Arc.get_mut]
+'Feelite.StoragePremiseWitness.storeValue_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.alloc.rcs.arc.Arc.get_mut,
+ feelite.alloc.rcs.arc.Arc.new,
+ feelite.alloc.rcs.arc.Arc.Insts.CoreCloneClone.clone]
+'Feelite.StoragePremiseWitness.cloneReturns_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.alloc.rcs.arc.Arc.Insts.CoreCloneClone.clone]
+'Feelite.StoragePremiseWitness.newReturns_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.alloc.rcs.arc.Arc.new]
+'Feelite.StoragePremiseWitness.storeReturns_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.alloc.rcs.arc.Arc.new,
+ feelite.alloc.rcs.arc.Arc.Insts.CoreCloneClone.clone]
+'Feelite.StoragePremiseWitness.storeReturnsFor_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.alloc.rcs.arc.Arc.new,
+ feelite.alloc.rcs.arc.Arc.Insts.CoreCloneClone.clone]
+'Feelite.StoragePremiseWitness.reusable_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.alloc.rcs.arc.Arc.get_mut]
+'Feelite.StoragePremiseWitness.storeReturnsAt_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.alloc.rcs.arc.Arc.get_mut,
+ feelite.alloc.rcs.arc.Arc.new,
+ feelite.alloc.rcs.arc.Arc.Insts.CoreCloneClone.clone]
+'Feelite.StoragePremiseWitness.publicationReturns_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.I128.Insts.CoreConvertFromU32.from,
+ feelite.I32.Insts.CoreConvertTryFromI64TryFromIntError.try_from,
+ feelite.I64.Insts.CoreConvertFromU32.from,
+ feelite.Shared0A.Insts.CoreCmpOrd.cmp,
+ feelite.core.num.U64.bit_width,
+ feelite.core.num.U64.trailing_zeros,
+ feelite.alloc.rcs.arc.Arc.get_mut,
+ feelite.alloc.rcs.arc.Arc.new,
+ feelite.core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
+ feelite.core.option.Option.Insts.CoreOpsTry_traitTry.branch,
+ feelite.alloc.rcs.arc.Arc.Insts.CoreCloneClone.clone,
+ feelite.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.StoragePremiseWitness.publicationReturnsFor_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.I128.Insts.CoreConvertFromU32.from,
+ feelite.I32.Insts.CoreConvertTryFromI64TryFromIntError.try_from,
+ feelite.I64.Insts.CoreConvertFromU32.from,
+ feelite.Shared0A.Insts.CoreCmpOrd.cmp,
+ feelite.core.num.U64.bit_width,
+ feelite.core.num.U64.trailing_zeros,
+ feelite.alloc.rcs.arc.Arc.new,
+ feelite.core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
+ feelite.core.option.Option.Insts.CoreOpsTry_traitTry.branch,
+ feelite.alloc.rcs.arc.Arc.Insts.CoreCloneClone.clone,
+ feelite.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.StoragePremiseWitness.operandSearch_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.StoragePremiseWitness.medianOperandSearch_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.StoragePremiseWitness.i64ToI32_iff' depends on axioms: [propext,
+ Quot.sound,
+ feelite.I32.Insts.CoreConvertTryFromI64TryFromIntError.try_from]
+'Feelite.StoragePremiseWitness.storageBranch_iff' depends on axioms: [propext,
+ Quot.sound,
+ feelite.core.option.Option.Insts.CoreOpsTry_traitTry.branch]
+'Feelite.StoragePremiseWitness.storageFromResidual_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual]
+'Feelite.StoragePremiseWitness.okOrElse_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.core.option.Option.ok_or_else]
+'Feelite.StoragePremiseWitness.bitWidth_iff' depends on axioms: [propext, Quot.sound, feelite.core.num.U64.bit_width]
+'Feelite.StoragePremiseWitness.fromU32_iff' depends on axioms: [propext,
+ Quot.sound,
+ feelite.I128.Insts.CoreConvertFromU32.from]
+'Feelite.StoragePremiseWitness.trailingZeros_iff' depends on axioms: [propext,
+ Quot.sound,
+ feelite.core.num.U64.trailing_zeros]
+'Feelite.StoragePremiseWitness.first_iff' depends on axioms: [propext, Quot.sound, feelite.core.slice.Slice.first]
+'Feelite.StoragePremiseWitness.unsignedAbs_iff' depends on axioms: [propext,
+ Quot.sound,
+ feelite.core.num.I64.unsigned_abs]
+'Feelite.StoragePremiseWitness.workspaceFirstMut_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.core.slice.Slice.first_mut]
+'Feelite.StoragePremiseWitness.firstMut_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.core.slice.Slice.first_mut]
+'Feelite.StoragePremiseWitness.satisfiable' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.I128.Insts.CoreConvertFromU32.from,
+ feelite.I32.Insts.CoreConvertTryFromI64TryFromIntError.try_from,
+ feelite.I64.Insts.CoreConvertFromU32.from,
+ feelite.Shared0A.Insts.CoreCmpOrd.cmp,
+ feelite.core.num.U64.bit_width,
+ feelite.core.num.U64.trailing_zeros,
+ feelite.core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
+ feelite.core.option.Option.Insts.CoreOpsTry_traitTry.branch,
+ feelite.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]

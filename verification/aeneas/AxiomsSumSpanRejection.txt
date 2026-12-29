@@ -1,0 +1,56 @@
+'feelite_decnum.wide.mean.exponent_gap' depends on axioms: [propext, Classical.choice, Quot.sound]
+'feelite_decnum.wide.Wide.impl.exponent' depends on axioms: [propext, Quot.sound]
+'feelite_decnum.wide.Wide.coefficient_words' depends on axioms: [propext, Classical.choice, Quot.sound]
+'feelite_decnum.fixed_exact.normalized.separated_fixed_sum_cannot_fit' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'feelite_decnum.fixed_exact.normalized.separated_exact_sum_cannot_fit' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Feelite.SumSpanRejection.satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SumSpanRejection.impossible' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SumSpanRejection.gap' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SumSpanRejection.lower' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SumSpanRejection.decision' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SumSpanRejection.pair' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SumSpanRejection.small' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SumSpanRejection.lead' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.alloc.vec.Vec.truncate,
+ feelite_decnum.core.num.U64.borrowing_sub,
+ feelite_decnum.core.num.U64.carrying_add,
+ feelite_decnum.core.num.U64.carrying_mul_add,
+ feelite_decnum.core.slice.Slice.first_mut,
+ feelite_decnum.alloc.vec.Vec.Insts.CoreDefaultDefault.default,
+ feelite_decnum.core.cmp.Ordering.Insts.CoreCmpPartialEqOrdering.eq,
+ feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.SumSpanRejection.dominance' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.alloc.vec.Vec.truncate,
+ feelite_decnum.core.num.U64.borrowing_sub,
+ feelite_decnum.core.num.U64.carrying_add,
+ feelite_decnum.core.num.U64.carrying_mul_add,
+ feelite_decnum.core.slice.Slice.first_mut,
+ feelite_decnum.alloc.vec.Vec.Insts.CoreDefaultDefault.default,
+ feelite_decnum.core.cmp.Ordering.Insts.CoreCmpPartialEqOrdering.eq,
+ feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.SumSpanRejection.wide_call' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SumSpanRejection.statement' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.I64.Insts.CoreConvertFromU32.from,
+ feelite_decnum.alloc.vec.Vec.truncate,
+ feelite_decnum.core.num.I64.abs_diff,
+ feelite_decnum.core.num.U64.borrowing_sub,
+ feelite_decnum.core.num.U64.carrying_add,
+ feelite_decnum.core.num.U64.carrying_mul_add,
+ feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.slice.Slice.first_mut,
+ feelite_decnum.alloc.vec.Vec.Insts.CoreDefaultDefault.default,
+ feelite_decnum.core.cmp.Ordering.Insts.CoreCmpPartialEqOrdering.eq,
+ feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]

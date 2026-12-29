@@ -1,0 +1,31 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "SlotHasherExtract.slot_map.SlotHasher",
+      "SlotHasherExtract.slot_map.SlotHasher.Insts.CoreDefaultDefault",
+      "SlotHasherExtract.slot_map.SlotHasher.Insts.CoreDefaultDefault.default",
+      "SlotHasherExtract.slot_map.SlotHasher.Insts.CoreHashHasher",
+      "SlotHasherExtract.slot_map.SlotHasher.Insts.CoreHashHasher.finish",
+      "SlotHasherExtract.slot_map.SlotHasher.Insts.CoreHashHasher.write",
+      "SlotHasherExtract.slot_map.SlotHasher.Insts.CoreHashHasher.write_loop",
+      "SlotHasherExtract.slot_map.SlotHasher.Insts.CoreHashHasher.write_loop.body",
+      "SlotHasherExtract.slot_map.SlotHasher.Insts.CoreHashHasher.write_usize",
+      "SlotHasherExtract.slot_map.SlotHasher.MULTIPLIER",
+      "SlotHasherExtract.slot_map.SlotHasher.add"
+    ],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.SlotHasherReturns.add",
+    "Feelite.SlotHasherReturns.default",
+    "Feelite.SlotHasherReturns.finish",
+    "Feelite.SlotHasherReturns.write",
+    "Feelite.SlotHasherReturns.write_usize"
+  ]
+}

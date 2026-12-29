@@ -1,0 +1,23 @@
+{
+  "absent": [],
+  "conclusions": {
+    "Feelite.ScalarCallPremiseWitness.satisfiable": [
+      "Feelite.StoragePremiseWitness.Satisfiable",
+      "Feelite.CProgramPremiseWitness.Satisfiable",
+      "Feelite.MeanScratchPremiseWitness.Satisfiable"
+    ]
+  },
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.ScalarCallPremiseWitness.satisfiable": "Feelite.ScalarCallPremiseWitness.Satisfiable"
+  },
+  "targets": [
+    "Feelite.ScalarCallPremiseWitness.satisfiable"
+  ]
+}

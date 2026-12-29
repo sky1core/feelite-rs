@@ -1,0 +1,6 @@
+'feelite_decnum.rounded_power.Bound.increment' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.BoundIncrementSpec.Inputs' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.BoundIncrementSpec.Correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.BoundIncrementSpec.Statement' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.BoundIncrementProof.increment_loop_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.BoundIncrementProof.increment_correct' depends on axioms: [propext, Classical.choice, Quot.sound]

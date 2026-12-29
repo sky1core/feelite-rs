@@ -1,0 +1,16 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.PowerOperation.operate_representation_agreement",
+    "Feelite.PowerOperation.returned_number_publication_equiv"
+  ]
+}

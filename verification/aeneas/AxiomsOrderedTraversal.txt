@@ -1,0 +1,36 @@
+'Feelite.OrderedTraversal.realizable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.OrderedTraversal.loop_eq' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.num.U64.borrowing_sub,
+ feelite_decnum.core.num.U64.carrying_add]
+'Feelite.OrderedTraversal.combine_eq' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.num.U64.borrowing_sub,
+ feelite_decnum.core.num.U64.carrying_add]
+'Feelite.OrderedTraversal.slots' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.OrderedTraversal.access' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.OrderedTraversal.fromSlots' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.num.U64.borrowing_sub,
+ feelite_decnum.core.num.U64.carrying_add,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.OrderedTraversal.traversal' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.num.U64.borrowing_sub,
+ feelite_decnum.core.num.U64.carrying_add]
+'Feelite.OrderedTraversal.result' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.num.U64.borrowing_sub,
+ feelite_decnum.core.num.U64.carrying_add,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.OrderedTraversal.supplies' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.num.U64.borrowing_sub,
+ feelite_decnum.core.num.U64.carrying_add,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]

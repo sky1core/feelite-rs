@@ -1,0 +1,28 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.IntegerValues.Returned",
+      "OperandCall.eval.builtin_list.count",
+      "OperandCall.value.Value.Insts.CoreConvertFromI64",
+      "OperandCall.value.Value.Insts.CoreConvertFromI64.from",
+      "feelite.number.Number.from_i64",
+      "feelite.number.Number.from_u64"
+    ],
+    "inductive": [],
+    "thm": [
+      "Feelite.NumberConstructionProof.integers_holds"
+    ]
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.IntegerValues.count": "Feelite.IntegerValues.Checks.count",
+    "Feelite.IntegerValues.signed": "Feelite.IntegerValues.Checks.signed"
+  },
+  "targets": [
+    "Feelite.IntegerValues.count",
+    "Feelite.IntegerValues.signed"
+  ]
+}

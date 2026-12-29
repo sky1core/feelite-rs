@@ -1,0 +1,28 @@
+import @PROBE@
+
+open Aeneas Aeneas.Std Result ControlFlow Error
+namespace feelite_decnum.TryFromPayload
+
+@ERROR_KIND@
+
+section
+set_option linter.concreteInstances false
+variable [Coe core.num.error.IntErrorKind core.num.error.TryFromIntError]
+
+@CONVERSIONS@
+
+theorem repairedI64 :
+    I64.Insts.CoreConvertTryFromI128TryFromIntError.try_from =
+      feelite_decnum.I64.Insts.CoreConvertTryFromI128TryFromIntError.try_from :=
+  rfl
+
+theorem repairedU64 :
+    U64.Insts.CoreConvertTryFromI128TryFromIntError.try_from =
+      feelite_decnum.U64.Insts.CoreConvertTryFromI128TryFromIntError.try_from :=
+  rfl
+
+end
+
+#print axioms repairedI64
+#print axioms repairedU64
+end feelite_decnum.TryFromPayload

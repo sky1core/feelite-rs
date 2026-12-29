@@ -1,0 +1,19 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.PublicSum.criteria",
+    "Feelite.PublicSum.grid",
+    "Feelite.PublicSum.one_band",
+    "Feelite.PublicSum.outcomes",
+    "Feelite.PublicSum.seven_needed"
+  ]
+}

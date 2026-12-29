@@ -1,0 +1,56 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [
+      "ScalarExtract.eval.builtin_binding.check_numeric_arguments"
+    ],
+    "def": [
+      "Feelite.ScalarDivision.builtin",
+      "Feelite.ScalarDivision.mode",
+      "Feelite.ScalarDivision.pair",
+      "Feelite.ScalarPair.applyCall",
+      "Feelite.ScalarPair.builtin",
+      "ScalarExtract.eval.builtin_scalar.evaluate",
+      "ScalarExtract.eval.builtin_scalar.operation",
+      "WordDivisionDigitExtract.div_word.divide_limb",
+      "WordDivisionInPlace.div_word.div_word_in_place_loop.body",
+      "feelite.eval.builtin_scalar.fixed_division",
+      "feelite.eval.builtin_scalar.issue",
+      "feelite.eval.numeric.store_exact",
+      "feelite.feelite_decnum.fixed_division.wide.divide_fixed"
+    ],
+    "inductive": [],
+    "thm": [
+      "Feelite.BoundaryDigits.DivisionPremises.contracts",
+      "Feelite.CoreDivision.quotient",
+      "Feelite.DivisionPrecision.quotient_exists",
+      "Feelite.ScalarDivision.division",
+      "Feelite.ScalarPair.dispatch",
+      "Feelite.ScalarPair.null_argument",
+      "Feelite.ScalarPair.rejected",
+      "Feelite.WordDivisionTraversal.divide",
+      "feelite.Feelite.DivisionWordOrder.premise",
+      "feelite.Feelite.DivisionWordSearch.premise",
+      "feelite.Feelite.NormalizeWordSearch.premise",
+      "feelite.Feelite.QuantumModelNarrow.quantum_model_contract",
+      "feelite.Feelite.DivisionProof.divide_fixed_by_zero",
+      "feelite.Feelite.DivisionProof.divide_fixed_exact_nonzero"
+    ]
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.ScalarDivision.dispatch": "Feelite.ScalarDivision.Checks.dispatch",
+    "Feelite.ScalarDivision.division": "Feelite.ScalarDivision.Checks.division",
+    "Feelite.ScalarDivision.divisionFromWords": "Feelite.ScalarDivision.Checks.divisionFromWords",
+    "Feelite.ScalarDivision.null_argument": "Feelite.ScalarDivision.Checks.null_argument",
+    "Feelite.ScalarDivision.rejected": "Feelite.ScalarDivision.Checks.rejected"
+  },
+  "targets": [
+    "Feelite.ScalarDivision.dispatch",
+    "Feelite.ScalarDivision.division",
+    "Feelite.ScalarDivision.divisionFromWords",
+    "Feelite.ScalarDivision.null_argument",
+    "Feelite.ScalarDivision.rejected"
+  ]
+}

@@ -1,0 +1,4 @@
+import DecimalModuloSpecEquivalence
+
+#print axioms Feelite.DecimalModuloEquivalence.allowedResult_iff
+#print axioms Feelite.DecimalModuloEquivalence.target_iff

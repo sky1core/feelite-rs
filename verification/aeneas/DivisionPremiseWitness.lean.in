@@ -1,0 +1,36 @@
+import DivisionExtractedWords.DivisionExtractedWordProof
+
+namespace Feelite.DivisionPremiseWitness
+
+open Aeneas Aeneas.Std
+open DivisionCorePremises
+open DivisionExtractedWordProof (RemainingPremisesFor WordsViewFor)
+open feelite.Feelite.ExactComparisonPremiseModels (firstMutModel)
+
+@MODEL_HELPERS@
+
+theorem premisesJointlySatisfiable :
+    ∃ d sub first find view,
+      RemainingPremisesFor d sub first find ∧ WordsViewFor view := by
+  obtain ⟨d, standard, _⟩ := DivisionCorePremises.premisesJointlySatisfiable
+  refine ⟨d, subModel, @firstMutModel.{0},
+    (fun p it state => SliceSearch.model p it.slice.val.length it state),
+    (fun words => .ok (alloc.vec.Vec.deref_mut words)), ?_, fun _ => ⟨_, rfl⟩⟩
+  exact RemainingPremisesFor.ofStandard ⟨standard, subModelHolds,
+    fun s => ⟨_, rfl, by split <;> intros <;> rfl⟩, SliceSearch.model_satisfies⟩
+
+abbrev ForActualFunctions :=
+  DivisionStandardPremisesFor extracted feelite_decnum.core.num.U64.borrowing_sub
+    feelite_decnum.core.slice.Slice.first_mut DivisionWordSearch.find
+
+theorem preservesExactlyResidualFields :
+    ForActualFunctions ↔ DivisionExtractedWordProof.RemainingPremises :=
+  ⟨RemainingPremisesFor.ofStandard, DivisionExtractedWordProof.RemainingPremises.toStandard⟩
+
+#print axioms premisesJointlySatisfiable
+#print axioms preservesExactlyResidualFields
+#print axioms Feelite.DivisionExtractedWordProof.divide
+#print axioms Feelite.DivisionExtractedWordProof.cohort
+#print axioms Feelite.DivisionExtractedWordProof.independentTarget
+#print axioms Feelite.DivisionExtractedWordProof.divide_with_exchange
+end Feelite.DivisionPremiseWitness

@@ -1,0 +1,80 @@
+{
+  "absent": [],
+  "conclusions": {
+    "Feelite.DivisionWords.divide": [
+      "Feelite.DivisionSpecIndependent.TargetFor",
+      "Feelite.DivisionProof.divisionWithRoundingRange",
+      "Feelite.DivisionSpec.CohortTarget",
+      "Feelite.DivisionSpec.withOperands"
+    ],
+    "Feelite.DivisionWords.divideFixed": [
+      "Feelite.DivisionSpecIndependent.TargetFor",
+      "Feelite.DivisionProof.divisionWithRoundingRange",
+      "Feelite.DivisionSpec.CohortTarget",
+      "Feelite.DivisionSpec.withOperands"
+    ],
+    "Feelite.DivisionWords.inPlace": [
+      "Feelite.DecimalNormalization.InPlaceDivContractFor"
+    ],
+    "Feelite.DivisionWords.separate": [
+      "Feelite.DecimalNormalization.SeparateDivContractFor"
+    ],
+    "Feelite.DivisionWords.word": [
+      "Feelite.DivisionCorePremises.DivWordPremise"
+    ]
+  },
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.DecimalNormalization.InPlaceDivContractFor",
+      "Feelite.DecimalNormalization.SeparateDivContractFor",
+      "Feelite.DivisionExtractedWordProof.WordsView",
+      "Feelite.DivisionExtractedWordProof.WordsViewFor",
+      "Feelite.DivisionWordSearch.find",
+      "Feelite.DivisionWords.DivideFixedStatement",
+      "Feelite.DivisionWords.Statement",
+      "Feelite.IteratorOrder.IteratorCmpPremise",
+      "Feelite.SliceSearch.LastIndex",
+      "SeparateDivision.div_word",
+      "SeparateDivision.div_word_loop.body",
+      "WordDivisionInPlace.div_word.div_word_in_place",
+      "WordDivisionInPlace.div_word.div_word_in_place_loop.body",
+      "feelite_decnum.WithExchange.fixed_division.wide.divide_fixed",
+      "feelite_decnum.WithExchange.fixed_exact.normalized.normalize_words",
+      "feelite_decnum.fixed_division.wide.divide_fixed"
+    ],
+    "inductive": [
+      "Feelite.DivisionExtractedWordProof.RemainingPremisesFor",
+      "Feelite.DivisionExtractedWordProof.WordsNormalizePremise",
+      "Feelite.DivisionCorePremises.NormalizePremise"
+    ],
+    "thm": [
+      "Feelite.DecimalNormalization.normalize_words_observes",
+      "Feelite.DivisionExtractedWordProof.cohort",
+      "Feelite.DivisionExtractedWordProof.divide",
+      "Feelite.DivisionExtractedWordProof.divide_with_exchange",
+      "Feelite.DivisionExtractedWordProof.independentTarget",
+      "Feelite.DivisionWordOrder.premise",
+      "Feelite.NormalizeWordSearch.premiseFor",
+      "Feelite.RadixCombineChecked.subtractDerived",
+      "Feelite.SeparateTraversal.euclidean",
+      "Feelite.SignedSumAccumulator.reference",
+      "Feelite.WordDivisionModel.normalizationWidth_of_correspondence",
+      "Feelite.WordDivisionModel.separate_of_traversal",
+      "Feelite.WordDivisionModel.division_of_correspondence",
+      "Feelite.WordDivisionTraversal.agrees"
+    ]
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.DivisionWords.divide": "Feelite.DivisionWords.Statement",
+    "Feelite.DivisionWords.divideFixed": "Feelite.DivisionWords.DivideFixedStatement"
+  },
+  "targets": [
+    "Feelite.DivisionWords.divide",
+    "Feelite.DivisionWords.divideFixed",
+    "Feelite.DivisionWords.inPlace",
+    "Feelite.DivisionWords.separate",
+    "Feelite.DivisionWords.word"
+  ]
+}

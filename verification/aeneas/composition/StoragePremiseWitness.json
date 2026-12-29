@@ -1,0 +1,147 @@
+{
+  "absent": [],
+  "conclusions": {
+    "Feelite.StoragePremiseWitness.bitWidth_iff": [
+      "Feelite.StoragePremiseWitness.BitWidthFor"
+    ],
+    "Feelite.StoragePremiseWitness.cloneReturns_iff": [
+      "Feelite.StoragePremiseWitness.CloneReturnsFor"
+    ],
+    "Feelite.StoragePremiseWitness.firstMut_iff": [
+      "Feelite.StoragePremiseWitness.FirstMutFor"
+    ],
+    "Feelite.StoragePremiseWitness.first_iff": [
+      "Feelite.StoragePremiseWitness.FirstFor"
+    ],
+    "Feelite.StoragePremiseWitness.fromU32_iff": [
+      "Feelite.StoragePremiseWitness.FromU32For"
+    ],
+    "Feelite.StoragePremiseWitness.i64ToI32_iff": [
+      "Feelite.StoragePremiseWitness.I64ToI32ContractFor"
+    ],
+    "Feelite.StoragePremiseWitness.medianOperandSearch_iff": [
+      "Feelite.StoragePremiseWitness.MedianOperandSearchFor"
+    ],
+    "Feelite.StoragePremiseWitness.newReturns_iff": [
+      "Feelite.StoragePremiseWitness.NewReturnsFor"
+    ],
+    "Feelite.StoragePremiseWitness.okOrElse_iff": [
+      "Feelite.StoragePremiseWitness.OkOrElseFor"
+    ],
+    "Feelite.StoragePremiseWitness.operandSearch_iff": [
+      "Feelite.StoragePremiseWitness.OperandSearchFor"
+    ],
+    "Feelite.StoragePremiseWitness.publicationReturnsFor_iff": [
+      "Feelite.StoragePremiseWitness.PublicationReturnsValueFor"
+    ],
+    "Feelite.StoragePremiseWitness.publicationReturns_iff": [
+      "Feelite.StoragePremiseWitness.PublicationReturnsFor"
+    ],
+    "Feelite.StoragePremiseWitness.reusable_iff": [
+      "Feelite.StoragePremiseWitness.ReusableFor"
+    ],
+    "Feelite.StoragePremiseWitness.satisfiable": [
+      "Feelite.StoragePremiseWitness.WideReadsFor",
+      "Feelite.StoragePremiseWitness.WideCopyValueFor",
+      "Feelite.StoragePremiseWitness.WideNewValueFor",
+      "Feelite.StoragePremiseWitness.WideGetMutFor",
+      "Feelite.StoragePremiseWitness.StoreValueFor",
+      "Feelite.StoragePremiseWitness.StoreReturnsFor",
+      "Feelite.StoragePremiseWitness.StoreReturnsValueFor",
+      "Feelite.StoragePremiseWitness.StoreReturnsAtFor",
+      "Feelite.StoragePremiseWitness.PublicationReturnsFor",
+      "Feelite.StoragePremiseWitness.PublicationReturnsValueFor",
+      "Feelite.StoragePremiseWitness.OperandSearchFor",
+      "Feelite.StoragePremiseWitness.MedianOperandSearchFor",
+      "Feelite.StoragePremiseWitness.I64ToI32ContractFor",
+      "Feelite.StoragePremiseWitness.StorageBranchFor",
+      "Feelite.StoragePremiseWitness.StorageFromResidualFor",
+      "Feelite.StoragePremiseWitness.OkOrElseFor",
+      "Feelite.StoragePremiseWitness.BitWidthFor",
+      "Feelite.StoragePremiseWitness.FromU32For",
+      "Feelite.StoragePremiseWitness.TrailingZerosFor",
+      "Feelite.StoragePremiseWitness.FirstFor",
+      "Feelite.StoragePremiseWitness.UnsignedAbsFor",
+      "Feelite.StoragePremiseWitness.WorkspaceFirstMutFor",
+      "Feelite.StoragePremiseWitness.FirstMutFor"
+    ],
+    "Feelite.StoragePremiseWitness.storageBranch_iff": [
+      "Feelite.StoragePremiseWitness.StorageBranchFor"
+    ],
+    "Feelite.StoragePremiseWitness.storageFromResidual_iff": [
+      "Feelite.StoragePremiseWitness.StorageFromResidualFor"
+    ],
+    "Feelite.StoragePremiseWitness.storeReturnsAt_iff": [
+      "Feelite.StoragePremiseWitness.StoreReturnsAtFor"
+    ],
+    "Feelite.StoragePremiseWitness.storeReturnsFor_iff": [
+      "Feelite.StoragePremiseWitness.StoreReturnsValueFor"
+    ],
+    "Feelite.StoragePremiseWitness.storeReturns_iff": [
+      "Feelite.StoragePremiseWitness.StoreReturnsFor"
+    ],
+    "Feelite.StoragePremiseWitness.storeValue_iff": [
+      "Feelite.StoragePremiseWitness.StoreValueFor"
+    ],
+    "Feelite.StoragePremiseWitness.trailingZeros_iff": [
+      "Feelite.StoragePremiseWitness.TrailingZerosFor"
+    ],
+    "Feelite.StoragePremiseWitness.unsignedAbs_iff": [
+      "Feelite.StoragePremiseWitness.UnsignedAbsFor"
+    ],
+    "Feelite.StoragePremiseWitness.wideCopyValue_iff": [
+      "Feelite.StoragePremiseWitness.WideCopyValueFor"
+    ],
+    "Feelite.StoragePremiseWitness.wideGetMut_iff": [
+      "Feelite.StoragePremiseWitness.WideGetMutFor"
+    ],
+    "Feelite.StoragePremiseWitness.wideNewValue_iff": [
+      "Feelite.StoragePremiseWitness.WideNewValueFor"
+    ],
+    "Feelite.StoragePremiseWitness.wideReads_iff": [
+      "Feelite.StoragePremiseWitness.WideReadsFor"
+    ],
+    "Feelite.StoragePremiseWitness.workspaceFirstMut_iff": [
+      "Feelite.StoragePremiseWitness.WorkspaceFirstMutFor"
+    ]
+  },
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.StoragePremiseWitness.satisfiable": "Feelite.StoragePremiseWitness.Satisfiable"
+  },
+  "targets": [
+    "Feelite.StoragePremiseWitness.bitWidth_iff",
+    "Feelite.StoragePremiseWitness.cloneReturns_iff",
+    "Feelite.StoragePremiseWitness.firstMut_iff",
+    "Feelite.StoragePremiseWitness.first_iff",
+    "Feelite.StoragePremiseWitness.fromU32_iff",
+    "Feelite.StoragePremiseWitness.i64ToI32_iff",
+    "Feelite.StoragePremiseWitness.medianOperandSearch_iff",
+    "Feelite.StoragePremiseWitness.newReturns_iff",
+    "Feelite.StoragePremiseWitness.okOrElse_iff",
+    "Feelite.StoragePremiseWitness.operandSearch_iff",
+    "Feelite.StoragePremiseWitness.publicationReturnsFor_iff",
+    "Feelite.StoragePremiseWitness.publicationReturns_iff",
+    "Feelite.StoragePremiseWitness.reusable_iff",
+    "Feelite.StoragePremiseWitness.satisfiable",
+    "Feelite.StoragePremiseWitness.storageBranch_iff",
+    "Feelite.StoragePremiseWitness.storageFromResidual_iff",
+    "Feelite.StoragePremiseWitness.storeReturnsAt_iff",
+    "Feelite.StoragePremiseWitness.storeReturnsFor_iff",
+    "Feelite.StoragePremiseWitness.storeReturns_iff",
+    "Feelite.StoragePremiseWitness.storeValue_iff",
+    "Feelite.StoragePremiseWitness.trailingZeros_iff",
+    "Feelite.StoragePremiseWitness.unsignedAbs_iff",
+    "Feelite.StoragePremiseWitness.wideCopyValue_iff",
+    "Feelite.StoragePremiseWitness.wideGetMut_iff",
+    "Feelite.StoragePremiseWitness.wideNewValue_iff",
+    "Feelite.StoragePremiseWitness.wideReads_iff",
+    "Feelite.StoragePremiseWitness.workspaceFirstMut_iff"
+  ]
+}

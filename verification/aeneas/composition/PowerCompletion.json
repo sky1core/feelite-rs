@@ -1,0 +1,22 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.PowerCompletion.arithmetic_error",
+    "Feelite.PowerCompletion.complete",
+    "Feelite.PowerCompletion.mismatch_error",
+    "Feelite.PowerCompletion.operands",
+    "Feelite.PowerCompletion.terminates",
+    "Feelite.PowerDiagnostics.domain_error",
+    "Feelite.PowerDiagnostics.range_error",
+    "Feelite.PowerDiagnostics.satisfiable"
+  ]
+}

@@ -1,0 +1,25 @@
+'Feelite.ExactComparisonEquivalence.stored_left_inverse' depends on axioms: [propext, Quot.sound]
+'Feelite.ExactComparisonEquivalence.stored_right_inverse' depends on axioms: [propext, Quot.sound]
+'Feelite.ExactComparisonEquivalence.stored_bijective' depends on axioms: [propext, Quot.sound]
+'Feelite.ExactComparisonEquivalence.operator_left_inverse' does not depend on any axioms
+'Feelite.ExactComparisonEquivalence.operator_right_inverse' does not depend on any axioms
+'Feelite.ExactComparisonEquivalence.operator_bijective' does not depend on any axioms
+'_private.SpecEquivalence.0.Feelite.ExactComparisonEquivalence.numerator_as_signed' depends on axioms: [propext]
+'_private.SpecEquivalence.0.Feelite.ExactComparisonEquivalence.clamp_comparison' depends on axioms: [propext,
+ Quot.sound]
+'_private.SpecEquivalence.0.Feelite.ExactComparisonEquivalence.common_comparison' depends on axioms: [propext,
+ Quot.sound]
+'_private.SpecEquivalence.0.Feelite.ExactComparisonEquivalence.original_bits' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.SpecEquivalence.0.Feelite.ExactComparisonEquivalence.independent_bits' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Feelite.ExactComparisonEquivalence.compare_exact_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.ExactComparisonEquivalence.target_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.ExactComparisonEquivalence.case_7_both' depends on axioms: [propext]
+'Feelite.ExactComparisonEquivalence.case_8_both' depends on axioms: [propext]
+'Feelite.ExactComparisonEquivalence.case_9_both' depends on axioms: [propext]
+'Feelite.ExactComparisonEquivalence.case_10_both' depends on axioms: [propext]
+'Feelite.ExactComparisonEquivalence.case_17_both' depends on axioms: [propext]
+'Feelite.ExactComparisonEquivalence.case_18_both' depends on axioms: [propext]

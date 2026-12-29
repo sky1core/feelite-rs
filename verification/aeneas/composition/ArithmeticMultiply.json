@@ -1,0 +1,23 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.ZipWriteback.Restores",
+      "feelite_decnum.BorrowedProduct.fixed_exact.normalized.mul_active",
+      "feelite_decnum.BorrowedProduct.fixed_exact.normalized.mul_active_loop0",
+      "feelite_decnum.BorrowedProduct.fixed_exact.normalized.mul_active_loop0.body",
+      "feelite_decnum.BorrowedProduct.fixed_exact.normalized.mul_active_loop0_loop0",
+      "feelite_decnum.BorrowedProduct.fixed_exact.normalized.mul_active_loop0_loop0.body"
+    ],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "feelite_decnum.BorrowedProduct.agrees",
+    "feelite_decnum.BorrowedProduct.available"
+  ]
+}

@@ -1,0 +1,38 @@
+'Feelite.DivisionNormalizeCanonical.canonical_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.DivisionNormalizeCanonical.normalizePremise_of_singleRun' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Feelite.DivisionNormalizeCanonical.product_normalize_premise' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ core.num.U128.trailing_zeros,
+ core.num.U128.wrapping_pow,
+ core.num.U64.bit_width,
+ core.num.U64.borrowing_sub,
+ core.num.U64.carrying_add,
+ core.num.U64.carrying_mul_add,
+ core.num.U64.pow,
+ core.num.U64.trailing_zeros,
+ core.num.U64.wrapping_pow,
+ core.slice.Slice.first_mut,
+ core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
+ core.iter.traits.iterator.Iterator.cmp.default,
+ core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.DivisionNormalizeCanonical.divideFixed_from_singleRun' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ core.num.U128.trailing_zeros,
+ core.num.U128.wrapping_pow,
+ core.num.U64.bit_width,
+ core.num.U64.borrowing_sub,
+ core.num.U64.carrying_add,
+ core.num.U64.carrying_mul_add,
+ core.num.U64.pow,
+ core.num.U64.trailing_zeros,
+ core.num.U64.wrapping_pow,
+ core.slice.Slice.first_mut,
+ core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
+ core.iter.traits.iterator.Iterator.cmp.default,
+ core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.DivisionNormalizeCanonical.canonical_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.DivisionNormalizeCanonical.canonical_saturated_ten' depends on axioms: [propext, Classical.choice, Quot.sound]

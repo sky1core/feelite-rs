@@ -1,0 +1,18 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.IterationRejection.endpoint",
+    "Feelite.IterationRejection.rejected_iff",
+    "Feelite.IterationRejection.satisfiable",
+    "Feelite.IterationRejection.subset"
+  ]
+}

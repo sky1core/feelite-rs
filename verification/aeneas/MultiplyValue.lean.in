@@ -1,0 +1,21 @@
+import @TYING@
+import @EXACT@
+
+open Aeneas Aeneas.Std Result ControlFlow Error
+open Feelite.ZipWriteback
+
+namespace @SPACE@.BorrowedProduct
+noncomputable section
+
+theorem product (lib : Calls) (h : Contract lib left) (hc : @RAW@MulCarryContract)
+    (a b out : Slice U64) (space : a.val.length + b.val.length ≤ out.val.length)
+    (zero : ∀ w ∈ out.val, w.val = 0) :
+    ∃ r, @@RAW@fixed_exact.normalized.mul_active lib a b out = .ok r ∧
+      r.val.length = out.val.length ∧ @RAW@MulWords r.val = @RAW@MulWords a.val * @RAW@MulWords b.val := by
+  rw [agrees lib h]
+  exact @RAW@mulActiveExact hc a b out space zero
+
+end
+end @SPACE@.BorrowedProduct
+
+#print axioms @SPACE@.BorrowedProduct.product

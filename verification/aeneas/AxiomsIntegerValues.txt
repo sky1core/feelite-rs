@@ -1,0 +1,11 @@
+'Feelite.IntegerValues.signed' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ OperandCall.value.Entry,
+ OperandCall.value.ValueLayout,
+ feelite.core.num.I64.unsigned_abs]
+'Feelite.IntegerValues.count' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ OperandCall.value.Entry,
+ OperandCall.value.ValueLayout]

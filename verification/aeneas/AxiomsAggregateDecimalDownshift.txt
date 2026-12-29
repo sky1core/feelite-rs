@@ -1,0 +1,17 @@
+'feelite_decnum.decimal_discard.discard' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'feelite_decnum.decimal_discard.Discard.midpoint' depends on axioms: [propext, Classical.choice, Quot.sound]
+'feelite_decnum.round.half_even_increment' depends on axioms: [propext, Quot.sound]
+'Feelite.AggregateDecimalDownshift.satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.AggregateDecimalDownshift.midpoint' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.AggregateDecimalDownshift.nearest' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.AggregateDecimalDownshift.discard' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.AggregateDecimalDownshift.statement' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]

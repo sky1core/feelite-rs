@@ -1,0 +1,56 @@
+import @PROBE@
+import NormalizeExchange
+
+open Aeneas Aeneas.Std Result ControlFlow Error
+open Feelite.NormalizeExchange
+set_option linter.unusedVariables false
+noncomputable section
+namespace @SPACE@.WithExchange
+
+section
+set_option linter.concreteInstances false
+variable [inst : Library]
+abbrev core.mem.swap : Swap := inst.swap
+
+@DEFINITIONS@
+
+end
+
+theorem body (swap : Swap) (h : Exchanges swap) :
+    @@RAW@decimal_factors.strip_decimal_trailing_zeros_loop.body ⟨swap⟩ =
+      @MODEL@decimal_factors.strip_decimal_trailing_zeros_loop.body := by
+  rw [(identifies swap).mp h]
+  rfl
+
+theorem trailingZeros (swap : Swap) (h : Exchanges swap) :
+    @@RAW@decimal_factors.strip_decimal_trailing_zeros ⟨swap⟩ =
+      @MODEL@decimal_factors.strip_decimal_trailing_zeros := by
+  rw [(identifies swap).mp h]
+  rfl
+
+end @SPACE@.WithExchange
+
+#print axioms @SPACE@.WithExchange.body
+#print axioms @SPACE@.WithExchange.trailingZeros
+@NORMALIZATION@
+namespace @SPACE@.WithExchange
+
+theorem normalization (swap : Swap) (h : Exchanges swap) :
+    @@NORMALIZER@ ⟨swap⟩ = @NORMALIZER_MODEL@ := by
+  rw [(identifies swap).mp h]
+  rfl
+
+end @SPACE@.WithExchange
+
+#print axioms @SPACE@.WithExchange.normalization
+@CALLERS@
+namespace @SPACE@.WithExchange
+
+theorem kernel (swap : Swap) (h : Exchanges swap) :
+    @@ROOT@ ⟨swap⟩ = @SPACE@.@ROOT@ := by
+  rw [(identifies swap).mp h]
+  rfl
+
+end @SPACE@.WithExchange
+
+#print axioms @SPACE@.WithExchange.kernel

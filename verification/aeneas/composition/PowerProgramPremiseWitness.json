@@ -1,0 +1,31 @@
+{
+  "absent": [],
+  "conclusions": {
+    "Feelite.PowerProgramPremiseWitness.boundaryAbsDiff_iff": [
+      "Feelite.PowerProgramPremiseWitness.AbsDiffFor"
+    ],
+    "Feelite.PowerProgramPremiseWitness.satisfiable": [
+      "Feelite.StoragePremiseWitness.Satisfiable",
+      "Feelite.CProgramPremiseWitness.Satisfiable",
+      "Feelite.PowerProgramPremiseWitness.AbsDiffFor"
+    ],
+    "Feelite.PowerProgramPremiseWitness.stageAbsDiff_iff": [
+      "Feelite.PowerProgramPremiseWitness.AbsDiffFor"
+    ]
+  },
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.PowerProgramPremiseWitness.satisfiable": "Feelite.PowerProgramPremiseWitness.Satisfiable"
+  },
+  "targets": [
+    "Feelite.PowerProgramPremiseWitness.boundaryAbsDiff_iff",
+    "Feelite.PowerProgramPremiseWitness.satisfiable",
+    "Feelite.PowerProgramPremiseWitness.stageAbsDiff_iff"
+  ]
+}

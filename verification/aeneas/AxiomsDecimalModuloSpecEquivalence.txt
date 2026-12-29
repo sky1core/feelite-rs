@@ -1,0 +1,2 @@
+'Feelite.DecimalModuloEquivalence.allowedResult_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.DecimalModuloEquivalence.target_iff' depends on axioms: [propext, Classical.choice, Quot.sound]

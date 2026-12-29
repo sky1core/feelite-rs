@@ -1,0 +1,9 @@
+'Feelite.TranscendentalCaller.positive_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.TranscendentalCaller.log_guard' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.bool.Bool.then_some]
+'Feelite.TranscendentalCaller.sqrt_guard' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.bool.Bool.then_some]

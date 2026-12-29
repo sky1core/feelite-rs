@@ -1,0 +1,358 @@
+{
+  "absent": [],
+  "conclusions": {
+    "Feelite.NumericBinding.flexible": [],
+    "Feelite.NumericBinding.pair": [],
+    "Feelite.NumericBinding.single": [],
+    "Feelite.ProgramModulo.basic": [
+      "Feelite.ProgramProof.ConstantReturns",
+      "Feelite.ProgramModulo.Stores",
+      "Feelite.ProgramModulo.BothReturning"
+    ],
+    "Feelite.ProgramModulo.basicFromWords": [
+      "Feelite.ProgramProof.ConstantReturns",
+      "Feelite.ProgramModulo.Stores",
+      "Feelite.ProgramModulo.BothReturning"
+    ],
+    "Feelite.ProgramModulo.context": [
+      "Feelite.ProgramProof.ConstantReturns",
+      "Feelite.RestatementView.Run",
+      "Feelite.ProgramModulo.Stores",
+      "Feelite.ProgramModulo.FullAt"
+    ],
+    "Feelite.ProgramModulo.contextFromWords": [
+      "Feelite.ProgramProof.ConstantReturns",
+      "Feelite.RestatementView.Run",
+      "Feelite.ProgramModulo.Stores",
+      "Feelite.ProgramModulo.FullAt"
+    ],
+    "Feelite.ProgramModulo.observed": [
+      "Feelite.ProgramProof.ConstantReturns",
+      "Feelite.RestatementView.Run",
+      "Feelite.ProgramModulo.Stores",
+      "Feelite.ProgramModulo.FullAt"
+    ],
+    "Feelite.ProgramModulo.observedFromWords": [
+      "Feelite.ProgramProof.ConstantReturns",
+      "Feelite.RestatementView.Run",
+      "Feelite.ProgramModulo.Stores",
+      "Feelite.ProgramModulo.FullAt"
+    ],
+    "Feelite.ScalarEvaluation.admission": [
+      "Feelite.ScalarEvaluation.Admitted"
+    ],
+    "Feelite.ScalarEvaluation.basic": [
+      "Feelite.ProgramProof.ConstantReturns",
+      "Feelite.ScalarEvaluation.DivisionStorage",
+      "Feelite.ScalarEvaluation.DivisionBoth"
+    ],
+    "Feelite.ScalarEvaluation.basicFromWords": [
+      "Feelite.ProgramProof.ConstantReturns",
+      "Feelite.ScalarEvaluation.DivisionStorage",
+      "Feelite.ScalarEvaluation.DivisionBoth"
+    ],
+    "Feelite.ScalarEvaluation.bound": [
+      "Feelite.ProgramProof.ConstantReturns",
+      "Feelite.ScalarEvaluation.DivisionStorage",
+      "Feelite.ScalarEvaluation.DivisionBoth"
+    ],
+    "Feelite.ScalarEvaluation.boundFromWords": [
+      "Feelite.ProgramProof.ConstantReturns",
+      "Feelite.ScalarEvaluation.DivisionStorage",
+      "Feelite.ScalarEvaluation.DivisionBoth"
+    ],
+    "Feelite.ScalarEvaluation.context": [
+      "Feelite.ProgramProof.ConstantReturns",
+      "Feelite.RestatementView.Run",
+      "Feelite.ScalarEvaluation.DivisionStorage",
+      "Feelite.ProgramDivision.FullAt"
+    ],
+    "Feelite.ScalarEvaluation.contextFromWords": [
+      "Feelite.ProgramProof.ConstantReturns",
+      "Feelite.RestatementView.Run",
+      "Feelite.ScalarEvaluation.DivisionStorage",
+      "Feelite.ProgramDivision.FullAt"
+    ],
+    "Feelite.ScalarEvaluation.null_pair": [],
+    "Feelite.ScalarEvaluation.observed": [
+      "Feelite.ProgramProof.ConstantReturns",
+      "Feelite.RestatementView.Run",
+      "Feelite.ScalarEvaluation.DivisionStorage",
+      "Feelite.ProgramDivision.FullAt"
+    ],
+    "Feelite.ScalarEvaluation.observedFromWords": [
+      "Feelite.ProgramProof.ConstantReturns",
+      "Feelite.RestatementView.Run",
+      "Feelite.ScalarEvaluation.DivisionStorage",
+      "Feelite.ProgramDivision.FullAt"
+    ]
+  },
+  "kinds": {
+    "axiom": [
+      "ProgramExtract.core.mem.take",
+      "ProgramExtract.core.option.Option.Insts.CoreDefaultDefault.default",
+      "ProgramExtract.core.option.Option.as_ref"
+    ],
+    "def": [
+      "Aeneas.Std.core.iter.adapters.enumerate.IteratorEnumerate.next",
+      "Feelite.ProgramProof.SlotsTake",
+      "Feelite.ProgramDivision.FullAt",
+      "Feelite.ProgramDivision.Published",
+      "Feelite.ProgramDivision.ResultAt",
+      "Feelite.ProgramDivision.fault",
+      "Feelite.ProgramModulo.BothReturning",
+      "Feelite.ProgramModulo.FullAt",
+      "Feelite.ProgramModulo.ResultAt",
+      "Feelite.ProgramModulo.StoreContent",
+      "Feelite.ProgramModulo.Stores",
+      "Feelite.ProgramProof.ConstantReturns",
+      "Feelite.ProgramProof.Projects",
+      "Feelite.ProgramProof.Relates",
+      "Feelite.ProgramProof.Unset",
+      "Feelite.ProgramProof.Viewed",
+      "Feelite.ProgramProof.initial",
+      "Feelite.ProgramProof.mark",
+      "Feelite.ProgramProof.start",
+      "Feelite.RestatementView.Run",
+      "Feelite.ScalarDivision.Checks.division",
+      "Feelite.ScalarDivision.arguments",
+      "Feelite.ScalarDivision.builtin",
+      "Feelite.ScalarDivision.mode",
+      "Feelite.ScalarDivision.pair",
+      "Feelite.ScalarEvaluation.Admitted",
+      "Feelite.ScalarEvaluation.DivisionBoth",
+      "Feelite.ScalarEvaluation.DivisionContents",
+      "Feelite.ScalarEvaluation.DivisionStorage",
+      "Feelite.ScalarFrames.function",
+      "Feelite.ScalarPair.applyCall",
+      "Feelite.ScalarPair.builtin",
+      "LinearScalarExtract.eval.linear.LinearProgram.lower",
+      "LinearScalarExtract.eval.linear.Lower.call",
+      "LinearScalarExtract.eval.linear.Lower.call_loop",
+      "LinearScalarExtract.eval.linear.Lower.lower_expr",
+      "LinearScalarExtract.eval.source_eval.argument_kinds",
+      "LinearScalarExtract.eval.source_eval.call",
+      "LinearScalarExtract.eval.source_eval.evaluate",
+      "LinearScalarExtract.eval.source_eval.evaluate.observed",
+      "LinearScalarExtract.eval.source_eval.run_next",
+      "LinearScalarExtract.eval.source_eval.run_next.observed",
+      "LinearScalarExtract.eval.source_eval.step",
+      "LinearScalarExtract.eval.source_eval.step.observed",
+      "LinearScalarExtract.eval.state.StepBudget.spend_step",
+      "LinearScalarExtract.eval.state.StepBudget.spend_step.observed",
+      "LinearScalarExtract.syntax.names.Builtin.text",
+      "OutcomeCall.eval.evaluate_host_aware_from_state.observed",
+      "PowerBudgetExtract.eval.state.Evaluation.with_context",
+      "PowerBudgetExtract.eval.state.MAX_OPERATION_UNITS",
+      "ProgramExtract.Tuple.Insts.CoreOpsFunctionFnOnceTupleDiagnosticValueEvaluationError.call_once",
+      "ProgramExtract.Tuple.Insts.CoreOpsFunctionFnOnceTupleRuntimeFailureValueEvaluationError.call_once",
+      "ProgramExtract.Tuple.Insts.CoreOpsFunctionFnOnceTupleShared0CancellationSignalBool.call_once",
+      "ProgramExtract.core.option.Option.Insts.CoreCloneClone.clone",
+      "ProgramExtract.core.option.Option.map_or",
+      "ProgramExtract.diagnostic.Diagnostic.at_source",
+      "ProgramExtract.environment.DivisionMode.Insts.CoreDefaultDefault.default",
+      "ProgramExtract.eval.evaluate_host_aware",
+      "ProgramExtract.eval.evaluate_host_aware.closure.Insts.CoreOpsFunctionFnOnceTupleShared6EnvironmentDecimalScale.call_once",
+      "ProgramExtract.eval.evaluate_host_aware.closure_2.Insts.CoreOpsFunctionFnOnceTupleShared6EnvironmentDivisionMode.call_once",
+      "ProgramExtract.eval.evaluate_host_aware.closure_3.Insts.CoreOpsFunctionFnOnceTupleShared6EnvironmentShared7SliceValidHostFunction.call_once",
+      "ProgramExtract.eval.evaluate_host_aware.observed",
+      "ProgramExtract.evaluation_context.EvaluationContext.Insts.CoreDefaultDefault.default",
+      "ProgramExtract.evaluation_context.EvaluationContext.is_cancelled",
+      "ProgramExtract.evaluation_context.EvaluationContext.new",
+      "ProgramExtract.feelite_decnum.DecimalScale.DEFAULT",
+      "ProgramExtract.outcome.ValueEvaluationError.Diagnostic.constructor",
+      "ProgramExtract.outcome.ValueEvaluationError.Runtime.constructor",
+      "ProgramExtract.program.Program.evaluate",
+      "ProgramExtract.program.Program.evaluate_value",
+      "ProgramExtract.program.Program.evaluate_with_context",
+      "ProgramExtract.program.Program.evaluate_with_context.observed",
+      "ProgramExtract.program.Program.run.closure_1.Insts.CoreOpsFunctionFnTupleDiagnosticDiagnostic.call",
+      "PublicationExtract.eval.publication.validate",
+      "ScalarExtract.eval.builtin_scalar.evaluate",
+      "ScalarExtract.eval.builtin_scalar.operation",
+      "StackExtract.eval.builtin_binding.IntegerSlots.bind",
+      "StackExtract.eval.builtin_binding.validate_call",
+      "StackExtract.eval.eval_builtin_values",
+      "WordDivisionDigitExtract.div_word.divide_limb",
+      "WordDivisionInPlace.div_word.div_word_in_place_loop.body",
+      "feelite.core.option.Option.Insts.CoreCloneClone.clone",
+      "feelite.core.option.Option.map_or",
+      "feelite.eval.builtin_scalar.fixed_division",
+      "feelite.eval.builtin_scalar.issue",
+      "feelite.eval.builtin_scalar.modulo",
+      "feelite.eval.numeric.store_exact",
+      "feelite.feelite_decnum.fixed_division.wide.divide_fixed",
+      "feelite.feelite_decnum.fixed_modulo.decimal_modulo"
+    ],
+    "inductive": [
+      "LinearScalarExtract.eval.linear.Instr"
+    ],
+    "thm": [
+      "Feelite.BoundaryDigits.DivisionPremises.contracts",
+      "Feelite.BoundaryDigits.ModuloPremises.contracts",
+      "Feelite.BoundaryModuloProof.unfolded",
+      "Feelite.CallLowering.argument_register",
+      "Feelite.CallLowering.lower_builtin_two",
+      "Feelite.CoreDivision.quotient",
+      "Feelite.DivisionPrecision.quotient_exists",
+      "Feelite.ProgramDivision.deliver_numeric",
+      "Feelite.ProgramModulo.calculatedFromEmpty",
+      "Feelite.ProgramProof.fixed_program",
+      "Feelite.ProgramProof.stamped",
+      "Feelite.ProgramProof.value_only",
+      "Feelite.ScalarDivision.division",
+      "Feelite.ScalarEvaluation.deliver",
+      "Feelite.ScalarEvaluation.deliverNumeric",
+      "Feelite.ScalarEvaluation.deliverPairWithSlots",
+      "Feelite.ScalarEvaluation.projectPublishedRun",
+      "Feelite.ScalarEvaluation.publishKnownNumber",
+      "Feelite.ScalarModulo.remainder",
+      "Feelite.ScalarPair.dispatch",
+      "Feelite.ScheduledCallExecution.run_builtin_two",
+      "Feelite.ScheduledCallInstructions.step_builtin",
+      "Feelite.ScheduledCallInstructions.step_copy",
+      "Feelite.ScheduledCallInstructions.step_finish",
+      "Feelite.StackDelivery.stopped",
+      "Feelite.WordDivisionTraversal.divide",
+      "_private.LinearScalarEvaluation.0.Feelite.ScalarEvaluation.calculatedFromEmpty",
+      "feelite.Feelite.DivisionWordOrder.premise",
+      "feelite.Feelite.DivisionWordSearch.premise",
+      "feelite.Feelite.ModuloWordOrder.premise",
+      "feelite.Feelite.ModuloWordSearch.premise",
+      "feelite.Feelite.NormalizeWordSearch.premise",
+      "feelite.Feelite.QuantumModelNarrow.quantum_model_contract",
+      "feelite.Feelite.DivisionProof.divide_fixed_by_zero",
+      "feelite.Feelite.DivisionProof.divide_fixed_exact_nonzero",
+      "feelite.Feelite.DecimalModuloMapOrDischarged.complete",
+      "feelite.decimalModulo_holds"
+    ]
+  },
+  "premises": {
+    "Feelite.ProgramModulo.basic": [
+      "Feelite.CallLowering.BorrowedNone",
+      "Feelite.CallLowering.ClonedNone",
+      "Feelite.ScheduledCallInstructions.RangeCloned",
+      "Feelite.ScheduledCallInstructions.AsRefNone"
+    ],
+    "Feelite.ProgramModulo.basicFromWords": [
+      "Feelite.CallLowering.BorrowedNone",
+      "Feelite.CallLowering.ClonedNone",
+      "Feelite.ScheduledCallInstructions.RangeCloned",
+      "Feelite.ScheduledCallInstructions.AsRefNone"
+    ],
+    "Feelite.ProgramModulo.context": [
+      "Feelite.CallLowering.BorrowedNone",
+      "Feelite.CallLowering.ClonedNone",
+      "Feelite.ScheduledCallInstructions.RangeCloned",
+      "Feelite.ScheduledCallInstructions.AsRefNone"
+    ],
+    "Feelite.ProgramModulo.contextFromWords": [
+      "Feelite.CallLowering.BorrowedNone",
+      "Feelite.CallLowering.ClonedNone",
+      "Feelite.ScheduledCallInstructions.RangeCloned",
+      "Feelite.ScheduledCallInstructions.AsRefNone"
+    ],
+    "Feelite.ProgramModulo.observed": [
+      "Feelite.CallLowering.BorrowedNone",
+      "Feelite.CallLowering.ClonedNone",
+      "Feelite.ScheduledCallInstructions.RangeCloned",
+      "Feelite.ScheduledCallInstructions.AsRefNone"
+    ],
+    "Feelite.ProgramModulo.observedFromWords": [
+      "Feelite.CallLowering.BorrowedNone",
+      "Feelite.CallLowering.ClonedNone",
+      "Feelite.ScheduledCallInstructions.RangeCloned",
+      "Feelite.ScheduledCallInstructions.AsRefNone"
+    ],
+    "Feelite.ScalarEvaluation.basic": [
+      "Feelite.CallLowering.BorrowedNone",
+      "Feelite.CallLowering.ClonedNone",
+      "Feelite.ScheduledCallInstructions.RangeCloned",
+      "Feelite.ScheduledCallInstructions.AsRefNone"
+    ],
+    "Feelite.ScalarEvaluation.basicFromWords": [
+      "Feelite.CallLowering.BorrowedNone",
+      "Feelite.CallLowering.ClonedNone",
+      "Feelite.ScheduledCallInstructions.RangeCloned",
+      "Feelite.ScheduledCallInstructions.AsRefNone"
+    ],
+    "Feelite.ScalarEvaluation.bound": [
+      "Feelite.CallLowering.BorrowedNone",
+      "Feelite.CallLowering.ClonedNone",
+      "Feelite.ScheduledCallInstructions.RangeCloned",
+      "Feelite.ScheduledCallInstructions.AsRefNone"
+    ],
+    "Feelite.ScalarEvaluation.boundFromWords": [
+      "Feelite.CallLowering.BorrowedNone",
+      "Feelite.CallLowering.ClonedNone",
+      "Feelite.ScheduledCallInstructions.RangeCloned",
+      "Feelite.ScheduledCallInstructions.AsRefNone"
+    ],
+    "Feelite.ScalarEvaluation.context": [
+      "Feelite.CallLowering.BorrowedNone",
+      "Feelite.CallLowering.ClonedNone",
+      "Feelite.ScheduledCallInstructions.RangeCloned",
+      "Feelite.ScheduledCallInstructions.AsRefNone"
+    ],
+    "Feelite.ScalarEvaluation.contextFromWords": [
+      "Feelite.CallLowering.BorrowedNone",
+      "Feelite.CallLowering.ClonedNone",
+      "Feelite.ScheduledCallInstructions.RangeCloned",
+      "Feelite.ScheduledCallInstructions.AsRefNone"
+    ],
+    "Feelite.ScalarEvaluation.observed": [
+      "Feelite.CallLowering.BorrowedNone",
+      "Feelite.CallLowering.ClonedNone",
+      "Feelite.ScheduledCallInstructions.RangeCloned",
+      "Feelite.ScheduledCallInstructions.AsRefNone"
+    ],
+    "Feelite.ScalarEvaluation.observedFromWords": [
+      "Feelite.CallLowering.BorrowedNone",
+      "Feelite.CallLowering.ClonedNone",
+      "Feelite.ScheduledCallInstructions.RangeCloned",
+      "Feelite.ScheduledCallInstructions.AsRefNone"
+    ]
+  },
+  "statements": {
+    "Feelite.NumericBinding.flexible": "Feelite.NumericBinding.Checks.flexible",
+    "Feelite.NumericBinding.pair": "Feelite.NumericBinding.Checks.pair",
+    "Feelite.NumericBinding.single": "Feelite.NumericBinding.Checks.single",
+    "Feelite.ProgramModulo.basic": "Feelite.ProgramModulo.Checks.basic",
+    "Feelite.ProgramModulo.basicFromWords": "Feelite.ProgramModulo.Checks.basicFromWords",
+    "Feelite.ProgramModulo.context": "Feelite.ProgramModulo.Checks.context",
+    "Feelite.ProgramModulo.contextFromWords": "Feelite.ProgramModulo.Checks.contextFromWords",
+    "Feelite.ProgramModulo.observed": "Feelite.ProgramModulo.Checks.observed",
+    "Feelite.ProgramModulo.observedFromWords": "Feelite.ProgramModulo.Checks.observedFromWords",
+    "Feelite.ScalarEvaluation.admission": "Feelite.ScalarEvaluation.Checks.admission",
+    "Feelite.ScalarEvaluation.basic": "Feelite.ScalarEvaluation.Checks.basic",
+    "Feelite.ScalarEvaluation.basicFromWords": "Feelite.ScalarEvaluation.Checks.basicFromWords",
+    "Feelite.ScalarEvaluation.bound": "Feelite.ScalarEvaluation.Checks.bound",
+    "Feelite.ScalarEvaluation.boundFromWords": "Feelite.ScalarEvaluation.Checks.boundFromWords",
+    "Feelite.ScalarEvaluation.context": "Feelite.ScalarEvaluation.Checks.context",
+    "Feelite.ScalarEvaluation.contextFromWords": "Feelite.ScalarEvaluation.Checks.contextFromWords",
+    "Feelite.ScalarEvaluation.null_pair": "Feelite.ScalarEvaluation.Checks.null_pair",
+    "Feelite.ScalarEvaluation.observed": "Feelite.ScalarEvaluation.Checks.observed",
+    "Feelite.ScalarEvaluation.observedFromWords": "Feelite.ScalarEvaluation.Checks.observedFromWords"
+  },
+  "targets": [
+    "Feelite.NumericBinding.flexible",
+    "Feelite.NumericBinding.pair",
+    "Feelite.NumericBinding.single",
+    "Feelite.ProgramModulo.basic",
+    "Feelite.ProgramModulo.basicFromWords",
+    "Feelite.ProgramModulo.context",
+    "Feelite.ProgramModulo.contextFromWords",
+    "Feelite.ProgramModulo.observed",
+    "Feelite.ProgramModulo.observedFromWords",
+    "Feelite.ScalarEvaluation.admission",
+    "Feelite.ScalarEvaluation.basic",
+    "Feelite.ScalarEvaluation.basicFromWords",
+    "Feelite.ScalarEvaluation.bound",
+    "Feelite.ScalarEvaluation.boundFromWords",
+    "Feelite.ScalarEvaluation.context",
+    "Feelite.ScalarEvaluation.contextFromWords",
+    "Feelite.ScalarEvaluation.null_pair",
+    "Feelite.ScalarEvaluation.observed",
+    "Feelite.ScalarEvaluation.observedFromWords"
+  ]
+}

@@ -1,0 +1,16 @@
+'Feelite.CoreWriter.same' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ PowerWriter.feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.CoreWriter.standard' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ PowerWriter.feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.CoreWriter.provider' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ PowerWriter.feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.CoreWriter.writer' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ PowerWriter.feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]

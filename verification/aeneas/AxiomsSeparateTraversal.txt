@@ -1,0 +1,6 @@
+'Feelite.SeparateTraversal.read' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SeparateTraversal.step' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SeparateTraversal.stop' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SeparateTraversal.walk' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SeparateTraversal.result' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SeparateTraversal.euclidean' depends on axioms: [propext, Classical.choice, Quot.sound]

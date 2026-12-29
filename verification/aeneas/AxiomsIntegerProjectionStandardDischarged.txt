@@ -1,0 +1,32 @@
+'Feelite.IntegerProjectionStandardDischarged.remaining_iff_mapOrDischarged' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.core.num.U64.carrying_mul_add,
+ feelite.core.slice.Slice.first_mut,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.IntegerProjectionStandardDischarged.fixedI64' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.core.num.U64.carrying_mul_add,
+ feelite.core.slice.Slice.first_mut,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.IntegerProjectionStandardDischarged.iterationEndpoint' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.core.num.U64.carrying_mul_add,
+ feelite.core.slice.Slice.first_mut,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.IntegerProjectionMapOrDischarged.integerParity' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.core.num.U64.carrying_mul_add,
+ feelite.core.slice.Slice.first_mut,
+ feelite_decnum.core.slice.Slice.first,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.IntegerProjectionStandardDischarged.integerParity' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.core.num.U64.carrying_mul_add,
+ feelite.core.slice.Slice.first_mut,
+ feelite_decnum.core.slice.Slice.first,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]

@@ -1,0 +1,71 @@
+import ModuloNormalizePremises
+import ModuloMultiplyValue
+
+open Aeneas Aeneas.Std Result ControlFlow Error
+open Feelite.ZipWriteback
+
+namespace feelite_decnum.BorrowedProduct
+noncomputable section
+
+open Feelite
+open ModuloExtractedWordProof
+
+section
+set_option linter.concreteInstances false
+variable [lib : Calls]
+
+@CALLERS@
+
+end
+
+theorem moduloKernel (lib : Calls) (h : Contract lib left)
+    (mac : feelite_decnum.MulCarryContract)
+    (first : DecimalModuloPremises.FirstMutPremise core.slice.Slice.first_mut)
+    (compare : IteratorOrder.IteratorCmpPremise @feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default)
+    (search : SliceSearch.LastIndex ModuloWordSearch.find)
+    (borrow : RadixCombineChecked.BorrowWord core.num.U64.borrowing_sub)
+    (zeros : @DecimalNormalization.TrailingZerosContract ModuloPadding.primitives)
+    (toI64 : DecimalModuloPremises.I128ToI64Contract ModuloPadding.primitives.toI64) :
+    let f := @fixed_modulo.decimal_modulo lib
+    DecimalModuloPremises.MulActivePremise (@fixed_exact.normalized.mul_active lib) ∧
+    f = feelite_decnum.fixed_modulo.decimal_modulo ∧
+    let run := DecimalModuloSpec.withOperands f
+    DecimalModuloSpec.Target run ∧ DecimalModuloSpec.CohortTarget run := by
+  dsimp only
+  have eq : @fixed_modulo.decimal_modulo lib = feelite_decnum.fixed_modulo.decimal_modulo := by
+    have product : @fixed_exact.normalized.product_coefficient_words lib =
+        feelite_decnum.fixed_exact.normalized.product_coefficient_words := by
+      funext a b
+      unfold fixed_exact.normalized.product_coefficient_words
+        feelite_decnum.fixed_exact.normalized.product_coefficient_words
+        ArrayU648.Insts.Feelite_decnumFixed_exactNormalizedWorkspace.product
+        feelite_decnum.ArrayU648.Insts.Feelite_decnumFixed_exactNormalizedWorkspace.product
+      rw [agrees lib h]
+    have shifted : @fixed_modulo.shifted_remainder lib = feelite_decnum.fixed_modulo.shifted_remainder := by
+      funext n shift modulus
+      simp only [fixed_modulo.shifted_remainder, feelite_decnum.fixed_modulo.shifted_remainder,
+        fixed_modulo.shifted_remainder_loop, feelite_decnum.fixed_modulo.shifted_remainder_loop,
+        fixed_modulo.shifted_remainder_loop.body, feelite_decnum.fixed_modulo.shifted_remainder_loop.body,
+        fixed_modulo.multiply_mod, feelite_decnum.fixed_modulo.multiply_mod, product]
+    have workspace : @Uint256.Insts.Feelite_decnumFixed_moduloWorkspaceNonzeroDivisor lib =
+        feelite_decnum.Uint256.Insts.Feelite_decnumFixed_moduloWorkspaceNonzeroDivisor := by
+      unfold Uint256.Insts.Feelite_decnumFixed_moduloWorkspaceNonzeroDivisor
+        feelite_decnum.Uint256.Insts.Feelite_decnumFixed_moduloWorkspaceNonzeroDivisor
+        Uint256.Insts.Feelite_decnumFixed_moduloWorkspaceNonzeroDivisor.shifted
+        feelite_decnum.Uint256.Insts.Feelite_decnumFixed_moduloWorkspaceNonzeroDivisor.shifted
+      rw [shifted]
+    have aligned : @fixed_modulo.modulo_aligned lib = feelite_decnum.fixed_modulo.modulo_aligned := by
+      funext a b gap removed
+      simp only [fixed_modulo.modulo_aligned, feelite_decnum.fixed_modulo.modulo_aligned, workspace]
+      rfl
+    funext a b
+    simp only [fixed_modulo.decimal_modulo, feelite_decnum.fixed_modulo.decimal_modulo, aligned]
+    rfl
+  rw [eq, agrees lib h]
+  have p := ModuloWords.premises mac first compare search borrow zeros toI64
+  exact ⟨multiplyDerived mac, rfl, modulo p, cohort p⟩
+
+end
+end feelite_decnum.BorrowedProduct
+
+#print axioms feelite_decnum.BorrowedProduct.moduloKernel

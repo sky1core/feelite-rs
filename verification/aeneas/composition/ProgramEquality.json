@@ -1,0 +1,109 @@
+{
+  "absent": [
+    "StackExtract.core.result.Result.Insts.CoreCloneClone.clone"
+  ],
+  "conclusions": {
+    "Feelite.ProgramEquality.basic": [
+      "ProgramExtract.program.Program.evaluate",
+      "ProgramExtract.program.Program.evaluate_value",
+      "Feelite.RestatementView.Run",
+      "Feelite.ProgramProof.ConstantReturns"
+    ],
+    "Feelite.ProgramEquality.context": [
+      "ProgramExtract.program.Program.evaluate_with_context",
+      "Feelite.RestatementView.Run",
+      "Feelite.ProgramProof.ConstantReturns"
+    ],
+    "Feelite.ProgramEquality.observed": [
+      "ProgramExtract.program.Program.evaluate_with_context.observed",
+      "Feelite.RestatementView.Run",
+      "Feelite.ProgramProof.ConstantReturns"
+    ]
+  },
+  "kinds": {
+    "axiom": [
+      "PublicationExtract.core.result.Result.err",
+      "feelite.alloc.rcs.arc.Arc.Insts.CoreCloneClone.clone"
+    ],
+    "def": [
+      "BinaryExtract.eval.builtin_collection_equal.check_operands",
+      "BinaryExtract.eval.builtin_collection_equal.compare_expression",
+      "BinaryExtract.eval.operate_binary",
+      "BinaryExtract.eval.operate_binary.closure.Insts.CoreOpsFunctionFnOnceTupleBoolValue.call_once",
+      "BinaryExtract.syntax.ast.Op.Insts.CoreCmpPartialEqOp.eq",
+      "EqualityExtract.eval.builtin_collection_equal.check_operands",
+      "EqualityExtract.eval.builtin_collection_equal.compare",
+      "EqualityExtract.eval.builtin_collection_equal.compare_expression",
+      "EqualityExtract.eval.builtin_collection_equal.compare_expression.closure_1.Insts.CoreOpsFunctionFnOnceTupleOptionOrderingBool.call_once",
+      "EqualityExtract.eval.builtin_collection_equal.scalar_order",
+      "EqualityExtract.value.Value.kind",
+      "Feelite.EqualityBoundary.EmptyPending",
+      "Feelite.EqualityBoundary.Tags",
+      "Feelite.EqualityBoundary.operator",
+      "Feelite.EqualityDispatch.Direct",
+      "Feelite.EqualityDispatch.answer",
+      "Feelite.EqualityDispatch.label",
+      "Feelite.EqualityDispatch.lift",
+      "Feelite.EqualityDispatch.token",
+      "Feelite.ProgramEquality.comparison",
+      "LinearExactExtract.eval.linear.LinearProgram.lower",
+      "LinearExactExtract.eval.linear.Lower.lower_expr",
+      "LinearExactExtract.eval.source_eval.Machine.read",
+      "LinearExactExtract.eval.source_eval.Machine.take_temp",
+      "LinearExactExtract.eval.source_eval.Machine.write",
+      "LinearExactExtract.eval.source_eval.evaluate",
+      "LinearExactExtract.eval.source_eval.evaluate.observed",
+      "LinearExactExtract.eval.source_eval.run_next",
+      "LinearExactExtract.eval.source_eval.run_next.observed",
+      "LinearExactExtract.eval.source_eval.step",
+      "LinearExactExtract.eval.source_eval.step.observed",
+      "LinearExactExtract.eval.source_eval.step_refusal",
+      "LinearExactExtract.eval.state.StepBudget.new",
+      "LinearExactExtract.eval.state.StepBudget.spend_step",
+      "LinearExactExtract.eval.state.StepBudget.spend_step.observed",
+      "OperandCall.eval.failure.type_error",
+      "OperandCall.syntax.ast.Op.text",
+      "OutcomeCall.eval.evaluate_host_aware_from_state.observed",
+      "OutcomeCall.outcome.EvaluationOutcome.into_value_result",
+      "ProgramExtract.program.Program.evaluate",
+      "ProgramExtract.program.Program.evaluate_value",
+      "ProgramExtract.program.Program.evaluate_with_context",
+      "ProgramExtract.program.Program.evaluate_with_context.observed",
+      "PublicationExtract.eval.publication.validate",
+      "PublicationExtract.number.DigitDomain.diagnostic_fields",
+      "feelite.number.Number.compare",
+      "Feelite.ProgramProof.ProgramTake",
+      "Feelite.ProgramProof.ConstantReturns",
+      "Feelite.RestatementView.Run",
+      "Feelite.RestatementView.WideCopyValue",
+      "Feelite.RestatementView.WideReads",
+      "LinearExactExtract.number.Number.Insts.CoreCloneClone.clone"
+    ],
+    "inductive": [],
+    "thm": [
+      "Feelite.EqualityBoundary.numbers",
+      "Feelite.EqualityDispatch.returned",
+      "Feelite.ExactStack.copy",
+      "Feelite.ExactStack.compute_copied",
+      "Feelite.ExactStack.lowering",
+      "Feelite.ExactStack.step_binary",
+      "Feelite.ExactStack.step_finish",
+      "Feelite.NumberStorageProof.bind_returned",
+      "Feelite.ProgramProof.returned",
+      "Feelite.ProgramProof.value_only",
+      "Feelite.StackDelivery.accepted",
+      "feelite.Feelite.NumberComparison.number_compare_correct"
+    ]
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.ProgramEquality.basic": "Feelite.ProgramEquality.Checks.basic",
+    "Feelite.ProgramEquality.context": "Feelite.ProgramEquality.Checks.context",
+    "Feelite.ProgramEquality.observed": "Feelite.ProgramEquality.Checks.observed"
+  },
+  "targets": [
+    "Feelite.ProgramEquality.basic",
+    "Feelite.ProgramEquality.context",
+    "Feelite.ProgramEquality.observed"
+  ]
+}

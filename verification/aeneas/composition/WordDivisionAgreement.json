@@ -1,0 +1,22 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.WordDivisionModel.complete_output",
+    "Feelite.WordDivisionModel.correspondence_iff",
+    "Feelite.WordDivisionModel.exact_words",
+    "Feelite.WordDivisionModel.model_result",
+    "Feelite.WordDivisionModel.prefix_agrees",
+    "Feelite.WordDivisionModel.quotient_unique",
+    "Feelite.WordDivisionModel.same_output",
+    "Feelite.WordDivisionModel.word_at"
+  ]
+}

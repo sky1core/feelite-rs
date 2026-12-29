@@ -32,10 +32,14 @@ def main():
         if not separator or not re.fullmatch(r"[0-9a-f]{64}", digest) or name in entries:
             raise SystemExit(f"Invalid or duplicate SHA256SUMS row: {line!r}")
         entries[name] = digest
-    if expected != entries.keys():
+    registry = root / "verification/aeneas/extracted-paths.txt"
+    optional = {f"verification/aeneas/extracted/{name}"
+                for name in registry.read_text().splitlines()}
+    missing = expected - entries.keys()
+    extra = entries.keys() - expected - optional
+    if missing or extra:
         raise SystemExit(
-            f"Source manifest mismatch: missing={sorted(expected - entries.keys())!r}, "
-            f"unexpected={sorted(entries.keys() - expected)!r}"
+            f"Source manifest mismatch: missing={sorted(missing)!r}, unexpected={sorted(extra)!r}"
         )
     for name, digest in entries.items():
         path = Path(name)
@@ -43,7 +47,7 @@ def main():
             raise SystemExit(f"Invalid source path: {name!r}")
         if hashlib.sha256((root / path).read_bytes()).hexdigest() != digest:
             raise SystemExit(f"Source checksum mismatch: {name!r}")
-    print(f"Source manifest: {len(entries)} tracked files, no missing or extra entries")
+    print(f"Source manifest: {len(expected)} tracked files and {len(entries.keys() - expected)} registered untracked extracted files")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,19 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.PowerDigitWrite.construct",
+    "Feelite.PowerDigitWrite.forward",
+    "Feelite.PowerDigitWrite.fromWords",
+    "Feelite.PowerDigitWrite.init",
+    "Feelite.PowerDigitWrite.write"
+  ]
+}

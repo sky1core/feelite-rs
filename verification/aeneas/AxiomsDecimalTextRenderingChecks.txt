@@ -1,0 +1,27 @@
+'Feelite.DecimalTextRenderingChecks.allowedText_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.DecimalTextRenderingChecks.allowedText_six' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.DecimalTextRenderingChecks.allowedText_negative_minimum' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Feelite.DecimalTextRenderingChecks.allowedText_significant_only' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Feelite.DecimalTextRenderingChecks.allowedText_fractional_only' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Feelite.DecimalTextRenderingChecks.allowedText_success_size' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.DecimalTextRenderingChecks.targets_require_padded_six' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Feelite.DecimalTextRenderingChecks.targets_require_zero_at_any_exponent' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Feelite.DecimalTextRenderingChecks.targets_reject_value_independent_formatter' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Feelite.DecimalTextRenderingChecks.targets_reject_failed_format' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Feelite.DecimalTextRenderingChecks.target_rejects_constant_store' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

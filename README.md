@@ -166,6 +166,43 @@ RUSTFLAGS='--check-cfg=cfg(extended_numeric_checks) --cfg extended_numeric_check
   cargo kani -p feelite --lib -Z stubbing --harness admit_public_nonzero
 ```
 
+## Proofs
+
+Lean proves properties of models that Charon and Aeneas extract from the
+Rust source. The proved results cover numeric comparison, exact addition,
+subtraction and multiplication, the division modes, modulo, rounding, sign
+and parity, integer projection, number construction, the public range check
+and decimal text. For `**`, `sqrt`, `exp`, `log`, `sum`, `product`, `mean`,
+`median`, `stddev`, `min`, `max` and `mode` they cover the numeric kernels and
+selected evaluation paths. The
+[operation table](verification/aeneas/operation-chain-status.tsv) lists the
+Rust functions covered for each operation, and
+[operation-chains.tsv](verification/aeneas/operation-chains.tsv) names the
+theorems.
+
+The proofs trust the Charon and Aeneas translation, the Lean kernel and the
+[documented behavior of the standard-library functions they use](verification/aeneas/trusted-library-contracts.tsv).
+They assume that memory allocation succeeds and that `Arc::clone` returns.
+The `unchecked-*.tsv` files in [verification/aeneas](verification/aeneas/)
+list the other steps that no tool checks: edits to the translation, joins
+between models, links to call sites and remaining premises. An entry applies
+to the results it names and to every result that uses one of them. No tool
+checks that the Kani, Verus, test and script evidence cited there matches the
+Lean premises.
+
+Parsing, lowering and evaluation in general, cancellation, resource limits
+and some 32-bit cases are not proved.
+
+With Git, Make, curl, tar, zstd, a C compiler, Python 3.10 or later and rustup
+installed and 20 GB of free disk space, run these commands from the workspace
+root. They install the pinned tools, extract the models and check the proofs:
+
+```sh
+TOOLS="$(mktemp -d)"
+verification/aeneas/install-tools.sh "$TOOLS"
+make lean-proofs TOOLS="$TOOLS" OUT="$(mktemp -d)" STORE="$(mktemp -d)" JOBS=4
+```
+
 ## License
 
 Apache-2.0. Third-party notices are in `NOTICE` and `LICENSES/`.

@@ -1,0 +1,16 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.CoefficientBlockWidth.block_width",
+    "Feelite.CoefficientBlockWidth.split_width"
+  ]
+}

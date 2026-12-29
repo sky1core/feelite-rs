@@ -1,0 +1,48 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.ModuloStorage.Statement",
+      "Feelite.ModuloStorage.kernel",
+      "WordDivisionInPlace.div_word.div_word_in_place_loop.body",
+      "feelite.eval.builtin_scalar.modulo",
+      "feelite.eval.numeric.store_exact",
+      "feelite.feelite_decnum.decimal_factors.Uint256.trailing_decimal_zeros",
+      "feelite.feelite_decnum.decimal_limb.Uint256.digits",
+      "feelite.feelite_decnum.decimal_limb.scale_words_loop.body",
+      "feelite.feelite_decnum.fixed_exact.normalized.mul_active",
+      "feelite.feelite_decnum.fixed_modulo.decimal_modulo",
+      "feelite.feelite_decnum.fixed_modulo.floor_remainder",
+      "feelite.feelite_decnum.fixed_modulo.shifted_remainder_loop.body",
+      "feelite.feelite_decnum.payload.integer_words",
+      "feelite.feelite_decnum.radix_carry.combine_equal_width.byOp",
+      "feelite.number.decimal_text.stored_number"
+    ],
+    "inductive": [],
+    "thm": [
+      "Feelite.BoundaryCommon.store_exact",
+      "Feelite.BoundaryModuloProof.unfolded",
+      "Feelite.CorePadding.padding",
+      "Feelite.DecimalClassificationProved.Calls.contracts",
+      "Feelite.DecimalClassificationProved.contracts",
+      "Feelite.NumberStorageProof.from_exact",
+      "Feelite.WordDivisionTraversal.agrees",
+      "feelite.Feelite.ModuloWordOrder.premise",
+      "feelite.Feelite.ModuloWordSearch.premise",
+      "feelite.Feelite.RadixCombineChecked.subtractDerived",
+      "feelite.decimalModulo_holds",
+      "feelite.feelite_decnum.mulActiveExactArithmetic"
+    ]
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.ModuloStorage.modulo": "Feelite.ModuloStorage.Statement"
+  },
+  "targets": [
+    "Feelite.ModuloStorage.contracts",
+    "Feelite.ModuloStorage.modulo",
+    "Feelite.ModuloStorage.multiply"
+  ]
+}

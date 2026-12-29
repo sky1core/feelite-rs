@@ -1,0 +1,63 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.RenderCharge.Paid",
+      "Feelite.RenderNested.Outcome",
+      "Feelite.DecimalTextRenderingSpec.Plain",
+      "PowerBudgetExtract.eval.account_data",
+      "PowerBudgetExtract.eval.state.Evaluation.spend_data",
+      "RenderExtract.eval.content_units",
+      "RenderExtract.eval.contents",
+      "RenderExtract.eval.conversion.StringRendering.advance",
+      "RenderExtract.eval.conversion.StringRendering.write",
+      "RenderExtract.eval.conversion.render_string",
+      "RenderExtract.eval.conversion.render_string_loop",
+      "RenderExtract.eval.conversion.render_string_loop.body",
+      "RenderExtract.eval.data_units",
+      "RenderExtract.eval.finish_conversion",
+      "RenderExtract.eval.publication.validate",
+      "RenderExtract.value.Collection.as_slice",
+      "RenderExtract.value.Value.layout",
+      "RenderExtract.value.Value.numeric_domain",
+      "feelite.number.Number.render_checked_digits",
+      "feelite.number.decimal_text.PlainDecimal.as_str"
+    ],
+    "inductive": [
+      "Feelite.RenderNested.Root",
+      "Feelite.RenderSpelling.Printable",
+      "Feelite.RenderSpelling.Spells"
+    ],
+    "thm": [
+      "Feelite.CoreWriter.writer",
+      "Feelite.DecimalClassificationProved.Calls.contracts",
+      "Feelite.DecimalConversion.Calls.contracts",
+      "Feelite.PowerBinary.charge",
+      "Feelite.RenderCharge.dispatch",
+      "Feelite.RenderCharge.measure",
+      "Feelite.RenderCharge.paid",
+      "Feelite.RenderCharge.units",
+      "Feelite.RenderContainers.context",
+      "Feelite.RenderContainers.field",
+      "Feelite.RenderContainers.item",
+      "Feelite.RenderContainers.list",
+      "Feelite.RenderFrames.pushPair",
+      "Feelite.RenderFrames.visit",
+      "Feelite.RenderNested.container",
+      "Feelite.RenderNested.invalid",
+      "Feelite.RenderSpelling.consume",
+      "Feelite.RenderSpelling.exists_spelling",
+      "Feelite.RenderSpelling.finish",
+      "Feelite.RenderText.bytes"
+    ]
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.RenderCharge.nested": "Feelite.RenderCharge.Checks.nested"
+  },
+  "targets": [
+    "Feelite.RenderCharge.nested"
+  ]
+}

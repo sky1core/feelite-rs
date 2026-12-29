@@ -1,0 +1,22 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "feelite_decnum.wide.mean.limb_workspace.signed_order.byOp"
+    ],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.AddTo.addition",
+    "Feelite.AddTo.combined",
+    "Feelite.AddTo.comparison",
+    "Feelite.AddTo.operations",
+    "Feelite.AddTo.stored",
+    "Feelite.AddTo.take"
+  ]
+}

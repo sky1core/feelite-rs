@@ -1,0 +1,17 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.FinitePrecision.bounded",
+    "Feelite.FinitePrecision.power_of_two",
+    "Feelite.FinitePrecision.shorten"
+  ]
+}

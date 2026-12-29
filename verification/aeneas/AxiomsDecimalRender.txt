@@ -1,0 +1,8 @@
+'Feelite.DecimalRender.render' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.Usize.Insts.CoreConvertTryFromI128TryFromIntError.try_from,
+ feelite.core.option.Option.and_then,
+ feelite.core.result.Result.ok,
+ feelite.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition,
+ PowerWriter.feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]

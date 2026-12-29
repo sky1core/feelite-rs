@@ -1,0 +1,19 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.DecimalPower.stored",
+    "Feelite.RoundedPowerKernelBridge.kernel",
+    "Feelite.RoundedPowerKernelBridge.operation",
+    "Feelite.RoundedPowerKernelBridge.positive_new",
+    "Feelite.RoundedPowerKernelBridge.writer_agreement"
+  ]
+}

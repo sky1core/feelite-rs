@@ -1,0 +1,4 @@
+'classifyNumber_targets_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.PublicClassificationSpecEquivalence.fromExact_targets_equiv' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

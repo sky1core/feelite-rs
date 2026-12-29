@@ -1,0 +1,32 @@
+{
+  "absent": [],
+  "conclusions": {
+    "Feelite.WordDivisionProjection.from_euclidean": [],
+    "Feelite.WordDivisionProjection.model_agrees": [],
+    "Feelite.WordDivisionProjection.projections": [
+      "Feelite.IntegerProjectionSpec.operand",
+      "feelite_decnum.fixed_index.bounded_integer_endpoint",
+      "feelite_decnum.fixed_index.fixed_i64",
+      "feelite_decnum.fixed_index.integer_parity"
+    ]
+  },
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.IntegerProjectionSpec.operand",
+      "feelite_decnum.fixed_exact.normalized.ExactDecimalRef.from_wide",
+      "feelite_decnum.fixed_index.bounded_integer_endpoint",
+      "feelite_decnum.fixed_index.fixed_i64",
+      "feelite_decnum.fixed_index.integer_parity"
+    ],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.WordDivisionProjection.from_euclidean",
+    "Feelite.WordDivisionProjection.model_agrees",
+    "Feelite.WordDivisionProjection.projections"
+  ]
+}

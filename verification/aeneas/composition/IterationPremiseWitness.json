@@ -1,0 +1,40 @@
+{
+  "absent": [],
+  "conclusions": {
+    "Feelite.IterationPremiseWitness.endpointMapOr_iff": [
+      "Feelite.IterationPremiseWitness.EndpointMapOrFor"
+    ],
+    "Feelite.IterationPremiseWitness.endpointSearch_iff": [
+      "Feelite.IterationPremiseWitness.EndpointSearchFor"
+    ],
+    "Feelite.IterationPremiseWitness.satisfiable": [
+      "Feelite.IterationPremiseWitness.WideReadsFor",
+      "Feelite.IterationPremiseWitness.UnsignedAbsFor",
+      "Feelite.IterationPremiseWitness.EndpointSearchFor",
+      "Feelite.IterationPremiseWitness.EndpointMapOrFor"
+    ],
+    "Feelite.IterationPremiseWitness.unsignedAbs_iff": [
+      "Feelite.IterationPremiseWitness.UnsignedAbsFor"
+    ],
+    "Feelite.IterationPremiseWitness.wideReads_iff": [
+      "Feelite.IterationPremiseWitness.WideReadsFor"
+    ]
+  },
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.IterationPremiseWitness.satisfiable": "Feelite.IterationPremiseWitness.Satisfiable"
+  },
+  "targets": [
+    "Feelite.IterationPremiseWitness.endpointMapOr_iff",
+    "Feelite.IterationPremiseWitness.endpointSearch_iff",
+    "Feelite.IterationPremiseWitness.satisfiable",
+    "Feelite.IterationPremiseWitness.unsignedAbs_iff",
+    "Feelite.IterationPremiseWitness.wideReads_iff"
+  ]
+}

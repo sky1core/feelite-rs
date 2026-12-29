@@ -1,0 +1,21 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.PowerScaleInputs.configured",
+    "Feelite.PowerScaleInputs.default_value",
+    "Feelite.PowerScaleInputs.initialized",
+    "Feelite.PowerScaleInputs.make_scale",
+    "Feelite.PowerScaleInputs.reject_scale",
+    "Feelite.PowerScaleInputs.scale_value",
+    "Feelite.PowerScaleInputs.selected_bound"
+  ]
+}

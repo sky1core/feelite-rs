@@ -1,0 +1,71 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.BinaryArithmetic.divisionKernel",
+      "Feelite.BoundaryResults.DivisionExecutionTarget",
+      "Feelite.DivisionStorage.Statement",
+      "SeparateDivision.div_word_loop.body",
+      "WordDivisionInPlace.div_word.div_word_in_place_loop.body",
+      "feelite.U128.Insts.Feelite_decnumFixed_divisionWideDivisionCoefficient.scaled_div_rem",
+      "feelite.U64.Insts.Feelite_decnumFixed_divisionWideDivisionCoefficient.scaled_div_rem",
+      "feelite.eval.builtin_scalar.fixed_division",
+      "feelite.eval.numeric.store_exact",
+      "feelite.feelite_decnum.Uint256.Insts.Feelite_decnumFixed_divisionWideDivisionCoefficient.scaled_div_rem_loop.body",
+      "feelite.feelite_decnum.decimal_factors.Uint256.trailing_decimal_zeros",
+      "feelite.feelite_decnum.decimal_factors.strip_u64_trailing_zeros_loop.body",
+      "feelite.feelite_decnum.decimal_factors.strip_word_trailing_zeros",
+      "feelite.feelite_decnum.decimal_limb.Uint256.digits",
+      "feelite.feelite_decnum.decimal_limb.scale_words_loop.body",
+      "feelite.feelite_decnum.fixed_division.fixed_limb_div_rem",
+      "feelite.feelite_decnum.fixed_division.wide.divide_fixed",
+      "feelite.feelite_decnum.fixed_division.wide.exact_quotient",
+      "feelite.feelite_decnum.fixed_division.wide.quantum_quotient",
+      "feelite.feelite_decnum.fixed_exact.normalized.normalize",
+      "feelite.feelite_decnum.payload.integer_words",
+      "feelite.feelite_decnum.radix_carry.combine_equal_width.byOp",
+      "feelite.number.decimal_text.stored_number",
+      "feelite_decnum.fixed_exact.normalized.normalize"
+    ],
+    "inductive": [],
+    "thm": [
+      "Feelite.BoundaryCommon.store_exact",
+      "Feelite.BoundaryDivisionProof.holds",
+      "Feelite.BoundaryDivisionProof.with_storage",
+      "Feelite.CoreDivision.quantize",
+      "Feelite.CoreDivision.quotient",
+      "Feelite.CorePadding.inPlace",
+      "Feelite.CorePadding.separate",
+      "Feelite.DecimalClassificationProved.Calls.contracts",
+      "Feelite.DecimalClassificationProved.contracts",
+      "Feelite.DivisionStorage.normalize",
+      "Feelite.IteratorOrder.reversedWordsValue",
+      "Feelite.NumberStorageProof.from_exact",
+      "Feelite.SeparateTraversal.dividePrefix",
+      "Feelite.WordDivisionTraversal.agrees",
+      "feelite.Feelite.ArithmeticNormalizePadding.strip128_correctWithWiden",
+      "feelite.Feelite.ArithmeticNormalizePadding.strip64_correctWithWiden",
+      "feelite.Feelite.DecimalNormalization.normalize_correct",
+      "feelite.Feelite.DivisionWordOrder.premise",
+      "feelite.Feelite.DivisionWordSearch.premise",
+      "feelite.Feelite.NormalizeArithmeticContract.primitiveContracts",
+      "feelite.Feelite.QuantumModelAppend.trim_correct",
+      "feelite.Feelite.QuantumModelNarrow.quantum_model_contract",
+      "feelite.Feelite.QuantumPrimitiveContracts.scale_chunk",
+      "feelite.Feelite.RadixCombineChecked.subtractDerived",
+      "feelite.Feelite.DivisionProof.checked_all"
+    ]
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.DivisionStorage.divide": "Feelite.DivisionStorage.Statement"
+  },
+  "targets": [
+    "Feelite.DivisionStorage.Core.comparison",
+    "Feelite.DivisionStorage.Core.contracts",
+    "Feelite.DivisionStorage.divide",
+    "Feelite.DivisionStorage.normalize"
+  ]
+}

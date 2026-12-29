@@ -1,0 +1,23 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.PowerWriterWordSearch.find",
+      "Feelite.SliceSearch.LastIndex"
+    ],
+    "inductive": [],
+    "thm": [
+      "Feelite.PowerWriterWordSearch.premise"
+    ]
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.CoreWriter.provider",
+    "Feelite.CoreWriter.same",
+    "Feelite.CoreWriter.standard",
+    "Feelite.CoreWriter.writer"
+  ]
+}

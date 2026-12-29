@@ -1,0 +1,18 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.NearestRoot.deviation",
+    "Feelite.NearestRoot.exists_nearest",
+    "Feelite.NearestRoot.nearest_same_rational",
+    "Feelite.NearestRoot.sqrt"
+  ]
+}

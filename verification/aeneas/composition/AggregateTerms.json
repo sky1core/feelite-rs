@@ -1,0 +1,19 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.AggregateTerms.aggregate",
+    "Feelite.AggregateTerms.prepare",
+    "Feelite.AggregateTerms.reads_possible",
+    "Feelite.AggregateTerms.sort_exponents",
+    "Feelite.AggregateTerms.sort_possible"
+  ]
+}

@@ -1,0 +1,8 @@
+'Feelite.WordDivisionTraversal.flip_twice' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.WordDivisionTraversal.write' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.WordDivisionTraversal.step' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.WordDivisionTraversal.stop' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.WordDivisionTraversal.walk' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.WordDivisionTraversal.result' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.WordDivisionTraversal.agrees' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.WordDivisionTraversal.divide' depends on axioms: [propext, Classical.choice, Quot.sound]

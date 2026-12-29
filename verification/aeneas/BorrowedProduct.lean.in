@@ -1,0 +1,83 @@
+import @PROBE@
+import ZipWriteback
+
+open Aeneas Aeneas.Std Result ControlFlow Error
+open Feelite.ZipWriteback
+
+namespace @SPACE@.BorrowedProduct
+noncomputable section
+
+abbrev left : LeftIterator :=
+  core.slice.iter.IterMut.Insts.CoreIterTraitsIteratorIteratorMutAT U64
+
+section
+set_option linter.concreteInstances false
+variable [lib : Calls]
+abbrev core.iter.adapters.zip.Zip.Insts.CoreIterTraitsIteratorIteratorPair.next :=
+  lib.step
+abbrev core.iter.traits.iterator.Iterator.zip.trait_default := lib.start
+
+@DEFINITIONS@
+
+end
+
+theorem available : ∃ lib, Contract lib left :=
+  realizable left
+
+theorem innerBody (lib : Calls) (h : Contract lib left) :
+    @@RAW@fixed_exact.normalized.mul_active_loop0_loop0.body lib =
+      @MODEL@fixed_exact.normalized.mul_active_loop0_loop0.body := by
+  funext y z back carry
+  unfold @RAW@fixed_exact.normalized.mul_active_loop0_loop0.body
+    @MODEL@fixed_exact.normalized.mul_active_loop0_loop0.body
+  refine step h z _ fun o t k k' write write' => ?_
+  simp only [Std.uncurry_apply_pair]
+  cases o with
+  | none =>
+    simp only [Restores] at write write'
+    simp only [write, write']
+  | some item =>
+    rcases item with ⟨w, x⟩
+    simp only [Restores] at write write'
+    let result := fun (restore : Back) => do
+      let (lo, hi) ← core.num.U64.carrying_mul_add x y carry w
+      ok (ControlFlow.cont (t, fun q => back (restore q (some (lo,x))), hi) :
+        ControlFlow (Pair × (Pair → Pair) × U64) (U64 × Pair × (Pair → Pair)))
+    change result k = result k'
+    simp only [result, write, write']
+
+theorem inner (lib : Calls) (h : Contract lib left) :
+    @@RAW@fixed_exact.normalized.mul_active_loop0_loop0 lib =
+      @MODEL@fixed_exact.normalized.mul_active_loop0_loop0 := by
+  unfold @RAW@fixed_exact.normalized.mul_active_loop0_loop0
+    @MODEL@fixed_exact.normalized.mul_active_loop0_loop0
+  rw [innerBody lib h]
+
+theorem outerBody (lib : Calls) (h : Contract lib left) :
+    @@RAW@fixed_exact.normalized.mul_active_loop0.body lib =
+      @MODEL@fixed_exact.normalized.mul_active_loop0.body := by
+  unfold @RAW@fixed_exact.normalized.mul_active_loop0.body
+    @MODEL@fixed_exact.normalized.mul_active_loop0.body
+  have start := start_eq h
+  simp only [left, source] at start
+  simp only [core.iter.traits.iterator.Iterator.zip.trait_default, start, inner lib h]
+  rfl
+
+theorem outer (lib : Calls) (h : Contract lib left) :
+    @@RAW@fixed_exact.normalized.mul_active_loop0 lib =
+      @MODEL@fixed_exact.normalized.mul_active_loop0 := by
+  unfold @RAW@fixed_exact.normalized.mul_active_loop0
+    @MODEL@fixed_exact.normalized.mul_active_loop0
+  rw [outerBody lib h]
+
+theorem agrees (lib : Calls) (h : Contract lib left) :
+    @@RAW@fixed_exact.normalized.mul_active lib =
+      @MODEL@fixed_exact.normalized.mul_active := by
+  unfold @RAW@fixed_exact.normalized.mul_active @MODEL@fixed_exact.normalized.mul_active
+  rw [outer lib h]
+
+end
+end @SPACE@.BorrowedProduct
+
+#print axioms @SPACE@.BorrowedProduct.available
+#print axioms @SPACE@.BorrowedProduct.agrees

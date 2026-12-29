@@ -1,0 +1,99 @@
+import ExpLogLimbMultiplication
+import TranscendentalIntervalTimes
+import ExactProductWords
+import ProductArithmetic
+import VarianceWords
+import AggregateArithmetic
+import DivisionMultiplyValue
+
+open Aeneas Aeneas.Std Result ControlFlow Error
+open Feelite.ZipWriteback
+
+namespace feelite_decnum.BorrowedProduct
+noncomputable section
+
+open Feelite
+open DivisionCorePremises (wordsValue)
+open TranscendentalIntervalKernelSpec (Multiply V W7)
+open private wide_product_correct from TranscendentalIntervalTimes
+
+section
+set_option linter.concreteInstances false
+variable [lib : Calls]
+
+@CALLERS@
+
+end
+
+theorem wideProduct (lib : Calls) (h : Contract lib left) (mac : MulCarryContract) :
+    Multiply (@fixed_exact.normalized.mul_active lib) ∧
+    ∀ a b : W7, ∃ w, @fixed_exp_log.wide_product lib a b = .ok w ∧ V w = V a * V b := by
+  have eq : @fixed_exp_log.wide_product lib = feelite_decnum.fixed_exp_log.wide_product := by
+    funext a b
+    simp only [fixed_exp_log.wide_product, agrees lib h]
+    rfl
+  rw [eq, agrees lib h]
+  have mul := ExpLogLimbMultiplication.mulActive mac
+  exact ⟨mul, wide_product_correct mul⟩
+
+def Checks.coefficient : Prop :=
+  ∀ lib : Calls, Contract lib left → ProductReader.WordArithmetic → ∀ a b : Uint256,
+    ∃ out, @fixed_exact.normalized.product_coefficient_words lib a b = .ok out ∧
+      wordsValue out.val = DivisionSpec.coefficientValue a * DivisionSpec.coefficientValue b
+
+theorem coefficient : Checks.coefficient := by
+  intro lib h c a b
+  have eq : @fixed_exact.normalized.product_coefficient_words lib =
+      feelite_decnum.fixed_exact.normalized.product_coefficient_words := by
+    funext a b
+    unfold fixed_exact.normalized.product_coefficient_words
+      feelite_decnum.fixed_exact.normalized.product_coefficient_words
+      ArrayU648.Insts.Feelite_decnumFixed_exactNormalizedWorkspace.product
+      feelite_decnum.ArrayU648.Insts.Feelite_decnumFixed_exactNormalizedWorkspace.product
+    rw [agrees lib h]
+  rw [eq]
+  exact ExactProduct.product_words (ProductReader.arithmeticPremises c) a b
+
+end
+end feelite_decnum.BorrowedProduct
+
+namespace RootCall.BorrowedProduct
+noncomputable section
+open Feelite
+open DivisionCorePremises (wordsValue)
+open feelite_decnum.BorrowedProduct (left agrees)
+
+section
+set_option linter.concreteInstances false
+variable [lib : Calls]
+
+abbrev feelite_decnum.fixed_exact.normalized.mul_active :=
+  @feelite_decnum.BorrowedProduct.fixed_exact.normalized.mul_active lib
+
+@VARIANCE@
+
+end
+
+def VarianceStatement : Prop :=
+  ∀ (lib : Calls), Contract lib left → AggregateArithmetic.Calls → feelite_decnum.MulCarryContract →
+    ∀ (a b dest : Slice U64), a.val.length + b.val.length ≤ dest.val.length →
+    VarianceWords.Written (@feelite_decnum.wide.mean.limb_workspace.multiply_into lib a b dest)
+      dest.val.length (wordsValue a.val * wordsValue b.val)
+
+theorem variance : VarianceStatement := by
+  intro lib h calls mac a b dest room
+  have eq : @feelite_decnum.wide.mean.limb_workspace.multiply_into lib =
+      RootCall.feelite_decnum.wide.mean.limb_workspace.multiply_into := by
+    funext a b dest
+    simp only [feelite_decnum.wide.mean.limb_workspace.multiply_into,
+      feelite_decnum.fixed_exact.normalized.mul_active, agrees lib h]
+    rfl
+  rw [eq]
+  exact VarianceWords.multiply (AggregateArithmetic.arithmetic calls) mac a b dest room
+
+end
+end RootCall.BorrowedProduct
+
+#print axioms feelite_decnum.BorrowedProduct.wideProduct
+#print axioms feelite_decnum.BorrowedProduct.coefficient
+#print axioms RootCall.BorrowedProduct.variance

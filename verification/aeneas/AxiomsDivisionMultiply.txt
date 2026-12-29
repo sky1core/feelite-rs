@@ -1,0 +1,5 @@
+'feelite_decnum.BorrowedProduct.available' depends on axioms: [propext, Classical.choice, Quot.sound]
+'feelite_decnum.BorrowedProduct.agrees' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.num.U64.carrying_mul_add]

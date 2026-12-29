@@ -1,0 +1,21 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.TranscendentalStorage.exp_below",
+    "Feelite.TranscendentalStorage.exp_result",
+    "Feelite.TranscendentalStorage.exp_tick",
+    "Feelite.TranscendentalStorage.log_magnitude",
+    "Feelite.TranscendentalStorage.log_result",
+    "Feelite.TranscendentalStorage.log_tick",
+    "Feelite.TranscendentalStorage.separate"
+  ]
+}

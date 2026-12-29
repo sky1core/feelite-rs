@@ -1,0 +1,5 @@
+'Feelite.DivisionZipAgreement.init' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.DivisionZipAgreement.step' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.DivisionZipAgreement.stop' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.DivisionZipAgreement.paired' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.DivisionZipAgreement.traversal' depends on axioms: [propext, Classical.choice, Quot.sound]

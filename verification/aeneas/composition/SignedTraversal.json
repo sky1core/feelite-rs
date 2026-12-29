@@ -1,0 +1,71 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.AddTo.Same",
+      "Feelite.AddTo.model",
+      "Feelite.AddToWords.run",
+      "Feelite.LimbTraversal.Access",
+      "Feelite.LimbTraversal.body",
+      "Feelite.LimbTraversal.combine",
+      "Feelite.LimbTraversal.run",
+      "Feelite.MappedWords.model",
+      "Feelite.MappedWords.next",
+      "SeparateDivision.div_word_loop.body",
+      "WordDivisionInPlace.div_word.div_word_in_place_loop.body",
+      "feelite_decnum.radix_carry.combine_word",
+      "feelite_decnum.wide.mean.add_aligned_to",
+      "feelite_decnum.wide.mean.limb_workspace.add_to",
+      "feelite_decnum.wide.mean.limb_workspace.add_to.visit",
+      "feelite_decnum.wide.mean.limb_workspace.add_to.withIter",
+      "feelite_decnum.wide.mean.limb_workspace.combine",
+      "feelite_decnum.wide.mean.limb_workspace.combine_loop",
+      "feelite_decnum.wide.mean.limb_workspace.combine_loop.body",
+      "feelite_decnum.wide.mean.limb_workspace.signed_order.byOp"
+    ],
+    "inductive": [
+      "Feelite.LimbTraversal.Slots",
+      "Feelite.SignedTraversal.Contract"
+    ],
+    "thm": [
+      "Feelite.AddTo.addition",
+      "Feelite.AddTo.operations",
+      "Feelite.AggregateArithmetic.arithmetic",
+      "Feelite.AggregateDivision.contracts",
+      "Feelite.AggregateDivision.separate",
+      "Feelite.LimbTraversal.combined",
+      "Feelite.LimbTraversal.traversal",
+      "Feelite.SignedTraversal.access",
+      "Feelite.SignedTraversal.fromSlots",
+      "Feelite.SignedTraversal.operations",
+      "Feelite.SignedSumAccumulator.aligned",
+      "Feelite.SignedSumAccumulator.statement",
+      "Feelite.WordDivisionTraversal.divide"
+    ]
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.SignedTraversal.addition": "Feelite.SignedTraversal.Checks.addition",
+    "Feelite.SignedTraversal.additionFromSlots": "Feelite.SignedTraversal.Checks.additionFromSlots",
+    "Feelite.SignedTraversal.agrees": "Feelite.SignedTraversal.Checks.agrees",
+    "Feelite.SignedTraversal.operationsFromWords": "Feelite.SignedTraversal.Checks.operationsFromWords"
+  },
+  "targets": [
+    "Feelite.SignedTraversal.access",
+    "Feelite.SignedTraversal.accumulated",
+    "Feelite.SignedTraversal.addition",
+    "Feelite.SignedTraversal.additionFromSlots",
+    "Feelite.SignedTraversal.agrees",
+    "Feelite.SignedTraversal.combine_eq",
+    "Feelite.SignedTraversal.fromSlots",
+    "Feelite.SignedTraversal.loop_eq",
+    "Feelite.SignedTraversal.operations",
+    "Feelite.SignedTraversal.operationsFromWords",
+    "Feelite.SignedTraversal.realizable",
+    "Feelite.SignedTraversal.same",
+    "Feelite.SignedTraversal.slots",
+    "Feelite.SignedTraversal.traversal"
+  ]
+}

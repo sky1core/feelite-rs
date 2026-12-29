@@ -1,0 +1,35 @@
+import ExponentSource
+import LexerLiteral
+#print axioms Feelite.NumericWidth.ascii_eq
+#print axioms Feelite.NumericWidth.next
+#print axioms Feelite.NumericWidth.ends
+#print axioms Feelite.NumericWidth.scanned
+#print axioms Feelite.NumericWidth.piece
+#print axioms Feelite.NumericWidth.longest
+#print axioms Feelite.NumericWidth.matched
+#print axioms Feelite.NumericWidth.maximum
+#print axioms Feelite.NumericWidth.range
+#print axioms Feelite.NumericWidth.number
+#print axioms Feelite.TokenCursor.peek
+#print axioms Feelite.TokenCursor.current
+#print axioms Feelite.TokenCursor.progress
+#print axioms Feelite.TokenCursor.stay
+#print axioms Feelite.TokenCursor.advance
+#print axioms Feelite.TokenCursor.bump
+#print axioms Feelite.TokenCursor.eof
+#print axioms Feelite.TokenCursor.number
+#print axioms Feelite.NumericLexer.cut
+#print axioms Feelite.NumericLexer.noExponent
+#print axioms Feelite.NumericLexer.nameStop
+#print axioms Feelite.NumericLexer.step
+#print axioms Feelite.NumericLexer.atNumber
+#print axioms Feelite.NumericLexer.next
+#print axioms Feelite.NumericLexer.literal
+#print axioms Feelite.NumericLexer.exponentDigits
+#print axioms Feelite.NumericLexer.scanned
+#print axioms Feelite.NumericLexer.width
+#print axioms Feelite.NumericLexer.nameBounded
+#print axioms Feelite.NumericLexer.exponentPart_eq
+#print axioms Feelite.NumericLexer.stops
+#print axioms Feelite.NumericLexer.exponentStep
+#print axioms Feelite.NumericLexer.exponent

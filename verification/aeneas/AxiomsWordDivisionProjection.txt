@@ -1,0 +1,9 @@
+'Feelite.WordDivisionProjection.from_euclidean' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.WordDivisionProjection.model_agrees' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.WordDivisionProjection.projections' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.core.num.U64.carrying_mul_add,
+ feelite.core.slice.Slice.first_mut,
+ feelite_decnum.core.slice.Slice.first,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]

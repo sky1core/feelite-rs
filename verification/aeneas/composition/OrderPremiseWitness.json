@@ -1,0 +1,25 @@
+{
+  "absent": [],
+  "conclusions": {
+    "Feelite.OrderPremiseWitness.satisfiable": [
+      "Feelite.OrderPremiseWitness.WideReadsFor"
+    ],
+    "Feelite.OrderPremiseWitness.wideReads_iff": [
+      "Feelite.OrderPremiseWitness.WideReadsFor"
+    ]
+  },
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.OrderPremiseWitness.satisfiable": "Feelite.OrderPremiseWitness.Satisfiable"
+  },
+  "targets": [
+    "Feelite.OrderPremiseWitness.satisfiable",
+    "Feelite.OrderPremiseWitness.wideReads_iff"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.RootStorage.call",
+    "Feelite.RootStorage.exception_iff",
+    "Feelite.RootStorage.nonfinite",
+    "Feelite.RootStorage.stored_indices",
+    "Feelite.RootStorage.upper_tick",
+    "Feelite.RootStorage.witness"
+  ]
+}

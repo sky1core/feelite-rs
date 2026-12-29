@@ -1,0 +1,68 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [
+      "feelite_decnum.core.iter.adapters.chain.Chain.Insts.CoreIterTraitsIteratorIterator.next",
+      "feelite_decnum.core.iter.sources.once.Once.Insts.CoreIterTraitsIteratorIterator.next",
+      "feelite_decnum.core.iter.sources.once.once",
+      "feelite_decnum.core.iter.traits.iterator.Iterator.chain.default"
+    ],
+    "def": [
+      "Feelite.ExactProductSpec.IteratorContracts",
+      "Feelite.IteratorItems.Yields",
+      "Feelite.ProductLoops.OperandValue",
+      "Feelite.ProductLoops.StoredProduct",
+      "Feelite.ProductReader.KernelLink",
+      "Feelite.ProductReader.OperandFor",
+      "Feelite.ProductReader.OperandLink",
+      "Feelite.ProductReader.ResultOf.kernel",
+      "Feelite.ProductReader.prefixedReader",
+      "Feelite.ProductReader.reader",
+      "Feelite.RestatementView.value",
+      "Feelite.StoredResultSpec.Stored",
+      "List.map",
+      "List.prod",
+      "SeparateDivision.div_word_loop.body",
+      "StackExtract.ProductExtraction.fixed_exact.normalized.normalize",
+      "StackExtract.feelite_decnum.fixed_exact.product.fixed_product",
+      "WordDivisionInPlace.div_word.div_word_in_place_loop.body",
+      "feelite_decnum.fixed_exact.normalized.normalize",
+      "feelite_decnum.fixed_exact.product.FactoredProduct.Insts.Feelite_decnumFixed_exactProductProductWorkspace.finish_loop",
+      "feelite_decnum.fixed_exact.product.FactoredProduct.Insts.Feelite_decnumFixed_exactProductProductWorkspace.finish_loop.body",
+      "feelite_decnum.fixed_exact.product.accumulate",
+      "feelite_decnum.fixed_exact.product.accumulate_loop",
+      "feelite_decnum.fixed_exact.product.accumulate_loop.body",
+      "feelite_decnum.fixed_exact.product.fixed_product",
+      "feelite_decnum.fixed_exact.product.fixed_product_loop",
+      "feelite_decnum.fixed_exact.product.fixed_product_loop.body"
+    ],
+    "inductive": [],
+    "thm": [
+      "Feelite.AggregateDivision.separate",
+      "Feelite.BoundaryFinalStatementTypes.operand_returns",
+      "Feelite.ExactProduct.factored_finish_loop_eq",
+      "Feelite.ExactProduct.stored_from_yields",
+      "Feelite.ProductLoops.stored",
+      "Feelite.ProductLoops.storedFromWords",
+      "Feelite.ProductReader.kernel",
+      "Feelite.ProductReader.premises",
+      "Feelite.SeparateTraversal.euclidean",
+      "Feelite.SumLink.decimal_value",
+      "Feelite.WordDivisionTraversal.divide"
+    ]
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.ProductLoops.stored": "Feelite.ProductLoops.Checks.stored",
+    "Feelite.ProductLoops.storedFromWords": "Feelite.ProductLoops.Checks.storedFromWords",
+    "Feelite.ProductReader.kernel": "Feelite.ProductReader.Checks.kernel",
+    "Feelite.ProductReader.kernelFromWords": "Feelite.ProductReader.Checks.kernelFromWords"
+  },
+  "targets": [
+    "Feelite.ProductLoops.stored",
+    "Feelite.ProductLoops.storedFromWords",
+    "Feelite.ProductReader.kernel",
+    "Feelite.ProductReader.kernelFromWords"
+  ]
+}

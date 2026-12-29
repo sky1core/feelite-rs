@@ -1,0 +1,7 @@
+Feelite.IntegerProjectionProofs.fixedI64_holds : IntegerProjectionFinalStatementTypes.fixedI64
+'Feelite.IntegerProjectionProofs.fixedI64_holds' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.core.num.U64.carrying_mul_add,
+ feelite.core.slice.Slice.first_mut,
+ core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]

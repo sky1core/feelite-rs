@@ -1,0 +1,25 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.DecimalRootCaller.stddev_overflow": "Feelite.DecimalRootCaller.StddevOverflowTarget"
+  },
+  "targets": [
+    "Feelite.DecimalRootCaller.build",
+    "Feelite.DecimalRootCaller.overflow_ne",
+    "Feelite.DecimalRootCaller.publish_result",
+    "Feelite.DecimalRootCaller.sqrt_call",
+    "Feelite.DecimalRootCaller.sqrt_of_contracts",
+    "Feelite.DecimalRootCaller.stddev_call",
+    "Feelite.DecimalRootCaller.stddev_of_contracts",
+    "Feelite.DecimalRootCaller.stddev_of_sample",
+    "Feelite.DecimalRootCaller.stddev_overflow"
+  ]
+}

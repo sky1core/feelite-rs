@@ -1,0 +1,14 @@
+'_private.NumberCompareTarget.0.Feelite.NumberCompareTarget.coefficientValue_lt' depends on axioms: [propext,
+ Quot.sound]
+'Feelite.NumberCompareTarget.toStored' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.NumberCompareTarget.expectedSign' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.NumberCompareTarget.Target' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.Shared0A.Insts.CoreCmpOrd.cmp,
+ feelite.core.num.I64.abs_diff,
+ feelite.core.num.U64.carrying_mul_add,
+ feelite.core.slice.Slice.first_mut,
+ feelite.alloc.rcs.arc.Arc.Insts.CoreOpsDerefDeref.deref,
+ feelite.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]

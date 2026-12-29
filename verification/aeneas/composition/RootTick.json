@@ -1,0 +1,17 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.RootTick.deviation",
+    "Feelite.RootTick.ratio",
+    "Feelite.RootTick.sqrt"
+  ]
+}

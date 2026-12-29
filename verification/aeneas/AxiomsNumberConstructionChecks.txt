@@ -1,0 +1,14 @@
+'Feelite.NumberConstructionChecks.integers_reject_constant' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.NumberConstructionChecks.integers_reject_unsigned_failure' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Feelite.NumberConstructionChecks.fixed_rejects_unchecked_classification' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Feelite.NumberConstructionChecks.parsed_requires_sign' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.NumberConstructionChecks.literal_requires_order' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.NumberConstructionChecks.signs_reject_identity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.NumberConstructionChecks.unary_rejects_false_overflow' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Feelite.NumberConstructionChecks.output_requires_zero' depends on axioms: [propext, Classical.choice, Quot.sound]

@@ -1,0 +1,28 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.LinkedPower.drive_holds",
+    "Feelite.LinkedPower.finish_holds",
+    "Feelite.LinkedPower.kernel",
+    "Feelite.LinkedPower.operate_number_publication",
+    "Feelite.LinkedPower.operate_observed_outcomes",
+    "Feelite.LinkedPower.operate_precision_witness_if_numeric",
+    "Feelite.LinkedPower.operate_representation_agreement",
+    "Feelite.LinkedPower.operate_representation_publication",
+    "Feelite.LinkedPower.operate_returned_equal",
+    "Feelite.LinkedPower.operate_returned_number",
+    "Feelite.LinkedPower.operation",
+    "Feelite.LinkedPower.returned_number_publication_equiv",
+    "Feelite.PowerStageLink.fields",
+    "Feelite.PowerStageLink.stage_ok"
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.ArithmeticClassification.arithmetic",
+    "Feelite.ArithmeticClassification.calls_iff",
+    "Feelite.ArithmeticClassification.classify",
+    "Feelite.ArithmeticClassification.value_call",
+    "Feelite.ArithmeticPrecision.calls_iff_for",
+    "Feelite.ArithmeticPrecision.overflows_for",
+    "Feelite.BoundaryArithmeticProof.with_kernel_storage",
+    "Feelite.BoundaryCommon.built_of_classifier",
+    "Feelite.BoundaryCommon.store_exact",
+    "Feelite.ExactOperators.Calls.contracts"
+  ]
+}

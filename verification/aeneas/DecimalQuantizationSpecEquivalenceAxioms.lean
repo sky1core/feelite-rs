@@ -1,0 +1,5 @@
+import DecimalQuantizationSpecEquivalence
+
+#print axioms Feelite.DecimalQuantizationSpecEquivalence.output_value_equiv
+#print axioms Feelite.DecimalQuantizationSpecEquivalence.targets_equiv_for_kernel
+#print axioms Feelite.DecimalQuantizationSpecEquivalence.targets_equiv

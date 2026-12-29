@@ -1,0 +1,33 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.BoundaryArithmeticProof.core_eq",
+    "Feelite.BoundaryArithmeticProof.with_kernel_holds",
+    "Feelite.LinkedArithmetic.Primitives.remaining",
+    "Feelite.LinkedArithmetic.agrees",
+    "Feelite.LinkedArithmetic.arithmetic",
+    "Feelite.LinkedArithmetic.calls_iff",
+    "Feelite.LinkedArithmetic.canonical",
+    "Feelite.LinkedArithmetic.correct",
+    "Feelite.LinkedArithmetic.division_call",
+    "Feelite.LinkedArithmetic.holds",
+    "Feelite.LinkedArithmetic.operator_eq",
+    "Feelite.LinkedArithmetic.operators",
+    "Feelite.LinkedArithmetic.overflows",
+    "Feelite.LinkedArithmetic.primitives_iff",
+    "Feelite.LinkedArithmetic.representation",
+    "Feelite.LinkedArithmetic.required",
+    "Feelite.LinkedArithmetic.success_iff",
+    "Feelite.LinkedArithmetic.value_call",
+    "Feelite.LinkedArithmetic.value_overflows"
+  ]
+}

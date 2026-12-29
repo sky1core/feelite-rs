@@ -1,0 +1,36 @@
+{
+  "absent": [],
+  "conclusions": {
+    "feelite_decnum.BorrowedProduct.moduloKernel": [
+      "Feelite.DecimalModuloPremises.MulActivePremise",
+      "Feelite.DecimalModuloSpec.CohortTarget",
+      "Feelite.DecimalModuloSpec.Target",
+      "Feelite.DecimalModuloSpec.withOperands"
+    ]
+  },
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.DecimalModuloSpec.withOperands",
+      "Feelite.ZipWriteback.Restores",
+      "feelite_decnum.BorrowedProduct.fixed_exact.normalized.mul_active",
+      "feelite_decnum.BorrowedProduct.fixed_exact.normalized.mul_active_loop0",
+      "feelite_decnum.BorrowedProduct.fixed_exact.normalized.mul_active_loop0.body",
+      "feelite_decnum.BorrowedProduct.fixed_exact.normalized.mul_active_loop0_loop0",
+      "feelite_decnum.BorrowedProduct.fixed_exact.normalized.mul_active_loop0_loop0.body",
+      "feelite_decnum.BorrowedProduct.fixed_modulo.decimal_modulo",
+      "feelite_decnum.fixed_exact.normalized.normalize"
+    ],
+    "inductive": [],
+    "thm": [
+      "Feelite.ModuloNormalize.normalize128Holds",
+      "Feelite.ModuloNormalize.normalize64Holds",
+      "Feelite.ModuloWords.premises"
+    ]
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "feelite_decnum.BorrowedProduct.moduloKernel"
+  ]
+}

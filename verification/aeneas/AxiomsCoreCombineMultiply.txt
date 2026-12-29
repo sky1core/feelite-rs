@@ -1,0 +1,32 @@
+'feelite.Feelite.RadixCombineChecked.combine_contract' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ core.num.U64.borrowing_sub,
+ core.num.U64.carrying_add]
+'feelite.feelite_decnum.mulZipNextSome' depends on axioms: [propext, Classical.choice, Quot.sound]
+'feelite.feelite_decnum.mulZipNextDone' depends on axioms: [propext, Classical.choice, Quot.sound]
+'feelite.feelite_decnum.mulZipInitEq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'feelite.feelite_decnum.mulActiveInnerStep' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ core.num.U64.carrying_mul_add]
+'feelite.feelite_decnum.mulActiveInnerDone' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ core.num.U64.carrying_mul_add]
+'feelite.feelite_decnum.mulActiveInnerTraverses' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ core.num.U64.carrying_mul_add]
+'feelite.feelite_decnum.mulActiveInnerValue' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ core.num.U64.carrying_mul_add]
+'feelite.feelite_decnum.mulActiveExact' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ core.num.U64.carrying_mul_add]
+'feelite.feelite_decnum.mulActiveExactArithmetic' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ core.num.U64.carrying_mul_add]

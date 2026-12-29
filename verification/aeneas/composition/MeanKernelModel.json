@@ -1,0 +1,26 @@
+{
+  "absent": [],
+  "conclusions": {
+    "Feelite.MeanKernelModel.satisfiable": [],
+    "Feelite.MeanKernelModel.satisfiable_with_view": [
+      "Feelite.MeanKernelSpec.Satisfiable",
+      "Feelite.DivisionExtractedWordProof.WordsViewFor"
+    ]
+  },
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [
+      "Feelite.MeanKernelSpec.ContractsFor"
+    ],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.MeanKernelModel.satisfiable": "Feelite.MeanKernelSpec.Satisfiable"
+  },
+  "targets": [
+    "Feelite.MeanKernelModel.satisfiable",
+    "Feelite.MeanKernelModel.satisfiable_with_view"
+  ]
+}

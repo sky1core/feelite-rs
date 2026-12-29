@@ -1,0 +1,19 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.MedianOrder.central",
+    "Feelite.MedianOrder.comparison",
+    "Feelite.MedianOrder.even_terms",
+    "Feelite.MedianOrder.ordered_iff",
+    "Feelite.MedianOrder.possible"
+  ]
+}

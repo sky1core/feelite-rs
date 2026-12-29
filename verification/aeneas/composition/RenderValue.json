@@ -1,0 +1,53 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.RenderText.Bytes",
+      "Feelite.RenderText.outcome",
+      "Feelite.DecimalTextRenderingSpec.Plain",
+      "RenderExtract.eval.conversion.StringRendering.advance",
+      "RenderExtract.eval.conversion.StringRendering.limited",
+      "RenderExtract.eval.conversion.StringRendering.write",
+      "RenderExtract.eval.conversion.render_string",
+      "RenderExtract.eval.conversion.render_string_loop",
+      "RenderExtract.eval.conversion.render_string_loop.body",
+      "RenderExtract.eval.finish_conversion",
+      "RenderExtract.eval.publication.validate",
+      "RenderExtract.number.render_segments.fits_output",
+      "RenderExtract.value.Value.layout",
+      "RenderExtract.value.Value.numeric_domain",
+      "feelite.number.Number.public_domain",
+      "feelite.number.Number.render_checked_digits",
+      "feelite.number.decimal_text.PlainDecimal.as_bytes",
+      "feelite.number.decimal_text.PlainDecimal.as_str"
+    ],
+    "inductive": [],
+    "thm": [
+      "Feelite.CoreWriter.writer",
+      "Feelite.DecimalClassificationProved.Calls.contracts",
+      "Feelite.DecimalConversion.Calls.contracts",
+      "Feelite.RenderText.bytes",
+      "Feelite.RenderText.capacity",
+      "Feelite.RenderText.fits",
+      "Feelite.RenderValue.Library.reserved",
+      "Feelite.RenderValue.call",
+      "Feelite.RenderValue.enter",
+      "Feelite.RenderValue.finish",
+      "Feelite.RenderValue.rejected",
+      "Feelite.RenderValue.single"
+    ]
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.RenderText.number": "Feelite.RenderText.Checks.number",
+    "Feelite.RenderText.write": "Feelite.RenderText.Checks.write",
+    "Feelite.RenderValue.number": "Feelite.RenderValue.Checks.number"
+  },
+  "targets": [
+    "Feelite.RenderText.number",
+    "Feelite.RenderText.write",
+    "Feelite.RenderValue.number"
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.OperatorOperands.allowed",
+    "Feelite.OperatorOperands.compatible_iff",
+    "Feelite.OperatorOperands.list_failure",
+    "Feelite.OperatorOperands.lists",
+    "Feelite.OperatorOperands.mismatch_at",
+    "Feelite.OperatorOperands.null_value",
+    "Feelite.OperatorOperands.numbers",
+    "Feelite.OperatorOperands.projection",
+    "Feelite.OperatorOperands.rejected",
+    "Feelite.OperatorOperands.symbol",
+    "Feelite.OperatorOperands.text_add",
+    "Feelite.OperatorOperands.wrap_failed",
+    "Feelite.OperatorOperands.wrap_ok"
+  ]
+}

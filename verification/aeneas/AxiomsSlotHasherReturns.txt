@@ -1,0 +1,5 @@
+'Feelite.SlotHasherReturns.default' depends on axioms: [propext, Quot.sound]
+'Feelite.SlotHasherReturns.add' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SlotHasherReturns.finish' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SlotHasherReturns.write' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SlotHasherReturns.write_usize' depends on axioms: [propext, Classical.choice, Quot.sound]

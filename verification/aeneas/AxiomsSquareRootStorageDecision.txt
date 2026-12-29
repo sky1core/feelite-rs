@@ -1,0 +1,37 @@
+'feelite_decnum.radix_carry.add_one' depends on axioms: [propext, Classical.choice, Quot.sound]
+'feelite_decnum.fixed_sqrt.store_scaled_root' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.alloc.vec.Vec.as_mut_slice,
+ feelite_decnum.core.num.U64.carrying_mul_add,
+ feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.slice.Slice.first_mut,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.SquareRootStorageDecision.satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SquareRootStorageDecision.geometry' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SquareRootStorageDecision.rounding' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default]
+'Feelite.SquareRootStorageDecision.space' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SquareRootStorageDecision.storage' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.alloc.vec.Vec.as_mut_slice,
+ feelite_decnum.core.num.U64.carrying_mul_add,
+ feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.slice.Slice.first_mut,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.SquareRootStorageDecision.statement' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.MutASlice.Insts.CoreIterTraitsCollectIntoIteratorMutATIterMut.into_iter,
+ feelite_decnum.alloc.vec.Vec.as_mut_slice,
+ feelite_decnum.core.num.U64.borrowing_sub,
+ feelite_decnum.core.num.U64.carrying_add,
+ feelite_decnum.core.num.U64.carrying_mul_add,
+ feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.slice.Slice.first_mut,
+ feelite_decnum.core.cmp.Ordering.Insts.CoreCmpPartialEqOrdering.eq,
+ feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]

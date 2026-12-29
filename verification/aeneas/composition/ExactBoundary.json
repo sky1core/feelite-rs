@@ -1,0 +1,21 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.ExactBoundary.adjacent",
+    "Feelite.ExactBoundary.kernel_iff",
+    "Feelite.ExactBoundary.limits",
+    "Feelite.ExactBoundary.pair",
+    "Feelite.ExactBoundary.product",
+    "Feelite.ExactBoundary.storage",
+    "Feelite.ExactBoundary.wide"
+  ]
+}

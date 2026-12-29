@@ -1,0 +1,67 @@
+import @PROBE@
+import ZipWriteback
+
+open Aeneas Aeneas.Std Result ControlFlow Error
+open Feelite.ZipWriteback
+
+namespace @SPACE@.BorrowedCombine
+noncomputable section
+
+abbrev left : LeftIterator :=
+  core.slice.iter.IterMut.Insts.CoreIterTraitsIteratorIteratorMutAT U64
+
+section
+set_option linter.concreteInstances false
+variable [lib : Calls]
+abbrev core.iter.adapters.zip.Zip.Insts.CoreIterTraitsIteratorIteratorPair.next :=
+  lib.step
+abbrev core.iter.traits.iterator.Iterator.zip.trait_default := lib.start
+
+@DEFINITIONS@
+
+end
+
+theorem available : ∃ lib, Contract lib left :=
+  realizable left
+
+theorem body (lib : Calls) (h : Contract lib left) :
+    @@RAW@radix_carry.combine_equal_width_loop.body lib =
+      @MODEL@radix_carry.combine_equal_width_loop.body := by
+  funext op z back propagated
+  unfold @RAW@radix_carry.combine_equal_width_loop.body
+    @MODEL@radix_carry.combine_equal_width_loop.body
+  refine step h z _ fun o t k k' write write' => ?_
+  simp only [Std.uncurry_apply_pair]
+  cases o with
+  | none =>
+    simp only [Restores] at write write'
+    simp only [write, write']
+  | some item =>
+    rcases item with ⟨w, x⟩
+    simp only [Restores] at write write'
+    let result := fun (restore : Back) => do
+      let (word, carry) ← @MODEL@radix_carry.combine_word w x propagated op
+      ok (cont (t, fun q => back (restore q (some (word, x))), carry) :
+        ControlFlow (Pair × (Pair → Pair) × Bool) (Bool × Pair))
+    change result k = result k'
+    simp only [result, write, write']
+
+theorem loop (lib : Calls) (h : Contract lib left) :
+    @@RAW@radix_carry.combine_equal_width_loop lib =
+      @MODEL@radix_carry.combine_equal_width_loop := by
+  unfold @RAW@radix_carry.combine_equal_width_loop @MODEL@radix_carry.combine_equal_width_loop
+  rw [body lib h]
+
+theorem agrees (lib : Calls) (h : Contract lib left) :
+    @@RAW@radix_carry.combine_equal_width lib =
+      @MODEL@radix_carry.combine_equal_width.byOp := by
+  unfold @RAW@radix_carry.combine_equal_width @MODEL@radix_carry.combine_equal_width.byOp
+  have start := start_eq h
+  simp only [left, source] at start
+  simp only [core.iter.traits.iterator.Iterator.zip.trait_default, start, loop lib h]
+
+end
+end @SPACE@.BorrowedCombine
+
+#print axioms @SPACE@.BorrowedCombine.available
+#print axioms @SPACE@.BorrowedCombine.agrees

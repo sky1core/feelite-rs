@@ -1,0 +1,46 @@
+{
+  "absent": [],
+  "conclusions": {
+    "Feelite.ProgramProof.evaluator_evaluate": [
+      "ProgramExtract.program.Evaluator.evaluate",
+      "ProgramExtract.program.Program.evaluate_with_context",
+      "Feelite.RestatementView.ValidSlots"
+    ],
+    "Feelite.ProgramProof.evaluator_new": [
+      "ProgramExtract.program.Evaluator.new"
+    ]
+  },
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "LinearExactExtract.eval.source_eval.Machine.new",
+      "LinearExactExtract.eval.source_eval.evaluate",
+      "LinearExactExtract.eval.source_eval.run",
+      "LinearExactExtract.eval.source_eval.run_next",
+      "ProgramExtract.eval.evaluate_host_aware",
+      "ProgramExtract.program.Evaluator.evaluate",
+      "ProgramExtract.program.Evaluator.new",
+      "ProgramExtract.program.Program.evaluate_with_context",
+      "ProgramExtract.program.Program.run",
+      "Feelite.ProgramProof.BinaryPreservesSlots",
+      "Feelite.RestatementView.ValidSlots",
+      "BinaryExtract.eval.operate_binary",
+      "BinaryExtract.eval.operate_binary_loop",
+      "feelite.number.NumberStorage.place",
+      "feelite.number.WideSlots.store",
+      "Feelite.ProgramProof.ProgramTake"
+    ],
+    "inductive": [],
+    "thm": [
+      "Feelite.ProgramProof.binary_preserves_slots"
+    ]
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.ProgramProof.evaluator_evaluate": "Feelite.ProgramProof.Checks.evaluator_evaluate"
+  },
+  "targets": [
+    "Feelite.ProgramProof.evaluator_evaluate",
+    "Feelite.ProgramProof.evaluator_new"
+  ]
+}

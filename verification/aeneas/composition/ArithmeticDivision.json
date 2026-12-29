@@ -1,0 +1,34 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.ArithmeticWordSearch.find",
+      "Feelite.BoundaryFinalStatementTypes.OperandSearch",
+      "Feelite.LinkedArithmetic.LinkedContent",
+      "Feelite.LinkedArithmetic.LinkedReturns",
+      "Feelite.NumberStorageSpec.ExactStoreContracts",
+      "Feelite.SliceSearch.LastIndex"
+    ],
+    "inductive": [],
+    "thm": [
+      "Feelite.LinkedArithmetic.canonical",
+      "Feelite.LinkedArithmetic.success_iff",
+      "Feelite.NormalizeWordSearch.premiseFor"
+    ]
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.ArithmeticDivision.canonical",
+    "Feelite.ArithmeticDivision.inPlace",
+    "Feelite.ArithmeticDivision.kernel_result",
+    "Feelite.ArithmeticDivision.kernel_with_exchange",
+    "Feelite.ArithmeticDivision.normalization",
+    "Feelite.ArithmeticDivision.primitives",
+    "Feelite.ArithmeticDivision.same_prefix",
+    "Feelite.ArithmeticDivision.separate",
+    "Feelite.ArithmeticDivision.success_iff"
+  ]
+}

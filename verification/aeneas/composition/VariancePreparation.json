@@ -1,0 +1,23 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.VariancePreparation.basis",
+    "Feelite.VariancePreparation.calls_iff",
+    "Feelite.VariancePreparation.collected",
+    "Feelite.VariancePreparation.denominator_count",
+    "Feelite.VariancePreparation.overflow",
+    "Feelite.VariancePreparation.prepared",
+    "Feelite.VariancePreparation.profile",
+    "Feelite.VariancePreparation.sample",
+    "Feelite.VariancePreparation.width_row"
+  ]
+}

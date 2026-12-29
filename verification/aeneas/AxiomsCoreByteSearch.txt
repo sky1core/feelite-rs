@@ -1,0 +1,4 @@
+'Feelite.CoreByteSearch.premise' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]

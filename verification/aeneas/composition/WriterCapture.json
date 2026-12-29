@@ -1,0 +1,49 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.PowerDigitsByteSearch.MapOr",
+      "Feelite.PowerDigitsByteSearch.find",
+      "Feelite.ReverseWrite.next",
+      "Feelite.SliceSearch.LastIndex",
+      "Feelite.WriterCapture.Contract",
+      "PowerWriter.feelite_decnum.Captured.decimal_limb.Uint256.split_decimal_blocks",
+      "PowerWriter.feelite_decnum.Captured.decimal_limb.Uint256.split_decimal_blocks_loop",
+      "PowerWriter.feelite_decnum.Captured.decimal_limb.Uint256.split_decimal_blocks_loop.body",
+      "PowerWriter.feelite_decnum.Captured.fixed_decimal_coefficient.coefficient_into_decimal",
+      "PowerWriter.feelite_decnum.Captured.fixed_decimal_coefficient.coefficient_into_decimal.closure.Insts.CoreOpsFunctionFnMutTupleU64Tuple.call_mut",
+      "PowerWriter.feelite_decnum.Captured.fixed_decimal_coefficient.coefficient_into_decimal.closure.Insts.CoreOpsFunctionFnMutTupleU64Tuple.call_mut_loop",
+      "PowerWriter.feelite_decnum.Captured.fixed_decimal_coefficient.coefficient_into_decimal.closure.Insts.CoreOpsFunctionFnMutTupleU64Tuple.call_mut_loop.body",
+      "PowerWriter.feelite_decnum.block_callback",
+      "PowerWriter.feelite_decnum.decimal_limb.Uint256.split_decimal_blocks",
+      "PowerWriter.feelite_decnum.decimal_limb.Uint256.split_decimal_blocks_loop",
+      "PowerWriter.feelite_decnum.decimal_limb.Uint256.split_decimal_blocks_loop.body",
+      "PowerWriter.feelite_decnum.fixed_decimal_coefficient.coefficient_into_decimal",
+      "PowerWriter.feelite_decnum.fixed_decimal_coefficient.coefficient_into_decimal.closure.Insts.CoreOpsFunctionFnMutTupleU64Tuple.call_mut",
+      "PowerWriter.feelite_decnum.fixed_decimal_coefficient.coefficient_into_decimal.closure.Insts.CoreOpsFunctionFnMutTupleU64Tuple.call_mut_loop",
+      "PowerWriter.feelite_decnum.fixed_decimal_coefficient.coefficient_into_decimal.closure.Insts.CoreOpsFunctionFnMutTupleU64Tuple.call_mut_loop.body",
+      "PowerWriter.feelite_decnum.write_block"
+    ],
+    "inductive": [],
+    "thm": [
+      "Feelite.CoreWriter.writer",
+      "Feelite.DecimalStoredNumber.storage_selected",
+      "Feelite.PowerDigitWrite.fromWords",
+      "Feelite.PowerDigitsByteSearch.standard",
+      "Feelite.PowerPreparation.classification_contracts",
+      "Feelite.loopMap"
+    ]
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.WriterCapture.agrees",
+    "Feelite.WriterCapture.bytes",
+    "Feelite.WriterCapture.power",
+    "Feelite.WriterCapture.restore",
+    "Feelite.WriterCapture.split",
+    "Feelite.WriterCapture.storage"
+  ]
+}

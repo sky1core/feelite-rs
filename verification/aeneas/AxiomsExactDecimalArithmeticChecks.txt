@@ -1,0 +1,18 @@
+'Feelite.ExactDecimalArithmeticChecks.negativeZero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.ExactDecimalArithmeticChecks.equivalentOperands' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.ExactDecimalArithmeticChecks.subtractionDirection' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.ExactDecimalArithmeticChecks.signedFractionProduct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.ExactDecimalArithmeticChecks.rejectsConstantZero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.ExactDecimalArithmeticChecks.rejectsAlwaysUnrepresentable' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Feelite.ExactDecimalArithmeticChecks.rejectsAdditionOnly' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.ExactDecimalArithmeticChecks.wideSumFitsAfterNormalization' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Feelite.ExactDecimalArithmeticChecks.wideProductFitsAfterNormalization' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Feelite.ExactDecimalArithmeticChecks.maximumPlusOneUnrepresentable' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

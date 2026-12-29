@@ -1,0 +1,19 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "PrepareInputExtract.environment.check_binding_size",
+      "PrepareInputExtract.limits.MAX_HOST_BYTES"
+    ],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.PrepareInput.constructed_names_fit",
+    "Feelite.PrepareInput.declaration_charge"
+  ]
+}

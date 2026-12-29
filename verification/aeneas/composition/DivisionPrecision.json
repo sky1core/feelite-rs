@@ -1,0 +1,25 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.DecimalDivision.directed_fits",
+    "Feelite.DecimalDivision.scaled_bound",
+    "Feelite.DivisionPrecision.all_iff",
+    "Feelite.DivisionPrecision.bounded",
+    "Feelite.DivisionPrecision.calls_iff",
+    "Feelite.DivisionPrecision.counterexample",
+    "Feelite.DivisionPrecision.directed_pair",
+    "Feelite.DivisionPrecision.overflow",
+    "Feelite.DivisionPrecision.quotient_exists",
+    "Feelite.DivisionPrecision.returns",
+    "Feelite.DivisionPrecision.rounded_pair"
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [
+      "StackExtract.core.option.OptionResult.transpose",
+      "StackExtract.core.slice.Slice.first"
+    ],
+    "def": [
+      "Feelite.IntegerProjection.Correct",
+      "Feelite.IntegerProjection.Within",
+      "Feelite.RoundInput.Argument",
+      "Feelite.RoundInput.diagnostic",
+      "Feelite.SlotBinding.Reading",
+      "Feelite.SlotBinding.requested",
+      "Feelite.SlotBinding.result",
+      "Feelite.SlotBinding.transpose",
+      "StackExtract.eval.builtin_binding.IntegerSlots.bind",
+      "StackExtract.eval.numeric.integer_argument",
+      "WordDivisionDigitExtract.div_word.divide_limb",
+      "WordDivisionInPlace.div_word.div_word_in_place_loop.body",
+      "feelite.Feelite.IntegerProjectionSpecIndependent.value",
+      "feelite.feelite_decnum.fixed_index.fixed_i64",
+      "feelite.number.Number.exact_operand_ref"
+    ],
+    "inductive": [
+      "Feelite.SlotBinding.Library"
+    ],
+    "thm": [
+      "Feelite.BoundaryFinalStatementTypes.storage_value_eq",
+      "Feelite.CoreDivision.integer",
+      "Feelite.IntegerBoundary.contracts",
+      "Feelite.IntegerProjection.project",
+      "Feelite.RoundInput.argument",
+      "Feelite.WordDivisionTraversal.divide",
+      "feelite.Feelite.IntegerProjectionMapOrDischarged.complete",
+      "feelite.Feelite.IntegerProjectionProofs.fixedI64_holds",
+      "feelite.Feelite.IntegerProjectionSpecEquivalence.exactValue_eq_value",
+      "feelite.Feelite.IntegerProjectionSpecEquivalence.fixedI64_allowed_iff"
+    ]
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.SlotBinding.bind": "Feelite.SlotBinding.Checks.bind",
+    "Feelite.SlotBinding.bindFromWords": "Feelite.SlotBinding.Checks.bindFromWords"
+  },
+  "targets": [
+    "Feelite.SlotBinding.bind",
+    "Feelite.SlotBinding.bindFromWords"
+  ]
+}

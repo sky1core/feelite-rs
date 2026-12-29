@@ -1,0 +1,22 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.RootMidpoint.four",
+    "Feelite.RootMidpoint.minimum",
+    "Feelite.RootMidpoint.places",
+    "Feelite.RootMidpoint.possible",
+    "Feelite.RootMidpoint.sqrt",
+    "Feelite.RootMidpoint.strict",
+    "Feelite.RootMidpoint.translated",
+    "Feelite.RootMidpoint.zero"
+  ]
+}

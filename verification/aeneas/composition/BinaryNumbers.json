@@ -1,0 +1,43 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "WordDivisionDigitExtract.div_word.divide_limb",
+      "WordDivisionInPlace.div_word.div_word_in_place_loop.body"
+    ],
+    "inductive": [],
+    "thm": [
+      "Feelite.BoundaryDigits.ArithmeticPremises.contracts",
+      "Feelite.BoundaryDigits.DivisionPremises.contracts",
+      "Feelite.CoreDivision.quotient",
+      "Feelite.CorePadding.padding",
+      "Feelite.WordDivisionTraversal.divide",
+      "feelite.Feelite.ArithmeticWordOrder.premise",
+      "feelite.Feelite.ArithmeticWordSearch.premise",
+      "feelite.Feelite.DivisionWordOrder.premise",
+      "feelite.Feelite.DivisionWordSearch.premise",
+      "feelite.Feelite.NormalizeWordSearch.premise",
+      "feelite.Feelite.QuantumModelNarrow.quantum_model_contract"
+    ]
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.BinaryArithmetic.exact_operations": "Feelite.BinaryArithmetic.Checks.exact_operations",
+    "Feelite.BinaryArithmetic.nonterminatingFromWords": "Feelite.BinaryArithmetic.Checks.nonterminatingFromWords",
+    "Feelite.BinaryArithmetic.quotient": "Feelite.BinaryArithmetic.Checks.quotient"
+  },
+  "targets": [
+    "Feelite.BinaryArithmetic.dispatch",
+    "Feelite.BinaryArithmetic.division_by_zero",
+    "Feelite.BinaryArithmetic.exact_operations",
+    "Feelite.BinaryArithmetic.issue",
+    "Feelite.BinaryArithmetic.nonterminating",
+    "Feelite.BinaryArithmetic.nonterminatingFromWords",
+    "Feelite.BinaryArithmetic.numbers",
+    "Feelite.BinaryArithmetic.quotient",
+    "Feelite.BinaryArithmetic.selection",
+    "Feelite.BinaryArithmetic.valid"
+  ]
+}

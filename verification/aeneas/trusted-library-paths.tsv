@@ -1,0 +1,216 @@
+type	alloc::borrow::Cow
+row	alloc::boxed::convert::{core::convert::From<Box<str>, &'0 str>}::from	`ToOwned for str`, `From<&str> for String`, `From<&str> for Box<str>`, `String::into_boxed_str`
+row	alloc::rcs::arc::{alloc::rcs::arc::Arc<@T>}::get_mut	`Arc::get_mut`
+row	alloc::rcs::arc::{alloc::rcs::arc::Arc<@T>}::new	`Arc::new`
+row	alloc::rcs::arc::{alloc::rcs::arc::Arc<@T>}::ptr_eq	`Arc::ptr_eq`
+row	alloc::rcs::arc::{core::clone::Clone<alloc::rcs::arc::Arc<@T>>}::clone	`Clone for Arc<T>`
+row	alloc::rcs::arc::{core::convert::AsRef<alloc::rcs::arc::Arc<@T>, @T>}::as_ref	`Deref for Arc<T>`, `AsRef<T> for Arc<T>`
+row	alloc::rcs::arc::{core::convert::From<alloc::rcs::arc::Arc<str>, &'0 str>}::from	`From<&str> for Arc<str>`
+row	alloc::rcs::arc::{core::convert::From<alloc::rcs::arc::Arc<str>, alloc::string::String>}::from	`From<String> for Arc<str>`
+row	alloc::rcs::arc::{core::default::Default<alloc::rcs::arc::Arc<[@T]>>}::default	`Default for Arc<[T]>`
+row	alloc::rcs::arc::{core::ops::deref::Deref<alloc::rcs::arc::Arc<@T>, @T>}::deref	`Deref for Arc<T>`, `AsRef<T> for Arc<T>`
+row	alloc::slice::{[@T]}::sort_by	`<[T]>::sort_by`
+row	alloc::slice::{[@T]}::sort_by_key	`<[T]>::sort_by_key`
+row	alloc::str::{alloc::borrow::ToOwned<str, alloc::string::String>}::to_owned	`ToOwned for str`, `From<&str> for String`, `From<&str> for Box<str>`, `String::into_boxed_str`
+row	alloc::string::{alloc::string::String}::into_boxed_str	`ToOwned for str`, `From<&str> for String`, `From<&str> for Box<str>`, `String::into_boxed_str`
+row	alloc::string::{alloc::string::String}::len	`String::len`
+row	alloc::string::{alloc::string::String}::push_str	`String::push_str`
+row	alloc::string::{alloc::string::String}::with_capacity	`String::with_capacity`
+row	alloc::string::{core::convert::From<alloc::borrow::Cow<'a, str, alloc::string::String>, &'a str>}::from	`From<&str> for Cow<str>`
+row	alloc::string::{core::convert::From<alloc::string::String, &'0 str>}::from	`ToOwned for str`, `From<&str> for String`, `From<&str> for Box<str>`, `String::into_boxed_str`
+row	alloc::vec::{alloc::vec::Vec<@T>}::as_mut_slice	`Vec::as_mut_slice`
+row	alloc::vec::{alloc::vec::Vec<@T>}::clear	`Vec::clear`
+row	alloc::vec::{alloc::vec::Vec<@T>}::pop	`Vec::pop`
+row	alloc::vec::{alloc::vec::Vec<@T>}::reserve_exact	`Vec::reserve_exact` on a vector of `u64` words
+row	alloc::vec::{alloc::vec::Vec<@T>}::truncate	`Vec::truncate`
+row	alloc::vec::{core::default::Default<alloc::vec::Vec<@T>>}::default	`Default for Vec<T>`
+row	alloc::vec::{core::iter::traits::collect::Extend<alloc::vec::Vec<@T>, @T>}::extend	`Extend<T> for Vec<T>`
+row	alloc::vec::{core::iter::traits::collect::IntoIterator<&'a alloc::vec::Vec<@T>, &'a @T, core::slice::iter::Iter<'a, @T>>}::into_iter	`IntoIterator for &Vec<T>` (`slice::Iter::next`)
+type	core::alloc::AllocatorClone
+argument	core::alloc::AllocatorClone<alloc::alloc::Global>
+type	core::array::iter::IntoIter
+row	core::array::iter::{core::iter::traits::collect::IntoIterator<[@T; @N], @T, core::array::iter::IntoIter<@T, @N>>}::into_iter	`IntoIterator for [T; N]` (`array::IntoIter::next`)
+row	core::bool::{bool}::then_some	`bool::then_some`
+row	core::char::convert::{core::convert::From<u32, char>}::from	`From<char> for u32`
+row	core::char::methods::{char}::is_ascii	`str::is_ascii`, `char::is_ascii`, `u8::is_ascii`
+row	core::char::methods::{char}::len_utf8	`char::len_utf8`
+argument	core::clone::Clone<&'0 @T>
+row	core::clone::Clone<core::iter::adapters::filter_map::FilterMap<@I, @F>>	`Clone for slice::Iter<T>`, `Clone for Map<I, F>`, `Clone for FilterMap<I, F>`
+row	core::clone::Clone<core::iter::adapters::map::Map<@I, @F>>	`Clone for slice::Iter<T>`, `Clone for Map<I, F>`, `Clone for FilterMap<I, F>`
+row	core::clone::Clone<core::slice::iter::Iter<'0, @T>>	`Clone for slice::Iter<T>`, `Clone for Map<I, F>`, `Clone for FilterMap<I, F>`
+row	core::cmp::Ord<&'0 @A>	`Ord::cmp` for `&A`
+row	core::cmp::impls::{core::cmp::Ord<&'0 @A>}::cmp	`Ord::cmp` for `&A`
+row	core::cmp::{core::cmp::Ordering}::is_eq	`Ordering::is_lt`, `is_gt`, `is_ge`, `is_eq`
+row	core::cmp::{core::cmp::Ordering}::is_ge	`Ordering::is_lt`, `is_gt`, `is_ge`, `is_eq`
+row	core::cmp::{core::cmp::Ordering}::is_gt	`Ordering::is_lt`, `is_gt`, `is_ge`, `is_eq`
+row	core::cmp::{core::cmp::Ordering}::is_lt	`Ordering::is_lt`, `is_gt`, `is_ge`, `is_eq`
+row	core::cmp::{core::cmp::Ordering}::then_with	`Ordering::then_with`
+row	core::cmp::{core::cmp::PartialEq<core::cmp::Ordering, core::cmp::Ordering>}::eq	`PartialEq for Ordering`
+row	core::convert::From<alloc::string::String, &'0 str>	`ToOwned for str`, `From<&str> for String`, `From<&str> for Box<str>`, `String::into_boxed_str`
+row	core::convert::num::ptr_try_from_impls::{core::convert::TryFrom<usize, i128, core::num::error::TryFromIntError>}::try_from	`TryFrom<i64> for usize`, `TryFrom<u64> for usize`, `TryFrom<u128> for usize`, `TryFrom<i128> for usize`
+row	core::convert::num::ptr_try_from_impls::{core::convert::TryFrom<usize, i64, core::num::error::TryFromIntError>}::try_from	`TryFrom<i64> for usize`, `TryFrom<u64> for usize`, `TryFrom<u128> for usize`, `TryFrom<i128> for usize`
+row	core::convert::num::ptr_try_from_impls::{core::convert::TryFrom<usize, u128, core::num::error::TryFromIntError>}::try_from	`TryFrom<i64> for usize`, `TryFrom<u64> for usize`, `TryFrom<u128> for usize`, `TryFrom<i128> for usize`
+row	core::convert::num::ptr_try_from_impls::{core::convert::TryFrom<usize, u64, core::num::error::TryFromIntError>}::try_from	`TryFrom<i64> for usize`, `TryFrom<u64> for usize`, `TryFrom<u128> for usize`, `TryFrom<i128> for usize`
+row	core::convert::num::{core::convert::From<i128, u32>}::from	`From<u8> for i32`, `From<u32> for i64`, `From<u32> for i128`, `From<u64> for i128`
+row	core::convert::num::{core::convert::From<i128, u64>}::from	`From<u8> for i32`, `From<u32> for i64`, `From<u32> for i128`, `From<u64> for i128`
+row	core::convert::num::{core::convert::From<i32, u8>}::from	`From<u8> for i32`, `From<u32> for i64`, `From<u32> for i128`, `From<u64> for i128`
+row	core::convert::num::{core::convert::From<i64, u32>}::from	`From<u8> for i32`, `From<u32> for i64`, `From<u32> for i128`, `From<u64> for i128`
+row	core::convert::num::{core::convert::TryFrom<i32, i64, core::num::error::TryFromIntError>}::try_from	`TryFrom<u64> for u32`, `TryFrom<i64> for i32`, `TryFrom<i128> for i64`, `TryFrom<i128> for u64`
+row	core::convert::num::{core::convert::TryFrom<i64, i128, core::num::error::TryFromIntError>}::try_from	`TryFrom<u64> for u32`, `TryFrom<i64> for i32`, `TryFrom<i128> for i64`, `TryFrom<i128> for u64`
+row	core::convert::num::{core::convert::TryFrom<u32, u64, core::num::error::TryFromIntError>}::try_from	`TryFrom<u64> for u32`, `TryFrom<i64> for i32`, `TryFrom<i128> for i64`, `TryFrom<i128> for u64`
+row	core::convert::num::{core::convert::TryFrom<u64, i128, core::num::error::TryFromIntError>}::try_from	`TryFrom<u64> for u32`, `TryFrom<i64> for i32`, `TryFrom<i128> for i64`, `TryFrom<i128> for u64`
+row	core::default::Default<alloc::vec::Vec<@T>>	`Default for Vec<T>`
+argument	core::default::Default<core::hash::BuildHasherDefault<@H>>
+type	core::hash::BuildHasher
+argument	core::hash::BuildHasher<core::hash::BuildHasherDefault<@H>, @H>
+type	core::hash::BuildHasherDefault
+argument	core::hash::Hash<usize>
+type	core::iter::adapters::copied::Copied
+row	core::iter::adapters::copied::{core::iter::traits::iterator::Iterator<core::iter::adapters::copied::Copied<@I>, @T>}::next	`Iterator::copied` (`Copied::next`)
+type	core::iter::adapters::chain::Chain
+row	core::iter::adapters::chain::{core::iter::traits::iterator::Iterator<core::iter::adapters::chain::Chain<@A, @B>, @Clause0_Item>}::next	`Iterator::chain` (`Chain::next`)
+type	core::iter::adapters::filter_map::FilterMap
+row	core::iter::adapters::filter_map::{core::clone::Clone<core::iter::adapters::filter_map::FilterMap<@I, @F>>}::clone	`Clone for slice::Iter<T>`, `Clone for Map<I, F>`, `Clone for FilterMap<I, F>`
+row	core::iter::adapters::map::{core::clone::Clone<core::iter::adapters::map::Map<@I, @F>>}::clone	`Clone for slice::Iter<T>`, `Clone for Map<I, F>`, `Clone for FilterMap<I, F>`
+row	core::iter::adapters::filter_map::{core::iter::traits::iterator::Iterator<core::iter::adapters::filter_map::FilterMap<@I, @F>, @B>}::next	`Iterator::filter_map` on `slice::Iter<T>` (`FilterMap::next`)
+type	core::iter::adapters::flatten::FlatMap
+row	core::iter::adapters::flatten::{core::iter::traits::iterator::Iterator<core::iter::adapters::flatten::FlatMap<@I, @U, @F, @Clause1_Item, @Clause1_IntoIter>, @Clause1_Item>}::next	`Iterator::flat_map` on `slice::Iter<T>` (`FlatMap::next`)
+row	core::iter::adapters::map::{core::iter::traits::iterator::Iterator<core::iter::adapters::map::Map<@I, @F>, @B>}::next	`Iterator::map` (`Map::next`)
+type	core::iter::sources::from_fn::FromFn
+row	core::iter::sources::from_fn::from_fn	`iter::from_fn` (`FromFn::next`)
+row	core::iter::sources::from_fn::{core::iter::traits::iterator::Iterator<core::iter::sources::from_fn::FromFn<@F>, @T>}::next	`iter::from_fn` (`FromFn::next`)
+type	core::iter::sources::once::Once
+row	core::iter::sources::once::once	`iter::once` (`Once::next`)
+row	core::iter::sources::once::{core::iter::traits::iterator::Iterator<core::iter::sources::once::Once<@T>, @T>}::next	`iter::once` (`Once::next`)
+row	core::iter::traits::collect::IntoIterator<[@T; @N], @T, core::array::iter::IntoIter<@T, @N>>	`IntoIterator for [T; N]` (`array::IntoIter::next`)
+row	core::iter::traits::double_ended::DoubleEndedIterator<core::slice::iter::Iter<'a, @T>, &'_ @T>	`Iterator::rev` on `slice::Iter<T>` (`Rev::next` through `DoubleEndedIterator::next_back`)
+row	core::iter::traits::exact_size::ExactSizeIterator::len	`ExactSizeIterator::len` for `Range<usize>`
+row	core::iter::traits::exact_size::ExactSizeIterator<core::ops::range::Range<usize>, usize>	`ExactSizeIterator::len` for `Range<usize>`
+row	core::iter::traits::exact_size::ExactSizeIterator<core::slice::iter::Iter<'0, @T>, &'_ @T>	`Iterator::rposition` on `slice::Iter<T>`
+row	core::iter::traits::iterator::Iterator::chain	`Iterator::chain` (`Chain::next`)
+row	core::iter::traits::iterator::Iterator::cmp	`Iterator::cmp`
+row	core::iter::traits::iterator::Iterator::copied	`Iterator::copied` (`Copied::next`)
+row	core::iter::traits::iterator::Iterator::count	`Iterator::count`
+row	core::iter::traits::iterator::Iterator::filter_map	`Iterator::filter_map` on `slice::Iter<T>` (`FilterMap::next`)
+row	core::iter::traits::iterator::Iterator::find	`Iterator::find`
+row	core::iter::traits::iterator::Iterator::flat_map	`Iterator::flat_map` on `slice::Iter<T>` (`FlatMap::next`)
+row	core::iter::traits::iterator::Iterator::fold	`Iterator::fold` on `slice::Iter<T>`
+row	core::iter::traits::iterator::Iterator::map	`Iterator::map` (`Map::next`)
+row	core::iter::traits::iterator::Iterator::max	`Iterator::max`
+row	core::iter::traits::iterator::Iterator::min	`Iterator::min`
+row	core::iter::traits::iterator::Iterator::rposition	`Iterator::rposition` on `slice::Iter<T>`
+row	core::iter::traits::iterator::Iterator<core::array::iter::IntoIter<@T, @N>, @T>	`IntoIterator for [T; N]` (`array::IntoIter::next`)
+row	core::iter::traits::iterator::Iterator<core::iter::adapters::filter_map::FilterMap<@I, @F>, @B>	`Iterator::filter_map` on `slice::Iter<T>` (`FilterMap::next`)
+row	core::iter::traits::iterator::Iterator<core::iter::adapters::map::Map<@I, @F>, @B>	`Iterator::map` (`Map::next`)
+row	core::iter::traits::iterator::Iterator<core::iter::adapters::rev::Rev<@I>, @Clause0_Clause0_Item>	`Iterator::rev` on `slice::Iter<T>` (`Rev::next` through `DoubleEndedIterator::next_back`)
+row	core::iter::traits::iterator::Iterator<core::iter::adapters::take_while::TakeWhile<@I, @P>, @Clause0_Item>	`Iterator::take_while` (`TakeWhile::next`)
+row	core::iter::traits::iterator::Iterator<core::iter::sources::from_fn::FromFn<@F>, @T>	`iter::from_fn` (`FromFn::next`)
+row	core::iter::traits::iterator::Iterator<core::iter::sources::once::Once<@T>, @T>	`iter::once` (`Once::next`)
+row	core::iter::traits::iterator::Iterator<core::slice::iter::IterMut<'a, @T>, &'a mut @T>	`slice::IterMut<T>` (`next`, `next_back`)
+type	core::mem::Discriminant
+row	core::mem::discriminant	`mem::discriminant`, `PartialEq for Discriminant`
+row	core::mem::take	`mem::take`
+row	core::mem::{core::cmp::PartialEq<core::mem::Discriminant<@T>, core::mem::Discriminant<@T>>}::eq	`mem::discriminant`, `PartialEq for Discriminant`
+type	core::num::niche_types::NonZeroU64Inner
+type	core::num::nonzero::NonZero
+type	core::num::nonzero::ZeroablePrimitive
+open	core::num::nonzero::ZeroablePrimitive<u64, core::num::niche_types::NonZeroU64Inner>
+row	core::num::nonzero::{core::num::nonzero::NonZero<@T, @Clause0_NonZeroInner>}::get	`NonZero<u64>::new`, `NonZero<u64>::get`
+row	core::num::nonzero::{core::num::nonzero::NonZero<@T, @Clause0_NonZeroInner>}::new	`NonZero<u64>::new`, `NonZero<u64>::get`
+row	core::num::nonzero::{core::num::nonzero::NonZero<u64, core::num::niche_types::NonZeroU64Inner>}::MIN	`NonZero<u64>::MIN`
+row	core::num::nonzero::{core::num::nonzero::NonZero<u64, core::num::niche_types::NonZeroU64Inner>}::saturating_add	`NonZero<u64>::saturating_add`
+row	core::num::{i128}::unsigned_abs	`i64::unsigned_abs`, `i128::unsigned_abs`
+row	core::num::{i64}::abs_diff	`i64::abs_diff`
+row	core::num::{i64}::unsigned_abs	`i64::unsigned_abs`, `i128::unsigned_abs`
+row	core::num::{u32}::ilog2	`u32::ilog2`
+row	core::num::{u64}::bit_width	`u64::bit_width`
+row	core::num::{u64}::borrowing_sub	`u64::borrowing_sub`
+row	core::num::{u64}::carrying_add	`u64::carrying_add`
+row	core::num::{u64}::carrying_mul_add	`u64::carrying_mul_add`
+row	core::num::{u64}::pow	`u64::pow`, `u128::pow`
+row	core::num::{u64}::trailing_zeros	`u64::trailing_zeros`
+row	core::num::{u128}::trailing_zeros	`u128::trailing_zeros`
+row	core::num::{u64}::wrapping_pow	`u64::wrapping_pow`
+row	core::num::{u128}::wrapping_pow	`u128::wrapping_pow`
+row	core::num::{u8}::is_ascii	`str::is_ascii`, `char::is_ascii`, `u8::is_ascii`
+row	core::num::{u8}::is_ascii_alphabetic	`u8::is_ascii_alphabetic`, `u8::is_ascii_digit`
+row	core::num::{u8}::is_ascii_digit	`u8::is_ascii_alphabetic`, `u8::is_ascii_digit`
+row	core::num::{usize}::saturating_mul	`usize::saturating_mul`
+argument	core::ops::range::RangeBounds<core::ops::range::RangeTo<@T>, @T>
+row	core::ops::range::{core::clone::Clone<core::ops::range::Range<@Idx>>}::clone	`Clone for Range<usize>`
+row	core::ops::range::{core::ops::range::RangeInclusive<@Idx>}::contains	`RangeInclusive::contains` for `u32` and `i64`
+row	core::option::{core::cmp::PartialEq<core::option::Option<@T>, core::option::Option<@T>>}::eq	`PartialEq for Option<u8>`
+row	core::option::{core::default::Default<core::option::Option<@T>>}::default	`Default for Option<T>`
+row	core::option::{core::ops::try_trait::FromResidual<core::option::Option<@T>, core::option::Option<!>>}::from_residual	`?` on `Option` (the question-mark operator of the language; the extraction shows it as `Try::branch` and `FromResidual::from_residual`)
+row	core::option::{core::ops::try_trait::Try<core::option::Option<@T>>}::branch	`?` on `Option` (the question-mark operator of the language; the extraction shows it as `Try::branch` and `FromResidual::from_residual`)
+row	core::option::{core::option::Option<&'0 @T>}::cloned	`Option<&T>::cloned`
+row	core::option::{core::option::Option<@T>}::and_then	`Option::and_then`
+row	core::option::{core::option::Option<@T>}::as_deref	`Option::as_deref`
+row	core::option::{core::option::Option<@T>}::as_ref	`Option::as_ref`
+row	core::option::{core::option::Option<@T>}::filter	`Option::filter`
+row	core::option::{core::option::Option<@T>}::is_none_or	`Option::is_none_or`
+row	core::option::{core::option::Option<@T>}::map_or	`Option::map_or`
+row	core::option::{core::option::Option<@T>}::ok_or_else	`Option::ok_or_else`
+row	core::option::{core::option::Option<@T>}::or	`Option::or`
+row	core::option::{core::option::Option<@T>}::unwrap_or_else	`Option::unwrap_or_else`
+row	core::option::{core::option::Option<core::result::Result<@T, @E>>}::transpose	`Option::transpose`
+row	core::result::{core::result::Result<@T, @E>}::and_then	`Result::and_then`
+row	core::result::{core::result::Result<@T, @E>}::err	`Result::err`
+row	core::result::{core::result::Result<@T, @E>}::ok	`Result::ok`
+row	core::slice::index::SliceIndex<core::ops::range::RangeFrom<usize>, str, str>	`Index<RangeFrom<usize>> for str`, `Index<RangeTo<usize>> for str`
+row	core::slice::index::SliceIndex<core::ops::range::RangeTo<usize>, str, str>	`Index<RangeFrom<usize>> for str`, `Index<RangeTo<usize>> for str`
+row	core::slice::iter::{core::clone::Clone<core::slice::iter::Iter<'0, @T>>}::clone	`Clone for slice::Iter<T>`, `Clone for Map<I, F>`, `Clone for FilterMap<I, F>`
+row	core::slice::iter::{core::iter::traits::collect::IntoIterator<&'a mut [@T], &'a mut @T, core::slice::iter::IterMut<'a, @T>>}::into_iter	`IntoIterator for &mut [T]`
+row	core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::Iter<'a, @T>, &'a @T>}::any	`Iterator::any` on `slice::Iter<T>`
+row	core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::Iter<'a, @T>, &'a @T>}::fold	`Iterator::fold` on `slice::Iter<T>`
+row	core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::Iter<'a, @T>, &'a @T>}::rposition	`Iterator::rposition` on `slice::Iter<T>`
+row	core::slice::raw::from_ref	`slice::from_ref`
+row	core::slice::{[@T]}::binary_search_by	`<[T]>::binary_search_by`
+row	core::slice::{[@T]}::copy_within	`<[T]>::copy_within`
+row	core::slice::{[@T]}::first	`<[T]>::first`
+row	core::slice::{[@T]}::first_mut	`<[T]>::first_mut`
+row	core::slice::{[@T]}::last	`<[T]>::last`
+row	core::slice::{[@T]}::last_mut	`<[T]>::last_mut`
+row	core::slice::{[@T]}::split_first	`<[T]>::split_first`
+row	core::slice::{core::default::Default<&'0 [@T]>}::default	`Default for &[T]`
+row	core::slice::{[@T]}::select_nth_unstable	`<[T]>::select_nth_unstable`
+row	core::cmp::Ord<(@U, @T)>	Tuple `Ord::cmp` and `PartialOrd::partial_cmp`
+row	core::cmp::PartialOrd<(@U, @T), (@U, @T)>	Tuple `Ord::cmp` and `PartialOrd::partial_cmp`
+row	core::tuple::{core::cmp::Ord<(@U, @T)>}::cmp	Tuple `Ord::cmp` and `PartialOrd::partial_cmp`
+row	core::tuple::{core::cmp::PartialOrd<(@U, @T), (@U, @T)>}::partial_cmp	Tuple `Ord::cmp` and `PartialOrd::partial_cmp`
+row	core::tuple::{core::cmp::PartialEq<(@U, @T), (@U, @T)>}::eq	Tuple `PartialEq::eq`
+row	core::str::converts::from_utf8	`str::from_utf8`
+type	core::str::error::Utf8Error
+type	core::str::iter::Bytes
+type	core::str::iter::CharIndices
+row	core::str::iter::{core::iter::traits::iterator::Iterator<core::str::iter::Bytes<'0>, u8>}::next	`str::bytes` (`Bytes::next`)
+row	core::str::iter::{core::iter::traits::iterator::Iterator<core::str::iter::CharIndices<'a>, (usize, char)>}::next	`str::char_indices` (`CharIndices::next`)
+row	core::str::iter::{core::iter::traits::iterator::Iterator<core::str::iter::Chars<'a>, char>}::count	`Iterator::count`
+row	core::str::traits::{core::cmp::Ord<str>}::cmp	`Ord::cmp for str`
+row	core::str::traits::{core::ops::index::Index<str, @I, @Clause0_Output>}::index	`Index<RangeFrom<usize>> for str`, `Index<RangeTo<usize>> for str`
+row	core::str::traits::{core::slice::index::SliceIndex<core::ops::range::RangeFrom<usize>, str, str>}::get	`Index<RangeFrom<usize>> for str`, `Index<RangeTo<usize>> for str`
+row	core::str::traits::{core::slice::index::SliceIndex<core::ops::range::RangeFrom<usize>, str, str>}::get_mut	`Index<RangeFrom<usize>> for str`, `Index<RangeTo<usize>> for str`
+row	core::str::traits::{core::slice::index::SliceIndex<core::ops::range::RangeFrom<usize>, str, str>}::get_unchecked	`Index<RangeFrom<usize>> for str`, `Index<RangeTo<usize>> for str`
+row	core::str::traits::{core::slice::index::SliceIndex<core::ops::range::RangeFrom<usize>, str, str>}::get_unchecked_mut	`Index<RangeFrom<usize>> for str`, `Index<RangeTo<usize>> for str`
+row	core::str::traits::{core::slice::index::SliceIndex<core::ops::range::RangeFrom<usize>, str, str>}::index	`Index<RangeFrom<usize>> for str`, `Index<RangeTo<usize>> for str`
+row	core::str::traits::{core::slice::index::SliceIndex<core::ops::range::RangeFrom<usize>, str, str>}::index_mut	`Index<RangeFrom<usize>> for str`, `Index<RangeTo<usize>> for str`
+row	core::str::{str}::as_bytes	`str::as_bytes`
+row	core::str::{str}::bytes	`str::bytes` (`Bytes::next`)
+row	core::str::{str}::char_indices	`str::char_indices` (`CharIndices::next`)
+row	core::str::{str}::is_ascii	`str::is_ascii`, `char::is_ascii`, `u8::is_ascii`
+row	core::str::{str}::is_empty	`str::len`, `str::is_empty`
+row	core::str::{str}::len	`str::len`, `str::is_empty`
+row	core::str::{str}::starts_with	`str::starts_with`
+row	core::str::{str}::strip_prefix	`str::strip_prefix`
+type	std::collections::hash::map::Entry
+type	std::collections::hash::map::HashMap
+type	std::collections::hash::map::OccupiedEntry
+type	std::collections::hash::map::VacantEntry
+row	std::collections::hash::map::{core::default::Default<std::collections::hash::map::HashMap<@K, @V, @S, alloc::alloc::Global>>}::default	`Default for HashMap<K, V, S>`
+row	std::collections::hash::map::{std::collections::hash::map::HashMap<@K, @V, @S, @A>}::entry	`HashMap::entry`
+row	std::collections::hash::map::{std::collections::hash::map::HashMap<@K, @V, @S, @A>}::get	`HashMap::get`
+row	std::collections::hash::map::{std::collections::hash::map::VacantEntry<'a, @K, @V, @A>}::insert	`VacantEntry::insert`
+open	unicode_ident::is_xid_continue
+open	unicode_ident::is_xid_start
+open	unicode_normalization::quick_check::is_nfc
+row	core::clone::Clone<core::array::iter::IntoIter<@T, @N>>	`Clone::clone` for `array::IntoIter<T, N>`

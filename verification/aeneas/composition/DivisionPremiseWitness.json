@@ -1,0 +1,20 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.DivisionExtractedWordProof.cohort",
+    "Feelite.DivisionExtractedWordProof.divide",
+    "Feelite.DivisionExtractedWordProof.divide_with_exchange",
+    "Feelite.DivisionExtractedWordProof.independentTarget",
+    "Feelite.DivisionPremiseWitness.premisesJointlySatisfiable",
+    "Feelite.DivisionPremiseWitness.preservesExactlyResidualFields"
+  ]
+}

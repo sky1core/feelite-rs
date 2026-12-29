@@ -1,0 +1,18 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.PowerAggregatePremises.common_power_aggregate_models",
+    "Feelite.PowerAggregatePremises.rPositionModel_rightmost",
+    "Feelite.PowerAggregatePremises.sharedFirst_preserves_tail",
+    "Feelite.PowerAggregatePremises.sharedMapOr_is_index_plus_one"
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "absent": [],
+  "conclusions": {
+    "Feelite.MeanBoundary.classify": [
+      "Feelite.MeanBoundary.PairSuccess",
+      "Feelite.SumBoundary.ProducesRejected"
+    ],
+    "Feelite.MeanBoundary.inputs": [
+      "Feelite.AggregateRestatement.NumericSlice",
+      "Feelite.AggregateRestatement.toRational"
+    ],
+    "Feelite.MeanBoundary.nearest": [],
+    "Feelite.MeanBoundary.pair": [
+      "Feelite.MeanBoundary.PairFor",
+      "Feelite.MeanBoundary.PairPartial",
+      "Feelite.SumBoundary.ProducesRejected",
+      "Feelite.MeanBoundary.PublishedAt"
+    ]
+  },
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.MeanBoundary.PairPartial",
+      "Feelite.PowerDiagnostics.Text"
+    ],
+    "inductive": [
+      "Eq"
+    ],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.MeanBoundary.classify": "Feelite.MeanBoundary.Checks.classify",
+    "Feelite.MeanBoundary.inputs": "Feelite.MeanBoundary.Checks.inputs",
+    "Feelite.MeanBoundary.nearest": "Feelite.MeanBoundary.Checks.nearest",
+    "Feelite.MeanBoundary.pair": "Feelite.MeanBoundary.Checks.pair"
+  },
+  "targets": [
+    "Feelite.MeanBoundary.classify",
+    "Feelite.MeanBoundary.inputs",
+    "Feelite.MeanBoundary.nearest",
+    "Feelite.MeanBoundary.pair"
+  ]
+}

@@ -1,0 +1,123 @@
+Function	Trusted behavior
+`From<u8> for i32`, `From<u32> for i64`, `From<u32> for i128`, `From<u64> for i128`	Returns the same integer.
+`From<char> for u32`	Converts a `char` into a `u32`: returns the character's Unicode scalar value.
+`TryFrom<u64> for u32`, `TryFrom<i64> for i32`, `TryFrom<i128> for i64`, `TryFrom<i128> for u64`	`Ok` with the same integer when it fits the target type, otherwise `Err`.
+`TryFrom<i64> for usize`, `TryFrom<u64> for usize`, `TryFrom<u128> for usize`, `TryFrom<i128> for usize`	Returns `Ok` with the same integer when it fits `usize`, otherwise `Err`.
+`usize::saturating_mul`	Returns the product of the two integers, saturating at `usize::MAX`.
+`i64::unsigned_abs`, `i128::unsigned_abs`	Returns the absolute value in the unsigned type, for every input.
+`i64::abs_diff`	Returns the absolute difference of the two integers.
+`u64::pow`, `u128::pow`	Returns base^exp when that value fits the type.
+`u64::wrapping_pow`	Returns base^exp reduced modulo 2^64.
+`u128::wrapping_pow`	Returns base^exp reduced modulo 2^128.
+`u64::carrying_add`	Returns the low word and the carry of a + b + carry-in.
+`u64::borrowing_sub`	Returns the low word and the borrow of a - b - borrow-in.
+`u64::carrying_mul_add`	Returns (low, high) with low + 2^64 * high = a * b + c + d.
+`u64::trailing_zeros`	Returns the number of trailing zero bits: for a nonzero x the largest z such that 2^z divides x, and 64 for zero.
+`u128::trailing_zeros`	Returns the number of trailing zero bits: for a nonzero x the largest z such that 2^z divides x, and 128 for zero.
+`u64::bit_width`	Returns zero for zero and otherwise the minimum number of bits needed to represent the integer.
+`u32::ilog2`	For a nonzero x, returns the largest l such that 2^l <= x.
+`NonZero<u64>::new`, `NonZero<u64>::get`	`new(0)` is `None`. For a nonzero x, `new(x)` is `Some(n)` and `n.get()` is x. `get` does not return zero.
+`NonZero<u64>::MIN`	The associated constant wraps the integer 1.
+`NonZero<u64>::saturating_add`	Returns the nonzero sum of the wrapped value and the unsigned operand, saturating at `u64::MAX`.
+`Ord::cmp` for `&A`	Returns the order that `A` gives the referenced values.
+`Ord::cmp for str`	Compares the bytes of the two strings lexicographically.
+`Ordering::is_lt`, `is_gt`, `is_ge`, `is_eq`	True exactly for the variants the name states.
+`PartialEq for Ordering`	True exactly when the two variants are the same.
+`Ordering::then_with`	Returns the same ordering for `Less` and `Greater` without a call; for `Equal` calls the function once and returns its result.
+`mem::discriminant`, `PartialEq for Discriminant`	The discriminants of two values are equal exactly when the values have the same variant.
+`Option::as_ref`	Returns `None` for `None` and `Some` of a shared reference to the contained value for `Some`.
+`Option::as_deref`	Returns `None` for `None`. For `Some(v)`, wraps the reference returned by `Deref::deref` on v in `Some`.
+`Option::map_or`	Returns the default for `None`; for `Some(v)` calls the function once with v and returns its result.
+`Option<&T>::cloned`	Returns `None` for `None`. For `Some(&v)`, clones v with `T`'s `Clone` implementation and wraps the result in `Some`.
+`Option::is_none_or`	Returns true for `None` without a call; for `Some(v)` calls the predicate once with v and returns its result.
+`Option::filter`	Returns `None` for `None` without a call; for `Some(v)` calls the predicate once with a reference to v and returns `Some(v)` when it is true, otherwise `None`.
+`Option::and_then`	Returns `None` for `None` without a call; for `Some(v)` calls the function once with v and returns its result.
+`Option::ok_or_else`	Returns `Ok(v)` for `Some(v)` without a call; for `None` calls the function once and returns `Err` of its result.
+`Option::transpose`	Returns `Ok(None)` for `None`, `Ok(Some(v))` for `Some(Ok(v))` and `Err(e)` for `Some(Err(e))`.
+`Option::or`	Returns the first option when it is `Some` and otherwise returns the second.
+`Default for Option<T>`	Returns `None`.
+`Option::unwrap_or_else`	Returns the contained value for `Some` and calls the supplied function to obtain the result for `None`.
+`PartialEq for Option<u8>`	The equality comparison of `None` and `Some` is false.
+`Result::ok`	Returns `Some(v)` for `Ok(v)` and `None` for `Err`.
+`Result::err`	Returns `None` for `Ok` and `Some(e)` for `Err(e)`.
+`Result::and_then`	Returns the same `Err` for `Err` without a call; for `Ok(v)` calls the function once with v and returns its result.
+`Clone for Range<usize>`	Returns a range with the same start and end.
+`Clone for Arc<T>`	When the call returns, the result is another pointer to the same allocation.
+`Arc::new`	When the call returns, the new shared pointer owns the supplied value.
+`Arc::get_mut`	Returns a mutable reference to the value if no other `Arc` or `Weak` pointer refers to the same allocation, and returns `None` otherwise.
+`Deref for Arc<T>`, `AsRef<T> for Arc<T>`	Returns a shared reference to the value held by the pointer.
+`Arc::ptr_eq`	Returns true exactly when the pointers refer to the same allocation, ignoring metadata for a trait object.
+`From<String> for Arc<str>`	When the call returns, the shared string contains the text of the input string.
+`Default for Arc<[T]>`	When the call returns, the shared slice is empty.
+`From<&str> for Arc<str>`	When the call returns, the shared string contains the text of the input string slice.
+`bool::then_some`	Returns `Some(value)` for true and `None` for false.
+`?` on `Option` (the question-mark operator of the language; the extraction shows it as `Try::branch` and `FromResidual::from_residual`)	`Some(v)` continues with v; `None` returns `None` from the function.
+`RangeInclusive::contains` for `u32` and `i64`	For a range that has not been iterated, true exactly when start <= x <= end.
+`ExactSizeIterator::len` for `Range<usize>`	For a range with start <= end, returns end - start.
+`<[T]>::first`	Returns `None` for an empty slice, otherwise the first element.
+`<[T]>::last`	Returns `None` for an empty slice, otherwise the last element.
+`<[T]>::first_mut`	Returns `None` for an empty slice, otherwise a reference to the first element; a write through it changes only that element.
+`<[T]>::last_mut`	Returns `None` for an empty slice, otherwise a reference to the last element; a write through it changes only that element.
+`<[T]>::split_first`	Returns `None` for an empty slice, otherwise a reference to the first element and a slice of the remaining elements.
+`<[T]>::binary_search_by`	For a slice sorted consistently with the comparator, returns `Ok` of a matching index if one exists and `Err` of an insertion index otherwise.
+`slice::from_ref`	Returns a one-element shared slice containing the referenced value.
+`<[T]>::copy_within`	For a source range and a destination range of the same length that both lie within the slice, the elements of the destination range become the elements that the source range held before the call, also when the two overlap; the other elements are unchanged.
+`<[T]>::sort_by_key`	When the key function returns the same key each time it is called on an element, the keys are totally ordered and the call returns, the result is a permutation of the input in ascending key order, and elements with equal keys keep their order.
+`<[T]>::sort_by`	When the comparator returns, for every two elements, the order of their keys under one key function into a totally ordered set, and the call returns, the result is a permutation of the input in ascending key order, and elements with equal keys keep their order.
+`<[T]>::select_nth_unstable`	Places the element at the given index in a sort-order position and returns the preceding slice, the element and the following slice. Every preceding element is less than or equal to it, and every following element is greater than or equal to it. Panics for an index outside the slice and may panic if the element's `Ord` does not give a total order.
+`Clone::clone` for `array::IntoIter<T, N>`	Returns a duplicate of the iterator.
+Tuple `Ord::cmp` and `PartialOrd::partial_cmp`	Compares the elements in sequence up to the first non-equal pair.
+Tuple `PartialEq::eq`	When `eq` of each element type returns whether its `partial_cmp` returned `Some(Equal)`, `eq` of the tuple returns whether `partial_cmp` of the tuple returned `Some(Equal)`.
+`IntoIterator for &mut [T]`	Returns the iterator that `iter_mut` returns.
+`IntoIterator for &Vec<T>` (`slice::Iter::next`)	Yields shared references to the vector's elements in order and then `None`.
+`IntoIterator for [T; N]` (`array::IntoIter::next`)	Yields the elements of the array by value in order and then `None`.
+`slice::IterMut<T>` (`next`, `next_back`)	Yields a mutable reference to each element once, from the front with `next` and from the back with `next_back`, and `None` when none remains; a write through a yielded reference changes only that element.
+`Iterator::cmp`	Compares the two sequences lexicographically in iteration order, item by item with the items' `Ord::cmp`.
+`Iterator::count`	Returns the number of items before the first end of iteration when that number fits `usize`.
+`Iterator::min`	Returns `None` for an empty iterator and otherwise the first minimal item under the item order.
+`Iterator::max`	Returns `None` for an empty iterator and otherwise the last maximal item under the item order.
+`iter::from_fn` (`FromFn::next`)	Creates an iterator whose `next` calls the supplied closure and returns its result.
+`Iterator::take_while` (`TakeWhile::next`)	Yields the initial items for which the predicate returns true, stopping at the first false result or end of the source iteration.
+`iter::once` (`Once::next`)	Yields the supplied value once and then `None`.
+`Iterator::chain` (`Chain::next`)	Yields items from the first iterator until it ends, then yields items from the second.
+`Iterator::find`	Returns the first item for which the predicate returns true, or `None` when there is no matching item.
+`Iterator::rev` on `slice::Iter<T>` (`Rev::next` through `DoubleEndedIterator::next_back`)	The reversed iterator yields the remaining elements of the slice iterator from the back to the front.
+`Iterator::rposition` on `slice::Iter<T>`	Calls the predicate on the remaining elements from the back until it is true and returns that element's index, or `None` when it is true for none.
+`Iterator::any` on `slice::Iter<T>`	Calls the predicate on the remaining elements in order until it is true and returns whether it was true for one.
+`Iterator::fold` on `slice::Iter<T>`	Applies the function to the accumulator and each remaining element in order and returns the last accumulator.
+`Iterator::filter_map` on `slice::Iter<T>` (`FilterMap::next`)	Calls the function on the remaining elements in order until a result is `Some(v)` and returns `Some(v)`; the elements after that one remain. Returns `None` when the function gives `Some` for no remaining element.
+`Iterator::map` (`Map::next`)	Creating the adapter calls nothing. `next` takes one item from the inner iterator; for `Some(x)` it calls the function once with x and returns `Some` of its result, and for `None` it returns `None` without a call.
+`Iterator::collect` into `Vec<T>`	On a finite iterator, when the call returns, the vector contains the yielded values in iteration order.
+`IntoIterator for &Box<[T]>`	Yields shared references to the elements of the boxed slice in order.
+`Iterator::copied` (`Copied::next`)	Yields a copy of each item of the inner iterator in the same order, and `None` when the inner iterator does.
+`Iterator::flat_map` on `slice::Iter<T>` (`FlatMap::next`)	Calls the function on the elements in order and yields the items of each result in order before it takes the next element.
+`Clone for slice::Iter<T>`, `Clone for Map<I, F>`, `Clone for FilterMap<I, F>`	The clone of a slice iterator is at the same position of the same slice. The clone of `Map` or `FilterMap` holds the clone of its iterator and the clone of its function.
+`Default for Vec<T>`	Returns an empty vector.
+`Vec::truncate`	Keeps the first n elements.
+`Vec::clear`	Removes every element; the vector is empty when the call returns.
+`Vec::pop`	Returns `None` for an empty vector and leaves it empty; otherwise removes the last element and returns `Some` of it, and the other elements are unchanged.
+`Vec::as_mut_slice`	Returns a mutable slice of all elements of the vector in order; a write to an element through it changes only that element of the vector.
+`Vec::reserve_exact` on a vector of `u64` words	Does not panic when the requested capacity in bytes fits `isize`. When the call returns, the elements are unchanged.
+`Extend<T> for Vec<T>`	When the call returns, the vector contains its original elements followed by the elements yielded by the iterator in order.
+`mem::take`	Returns the value and leaves the default value of the type in its place.
+`Default for HashMap<K, V, S>`	Constructs an empty map with the default hash builder of type S.
+`HashMap::get`	Returns a shared reference to the value for the key if that key is present, otherwise `None`.
+`HashMap::entry`	Returns the occupied or vacant entry for the given key for in-place manipulation.
+`VacantEntry::insert`	When the call returns, the value is stored at the entry's key, the other entries are preserved and the result is a mutable reference to the inserted value.
+`str::from_utf8`	For bytes that are valid UTF-8, returns `Ok` with the text of those bytes.
+`str::as_bytes`	Returns a byte slice of the string's UTF-8 encoding.
+`str::len`, `str::is_empty`	Returns the number of bytes or, for `is_empty`, whether that number is zero.
+`Index<RangeFrom<usize>> for str`, `Index<RangeTo<usize>> for str`	For an in-bounds UTF-8 character boundary, returns the string suffix beginning there or the string prefix ending there, respectively.
+`str::char_indices` (`CharIndices::next`)	Yields each Unicode scalar value of the string and its starting byte offset in order, then `None`.
+`str::strip_prefix`	Returns the suffix after the matching prefix, or `None` if the pattern does not match at the start. A `[char; N]` pattern matches one character that equals any character of the array.
+`str::is_ascii`, `char::is_ascii`, `u8::is_ascii`	Returns true when every byte of the string, the scalar value of the character or the byte value, respectively, is below 128.
+`u8::is_ascii_alphabetic`, `u8::is_ascii_digit`	Returns true exactly for an ASCII letter or an ASCII decimal digit, respectively.
+`char::len_utf8`	Returns the number of bytes of the character's UTF-8 encoding.
+`str::starts_with`	Returns true when the supplied pattern matches at the beginning of the string.
+`Default for &[T]`	Returns an empty slice.
+`str::bytes` (`Bytes::next`)	Yields the bytes of the string's UTF-8 encoding in order and then `None`.
+`From<&str> for Cow<str>`	Returns `Borrowed` with the same text.
+`ToOwned for str`, `From<&str> for String`, `From<&str> for Box<str>`, `String::into_boxed_str`	When the call returns, the result holds the same text.
+`String::len`	Returns the number of bytes in the string.
+`String::with_capacity`	When the call returns, the string is empty and its capacity is at least the requested number of bytes.
+`String::push_str`	When the call returns, the string contains its former text followed by the given string slice.

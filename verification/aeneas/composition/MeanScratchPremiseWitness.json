@@ -1,0 +1,26 @@
+{
+  "absent": [],
+  "conclusions": {
+    "Feelite.MeanScratchPremiseWitness.satisfiable": [
+      "Feelite.DivisionExtractedWordProof.WordsViewFor",
+      "Feelite.MeanKernelSpec.Satisfiable"
+    ],
+    "Feelite.MeanScratchPremiseWitness.scratch_iff": [
+      "Feelite.DivisionExtractedWordProof.WordsViewFor"
+    ]
+  },
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.MeanScratchPremiseWitness.satisfiable": "Feelite.MeanScratchPremiseWitness.Satisfiable"
+  },
+  "targets": [
+    "Feelite.MeanScratchPremiseWitness.satisfiable",
+    "Feelite.MeanScratchPremiseWitness.scratch_iff"
+  ]
+}

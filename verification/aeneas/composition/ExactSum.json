@@ -1,0 +1,54 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "BandSplitExtract.eval.builtin_aggregate.expanded_sum",
+      "Feelite.ExactSum.Outcome",
+      "Feelite.ExactSum.ResultOf.kernel",
+      "Feelite.StoredResultSpec.Stored",
+      "Feelite.SumAcrossBandsSpec.Final",
+      "Feelite.SumBandFoldSpec.total",
+      "Feelite.SumGroupsSpec.Arranged",
+      "Feelite.SumGroupsSpec.Converted",
+      "Feelite.DivisionSpec.FitsStorage",
+      "SeparateDivision.div_word_loop.body",
+      "WordDivisionInPlace.div_word.div_word_in_place_loop.body",
+      "feelite_decnum.fixed_division.mean_quotient.finish",
+      "feelite_decnum.wide.mean.store_sum"
+    ],
+    "inductive": [],
+    "thm": [
+      "Feelite.AggregateArithmetic.arithmetic",
+      "Feelite.AggregateCalls.contracts",
+      "Feelite.AggregateDivision.contracts",
+      "Feelite.AggregateDivision.separate",
+      "Feelite.BandWalk.body",
+      "Feelite.BandWalk.captured",
+      "Feelite.BandWalk.finished",
+      "Feelite.DecimalSum.paths",
+      "Feelite.ExpandedSum.evaluate",
+      "Feelite.ExpandedSum.final",
+      "Feelite.SignedTraversal.agrees",
+      "Feelite.SignedTraversal.loop_eq",
+      "Feelite.SignedTraversal.operations",
+      "Feelite.SignedTraversal.same",
+      "Feelite.SignedTraversal.slots",
+      "Feelite.SignedTraversal.traversal",
+      "Feelite.SumStorage.forwards",
+      "Feelite.WordDivisionTraversal.divide"
+    ]
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.ExactSum.kernel": "Feelite.ExactSum.Checks.kernel",
+    "Feelite.ExactSum.kernelFromWords": "Feelite.ExactSum.Checks.kernelFromWords",
+    "Feelite.ExactSum.paths": "Feelite.ExactSum.Checks.paths"
+  },
+  "targets": [
+    "Feelite.ExactSum.kernel",
+    "Feelite.ExactSum.kernelFromWords",
+    "Feelite.ExactSum.paths"
+  ]
+}

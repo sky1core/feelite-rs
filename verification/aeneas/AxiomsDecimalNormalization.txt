@@ -1,0 +1,57 @@
+'Feelite.DecimalNormalization.trim_written_prefix' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.DecimalNormalization.trim_full' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.TrailingZeros.strip_word_trailing_zeros_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.TrailingZeros.strip_u64_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.TrailingZeros.partial_remove' depends on axioms: [propext, Quot.sound]
+'Feelite.TrailingZeros.low_limb_stops' depends on axioms: [propext]
+'Feelite.TrailingZeros.exact_remove_decreases' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.TrailingZeros.strip_decimal_trailing_zeros_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.TrailingZeros.strip_empty' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.DecimalNormalization.coefficient_copy' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.TrailingZeros.remove_decimal_padding_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.DecimalNormalization.swap_backward' does not depend on any axioms
+'Feelite.DecimalNormalization.normalize_observes' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.DecimalNormalization.normalize_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.DecimalNormalization.scale_value_by_removal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.DecimalNormalization.normalized_below_min_refused' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.DecimalNormalization.above_max_storage_lower_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.DecimalNormalization.coefficient_copy_value' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.DecimalNormalization.canonical_nonzero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.DecimalNormalization.extracted_from_parts_nonzero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.DecimalNormalization.normalize_empty_result' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.alloc.vec.Vec.as_mut_slice,
+ feelite_decnum.core.num.U64.carrying_mul_add,
+ feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.slice.Slice.first_mut,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.DecimalNormalization.finish_normalization_in' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.alloc.vec.Vec.as_mut_slice,
+ feelite_decnum.core.num.U64.carrying_mul_add,
+ feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.slice.Slice.first_mut,
+ feelite_decnum.core.iter.traits.iterator.Iterator.rposition.default,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.DecimalNormalization.model_trim_contract' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.DecimalNormalization.model_scale_link' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.core.num.U64.carrying_mul_add,
+ feelite.core.slice.Slice.first_mut]
+'Feelite.DecimalNormalization.model_scale_contract' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.core.num.U64.carrying_mul_add,
+ feelite.core.slice.Slice.first_mut]
+'Feelite.DecimalNormalization.normalize_words_model_full' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.alloc.vec.Vec.as_mut_slice,
+ feelite_decnum.core.num.U64.carrying_mul_add,
+ feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.slice.Slice.first_mut,
+ feelite_decnum.core.iter.traits.iterator.Iterator.rposition.default,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]

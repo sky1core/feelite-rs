@@ -1,0 +1,26 @@
+{
+  "absent": [],
+  "conclusions": {
+    "Feelite.IntervalPremiseWitness.satisfiable": [
+      "Feelite.ProgramPremiseWitness.RegisteredSatisfiable",
+      "Feelite.IntervalPremiseWitness.UnsignedAbsFor"
+    ],
+    "Feelite.IntervalPremiseWitness.unsignedAbs_iff": [
+      "Feelite.IntervalPremiseWitness.UnsignedAbsFor"
+    ]
+  },
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.IntervalPremiseWitness.satisfiable": "Feelite.IntervalPremiseWitness.Satisfiable"
+  },
+  "targets": [
+    "Feelite.IntervalPremiseWitness.satisfiable",
+    "Feelite.IntervalPremiseWitness.unsignedAbs_iff"
+  ]
+}

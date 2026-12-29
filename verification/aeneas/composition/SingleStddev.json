@@ -1,0 +1,99 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Aeneas.Std.core.iter.adapters.enumerate.IteratorEnumerate.next",
+      "Feelite.CallLowering.unaryArgs",
+      "Feelite.SingleAggregate.Full",
+      "Feelite.SingleStddev.Checks.basic",
+      "Feelite.SingleStddev.Checks.context",
+      "Feelite.SingleStddev.Checks.observed",
+      "Feelite.SingleStddev.Checks.short",
+      "Feelite.SingleStddev.result",
+      "Feelite.StddevDispatch.compute",
+      "Feelite.SumArguments.request",
+      "Feelite.SumCost.OneFold",
+      "Feelite.SumCost.builtin",
+      "Feelite.SumCost.single",
+      "LinearAggregateExtract.eval.linear.LinearProgram.lower",
+      "LinearAggregateExtract.eval.linear.Lower.call",
+      "LinearAggregateExtract.eval.linear.Lower.call_loop",
+      "LinearAggregateExtract.eval.linear.Lower.lower_expr",
+      "LinearAggregateExtract.eval.source_eval.argument_kinds",
+      "LinearAggregateExtract.eval.source_eval.call",
+      "LinearAggregateExtract.eval.source_eval.evaluate",
+      "LinearAggregateExtract.eval.source_eval.evaluate.observed",
+      "LinearAggregateExtract.eval.source_eval.run_next",
+      "LinearAggregateExtract.eval.source_eval.run_next.observed",
+      "LinearAggregateExtract.eval.source_eval.step",
+      "LinearAggregateExtract.eval.source_eval.step.observed",
+      "LinearAggregateExtract.eval.state.StepBudget.spend_step",
+      "LinearAggregateExtract.eval.state.StepBudget.spend_step.observed",
+      "LinearAggregateExtract.syntax.names.Builtin.text",
+      "OutcomeCall.eval.evaluate_host_aware_from_state.observed",
+      "ProgramExtract.program.Program.evaluate",
+      "ProgramExtract.program.Program.evaluate_value",
+      "ProgramExtract.program.Program.evaluate_with_context",
+      "ProgramExtract.program.Program.evaluate_with_context.observed",
+      "PublicationExtract.eval.publication.validate",
+      "PublicationExtract.value.Value.numeric_domain",
+      "StackExtract.eval.builtin_aggregate.evaluate",
+      "StackExtract.eval.eval_builtin_values"
+    ],
+    "inductive": [
+      "Feelite.ProgramSum.Contracts"
+    ],
+    "thm": [
+      "Feelite.AggregatePublic.cancelled",
+      "Feelite.AggregatePublic.observe_one",
+      "Feelite.AggregateSum.numeric_one_observed",
+      "Feelite.CallLowering.lower_builtin_one",
+      "Feelite.ProgramProof.fixed_program",
+      "Feelite.ProgramProof.fresh",
+      "Feelite.ProgramProof.returned",
+      "Feelite.ProgramProof.value_only",
+      "Feelite.StackDelivery.accepted",
+      "Feelite.StddevDispatch.selected_dispatch",
+      "Feelite.StddevDispatch.selection",
+      "Feelite.StddevDispatch.short",
+      "Feelite.SumCost.computed",
+      "Feelite.SumCost.free",
+      "Feelite.SumCost.oneBound",
+      "Feelite.SumCost.oneCharge"
+    ]
+  },
+  "premises": {
+    "Feelite.SingleStddev.basic": [
+      "Feelite.CallLowering.BorrowedNone",
+      "Feelite.CallLowering.ClonedNone",
+      "Feelite.CallInstructions.RangeCloned",
+      "Feelite.CallInstructions.AsRefNone"
+    ],
+    "Feelite.SingleStddev.context": [
+      "Feelite.CallLowering.BorrowedNone",
+      "Feelite.CallLowering.ClonedNone",
+      "Feelite.CallInstructions.RangeCloned",
+      "Feelite.CallInstructions.AsRefNone"
+    ],
+    "Feelite.SingleStddev.observed": [
+      "Feelite.CallLowering.BorrowedNone",
+      "Feelite.CallLowering.ClonedNone",
+      "Feelite.CallInstructions.RangeCloned",
+      "Feelite.CallInstructions.AsRefNone"
+    ]
+  },
+  "statements": {
+    "Feelite.SingleStddev.basic": "Feelite.SingleStddev.Checks.basic",
+    "Feelite.SingleStddev.context": "Feelite.SingleStddev.Checks.context",
+    "Feelite.SingleStddev.observed": "Feelite.SingleStddev.Checks.observed",
+    "Feelite.SingleStddev.short": "Feelite.SingleStddev.Checks.short"
+  },
+  "targets": [
+    "Feelite.SingleStddev.basic",
+    "Feelite.SingleStddev.context",
+    "Feelite.SingleStddev.observed",
+    "Feelite.SingleStddev.short"
+  ]
+}

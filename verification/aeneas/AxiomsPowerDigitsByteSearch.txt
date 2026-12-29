@@ -1,0 +1,5 @@
+'Feelite.PowerDigitsByteSearch.standard' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ PowerDigits.feelite_decnum.core.option.Option.map_or,
+ PowerDigits.feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]

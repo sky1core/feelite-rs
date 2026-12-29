@@ -1,0 +1,36 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [
+      "BinaryExtract.eval.builtin_collection_equal.check_operands",
+      "BinaryExtract.eval.builtin_collection_equal.compare_expression"
+    ],
+    "def": [
+      "BinaryExtract.eval.operate_binary",
+      "BinaryExtract.eval.operate_binary.closure.Insts.CoreOpsFunctionFnOnceTupleBoolValue.call_once",
+      "BinaryExtract.syntax.ast.Op.Insts.CoreCmpPartialEqOp.eq",
+      "Feelite.EqualityDispatch.Direct",
+      "Feelite.EqualityDispatch.answer",
+      "Feelite.EqualityDispatch.label",
+      "Feelite.EqualityDispatch.lift",
+      "Feelite.EqualityDispatch.token",
+      "OperandCall.syntax.ast.Op.text"
+    ],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.EqualityDispatch.dispatch": "Feelite.EqualityDispatch.Checks.dispatch",
+    "Feelite.EqualityDispatch.failed": "Feelite.EqualityDispatch.Checks.failed",
+    "Feelite.EqualityDispatch.rejected": "Feelite.EqualityDispatch.Checks.rejected",
+    "Feelite.EqualityDispatch.returned": "Feelite.EqualityDispatch.Checks.returned"
+  },
+  "targets": [
+    "Feelite.EqualityDispatch.dispatch",
+    "Feelite.EqualityDispatch.failed",
+    "Feelite.EqualityDispatch.rejected",
+    "Feelite.EqualityDispatch.returned"
+  ]
+}

@@ -1,0 +1,53 @@
+'feelite_decnum.payload.integer_words' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'feelite_decnum.decimal_discard.discard' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'feelite_decnum.fixed_division.mean_quotient.append_stream_digit' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.num.U64.carrying_mul_add]
+'feelite_decnum.radix_carry.add_one' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.MeanQuotient.satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.MeanQuotient.value' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.MeanQuotient.empty' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.MeanQuotient.start' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.alloc.vec.Vec.as_mut_slice,
+ feelite_decnum.core.num.U64.carrying_mul_add,
+ feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.slice.Slice.first_mut,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.MeanQuotient.start_positive' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.MeanQuotient.start_steps' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.MeanQuotient.space' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.MeanQuotient.down' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.MeanQuotient.up' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.num.U64.carrying_mul_add]
+'Feelite.MeanQuotient.refusal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.MeanQuotient.statement' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.alloc.vec.Vec.as_mut_slice,
+ feelite_decnum.core.num.U64.carrying_mul_add,
+ feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.slice.Slice.first_mut,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]

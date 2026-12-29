@@ -1,0 +1,46 @@
+'Feelite.ProgramPremiseWitness.programTake_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ ProgramExtract.core.mem.take]
+'Feelite.ProgramPremiseWitness.satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.ProgramPremiseWitness.wideReads_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.alloc.rcs.arc.Arc.Insts.CoreOpsDerefDeref.deref]
+'Feelite.ProgramPremiseWitness.wideCopyValue_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.alloc.rcs.arc.Arc.Insts.CoreCloneClone.clone]
+'Feelite.ProgramPremiseWitness.wideNewValue_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.alloc.rcs.arc.Arc.new]
+'Feelite.ProgramPremiseWitness.wideGetMut_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.alloc.rcs.arc.Arc.get_mut]
+'Feelite.ProgramPremiseWitness.storeValue_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.alloc.rcs.arc.Arc.get_mut,
+ feelite.alloc.rcs.arc.Arc.new,
+ feelite.alloc.rcs.arc.Arc.Insts.CoreCloneClone.clone]
+'Feelite.ProgramPremiseWitness.cloneReturns_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.alloc.rcs.arc.Arc.Insts.CoreCloneClone.clone]
+'Feelite.ProgramPremiseWitness.newReturns_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.alloc.rcs.arc.Arc.new]
+'Feelite.ProgramPremiseWitness.reusable_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.alloc.rcs.arc.Arc.get_mut]
+'Feelite.ProgramPremiseWitness.storeReturnsAt_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.alloc.rcs.arc.Arc.get_mut,
+ feelite.alloc.rcs.arc.Arc.new,
+ feelite.alloc.rcs.arc.Arc.Insts.CoreCloneClone.clone]
+'Feelite.ProgramPremiseWitness.registeredSatisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]

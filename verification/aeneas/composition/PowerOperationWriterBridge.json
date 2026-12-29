@@ -1,0 +1,16 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.PowerOperation.drive_holds_with_writer_provider",
+    "Feelite.PowerOperation.operation_holds_with_writer_provider"
+  ]
+}

@@ -1,0 +1,21 @@
+'Feelite.NumberSlotInitializationProof.default_slots' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.NumberSlotInitializationProof.evaluator_default' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.NumberSlotInitializationProof.evaluator_new' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.NumberSlotInitializationProof.with_context' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ evaluation_context.CancellationSignal,
+ evaluation_context.ContextValue,
+ host_callbacks.ValidHostFunction,
+ slot_map.SlotHasher,
+ core.hash.BuildHasherDefault,
+ std.collections.hash.map.HashMap]
+'Feelite.NumberSlotInitializationProof.with_default_slots' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ evaluation_context.CancellationSignal,
+ evaluation_context.ContextValue,
+ host_callbacks.ValidHostFunction,
+ slot_map.SlotHasher,
+ core.hash.BuildHasherDefault,
+ std.collections.hash.map.HashMap]

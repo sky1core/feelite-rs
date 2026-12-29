@@ -37,3 +37,23 @@ jobs:
           rustup toolchain install nightly-2026-08-21 --profile minimal
       - name: Gate
         run: FEEL_GATE_OUT="$RUNNER_TEMP/gate" KANI_JOBS=2 make gate
+
+  lean-proofs:
+    if: github.event.repository.private == false
+    name: make lean-proofs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - name: Remove preinstalled tools that the proofs do not use
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/local/.ghcup /usr/share/dotnet /usr/share/swift \
+            /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: Install the pinned proof tools
+        run: verification/aeneas/install-tools.sh "$RUNNER_TEMP/proof-tools"
+      - name: Extract the models and check the proofs
+        run: |
+          make lean-proofs TOOLS="$RUNNER_TEMP/proof-tools" \
+            OUT="$RUNNER_TEMP/lean-proofs" STORE="$RUNNER_TEMP/proof-store" JOBS=4

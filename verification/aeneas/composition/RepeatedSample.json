@@ -1,0 +1,21 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.RepeatedSample.finite_of_decimal_root",
+    "Feelite.RepeatedSample.perfect_sample_square",
+    "Feelite.RepeatedSample.prepared_count",
+    "Feelite.RepeatedSample.sample",
+    "Feelite.RepeatedSample.sample_perfect_half_even",
+    "Feelite.RepeatedSample.variance_eq",
+    "Feelite.RepeatedSample.zero_filter_moments"
+  ]
+}

@@ -1,0 +1,5 @@
+'Feelite.PublicClassificationWriter.writer_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.PublicClassificationWriter.unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.PublicClassificationWriter.contract_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.CoefficientWriterAgreement.writer_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.CoefficientWriterAgreement.writer_eq' depends on axioms: [propext, Classical.choice, Quot.sound]

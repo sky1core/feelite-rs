@@ -1,0 +1,14 @@
+Witness	Scope and premise group
+StoragePremiseWitness.lean	Base numerical boundary and storage in `BoundaryProof`, `DecimalRootCaller` and `NumberConstructionProof`. Wide read and clone, allocation and reuse content and returns, operand and median search, conversions, option operations, and word and slice access.
+PointerPremiseWitness.lean	Base wide pointers. Interpretations of the read, clone, new and mutable borrow contracts for reuse and allocation.
+ProductIteratorWitness.lean	Base product kernel. The `once` and `chain` constructors and their steps in `ExactProductSpec.IteratorContracts`.
+PreparedInputPremiseWitness.lean	Prepared input. Shared clone for `InputValue` and `InputUpdate`.
+IterationPremiseWitness.lean and OrderPremiseWitness.lean	Integer iteration. Wide reads, unsigned absolute value, endpoint search and `map_or` for the cursor and rejection results. Standalone numeric ordering. Wide reads for the comparison and equality results.
+MeanKernelModel.lean and MeanScratchPremiseWitness.lean	Base mean quotient. The arithmetic, buffer, comparison, search and trimming premises of the range result. `satisfiable_with_view` adds the mutable slice view of the mean finisher, the group used by `AggregateDivision.calculate` and the linked aggregate results.
+ProgramPremiseWitness.lean	Exact-expression, equality and interval program scopes. Slot take together with wide reads, storage content and conditional storage returns, as used by the entry, equality and arithmetic statements.
+OrderingProgramPremiseWitness.lean	Ordering and count program scope. Both forms of slot take, wide dereference and clone content and return, and shared input clone for the ordering and input results.
+DecimalProgramPremiseWitness.lean	Decimal program scope. Slot take with wide read and copy for `DecimalLine.context`, and with prepared-input shared clone for `DecimalLine.evaluated`.
+IndexProgramPremiseWitness.lean and IntervalPremiseWitness.lean	Index scope. The public index results' slot take, wide input read and clone, signed absolute value and shared clone. Interval scope. The program storage group with signed absolute value for dispatch, loop and public execution.
+CProgramPremiseWitness.lean and ScalarCallPremiseWitness.lean	Positional call scope. Both forms of slot take, with the storage and mean scratch witnesses for scalar and transcendental call results.
+PowerProgramPremiseWitness.lean	Power program scope. The stage and boundary exponent distances with storage and slot take for the power stage, boundary and evaluation results.
+IteratorPremiseWitness.lean	Aggregate scope. One iterator interpretation for filter, map and array yields and their clones, including variance maps. `aggregateSatisfiable` combines this group with the storage, scratch, product iterator and slot-take witnesses for sum, mean, median, product and deviation.

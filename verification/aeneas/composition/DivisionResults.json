@@ -1,0 +1,21 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.DivisionResults.drop",
+    "Feelite.DivisionResults.expLog",
+    "Feelite.DivisionResults.fixed",
+    "Feelite.DivisionResults.interval",
+    "Feelite.DivisionResults.leaves",
+    "Feelite.DivisionResults.normalize",
+    "Feelite.DivisionResults.padding"
+  ]
+}

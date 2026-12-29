@@ -1,0 +1,38 @@
+'Feelite.NumberCmp.cmp_mag_sign' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.Shared0A.Insts.CoreCmpOrd.cmp,
+ feelite.core.iter.traits.iterator.Iterator.cmp.default]
+'Feelite.NumberCmp.magnitude_eq_target' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.NumberMagnitude.cmp_mag_exact' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.Shared0A.Insts.CoreCmpOrd.cmp,
+ feelite.core.iter.traits.iterator.Iterator.cmp.default]
+'_private.NumberMagnitude.0.Feelite.NumberMagnitude.natAbs_toNat_of_nonneg' depends on axioms: [propext, Quot.sound]
+'Feelite.NumberMagnitude.magnitude_order_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.Shared0A.Insts.CoreCmpOrd.cmp,
+ feelite.core.num.I64.abs_diff,
+ feelite.core.num.U64.carrying_mul_add,
+ feelite.core.slice.Slice.first_mut,
+ feelite.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.NumberMagnitude.contracts_defeq' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.Shared0A.Insts.CoreCmpOrd.cmp,
+ feelite.core.num.I64.abs_diff,
+ feelite.core.num.U64.carrying_mul_add,
+ feelite.core.slice.Slice.first_mut,
+ feelite.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.NumberMagnitude.number_iterator_cmp_defeq' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.core.iter.traits.iterator.Iterator.cmp.default]
+'Feelite.NumberMagnitude.number_reference_ord_defeq' depends on axioms: [propext,
+ Quot.sound,
+ feelite.Shared0A.Insts.CoreCmpOrd.cmp]
+'Feelite.NumberMagnitude.number_premises_jointly_satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]

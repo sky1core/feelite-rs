@@ -1,0 +1,7 @@
+'Feelite.DivisionEquiv.inDomain_iff_kindValid' depends on axioms: [propext]
+'Feelite.DivisionEquiv.allowedResult_iff_allowed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.DivisionEquiv.outside_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.DivisionEquiv.divisionWithRoundingRange_iff_targetFor' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Feelite.DivisionEquiv.cohortTarget_iff_cohortTargetFor' depends on axioms: [propext, Classical.choice, Quot.sound]

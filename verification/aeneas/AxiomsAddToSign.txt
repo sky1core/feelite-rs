@@ -1,0 +1,2 @@
+'Feelite.AddToSign.magnitude' depends on axioms: [propext]
+'Feelite.AddToSign.combine' depends on axioms: [propext, Classical.choice, Quot.sound]

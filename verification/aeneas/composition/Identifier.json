@@ -1,0 +1,21 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.Identifier.accepts",
+    "Feelite.Identifier.alphabet",
+    "Feelite.Identifier.exclusions",
+    "Feelite.Identifier.name_character",
+    "Feelite.Identifier.normalization",
+    "Feelite.Identifier.scan",
+    "Feelite.Identifier.step"
+  ]
+}
