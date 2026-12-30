@@ -1,0 +1,72 @@
+{
+  "absent": [],
+  "conclusions": {
+    "Feelite.QuantizeWords.contracts": [
+      "Feelite.DecimalQuantizationPremises.extractedOperations"
+    ],
+    "Feelite.QuantizeWords.quantize": [
+      "Feelite.DecimalQuantizationSpec.Target",
+      "Feelite.DecimalQuantizationSpec.run"
+    ],
+    "Feelite.QuantizeWords.word": [
+      "Feelite.DecimalQuantizationPremises.DivWordPremise",
+      "feelite_decnum.div_word.div_word_in_place"
+    ]
+  },
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.QuantizeWordSearch.find",
+      "Feelite.QuantizeWords.Search",
+      "Feelite.QuantizeWords.Statement",
+      "Feelite.QuantizeWords.TrailingZeros",
+      "Feelite.QuantizeWords.U32ToI128",
+      "Feelite.QuantizeWords.U32ToI64",
+      "Feelite.QuantizeWords.U64ToI128",
+      "Feelite.SliceSearch.LastIndex",
+      "Feelite.DecimalQuantizationPremises.FromU32Premise",
+      "Feelite.DecimalQuantizationPremises.TrailingZerosContract",
+      "Feelite.DecimalQuantizationPremises.U32ToI128Contract",
+      "Feelite.DecimalQuantizationPremises.U64ToI128Contract",
+      "WordDivisionInPlace.div_word.div_word_in_place",
+      "WordDivisionInPlace.div_word.div_word_in_place_loop.body",
+      "feelite_decnum.decimal_discard.discard",
+      "feelite_decnum.decimal_factors.strip_u128_trailing_zeros",
+      "feelite_decnum.decimal_factors.Uint256.remove_decimal_padding",
+      "feelite_decnum.div_word.div_word_in_place",
+      "feelite_decnum.quantize.quantize_fixed",
+      "feelite_decnum.quantize.quantize_increment"
+    ],
+    "inductive": [],
+    "thm": [
+      "Feelite.QuantizeExtractedWordProof.complete",
+      "Feelite.QuantizeWordSearch.premise",
+      "Feelite.DecimalQuantizationMapOrDischarged.complete",
+      "Feelite.TrailingZeroQuantize.stripPadding128",
+      "Feelite.TrailingZeroQuantize.stripPadding256",
+      "Feelite.TrailingZeros.remove_decimal_padding_correct",
+      "Feelite.TrailingZeros.strip_u128_correct",
+      "Feelite.WordDivisionModel.quantization_of_correspondence",
+      "Feelite.WordDivisionTraversal.agrees",
+      "quantizeFixed_holds"
+    ]
+  },
+  "premises": {
+    "Feelite.QuantizeWords.contracts": [
+      "Feelite.QuantizeWords.Search",
+      "Feelite.QuantizeWords.U32ToI64",
+      "Feelite.QuantizeWords.U32ToI128",
+      "Feelite.QuantizeWords.U64ToI128",
+      "Feelite.QuantizeWords.TrailingZeros"
+    ]
+  },
+  "statements": {
+    "Feelite.QuantizeWords.contracts": "Feelite.DecimalQuantizationPremises.Contracts",
+    "Feelite.QuantizeWords.quantize": "Feelite.QuantizeWords.Statement"
+  },
+  "targets": [
+    "Feelite.QuantizeWords.contracts",
+    "Feelite.QuantizeWords.quantize",
+    "Feelite.QuantizeWords.word"
+  ]
+}

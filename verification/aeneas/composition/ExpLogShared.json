@@ -1,0 +1,17 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.ExpLogShared.align",
+    "Feelite.ExpLogShared.mulCarry",
+    "Feelite.ExpLogShared.premises"
+  ]
+}

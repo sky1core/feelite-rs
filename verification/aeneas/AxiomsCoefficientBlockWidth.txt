@@ -1,0 +1,2 @@
+'Feelite.CoefficientBlockWidth.split_width' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.CoefficientBlockWidth.block_width' depends on axioms: [propext, Classical.choice, Quot.sound]

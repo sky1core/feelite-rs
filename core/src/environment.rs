@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 use crate::{
-    CompileOptions, Declaration, Diagnostic, HostFunction, HostRegistrationError, Program, Shape,
-    Value, host_callbacks, limits::MAX_HOST_BYTES, program::compile_input, slot_map::Slots, syntax,
+    CompileOptions, Declaration, Diagnostic, HostFunction, HostRegistrationError, ParsedExpression,
+    Program, Shape, Value, host_callbacks, limits::MAX_HOST_BYTES, program::parse_input,
+    slot_map::Slots, syntax,
 };
 use feelite_decnum::DecimalScale;
 use std::{collections::BTreeMap, error::Error, fmt, sync::Arc};
@@ -121,7 +122,15 @@ impl Environment {
         source: &[u8],
         options: CompileOptions<'_>,
     ) -> Result<Program, Diagnostic> {
-        compile_input(Some(self), source, options)
+        Ok(self.parse(source, options)?.compile())
+    }
+
+    pub fn parse(
+        &self,
+        source: &[u8],
+        options: CompileOptions<'_>,
+    ) -> Result<ParsedExpression, Diagnostic> {
+        parse_input(Some(self), source, options)
     }
 
     #[inline]

@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
-use super::{FixedExactDecimal, FixedExactError, normalize_fixed, product_coefficient_words};
+use super::{
+    ExactDecimal, ExactDecimalRef, FixedExactError,
+    normalized::{Coefficient, Width, normalize},
+    product_coefficient_words,
+};
 use crate::{
     Uint256,
     decimal_factors::{DecimalFactor, remove_factors},
@@ -46,57 +50,136 @@ fn split_factors(value: Uint256) -> (Uint256, u32, u32) {
     (residual, twos, fives)
 }
 
-pub fn fixed_product(
-    first: FixedExactDecimal,
-    rest: impl Iterator<Item = FixedExactDecimal> + Clone,
-) -> Result<FixedExactDecimal, FixedExactError> {
-    if first.coefficient.is_zero() || rest.clone().any(|row| row.coefficient.is_zero()) {
-        return Ok(FixedExactDecimal {
-            coefficient: Uint256([0; 4]),
-            exponent: 0,
-            negative: false,
-        });
+trait ProductWorkspace: Sized {
+    fn from_words(words: &[u64]) -> Self;
+    fn multiply(&mut self, words: &[u64]) -> Result<(), FixedExactError>;
+    fn finish(self, exponent: i128, negative: bool) -> Result<ExactDecimal, FixedExactError>;
+}
+
+macro_rules! scalar_product {
+    ($scalar:ty) => {
+        impl ProductWorkspace for $scalar {
+            #[inline]
+            fn from_words(words: &[u64]) -> Self {
+                Self::read(words)
+            }
+
+            #[inline]
+            fn multiply(&mut self, words: &[u64]) -> Result<(), FixedExactError> {
+                *self *= Self::read(words);
+                Ok(())
+            }
+
+            fn finish(
+                self,
+                exponent: i128,
+                negative: bool,
+            ) -> Result<ExactDecimal, FixedExactError> {
+                normalize(self, exponent, negative)
+            }
+        }
+    };
+}
+
+scalar_product!(u64);
+scalar_product!(u128);
+
+struct FactoredProduct {
+    coefficient: Uint256,
+    twos: i128,
+    fives: i128,
+}
+
+impl ProductWorkspace for FactoredProduct {
+    fn from_words(words: &[u64]) -> Self {
+        let (coefficient, twos, fives) = split_factors(Uint256::read(words));
+        Self {
+            coefficient,
+            twos: i128::from(twos),
+            fives: i128::from(fives),
+        }
     }
-    // At most isize::MAX bytes of references are addressable in the
-    // input slice. The exponent plus at most 255 factors per row therefore
-    // fits i128 on every supported target.
-    let mut exponent = i128::from(first.exponent);
-    let mut negative = first.negative;
-    let (mut coefficient, initial_twos, initial_fives) = split_factors(first.coefficient);
-    let mut twos = i128::from(initial_twos);
-    let mut fives = i128::from(initial_fives);
-    for input in rest {
-        let (residual, input_twos, input_fives) = split_factors(input.coefficient);
-        exponent += i128::from(input.exponent);
-        negative ^= input.negative;
-        twos += i128::from(input_twos);
-        fives += i128::from(input_fives);
-        let [a, b, c, d, e, f, g, h] = product_coefficient_words(coefficient, residual);
+
+    fn multiply(&mut self, words: &[u64]) -> Result<(), FixedExactError> {
+        let (residual, twos, fives) = split_factors(Uint256::read(words));
+        self.twos += i128::from(twos);
+        self.fives += i128::from(fives);
+        let [a, b, c, d, e, f, g, h] = product_coefficient_words(self.coefficient, residual);
         if e | f | g | h != 0 {
             return Err(FixedExactError::Unrepresentable);
         }
-        coefficient = Uint256([a, b, c, d]);
+        self.coefficient = Uint256([a, b, c, d]);
+        Ok(())
     }
 
-    exponent += twos.min(fives);
-    let factor = if twos > fives { 2 } else { 5 };
-    let excess = (twos - fives).unsigned_abs();
-    if excess > 255 {
-        return Err(FixedExactError::Unrepresentable);
-    }
-    for _ in 0..excess {
-        let (next, fits) = coefficient.mul_word(factor);
-        if !fits {
+    fn finish(self, exponent: i128, negative: bool) -> Result<ExactDecimal, FixedExactError> {
+        let Self {
+            mut coefficient,
+            twos,
+            fives,
+        } = self;
+        let exponent = exponent + twos.min(fives);
+        let factor = if twos > fives { 2 } else { 5 };
+        let excess = (twos - fives).unsigned_abs();
+        if excess > 255 {
             return Err(FixedExactError::Unrepresentable);
         }
-        coefficient = next;
+        for _ in 0..excess {
+            let (next, fits) = coefficient.mul_word(factor);
+            if !fits {
+                return Err(FixedExactError::Unrepresentable);
+            }
+            coefficient = next;
+        }
+        normalize(coefficient, exponent, negative)
     }
-    normalize_fixed(coefficient, exponent, negative)
+}
+
+#[inline]
+fn accumulate<'a, W: ProductWorkspace>(
+    first: ExactDecimalRef<'a>,
+    rest: impl Iterator<Item = ExactDecimalRef<'a>>,
+) -> Result<ExactDecimal, FixedExactError> {
+    let (words, exponent, mut negative) = first.parts();
+    let mut exponent = i128::from(exponent);
+    let mut product = W::from_words(words);
+    for input in rest {
+        let (words, place, sign) = input.parts();
+        exponent += i128::from(place);
+        negative ^= sign;
+        product.multiply(words)?;
+    }
+    product.finish(exponent, negative)
+}
+
+#[inline]
+pub fn fixed_product<'a>(
+    mut operands: impl Iterator<Item = ExactDecimalRef<'a>> + Clone,
+) -> Result<ExactDecimal, FixedExactError> {
+    let Some(first) = operands.next() else {
+        return normalize(1u64, 0, false);
+    };
+    let mut bits = 0u32;
+    for input in core::iter::once(first).chain(operands.clone()) {
+        if input.is_zero() {
+            return normalize(0u64, 0, false);
+        }
+        let input_bits = input.bit_len();
+        if input_bits > 1 {
+            bits = bits.saturating_add(input_bits);
+        }
+    }
+    match Width::for_bits(bits) {
+        Width::Word => accumulate::<u64>(first, operands),
+        Width::DoubleWord => accumulate::<u128>(first, operands),
+        Width::EightWords => accumulate::<FactoredProduct>(first, operands),
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fixed_exact::FixedExactDecimal;
 
     const ONE: Uint256 = Uint256([1, 0, 0, 0]);
 
@@ -153,7 +236,10 @@ mod tests {
         let two = decimal(word(2), 0);
         let five = decimal(word(5), 0);
         let run = |first: &FixedExactDecimal, rest: &[&FixedExactDecimal]| {
-            fixed_product(*first, rest.iter().map(|&&n| n))
+            let operands =
+                core::iter::once(first.as_operand()).chain(rest.iter().map(|n| n.as_operand()));
+            fixed_product(operands)
+                .map(ExactDecimal::into_fixed)
                 .map(|n| (n.coefficient.0, n.exponent, n.negative))
         };
 
@@ -186,5 +272,64 @@ mod tests {
             run(&tiny, &[&decimal(ONE, -1)]),
             Err(FixedExactError::Unrepresentable)
         );
+    }
+
+    #[test]
+    fn product_preserves_sign_and_zero_across_scalar_widths() {
+        let three = FixedExactDecimal::from_i64(-3);
+        let zero = FixedExactDecimal {
+            coefficient: Uint256([0; 4]),
+            exponent: i64::MIN,
+            negative: true,
+        };
+        for shift in [61, 62, 125, 126] {
+            let coefficient = 1u128 << shift;
+            let words = [coefficient as u64, (coefficient >> 64) as u64];
+            let input = ExactDecimalRef::from_narrow(&words, -2, false);
+            let expected = 3u128 << shift;
+            let actual = fixed_product([input, three.as_operand()].into_iter())
+                .unwrap()
+                .into_fixed();
+            assert_eq!(
+                actual.coefficient.0,
+                [expected as u64, (expected >> 64) as u64, 0, 0]
+            );
+            assert_eq!((actual.exponent, actual.negative), (-2, true));
+            let actual_zero =
+                fixed_product([input, three.as_operand(), zero.as_operand()].into_iter())
+                    .unwrap()
+                    .into_fixed();
+            assert_eq!(
+                (
+                    actual_zero.coefficient.0,
+                    actual_zero.exponent,
+                    actual_zero.negative
+                ),
+                ([0; 4], 0, false)
+            );
+        }
+    }
+
+    #[test]
+    fn scalar_product_pads_at_the_upper_storage_exponent() {
+        let a = FixedExactDecimal::from_parts(ONE, i64::MAX, false);
+        let b = FixedExactDecimal::from_parts(ONE, 38, false);
+        let product = fixed_product([a.as_operand(), b.as_operand()].into_iter())
+            .unwrap()
+            .into_fixed();
+        let coefficient = 10u128.pow(38);
+        assert_eq!(
+            (product.coefficient.0, product.exponent, product.negative),
+            (
+                [coefficient as u64, (coefficient >> 64) as u64, 0, 0],
+                i64::MAX,
+                false
+            )
+        );
+        let c = FixedExactDecimal::from_parts(ONE, 78, false);
+        assert!(matches!(
+            fixed_product([a.as_operand(), c.as_operand()].into_iter()),
+            Err(FixedExactError::Unrepresentable)
+        ));
     }
 }

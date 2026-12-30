@@ -10,6 +10,7 @@ use feelite_decnum::{
 };
 
 pub(super) fn evaluate(
+    slots: &mut WideSlots,
     scale: DecimalScale,
     operation: Operation,
     name: &str,
@@ -58,7 +59,7 @@ pub(super) fn evaluate(
         }
         Operation::Exp => exp(span, name, operand, scale)?,
     };
-    numeric::store(span, name, number).map(Value::Number)
+    numeric::store(slots, span, name, number).map(Value::Number)
 }
 
 fn sqrt(

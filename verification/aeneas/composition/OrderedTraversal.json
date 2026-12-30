@@ -1,0 +1,50 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.AddToWords.run",
+      "Feelite.DivisionWordSearch.find",
+      "Feelite.LimbTraversal.Access",
+      "Feelite.LimbTraversal.body",
+      "Feelite.LimbTraversal.combine",
+      "Feelite.LimbTraversal.run",
+      "Feelite.OrderedTraversal.Search",
+      "Feelite.OrderedWords.model",
+      "Feelite.OrderedWords.next",
+      "Feelite.VarianceWords.Combine",
+      "RootCall.feelite_decnum.wide.mean.limb_workspace.combine",
+      "RootCall.feelite_decnum.wide.mean.limb_workspace.combine_loop",
+      "RootCall.feelite_decnum.wide.mean.limb_workspace.combine_loop.body",
+      "RootCall.feelite_decnum.wide.mean.limb_workspace.combine_ordered",
+      "RootCall.feelite_decnum.wide.mean.limb_workspace.combine_ordered.visit",
+      "RootCall.feelite_decnum.wide.mean.limb_workspace.combine_ordered.withIter",
+      "feelite_decnum.payload.integer_words",
+      "feelite_decnum.radix_carry.combine_word"
+    ],
+    "inductive": [
+      "Feelite.LimbTraversal.Slots",
+      "Feelite.OrderedTraversal.Contract"
+    ],
+    "thm": [
+      "Feelite.AddToWords.correct",
+      "Feelite.DivisionWordSearch.premise",
+      "Feelite.LimbTraversal.combined",
+      "Feelite.LimbTraversal.traversal"
+    ]
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.OrderedTraversal.access",
+    "Feelite.OrderedTraversal.combine_eq",
+    "Feelite.OrderedTraversal.fromSlots",
+    "Feelite.OrderedTraversal.loop_eq",
+    "Feelite.OrderedTraversal.realizable",
+    "Feelite.OrderedTraversal.result",
+    "Feelite.OrderedTraversal.slots",
+    "Feelite.OrderedTraversal.supplies",
+    "Feelite.OrderedTraversal.traversal"
+  ]
+}

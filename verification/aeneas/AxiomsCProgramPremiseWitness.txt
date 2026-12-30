@@ -1,0 +1,9 @@
+'Feelite.CProgramPremiseWitness.programTake_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ ProgramExtract.core.mem.take]
+'Feelite.CProgramPremiseWitness.slotsTake_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ ProgramExtract.core.mem.take]
+'Feelite.CProgramPremiseWitness.satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]

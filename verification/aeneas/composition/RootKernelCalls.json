@@ -1,0 +1,45 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "SeparateDivision.div_word_loop.body",
+      "WordDivisionInPlace.div_word.div_word_in_place_loop.body"
+    ],
+    "inductive": [],
+    "thm": [
+      "Feelite.AggregateArithmetic.arithmetic",
+      "Feelite.AggregateDivision.contracts",
+      "Feelite.AggregateDivision.separate",
+      "Feelite.DecimalRootCaller.stddev_call",
+      "Feelite.DecimalSqrt.boundary",
+      "Feelite.RootTick.deviation",
+      "Feelite.RootTick.sqrt",
+      "Feelite.SampleRatioLeaves.premises",
+      "Feelite.StoredRoot.paths",
+      "Feelite.SampleVarianceMoment.ready_with_division",
+      "Feelite.ScaledRadicand.preparation_with_division",
+      "Feelite.WordDivisionTraversal.divide"
+    ]
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.RootKernelCalls.boundary": "Feelite.RootKernelCalls.BoundaryStatement",
+    "Feelite.RootKernelCalls.deviation": "Feelite.RootKernelCalls.DeviationStatement",
+    "Feelite.RootKernelCalls.paths": "Feelite.RootKernelCalls.PathsStatement",
+    "Feelite.RootKernelCalls.preparation": "Feelite.RootKernelCalls.PreparationStatement",
+    "Feelite.RootKernelCalls.ready": "Feelite.RootKernelCalls.ReadyStatement",
+    "Feelite.RootKernelCalls.sqrtTick": "Feelite.RootKernelCalls.SqrtTickStatement",
+    "Feelite.RootKernelCalls.stddevCall": "Feelite.RootKernelCalls.StddevCallStatement"
+  },
+  "targets": [
+    "Feelite.RootKernelCalls.boundary",
+    "Feelite.RootKernelCalls.deviation",
+    "Feelite.RootKernelCalls.paths",
+    "Feelite.RootKernelCalls.preparation",
+    "Feelite.RootKernelCalls.ready",
+    "Feelite.RootKernelCalls.sqrtTick",
+    "Feelite.RootKernelCalls.stddevCall"
+  ]
+}

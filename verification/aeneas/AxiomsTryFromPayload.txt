@@ -1,0 +1,10 @@
+'feelite_decnum.TryFromPayload.repairedI64' depends on axioms: [propext, Classical.choice, Quot.sound]
+'feelite_decnum.TryFromPayload.repairedU64' depends on axioms: [propext, Classical.choice, Quot.sound]
+'feelite_decnum.TryFromPayload.repairedI64' depends on axioms: [propext, Classical.choice, Quot.sound]
+'feelite_decnum.TryFromPayload.repairedU64' depends on axioms: [propext, Classical.choice, Quot.sound]
+'NormalizeDivisionReference.feelite_decnum.TryFromPayload.repairedI64' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'NormalizeDivisionReference.feelite_decnum.TryFromPayload.repairedU64' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

@@ -1,0 +1,8 @@
+'Feelite.WordDivisionModel.word_at' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.WordDivisionModel.exact_words' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.WordDivisionModel.quotient_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.WordDivisionModel.model_result' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.WordDivisionModel.same_output' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.WordDivisionModel.correspondence_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.WordDivisionModel.prefix_agrees' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.WordDivisionModel.complete_output' depends on axioms: [propext, Classical.choice, Quot.sound]

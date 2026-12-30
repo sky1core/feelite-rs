@@ -1,0 +1,29 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "feelite_decnum.radix_carry.LimbOp.ofSub",
+      "feelite_decnum.radix_carry.combine",
+      "feelite_decnum.radix_carry.combine_equal_width",
+      "feelite_decnum.radix_carry.combine_equal_width.byOp",
+      "feelite_decnum.radix_carry.combine_equal_width_loop",
+      "feelite_decnum.radix_carry.combine_equal_width_loop.body",
+      "feelite_decnum.radix_carry.combine_word"
+    ],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.LimbOperation.array": "Feelite.LimbOperation.Checks.array",
+    "Feelite.LimbOperation.selection": "Feelite.LimbOperation.Checks.selection",
+    "Feelite.LimbOperation.slice": "Feelite.LimbOperation.Checks.slice"
+  },
+  "targets": [
+    "Feelite.LimbOperation.array",
+    "Feelite.LimbOperation.selection",
+    "Feelite.LimbOperation.slice"
+  ]
+}

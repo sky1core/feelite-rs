@@ -1,0 +1,2 @@
+'Feelite.MeanKernelModel.satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.MeanKernelModel.satisfiable_with_view' depends on axioms: [propext, Classical.choice, Quot.sound]

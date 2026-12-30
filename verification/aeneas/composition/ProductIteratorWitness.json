@@ -1,0 +1,25 @@
+{
+  "absent": [],
+  "conclusions": {
+    "Feelite.ProductIteratorWitness.iteratorContracts_iff": [
+      "Feelite.ProductIteratorWitness.IteratorContractsFor"
+    ],
+    "Feelite.ProductIteratorWitness.satisfiable": [
+      "Feelite.ProductIteratorWitness.IteratorContractsFor"
+    ]
+  },
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.ProductIteratorWitness.satisfiable": "Feelite.ProductIteratorWitness.Satisfiable"
+  },
+  "targets": [
+    "Feelite.ProductIteratorWitness.iteratorContracts_iff",
+    "Feelite.ProductIteratorWitness.satisfiable"
+  ]
+}

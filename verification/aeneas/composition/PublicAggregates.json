@@ -1,0 +1,18 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.PublicAggregates.at_most_two",
+    "Feelite.PublicAggregates.restored",
+    "Feelite.PublicAggregates.significant_digits",
+    "Feelite.PublicAggregates.three_or_more"
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "PrepareInputExtract.environment.Environment.slot",
+      "PrepareInputExtract.environment.PreparedInput.set",
+      "PrepareInputExtract.environment.PreparedInputData.Insts.CoreCloneClone.clone",
+      "PrepareInputExtract.host_shapes.Shape.check_prepared_value",
+      "PrepareInputExtract.value.Value.Insts.CoreCloneClone.clone"
+    ],
+    "inductive": [
+      "Feelite.OrderingInput.UpdateLibrary"
+    ],
+    "thm": [
+      "Feelite.OrderingInput.value_clone"
+    ]
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.OrderingInput.set_refused",
+    "Feelite.OrderingInput.set_stored",
+    "Feelite.OrderingInput.set_undeclared"
+  ]
+}

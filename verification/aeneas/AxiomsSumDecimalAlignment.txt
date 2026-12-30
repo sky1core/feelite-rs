@@ -1,0 +1,22 @@
+'feelite_decnum.wide.mean.limb_workspace.scale_into' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.num.U64.carrying_mul_add,
+ feelite_decnum.core.slice.Slice.first_mut,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.SumDecimalAlignment.steps' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SumDecimalAlignment.shift' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SumDecimalAlignment.exact_value' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SumDecimalAlignment.satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SumDecimalAlignment.scaling' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.num.U64.carrying_mul_add,
+ feelite_decnum.core.slice.Slice.first_mut,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.SumDecimalAlignment.statement' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.num.U64.carrying_mul_add,
+ feelite_decnum.core.slice.Slice.first_mut,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]

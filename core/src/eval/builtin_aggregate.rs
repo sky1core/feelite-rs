@@ -16,8 +16,12 @@ use crate::{
 };
 use feelite_decnum::{
     DecimalScale,
+    fixed_compare::exact_decimal_order,
     fixed_division::mean_quotient,
-    fixed_exact::{FixedExactDecimal, FixedExactError, fixed_product},
+    fixed_exact::{
+        ExactDecimal, FixedExactDecimal, FixedExactError, MedianPositions, SumPath, fixed_product,
+        median_positions, sum_by_width,
+    },
     fixed_sqrt::sample_ratio,
     wide::{
         Wide, WideRead, borrow_fixed_wide,
@@ -70,6 +74,7 @@ pub(super) fn inputs<'a>(
 }
 
 pub(super) fn evaluate(
+    slots: &mut WideSlots,
     bound: BoundAggregate<'_>,
     scale: DecimalScale,
     span: Span,
@@ -100,31 +105,33 @@ pub(super) fn evaluate(
         return Ok(Value::Null);
     }
 
-    let (purpose, terms) = match numeric {
+    let result = match numeric {
         NumericAggregate::Sum | NumericAggregate::Mean => {
             let purpose = if numeric == NumericAggregate::Sum {
                 SumPurpose::Exact
             } else {
                 SumPurpose::Rounded(NonZeroU64::MIN.saturating_add((values.len() - 1) as u64))
             };
-            (
+            aggregate_sum(
+                values.len(),
+                values.iter().filter_map(Value::as_number),
                 purpose,
-                prepare_terms(values.len(), values.iter().filter_map(Value::as_number)),
+                scale,
             )
         }
         NumericAggregate::Product => {
-            return product(values, name, span).map(Value::Number);
+            return product(slots, values, name, span).map(Value::Number);
         }
         NumericAggregate::Median => {
-            let mut numbers = number_references(values);
-            aggregate_sort::sort(&mut numbers);
-            let (higher, lower) = median_pair(&numbers);
+            let (higher, lower) = median_pair(values);
             let Some(lower) = lower else {
                 return Ok(Value::Number(higher.clone()));
             };
-            (
+            aggregate_sum(
+                2,
+                [lower, higher].into_iter(),
                 SumPurpose::Rounded(NonZeroU64::MIN.saturating_add(1)),
-                prepare_terms(2, [lower, higher]),
+                scale,
             )
         }
         NumericAggregate::Mode => {
@@ -136,16 +143,38 @@ pub(super) fn evaluate(
             let (numerator, denominator) =
                 variance::Plan::prepare(values.len(), values.iter().filter_map(Value::as_number))
                     .calculate();
-            return stddev(numerator, denominator, scale, name, span);
+            return stddev(slots, numerator, denominator, scale, name, span);
         }
-    };
-    let result = expanded_sum(&terms, purpose)
-        .and_then(|total| match purpose {
-            SumPurpose::Exact => store_sum(total),
-            SumPurpose::Rounded(divisor) => mean_quotient::calculate(total, -scale.get(), divisor),
-        })
-        .map_err(|_| numeric::range_overflow(span, name))?;
-    numeric::store(span, name, result).map(Value::Number)
+    }
+    .map_err(|_| numeric::range_overflow(span, name))?;
+    numeric::store_exact(slots, span, name, result).map(Value::Number)
+}
+
+#[inline]
+fn aggregate_sum<'a>(
+    count: usize,
+    numbers: impl Iterator<Item = &'a Number> + Clone,
+    purpose: SumPurpose,
+    scale: DecimalScale,
+) -> Result<ExactDecimal, FixedExactError> {
+    let operands = numbers.clone().map(|number| number.exact_operand_ref());
+    match sum_by_width(operands) {
+        SumPath::Scalar(total) => match purpose {
+            SumPurpose::Exact => total.exact(),
+            SumPurpose::Rounded(divisor) => total.rounded(divisor, scale),
+        },
+        SumPath::Expanded => {
+            let terms = prepare_terms(count, numbers);
+            let total = expanded_sum(&terms, purpose)?;
+            match purpose {
+                SumPurpose::Exact => store_sum(total),
+                SumPurpose::Rounded(divisor) => {
+                    mean_quotient::calculate(total, -scale.get(), divisor)
+                }
+            }
+            .map(ExactDecimal::from_fixed)
+        }
+    }
 }
 
 fn expanded_sum(terms: &[FixedExactDecimal], purpose: SumPurpose) -> Result<Wide, FixedExactError> {
@@ -256,9 +285,12 @@ impl Extremum {
 
 fn number_extremum<'a>(direction: Extremum, first: &'a Number, tail: &'a [Value]) -> &'a Number {
     let mut best = first;
+    let mut best_operand = first.exact_operand_ref();
     for number in tail.iter().filter_map(Value::as_number) {
-        if direction.improves(number.compare(best).cmp(&0)) {
+        let operand = number.exact_operand_ref();
+        if direction.improves(exact_decimal_order(operand, best_operand).cmp(&0)) {
             best = number;
+            best_operand = operand;
         }
     }
     best
@@ -310,20 +342,33 @@ fn prepare_terms<'a>(
     terms
 }
 
-fn product(values: &[Value], name: &str, span: Span) -> EvaluationResult<Number> {
-    let mut operands = values
+fn product(
+    slots: &mut WideSlots,
+    values: &[Value],
+    name: &str,
+    span: Span,
+) -> EvaluationResult<Number> {
+    let operands = values
         .iter()
-        .filter_map(|value| value.as_number().map(Number::exact_operand));
-    let first = operands.next().expect("nonempty numeric aggregate");
-    let result = fixed_product(first, operands).map_err(|_| numeric::range_overflow(span, name))?;
-    numeric::store(span, name, result)
+        .filter_map(|value| value.as_number().map(|number| number.exact_operand_ref()));
+    let result = fixed_product(operands).map_err(|_| numeric::range_overflow(span, name))?;
+    numeric::store_exact(slots, span, name, result)
 }
 
-fn median_pair<'a>(order: &[&'a Number]) -> (&'a Number, Option<&'a Number>) {
-    let mid = order.len() / 2;
-    let higher = order[mid];
-    let lower = order.len().is_multiple_of(2).then(|| order[mid - 1]);
-    (higher, lower)
+fn median_pair(values: &[Value]) -> (&Number, Option<&Number>) {
+    let operands = values.iter().map(|value| {
+        value
+            .as_number()
+            .expect("numeric aggregate input")
+            .exact_operand_ref()
+    });
+    let MedianPositions { higher, lower } = median_positions(operands, values.len());
+    let at = |position: usize| {
+        values[position]
+            .as_number()
+            .expect("numeric aggregate input")
+    };
+    (at(higher), lower.map(at))
 }
 
 fn mode(order: &[&Number], name: &str, span: Span) -> EvaluationResult<Value> {
@@ -360,6 +405,7 @@ fn numeric_runs<'a, 'n>(
 }
 
 fn stddev(
+    slots: &mut WideSlots,
     numerator: variance::VarianceNumerator,
     denominator: NonZeroU64,
     scale: DecimalScale,
@@ -373,7 +419,7 @@ fn stddev(
         scale,
     )
     .map_err(|_| numeric::range_overflow(span, name))?;
-    numeric::store(span, name, raw).map(Value::Number)
+    numeric::store(slots, span, name, raw).map(Value::Number)
 }
 
 #[cfg(test)]
@@ -405,7 +451,12 @@ fn stddev_preserves_sign_of_three_limb_padded_input() {
     ] {
         // The three-limb 10^39 at exponent -39 is ±1, preserving the original input.
         let magnitude = Uint256([6_873_995_514_006_732_800, 17_316_620_476_856_118_468, 2, 0]);
-        let number = Number::from_fixed(magnitude, -39, negative);
+        let number = Number::from_fixed(
+            &mut crate::number::WideSlots::default(),
+            magnitude,
+            -39,
+            negative,
+        );
         assert_eq!(number.exact_operand().negative(), negative);
         let input = environment
             .prepare_input([("x", Value::Number(number))])

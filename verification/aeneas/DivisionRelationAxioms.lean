@@ -1,0 +1,7 @@
+import DivisionRelations
+
+#print axioms Feelite.DivisionEquiv.inDomain_iff_kindValid
+#print axioms Feelite.DivisionEquiv.allowedResult_iff_allowed
+#print axioms Feelite.DivisionEquiv.outside_iff
+#print axioms Feelite.DivisionEquiv.divisionWithRoundingRange_iff_targetFor
+#print axioms Feelite.DivisionEquiv.cohortTarget_iff_cohortTargetFor

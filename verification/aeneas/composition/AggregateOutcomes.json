@@ -1,0 +1,27 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.AggregatePublication.even": "Feelite.AggregatePublication.EvenPublicationTarget"
+  },
+  "targets": [
+    "Feelite.AggregateOutcomes.at_most_two",
+    "Feelite.AggregateOutcomes.mean_median",
+    "Feelite.AggregateOutcomes.restored",
+    "Feelite.AggregateOutcomes.three_or_more",
+    "Feelite.AggregatePublication.even",
+    "Feelite.AggregatePublication.mean_success_iff",
+    "Feelite.AggregatePublication.prepare",
+    "Feelite.AggregatePublication.product",
+    "Feelite.AggregatePublication.stored",
+    "Feelite.AggregatePublication.success_iff",
+    "Feelite.AggregatePublication.sum_mean"
+  ]
+}

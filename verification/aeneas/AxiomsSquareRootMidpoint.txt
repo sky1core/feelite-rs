@@ -1,0 +1,40 @@
+'feelite_decnum.fixed_sqrt.restoring_root_into' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.MutASlice.Insts.CoreIterTraitsCollectIntoIteratorMutATIterMut.into_iter,
+ feelite_decnum.core.num.U64.borrowing_sub,
+ feelite_decnum.core.num.U64.carrying_add,
+ feelite_decnum.core.cmp.Ordering.Insts.CoreCmpPartialEqOrdering.eq,
+ feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'feelite_decnum.payload.integer_words' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'feelite_decnum.payload.compare_equal_width' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default]
+'feelite_decnum.round.half_even_increment' depends on axioms: [propext, Quot.sound]
+'Feelite.SquareRootMidpoint.satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SquareRootMidpoint.ready' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SquareRootMidpoint.direct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SquareRootMidpoint.choice' depends on axioms: [propext, Quot.sound]
+'Feelite.SquareRootMidpoint.restore' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.MutASlice.Insts.CoreIterTraitsCollectIntoIteratorMutATIterMut.into_iter,
+ feelite_decnum.core.num.U64.borrowing_sub,
+ feelite_decnum.core.num.U64.carrying_add,
+ feelite_decnum.core.cmp.Ordering.Insts.CoreCmpPartialEqOrdering.eq,
+ feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.SquareRootMidpoint.statement' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.MutASlice.Insts.CoreIterTraitsCollectIntoIteratorMutATIterMut.into_iter,
+ feelite_decnum.core.num.U64.borrowing_sub,
+ feelite_decnum.core.num.U64.carrying_add,
+ feelite_decnum.core.cmp.Ordering.Insts.CoreCmpPartialEqOrdering.eq,
+ feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]

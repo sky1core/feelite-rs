@@ -1,0 +1,43 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "SeparateDivision.div_word_loop.body",
+      "WordDivisionInPlace.div_word.div_word_in_place_loop.body"
+    ],
+    "inductive": [
+      "Feelite.ExpLogKernelCalls.Calls"
+    ],
+    "thm": [
+      "Feelite.AggregateArithmetic.arithmetic",
+      "Feelite.AggregateDivision.contracts",
+      "Feelite.AggregateDivision.separate",
+      "Feelite.ExpLogKernelCalls.premises",
+      "Feelite.ExpLogScalarKernels.expKernelContract",
+      "Feelite.ExpLogScalarKernels.expSame",
+      "Feelite.ExpLogScalarKernels.logKernelContract",
+      "Feelite.ExpLogScalarKernels.logSame",
+      "Feelite.ExpLogAccuracyProof.expKernelContract",
+      "Feelite.ExpLogAccuracyProof.logKernelContract",
+      "Feelite.ExpLogRepresentationIndependence.expSame",
+      "Feelite.ExpLogRepresentationIndependence.logSame",
+      "Feelite.WordDivisionTraversal.divide"
+    ]
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.ExpLogKernelCalls.expContract": "Feelite.ExpLogKernelCalls.ExpContractStatement",
+    "Feelite.ExpLogKernelCalls.expSame": "Feelite.ExpLogKernelCalls.ExpSameStatement",
+    "Feelite.ExpLogKernelCalls.logContract": "Feelite.ExpLogKernelCalls.LogContractStatement",
+    "Feelite.ExpLogKernelCalls.logSame": "Feelite.ExpLogKernelCalls.LogSameStatement",
+    "Feelite.ExpLogScalarKernels.expSame": "Feelite.ExpLogScalarKernels.ExpSameStatement"
+  },
+  "targets": [
+    "Feelite.ExpLogKernelCalls.expContract",
+    "Feelite.ExpLogKernelCalls.expSame",
+    "Feelite.ExpLogKernelCalls.logContract",
+    "Feelite.ExpLogKernelCalls.logSame"
+  ]
+}

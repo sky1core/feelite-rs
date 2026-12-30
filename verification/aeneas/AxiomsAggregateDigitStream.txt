@@ -1,0 +1,35 @@
+'feelite_decnum.fixed_division.mean_quotient.decimal_digit_words' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'feelite_decnum.fixed_division.mean_quotient.append_stream_digit' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.num.U64.carrying_mul_add]
+'Feelite.AggregateDigitStreamSpec.MulAdd' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.AggregateDigitStreamSpec.Satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.AggregateDigitStreamSpec.DigitStatement' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.AggregateDigitStreamSpec.AppendStatement' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.num.U64.carrying_mul_add]
+'Feelite.AggregateDigitStreamSpec.Steps' depends on axioms: [propext, Quot.sound]
+'Feelite.AggregateDigitStreamSpec.StreamStatement' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.num.U64.carrying_mul_add]
+'Feelite.AggregateDigitStreamSpec.Overflow' depends on axioms: [propext]
+'Feelite.AggregateDigitStreamChecks.rejects_constant_digit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.AggregateDigitStreamChecks.rejects_constant_append' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.AggregateDigitStreamChecks.rejects_no_growth' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.AggregateDigitStreamChecks.terminating_exception' depends on axioms: [propext]
+'Feelite.AggregateDigitStream.satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.AggregateDigitStream.digit_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.AggregateDigitStream.append_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.num.U64.carrying_mul_add]
+'Feelite.AggregateDigitStream.stream_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.num.U64.carrying_mul_add]
+'Feelite.AggregateDigitStream.overflow_correct' depends on axioms: [propext, Quot.sound]

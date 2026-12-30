@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-use crate::Number;
 #[cfg(test)]
 use crate::NumberFormatError;
 
 use feelite_decnum::{
-    Uint256, fixed_decimal_coefficient::significant_digit_range, fixed_exact::FixedExactDecimal,
+    Uint256,
+    fixed_decimal_coefficient::{DecimalCoefficient, significant_digit_range},
+    fixed_exact::{ExactDecimal, FixedExactDecimal, NarrowDecimal},
 };
 
-use super::render_segments;
+use super::{Number, NumberStorage, render_segments};
 
 pub(crate) use render_segments::fits_output;
 use render_segments::{
@@ -32,7 +33,7 @@ impl PlainDecimal {
 }
 
 fn classify_digits(
-    coefficient: Uint256,
+    coefficient: impl DecimalCoefficient,
     digits: i64,
     exponent: i64,
     places: i64,
@@ -69,26 +70,56 @@ pub(super) fn classify_number(coefficient: Uint256, exponent: i64) -> Result<(),
     )
 }
 
-pub(crate) fn stored_number(numeric: FixedExactDecimal) -> Option<Number> {
-    let coefficient = numeric.coefficient;
+#[inline]
+fn stored_domain(
+    coefficient: impl DecimalCoefficient,
+    exponent: i64,
+) -> Option<Result<(), DigitDomain>> {
     if coefficient.is_zero() {
-        return Some(Number {
-            numeric,
-            public_domain: Ok(()),
-        });
+        return Some(Ok(()));
     }
     let digits = coefficient.digits();
-    let public_domain =
-        classify_digits(coefficient, digits, numeric.exponent, PUBLIC_DECIMAL_PLACES);
+    let public_domain = classify_digits(coefficient, digits, exponent, PUBLIC_DECIMAL_PLACES);
     if public_domain.is_err()
-        && classify_digits(coefficient, digits, numeric.exponent, STORED_DECIMAL_PLACES).is_err()
+        && classify_digits(coefficient, digits, exponent, STORED_DECIMAL_PLACES).is_err()
     {
         return None;
     }
-    Some(Number {
-        numeric,
+    Some(public_domain)
+}
+
+#[inline(always)]
+pub(crate) fn stored_number(numeric: FixedExactDecimal) -> Option<NumberStorage> {
+    let public_domain = stored_domain(numeric.coefficient, numeric.exponent)?;
+    Some(NumberStorage::select(numeric, public_domain))
+}
+
+#[inline]
+pub(crate) fn stored_narrow_number(numeric: NarrowDecimal) -> Option<NumberStorage> {
+    let public_domain = stored_domain(numeric.coefficient, numeric.exponent)?;
+    Some(NumberStorage::select(
+        ExactDecimal::Narrow(numeric).into_fixed(),
         public_domain,
-    })
+    ))
+}
+
+#[test]
+fn stored_narrow_zero_preserves_exponents_outside_i32() {
+    for exponent in [i64::MIN, i64::MAX] {
+        let storage = stored_narrow_number(NarrowDecimal {
+            coefficient: 0,
+            exponent,
+            negative: true,
+        })
+        .unwrap();
+        let number = storage.place(&mut super::WideSlots::default());
+        assert_eq!(number.public_domain(), Ok(()));
+        assert_eq!(number.to_decimal_text().unwrap(), "0");
+        let numeric = number.exact_operand();
+        assert_eq!(numeric.coefficient, Uint256([0; 4]));
+        assert_eq!(numeric.exponent, exponent);
+        assert!(numeric.negative);
+    }
 }
 
 pub(crate) fn render_number(n: &Number) -> Result<PlainDecimal, DigitDomain> {
@@ -177,7 +208,12 @@ fn fixed_plain_formatter_normalizes_padding_before_size_check() {
     let magnitude = 10u128.pow(38) - 1;
     let padded = format!("{magnitude}{}", "0".repeat(38));
     let words = crate::plain_decimal_expectations::coefficient_words(padded.bytes());
-    let number = Number::from_fixed(feelite_decnum::Uint256(words), -38, true);
+    let number = Number::from_fixed(
+        &mut crate::number::WideSlots::default(),
+        feelite_decnum::Uint256(words),
+        -38,
+        true,
+    );
     // ((10^38 - 1) * 10^38) * 10^-38 is the 38-digit integer.
     let expected = format!("-{magnitude}");
     let rendered = render_number(&number).unwrap();
@@ -186,7 +222,12 @@ fn fixed_plain_formatter_normalizes_padding_before_size_check() {
     assert_eq!(number.to_decimal_text().unwrap(), expected);
 
     // The smallest negative public magnitude still retains all 38 places.
-    let smallest = Number::from_fixed(feelite_decnum::Uint256([1, 0, 0, 0]), -38, true);
+    let smallest = Number::from_fixed(
+        &mut crate::number::WideSlots::default(),
+        feelite_decnum::Uint256([1, 0, 0, 0]),
+        -38,
+        true,
+    );
     let expected = format!("-0.{}1", "0".repeat(37));
     assert_eq!(expected.len(), 41);
     assert_eq!(smallest.to_decimal_text().unwrap(), expected);
@@ -199,7 +240,12 @@ fn fixed_plain_formatter_normalizes_padding_before_size_check() {
 fn pure_decimal_classifies_numeric_boundaries() {
     let render = |digits: &str, exponent, negative| {
         let words = crate::plain_decimal_expectations::coefficient_words(digits.bytes());
-        let number = Number::from_fixed(feelite_decnum::Uint256(words), exponent, negative);
+        let number = Number::from_fixed(
+            &mut crate::number::WideSlots::default(),
+            feelite_decnum::Uint256(words),
+            exponent,
+            negative,
+        );
         render_number(&number)
     };
     use NumberFormatError::{FractionalPrecision, Overflow, Precision};
@@ -223,7 +269,12 @@ fn host_decimal_rejects_fraction_outside_public_precision() {
     let coefficient =
         b"152415787532388367504953515625666819427831123554031397676527968299765279684";
     let words = crate::plain_decimal_expectations::coefficient_words(coefficient.iter().copied());
-    let number = Number::from_fixed(feelite_decnum::Uint256(words), -72, false);
+    let number = Number::from_fixed(
+        &mut crate::number::WideSlots::default(),
+        feelite_decnum::Uint256(words),
+        -72,
+        false,
+    );
     assert_eq!(
         number.to_decimal_text(),
         Err(NumberFormatError::FractionalPrecision)
@@ -237,6 +288,7 @@ fn single_digit_decimal_has_canonical_output_for_all_public_exponents() {
         for exponent in -38i64..=37 {
             for negative in [false, true] {
                 let n = Number::from_fixed(
+                    &mut crate::number::WideSlots::default(),
                     feelite_decnum::Uint256([coefficient, 0, 0, 0]),
                     exponent,
                     negative,
@@ -264,9 +316,9 @@ fn single_digit_decimal_has_canonical_output_for_all_public_exponents() {
 #[cfg(kani)]
 mod fixed_numeric_text_kani {
     use super::*;
+    use crate::number::WideSlots;
     #[cfg(extended_numeric_checks)]
     use core::sync::atomic::{AtomicU8, AtomicUsize, Ordering::Relaxed};
-    #[cfg(extended_numeric_checks)]
     use feelite_decnum::Uint256;
 
     #[cfg(extended_numeric_checks)]
@@ -416,11 +468,17 @@ mod fixed_numeric_text_kani {
     #[kani::unwind(9)]
     fn actual_rendered_decimal_matches_independent_positional_bytes() {
         let negative: bool = kani::any();
-        let compact =
-            |value| Number::from_fixed(feelite_decnum::Uint256([value, 0, 0, 0]), -1, negative);
+        let render = |value| {
+            if negative {
+                render_number(&Number::from_parsed_literal(value, -1, true))
+            } else {
+                render_number(&Number::from_parsed_literal(value, -1, false))
+            }
+            .unwrap()
+        };
         // 17 / 10 spells 1.7 and 10 / 10 spells 1, with no fractional padding.
-        let fraction = render_number(&compact(17)).unwrap();
-        let integer = render_number(&compact(10)).unwrap();
+        let fraction = render(17);
+        let integer = render(10);
         assert_eq!(
             fraction.as_bytes(),
             if negative { b"-1.7" as &[u8] } else { b"1.7" }
@@ -436,20 +494,21 @@ mod fixed_numeric_text_kani {
     #[kani::unwind(42)]
     fn actual_decimal_placement_at_public_extremes() {
         let negative: bool = kani::any();
-        let number = |value, exponent| {
-            Number::from_fixed(
-                feelite_decnum::Uint256([value, 0, 0, 0]),
-                exponent,
-                negative,
-            )
+        let render = |value, exponent| {
+            if negative {
+                render_number(&Number::from_parsed_literal(value, exponent, true))
+            } else {
+                render_number(&Number::from_parsed_literal(value, exponent, false))
+            }
+            .unwrap()
         };
         let first = usize::from(!negative);
 
-        let rendered = render_number(&number(1, -38)).unwrap();
+        let rendered = render(1, -38);
         let smallest = b"-0.00000000000000000000000000000000000001";
         assert_eq!(rendered.as_bytes(), &smallest[first..]);
 
-        let rendered = render_number(&number(17, 36)).unwrap();
+        let rendered = render(17, 36);
         let biggest = b"-17000000000000000000000000000000000000";
         assert_eq!(rendered.as_bytes(), &biggest[first..]);
         kani::cover!(negative && rendered.as_bytes().len() == 39);
@@ -460,10 +519,12 @@ mod fixed_numeric_text_kani {
     fn actual_fixed_decimal_zero_is_ascii() {
         let exponent: i64 = kani::any();
         let negative: bool = kani::any();
-        let n = Number::from_fixed(feelite_decnum::Uint256([0; 4]), exponent, negative);
+        let mut slots = WideSlots::default();
+        let n = Number::from_fixed(&mut slots, Uint256([0; 4]), exponent, negative);
         let text = crate::number::decimal_text::render_number(&n).unwrap();
         assert_eq!(text.as_bytes(), [b'0']);
         kani::cover!(negative && exponent == i64::MIN);
+        core::mem::forget(slots);
     }
 
     #[kani::proof]
@@ -484,33 +545,39 @@ mod fixed_numeric_text_kani {
 
 #[cfg(kani)]
 pub(crate) mod decimal_text_kani {
+    use super::super::WideSlots;
     use super::{DigitDomain, FixedExactDecimal, Number, PlainDecimal};
     use crate::NumberFormatError;
     use feelite_decnum::Uint256;
 
     pub(crate) fn arbitrary_number(public_domain: Result<(), DigitDomain>) -> Number {
-        Number {
-            numeric: FixedExactDecimal {
+        Number::from_kani_operand(
+            FixedExactDecimal {
                 coefficient: Uint256(kani::any()),
                 exponent: kani::any(),
                 negative: kani::any(),
             },
             public_domain,
-        }
+        )
     }
 
     #[kani::proof]
     #[kani::unwind(5)]
     fn zero_text_is_canonical() {
-        let number = Number::from_exact(FixedExactDecimal {
-            coefficient: Uint256([0; 4]),
-            exponent: kani::any(),
-            negative: kani::any(),
-        });
+        let mut slots = WideSlots::default();
+        let number = Number::from_exact(
+            &mut slots,
+            FixedExactDecimal {
+                coefficient: Uint256([0; 4]),
+                exponent: kani::any(),
+                negative: kani::any(),
+            },
+        );
         let result = number.to_decimal_text().unwrap();
         assert_eq!(result.as_bytes(), b"0");
         kani::cover!(number.exact_operand().negative && result.as_bytes() == b"0");
         kani::cover!(!number.exact_operand().negative && result.as_bytes() == b"0");
+        core::mem::forget((slots, number, result));
     }
 
     fn render_must_not_run(_: FixedExactDecimal) -> PlainDecimal {
@@ -676,11 +743,14 @@ mod public_text_path {
         let point = width as i128 + exp;
         let valid = width <= 38 && point <= 38 && exp >= -38;
         kani::assume(valid == public);
-        let number = Number::from_exact(FixedExactDecimal {
-            coefficient: Uint256(words),
-            exponent,
-            negative,
-        });
+        let number = Number::from_exact(
+            &mut crate::number::WideSlots::default(),
+            FixedExactDecimal {
+                coefficient: Uint256(words),
+                exponent,
+                negative,
+            },
+        );
         assert_eq!(number.public_domain().is_ok(), public);
         let stored = number.exact_operand();
         assert_eq!(stored.coefficient.0, words);

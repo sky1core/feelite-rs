@@ -1,0 +1,25 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.DecimalMean.bounded",
+    "Feelite.DecimalMean.calculate",
+    "Feelite.DecimalMean.counterexamples",
+    "Feelite.DecimalMean.exact_grid",
+    "Feelite.DecimalMean.half",
+    "Feelite.DecimalMean.odd_pair",
+    "Feelite.DecimalMean.possible",
+    "Feelite.DecimalMean.rounded",
+    "Feelite.DecimalMean.rounded_fits",
+    "Feelite.DecimalMean.total_bound",
+    "Feelite.DecimalSum.grouped"
+  ]
+}

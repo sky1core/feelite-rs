@@ -1,0 +1,26 @@
+'Feelite.QuantizeExtractedWordProof.addOne64' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.QuantizeExtractedWordProof.addOne128' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.QuantizeExtractedWordProof.addOne256' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.QuantizeExtractedWordProof.stripPadding64' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.QuantizeExtractedWordProof.divWord' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.QuantizeExtractedWordProof.discard64' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.QuantizeExtractedWordProof.discard128' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.QuantizeExtractedWordProof.quantizeFixed' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ I128.Insts.CoreConvertFromU32.from,
+ I128.Insts.CoreConvertFromU64.from,
+ I64.Insts.CoreConvertFromU32.from,
+ core.num.U64.bit_width,
+ core.num.U64.carrying_mul_add,
+ core.num.U64.trailing_zeros,
+ core.slice.Slice.first_mut,
+ core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.DecimalQuantizationPremises.premisesJointlySatisfiable' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.I128.Insts.CoreConvertFromU32.from,
+ feelite_decnum.I128.Insts.CoreConvertFromU64.from,
+ feelite_decnum.I64.Insts.CoreConvertFromU32.from,
+ feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]

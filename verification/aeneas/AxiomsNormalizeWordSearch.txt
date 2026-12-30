@@ -1,0 +1,2 @@
+'Feelite.NormalizeWordSearch.premise' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.NormalizeWordSearch.premiseFor' depends on axioms: [propext, Classical.choice, Quot.sound]

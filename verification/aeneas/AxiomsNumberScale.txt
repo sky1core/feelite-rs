@@ -1,0 +1,45 @@
+'_private.NumberMultiply.0.Feelite.NumberMultiply.carry_step' depends on axioms: [propext]
+'_private.NumberMultiply.0.Feelite.NumberMultiply.loop_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.core.num.U64.carrying_mul_add]
+'Feelite.NumberMultiply.multiply_add_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.core.num.U64.carrying_mul_add]
+'Feelite.NumberScale.first_mut_empty' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.core.slice.Slice.first_mut]
+'Feelite.NumberScale.four_as_list' depends on axioms: [propext, Quot.sound]
+'Feelite.NumberScale.four_value_agrees' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.NumberScale.V_bound' depends on axioms: [propext, Quot.sound]
+'Feelite.NumberScale.V_four_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.NumberScale.small_power10_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.NumberScale.ok_of_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.ScaleLoop.0.Feelite.NumberScale.split_full' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.NumberScale.zero_iff_val_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.ScaleLoop.0.Feelite.NumberScale.cap_chunk_le_total' depends on axioms: [propext]
+'Feelite.NumberScale.scale_words_full' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.core.num.U64.carrying_mul_add,
+ feelite.core.slice.Slice.first_mut]
+'Feelite.NumberScale.zero_array_value' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.ScaleZero.0.Feelite.NumberScale.u64_or_zero_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.NumberScale.is_zero_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.NumberScale.0.Feelite.NumberScale.large_shift_overflows' depends on axioms: [propext, Quot.sound]
+'Feelite.NumberScale.scale_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.core.num.U64.carrying_mul_add,
+ feelite.core.slice.Slice.first_mut]
+'Feelite.NumberScale.number_intrinsic_defeq' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.core.num.U64.carrying_mul_add]
+'Feelite.NumberScale.first_mut_defeq' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.core.slice.Slice.first_mut]
+'Feelite.NumberScale.scale_premises_jointly_satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]

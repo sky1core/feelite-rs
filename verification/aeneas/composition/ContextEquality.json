@@ -1,0 +1,39 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.ContextComparison.compare_equal_iff",
+    "Feelite.ContextComparison.compare_exact",
+    "Feelite.ContextComparison.compare_first_failure",
+    "Feelite.ContextComparison.replay_exact",
+    "Feelite.ContextComparison.terminal_does_not_visit_siblings",
+    "Feelite.ContextEquality.context_all_equal",
+    "Feelite.ContextEquality.context_children_trace",
+    "Feelite.ContextEquality.context_equal_verdict",
+    "Feelite.ContextEquality.context_event_order",
+    "Feelite.ContextEquality.context_first_stop",
+    "Feelite.ContextEquality.context_inequality_view",
+    "Feelite.ContextEquality.context_mismatch_trace",
+    "Feelite.ContextEquality.context_order_independent",
+    "Feelite.ContextEquality.context_pair_identity",
+    "Feelite.ContextEquality.list_equal_lengths_trace",
+    "Feelite.ContextEquality.list_zip_coverage",
+    "Feelite.ContextEquality.root_rejection_no_comparison",
+    "Feelite.ContextEquality.scalar_null_and_guard",
+    "Feelite.ContextKeys.align_complete",
+    "Feelite.ContextKeys.align_order_independent",
+    "Feelite.ContextKeys.byte_compare_eq_scalar",
+    "Feelite.ContextKeys.byte_equal_iff",
+    "Feelite.ContextKeys.matching_names_iff",
+    "Feelite.ContextKeys.matching_names_none",
+    "Feelite.ContextKeys.matching_names_order_independent"
+  ]
+}

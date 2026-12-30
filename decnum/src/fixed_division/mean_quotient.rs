@@ -27,20 +27,12 @@ pub(crate) fn divide_and_trim(words: &mut Vec<u64>, divisor: NonZeroU64) -> u64 
 }
 
 pub(crate) fn finish(
-    mut words: Vec<u64>,
+    words: Vec<u64>,
     exponent: i64,
     negative: bool,
 ) -> Result<FixedExactDecimal, FixedExactError> {
-    let mut fixed;
-    let mut wide;
-    let scratch = if words.len() > 4 {
-        wide = vec![0; words.len()];
-        wide.as_mut_slice()
-    } else {
-        fixed = [0; 4];
-        &mut fixed
-    };
-    normalize_words(&mut words, scratch, exponent.into(), negative)
+    let used = words.len();
+    normalize_words(words, used, exponent.into(), negative)
 }
 
 #[inline]

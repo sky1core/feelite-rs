@@ -1,0 +1,56 @@
+{
+  "absent": [],
+  "conclusions": {
+    "Feelite.OrderingProgramPremiseWitness.arcClone_iff": [
+      "Feelite.OrderingProgramPremiseWitness.ArcCloneFor"
+    ],
+    "Feelite.OrderingProgramPremiseWitness.cloneReturns_iff": [
+      "Feelite.OrderingProgramPremiseWitness.CloneReturnsFor"
+    ],
+    "Feelite.OrderingProgramPremiseWitness.programTake_iff": [
+      "Feelite.ProgramProof.ProgramTakeFor"
+    ],
+    "Feelite.OrderingProgramPremiseWitness.registeredSatisfiable": [
+      "Feelite.ProgramProof.ProgramTakeFor",
+      "Feelite.ProgramProof.SlotsTakeFor",
+      "Feelite.OrderingProgramPremiseWitness.WideReadsFor",
+      "Feelite.OrderingProgramPremiseWitness.WideCopyValueFor",
+      "Feelite.OrderingProgramPremiseWitness.CloneReturnsFor",
+      "Feelite.OrderingProgramPremiseWitness.ArcCloneFor"
+    ],
+    "Feelite.OrderingProgramPremiseWitness.satisfiable": [
+      "Feelite.ProgramProof.ProgramTakeFor",
+      "Feelite.ProgramProof.SlotsTakeFor"
+    ],
+    "Feelite.OrderingProgramPremiseWitness.slotsTake_iff": [
+      "Feelite.ProgramProof.SlotsTakeFor"
+    ],
+    "Feelite.OrderingProgramPremiseWitness.wideCopyValue_iff": [
+      "Feelite.OrderingProgramPremiseWitness.WideCopyValueFor"
+    ],
+    "Feelite.OrderingProgramPremiseWitness.wideReads_iff": [
+      "Feelite.OrderingProgramPremiseWitness.WideReadsFor"
+    ]
+  },
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.OrderingProgramPremiseWitness.registeredSatisfiable": "Feelite.OrderingProgramPremiseWitness.RegisteredSatisfiable",
+    "Feelite.OrderingProgramPremiseWitness.satisfiable": "Feelite.OrderingProgramPremiseWitness.Satisfiable"
+  },
+  "targets": [
+    "Feelite.OrderingProgramPremiseWitness.arcClone_iff",
+    "Feelite.OrderingProgramPremiseWitness.cloneReturns_iff",
+    "Feelite.OrderingProgramPremiseWitness.programTake_iff",
+    "Feelite.OrderingProgramPremiseWitness.registeredSatisfiable",
+    "Feelite.OrderingProgramPremiseWitness.satisfiable",
+    "Feelite.OrderingProgramPremiseWitness.slotsTake_iff",
+    "Feelite.OrderingProgramPremiseWitness.wideCopyValue_iff",
+    "Feelite.OrderingProgramPremiseWitness.wideReads_iff"
+  ]
+}

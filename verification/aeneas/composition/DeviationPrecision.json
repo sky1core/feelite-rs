@@ -1,0 +1,27 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.DeviationPrecision.bounded",
+    "Feelite.DeviationPrecision.calls_iff",
+    "Feelite.DeviationPrecision.candidate_bound",
+    "Feelite.DeviationPrecision.candidates",
+    "Feelite.DeviationPrecision.criterion",
+    "Feelite.DeviationPrecision.fits_pair",
+    "Feelite.DeviationPrecision.forced",
+    "Feelite.DeviationPrecision.inputs",
+    "Feelite.DeviationPrecision.overflow",
+    "Feelite.DeviationPrecision.safe",
+    "Feelite.DeviationPrecision.sample",
+    "Feelite.DeviationPrecision.scaled_pair",
+    "Feelite.DeviationPrecision.window_iff"
+  ]
+}

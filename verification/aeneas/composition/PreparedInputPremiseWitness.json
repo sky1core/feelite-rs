@@ -1,0 +1,25 @@
+{
+  "absent": [],
+  "conclusions": {
+    "Feelite.PreparedInputPremiseWitness.arcClone_iff": [
+      "Feelite.PreparedInputPremiseWitness.ArcCloneFor"
+    ],
+    "Feelite.PreparedInputPremiseWitness.satisfiable": [
+      "Feelite.PreparedInputPremiseWitness.ArcCloneFor"
+    ]
+  },
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.PreparedInputPremiseWitness.satisfiable": "Feelite.PreparedInputPremiseWitness.Satisfiable"
+  },
+  "targets": [
+    "Feelite.PreparedInputPremiseWitness.arcClone_iff",
+    "Feelite.PreparedInputPremiseWitness.satisfiable"
+  ]
+}

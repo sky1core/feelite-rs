@@ -1,0 +1,4 @@
+'Feelite.PreparedInputPremiseWitness.arcClone_iff' depends on axioms: [propext,
+ Quot.sound,
+ PrepareInputExtract.alloc.rcs.arc.Arc.Insts.CoreCloneClone.clone]
+'Feelite.PreparedInputPremiseWitness.satisfiable' depends on axioms: [propext, Quot.sound]

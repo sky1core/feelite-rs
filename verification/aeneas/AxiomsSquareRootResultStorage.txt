@@ -1,0 +1,25 @@
+'feelite_decnum.fixed_sqrt.store_scaled_root' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ alloc.vec.Vec.as_mut_slice,
+ core.num.U64.carrying_mul_add,
+ core.num.U64.trailing_zeros,
+ core.slice.Slice.first_mut,
+ core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.SquareRootResultStorage.satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SquareRootResultStorage.store_uses_prefix' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ alloc.vec.Vec.as_mut_slice,
+ core.num.U64.carrying_mul_add,
+ core.num.U64.trailing_zeros,
+ core.slice.Slice.first_mut,
+ core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.SquareRootResultStorage.statement' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ alloc.vec.Vec.as_mut_slice,
+ core.num.U64.carrying_mul_add,
+ core.num.U64.trailing_zeros,
+ core.slice.Slice.first_mut,
+ core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]

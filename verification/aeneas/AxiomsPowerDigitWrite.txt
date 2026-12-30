@@ -1,0 +1,17 @@
+'Feelite.PowerDigitWrite.init' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.PowerDigitWrite.forward' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.PowerDigitWrite.write' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.PowerDigitWrite.construct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ PowerDigits.feelite_decnum.core.option.Option.map_or,
+ feelite.core.iter.traits.exact_size.ExactSizeIterator.len.default,
+ PowerDigits.feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition,
+ PowerWriter.feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.PowerDigitWrite.fromWords' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ PowerDigits.feelite_decnum.core.option.Option.map_or,
+ feelite.core.iter.traits.exact_size.ExactSizeIterator.len.default,
+ PowerDigits.feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition,
+ PowerWriter.feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]

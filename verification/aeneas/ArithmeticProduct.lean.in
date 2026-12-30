@@ -1,0 +1,76 @@
+import ArithmeticDivision
+import ArithmeticWordSearch
+import ArithmeticMultiplyValue
+
+open Aeneas Aeneas.Std Result ControlFlow Error
+open Feelite.ZipWriteback
+
+namespace feelite_decnum.WithExchange.Product
+noncomputable section
+open Feelite
+open NormalizeExchange (Library Swap Exchanges)
+open BorrowedProduct (left agrees)
+
+section
+set_option linter.concreteInstances false
+variable [lib : Calls] [exchange : Library]
+
+abbrev fixed_exact.normalized.mul_active :=
+  @BorrowedProduct.fixed_exact.normalized.mul_active lib
+
+abbrev ArrayU648.Insts.Feelite_decnumFixed_exactNormalizedWorkspace.normalize :=
+  @WithExchange.ArrayU648.Insts.Feelite_decnumFixed_exactNormalizedWorkspace.normalize exchange
+
+abbrev fixed_exact.normalized.separated_sum.closure.Insts.CoreOpsFunctionFnTupleExactDecimalRefPairUint256I128.call :=
+  @WithExchange.fixed_exact.normalized.separated_sum.closure.Insts.CoreOpsFunctionFnTupleExactDecimalRefPairUint256I128.call exchange
+
+@CALLERS@
+
+end
+
+theorem kernel (lib : Calls) (h : Contract lib left) (swap : Swap) (hs : Exchanges swap)
+    (first : ExactDecimalArithmeticPremises.WorkspaceFirstMutPremise feelite_decnum.core.slice.Slice.first_mut)
+    (iterator : IteratorOrder.IteratorCmpPremise @feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default)
+    (reference : IteratorOrder.ReferenceOrdAt @feelite_decnum.Shared0A.Insts.CoreCmpOrd.cmp core.cmp.OrdU64)
+    (add : RadixCombineChecked.CarryWord feelite_decnum.core.num.U64.carrying_add)
+    (subtract : RadixCombineChecked.BorrowWord feelite_decnum.core.num.U64.borrowing_sub)
+    (multiply : MulCarryContract)
+    (trailing : @DecimalNormalization.TrailingZerosContract NormalizeExtractedBridge.exactPrimitives)
+    (search : SliceSearch.LastIndex ArithmeticWordSearch.find) :
+    let extracted := @fixed_exact.normalized.exact_arithmetic lib ⟨swap⟩
+    let f : ExactDecimalArithmeticSpec.Kernel := fun op a b => do
+      let r ← ExactDecimalArithmeticSpec.withOperands extracted op a b
+      .ok (ExactDecimalArithmeticSpec.resultView r)
+    ExactDecimalArithmeticPremises.MulActivePremise (@BorrowedProduct.fixed_exact.normalized.mul_active lib) ∧
+    extracted = feelite_decnum.fixed_exact.normalized.exact_arithmetic ∧
+    ExactDecimalArithmeticSpec.Target f ∧ ExactDecimalArithmeticSpecIndependent.target f := by
+  dsimp only
+  refine ⟨?_, ?_⟩
+  · rw [agrees lib h]
+    exact mulActiveExactArithmetic multiply
+  have eq : @fixed_exact.normalized.exact_arithmetic lib ⟨swap⟩ =
+      @WithExchange.fixed_exact.normalized.exact_arithmetic ⟨swap⟩ := by
+    have workspace : @ArrayU648.Insts.Feelite_decnumFixed_exactNormalizedWorkspace lib ⟨swap⟩ =
+        @WithExchange.ArrayU648.Insts.Feelite_decnumFixed_exactNormalizedWorkspace ⟨swap⟩ := by
+      unfold ArrayU648.Insts.Feelite_decnumFixed_exactNormalizedWorkspace
+        WithExchange.ArrayU648.Insts.Feelite_decnumFixed_exactNormalizedWorkspace
+        ArrayU648.Insts.Feelite_decnumFixed_exactNormalizedWorkspace.product
+        feelite_decnum.ArrayU648.Insts.Feelite_decnumFixed_exactNormalizedWorkspace.product
+        fixed_exact.normalized.mul_active
+      rw [agrees lib h]
+    have separated : @fixed_exact.normalized.separated_sum lib ⟨swap⟩ =
+        @WithExchange.fixed_exact.normalized.separated_sum ⟨swap⟩ := by
+      funext high low op
+      simp only [fixed_exact.normalized.separated_sum, WithExchange.fixed_exact.normalized.separated_sum, workspace]
+    funext op a b
+    simp only [fixed_exact.normalized.exact_arithmetic, WithExchange.fixed_exact.normalized.exact_arithmetic,
+      workspace, separated]
+    rfl
+  rw [eq]
+  exact ArithmeticDivision.kernel_with_exchange first iterator reference add subtract multiply trailing
+    search swap hs
+
+end
+end feelite_decnum.WithExchange.Product
+
+#print axioms feelite_decnum.WithExchange.Product.kernel

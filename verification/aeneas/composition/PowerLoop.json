@@ -1,0 +1,26 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.PowerBinary.charge",
+    "Feelite.PowerBinary.conversions",
+    "Feelite.PowerBinary.converted",
+    "Feelite.PowerBinary.correct",
+    "Feelite.PowerBinary.dispatch",
+    "Feelite.PowerBinary.drive",
+    "Feelite.PowerBinary.forwarded",
+    "Feelite.PowerBinary.limit",
+    "Feelite.PowerBinary.pass",
+    "Feelite.PowerBinary.requests",
+    "Feelite.PowerBinary.simulation",
+    "Feelite.PowerBinary.stopped"
+  ]
+}

@@ -56,13 +56,13 @@ fn all_rounding_modes_match_integer_quotient_and_remainder() {
                 for negative in [false, true] {
                     for mode in MODES {
                         let expected = rounded(c, e, target, mode, negative);
-                        let (fixed, exponent) = quantize_fixed(
-                            crate::Uint256([c as u64, (c >> 64) as u64, 0, 0]),
-                            e,
+                        let operand = [c as u64, (c >> 64) as u64];
+                        let value = quantize_fixed(
+                            ExactDecimalRef::from_narrow(&operand, e, negative),
                             target,
                             mode,
-                            negative,
                         );
+                        let (fixed, exponent) = parts_at_quantum(value, e, target);
                         assert_fixed_parts(fixed, exponent, expected);
                     }
                 }
@@ -83,13 +83,12 @@ fn finer_quantum_preserves_owned_coefficient_and_full_exponent_range() {
         ] {
             let mut raw = [0; 4];
             raw[..words.len()].copy_from_slice(&words);
-            let (fixed, output_exponent) = quantize_fixed(
-                crate::Uint256(raw),
-                exponent,
+            let value = quantize_fixed(
+                ExactDecimalRef::from_wide(&raw, exponent, true),
                 target,
                 RoundingMode::HalfEven,
-                true,
             );
+            let (fixed, output_exponent) = parts_at_quantum(value, exponent, target);
             assert_eq!((fixed.0, output_exponent), (raw, exponent));
         }
     }
@@ -103,13 +102,12 @@ fn enormous_quantum_gap_uses_direction_without_expanding_a_power() {
                 || mode == RoundingMode::Floor && negative
                 || mode == RoundingMode::Ceil && !negative;
             let expected = (u128::from(up), if up { i64::MAX } else { 0 });
-            let (fixed, exponent) = quantize_fixed(
-                crate::Uint256([125, 0, 0, 0]),
-                i64::MIN,
+            let value = quantize_fixed(
+                ExactDecimalRef::from_narrow(&[125, 0], i64::MIN, negative),
                 i64::MAX,
                 mode,
-                negative,
             );
+            let (fixed, exponent) = parts_at_quantum(value, i64::MIN, i64::MAX);
             assert_fixed_parts(fixed, exponent, expected);
         }
     }
@@ -136,10 +134,89 @@ fn full_width_midpoint_uses_the_typed_direction() {
         (RoundingMode::Ceil, true, false),
     ] {
         for (negative, increment) in [(false, positive_upper), (true, negative_upper)] {
-            let (value, exponent) =
-                quantize_fixed(crate::Uint256([u64::MAX; 4]), 0, 1, mode, negative);
+            let result = quantize_fixed(
+                ExactDecimalRef::from_wide(&[u64::MAX; 4], 0, negative),
+                1,
+                mode,
+            );
+            let (value, exponent) = parts_at_quantum(result, 0, 1);
             assert_eq!(value.0, if increment { upper } else { lower });
             assert_eq!(exponent, 1);
         }
     }
+}
+
+#[test]
+fn quantize_canonicalizes_at_scalar_width_and_exponent_boundaries() {
+    for (words, expected) in [
+        ([u64::MAX, 0, 0, 0], "1844674407370955162"),
+        ([0, 1, 0, 0], "1844674407370955162"),
+        (
+            [u64::MAX, u64::MAX, 0, 0],
+            "34028236692093846346337460743176821146",
+        ),
+        ([0, 0, 1, 0], "34028236692093846346337460743176821146"),
+    ] {
+        let result = quantize_fixed(
+            ExactDecimalRef::from_wide(&words, -1, true),
+            0,
+            RoundingMode::HalfEven,
+        )
+        .into_fixed();
+        let expected = decimal_limbs(expected);
+        assert_eq!(&result.coefficient.0[..expected.len()], expected);
+        assert!(
+            result.coefficient.0[expected.len()..]
+                .iter()
+                .all(|&word| word == 0)
+        );
+        assert_eq!((result.exponent, result.negative), (0, true));
+    }
+    for (coefficient, source, target, expected, exponent, negative) in [
+        (0, i64::MIN, i64::MAX, 0, 0, false),
+        (1, -2, 0, 0, 0, false),
+        (995, -2, 0, 1, 1, true),
+        (100, i64::MAX - 1, i64::MAX - 2, 10, i64::MAX, true),
+    ] {
+        let result = quantize_fixed(
+            ExactDecimalRef::from_narrow(&[coefficient, 0], source, true),
+            target,
+            RoundingMode::HalfEven,
+        )
+        .into_fixed();
+        assert_eq!(
+            (result.coefficient.0, result.exponent, result.negative),
+            ([expected, 0, 0, 0], exponent, negative)
+        );
+    }
+}
+
+#[test]
+fn exhaustive_quantize_returned_form() {
+    let mut cases = 0;
+    for coefficient in 0..=u8::MAX {
+        let words = [u64::from(coefficient), 0];
+        for negative in [false, true] {
+            let value = ExactDecimalRef::from_narrow(&words, -2, negative);
+            for mode in MODES {
+                for target in -3..=1 {
+                    let actual = quantize_fixed(value, target, mode);
+                    let expected = rounded(u128::from(coefficient), -2, target, mode, negative);
+                    let mut canonical = expected;
+                    if canonical.0 != 0 {
+                        while canonical.0.is_multiple_of(10) {
+                            canonical.0 /= 10;
+                            canonical.1 += 1;
+                        }
+                    }
+                    assert!(matches!(actual, ExactDecimal::Narrow(_)));
+                    let fixed = actual.into_fixed();
+                    assert_fixed_parts(fixed.coefficient, fixed.exponent, canonical);
+                    assert_eq!(fixed.negative, expected.0 != 0 && negative);
+                    cases += 1;
+                }
+            }
+        }
+    }
+    assert_eq!(cases, 17_920);
 }

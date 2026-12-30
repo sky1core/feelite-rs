@@ -1,0 +1,11 @@
+'Feelite.IndexProgramPremiseWitness.slotsTake_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ ProgramExtract.core.mem.take]
+'Feelite.IndexProgramPremiseWitness.unsignedAbs_iff' depends on axioms: [propext,
+ Quot.sound,
+ feelite.core.num.I64.unsigned_abs]
+'Feelite.IndexProgramPremiseWitness.indexShared_iff' depends on axioms: [propext,
+ Quot.sound,
+ StackExtract.alloc.rcs.arc.Arc.Insts.CoreCloneClone.clone]
+'Feelite.IndexProgramPremiseWitness.satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]

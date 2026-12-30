@@ -169,7 +169,14 @@ mod tests {
     fn exact_sample_ratio(values: &[FixedExactDecimal]) -> (VarianceNumerator, u64) {
         let numbers: Vec<_> = values
             .iter()
-            .map(|value| Number::from_fixed(value.coefficient, value.exponent, value.negative))
+            .map(|value| {
+                Number::from_fixed(
+                    &mut crate::number::WideSlots::default(),
+                    value.coefficient,
+                    value.exponent,
+                    value.negative,
+                )
+            })
             .collect();
         let plan = Plan::prepare(numbers.len(), &numbers);
         let (numerator, denominator) = plan.calculate();

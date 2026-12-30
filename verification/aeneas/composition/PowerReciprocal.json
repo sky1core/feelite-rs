@@ -1,0 +1,19 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.PowerReciprocal.control",
+    "Feelite.PowerReciprocal.divide",
+    "Feelite.PowerReciprocal.double",
+    "Feelite.PowerReciprocal.endpoint",
+    "Feelite.PowerReciprocal.inner"
+  ]
+}

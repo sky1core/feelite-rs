@@ -1,0 +1,49 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.IteratorOrder.IteratorCmpPremise",
+      "Feelite.ModuloWordSearch.find",
+      "Feelite.ModuloWords.Statement",
+      "Feelite.SliceSearch.LastIndex",
+      "Feelite.DecimalModuloSpec.withOperands",
+      "WordDivisionInPlace.div_word.div_word_in_place",
+      "WordDivisionInPlace.div_word.div_word_in_place_loop.body",
+      "feelite_decnum.BorrowedProduct.fixed_exact.normalized.mul_active",
+      "feelite_decnum.BorrowedProduct.fixed_modulo.decimal_modulo",
+      "feelite_decnum.div_word.div_word_in_place",
+      "feelite_decnum.fixed_exact.normalized.normalize",
+      "feelite_decnum.fixed_modulo.decimal_modulo"
+    ],
+    "inductive": [],
+    "thm": [
+      "Feelite.ModuloExtractedWordProof.cohort",
+      "Feelite.ModuloExtractedWordProof.modulo",
+      "Feelite.ModuloNormalize.normalize128Holds",
+      "Feelite.ModuloNormalize.normalize64Holds",
+      "Feelite.ModuloWordOrder.premise",
+      "Feelite.ModuloWordSearch.premise",
+      "Feelite.ModuloWords.inPlace",
+      "Feelite.ModuloWords.premises",
+      "Feelite.ModuloWords.reference",
+      "Feelite.ModuloWords.separate",
+      "Feelite.WordDivisionTraversal.agrees",
+      "feelite_decnum.BorrowedProduct.moduloKernel"
+    ]
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.ModuloWords.decimalModulo": "Feelite.ModuloWords.DecimalModuloStatement",
+    "Feelite.ModuloWords.decimalModuloCohort": "Feelite.ModuloWords.CohortStatement",
+    "Feelite.ModuloWords.modulo": "Feelite.ModuloWords.Statement"
+  },
+  "targets": [
+    "Feelite.ModuloWords.decimalModulo",
+    "Feelite.ModuloWords.decimalModuloCohort",
+    "Feelite.ModuloWords.inPlace",
+    "Feelite.ModuloWords.modulo",
+    "Feelite.ModuloWords.separate"
+  ]
+}

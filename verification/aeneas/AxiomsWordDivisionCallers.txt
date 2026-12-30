@@ -1,0 +1,10 @@
+'Feelite.WordDivisionCallers.preparation' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.WordDivisionCallers.power_writer' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.WordDivisionCallers.common_calls' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.WordDivisionCallers.product' depends on axioms: [propext, Classical.choice, Quot.sound]

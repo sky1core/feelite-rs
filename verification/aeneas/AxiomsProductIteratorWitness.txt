@@ -1,0 +1,10 @@
+'Feelite.ProductIteratorWitness.iteratorContracts_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.iter.adapters.chain.Chain,
+ feelite_decnum.core.iter.sources.once.Once,
+ feelite_decnum.core.iter.sources.once.once,
+ feelite_decnum.core.iter.traits.iterator.Iterator.chain.default,
+ feelite_decnum.core.iter.adapters.chain.Chain.Insts.CoreIterTraitsIteratorIterator.next,
+ feelite_decnum.core.iter.sources.once.Once.Insts.CoreIterTraitsIteratorIterator.next]
+'Feelite.ProductIteratorWitness.satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]

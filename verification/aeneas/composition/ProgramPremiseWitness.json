@@ -1,0 +1,69 @@
+{
+  "absent": [],
+  "conclusions": {
+    "Feelite.ProgramPremiseWitness.cloneReturns_iff": [
+      "Feelite.ProgramPremiseWitness.CloneReturnsFor"
+    ],
+    "Feelite.ProgramPremiseWitness.newReturns_iff": [
+      "Feelite.ProgramPremiseWitness.NewReturnsFor"
+    ],
+    "Feelite.ProgramPremiseWitness.programTake_iff": [
+      "Feelite.ProgramProof.ProgramTakeFor"
+    ],
+    "Feelite.ProgramPremiseWitness.registeredSatisfiable": [
+      "Feelite.ProgramProof.ProgramTakeFor",
+      "Feelite.ProgramPremiseWitness.WideReadsFor",
+      "Feelite.ProgramPremiseWitness.StoreValueFor",
+      "Feelite.ProgramPremiseWitness.StoreReturnsAtFor"
+    ],
+    "Feelite.ProgramPremiseWitness.reusable_iff": [
+      "Feelite.ProgramPremiseWitness.ReusableFor"
+    ],
+    "Feelite.ProgramPremiseWitness.satisfiable": [
+      "Feelite.ProgramProof.ProgramTakeFor"
+    ],
+    "Feelite.ProgramPremiseWitness.storeReturnsAt_iff": [
+      "Feelite.ProgramPremiseWitness.StoreReturnsAtFor"
+    ],
+    "Feelite.ProgramPremiseWitness.storeValue_iff": [
+      "Feelite.ProgramPremiseWitness.StoreValueFor"
+    ],
+    "Feelite.ProgramPremiseWitness.wideCopyValue_iff": [
+      "Feelite.ProgramPremiseWitness.WideCopyValueFor"
+    ],
+    "Feelite.ProgramPremiseWitness.wideGetMut_iff": [
+      "Feelite.ProgramPremiseWitness.WideGetMutFor"
+    ],
+    "Feelite.ProgramPremiseWitness.wideNewValue_iff": [
+      "Feelite.ProgramPremiseWitness.WideNewValueFor"
+    ],
+    "Feelite.ProgramPremiseWitness.wideReads_iff": [
+      "Feelite.ProgramPremiseWitness.WideReadsFor"
+    ]
+  },
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.ProgramPremiseWitness.registeredSatisfiable": "Feelite.ProgramPremiseWitness.RegisteredSatisfiable",
+    "Feelite.ProgramPremiseWitness.satisfiable": "Feelite.ProgramPremiseWitness.Satisfiable"
+  },
+  "targets": [
+    "Feelite.ProgramPremiseWitness.cloneReturns_iff",
+    "Feelite.ProgramPremiseWitness.newReturns_iff",
+    "Feelite.ProgramPremiseWitness.programTake_iff",
+    "Feelite.ProgramPremiseWitness.registeredSatisfiable",
+    "Feelite.ProgramPremiseWitness.reusable_iff",
+    "Feelite.ProgramPremiseWitness.satisfiable",
+    "Feelite.ProgramPremiseWitness.storeReturnsAt_iff",
+    "Feelite.ProgramPremiseWitness.storeValue_iff",
+    "Feelite.ProgramPremiseWitness.wideCopyValue_iff",
+    "Feelite.ProgramPremiseWitness.wideGetMut_iff",
+    "Feelite.ProgramPremiseWitness.wideNewValue_iff",
+    "Feelite.ProgramPremiseWitness.wideReads_iff"
+  ]
+}

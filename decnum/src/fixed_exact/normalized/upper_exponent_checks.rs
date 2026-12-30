@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-use super::{FixedExactError, normalize_words};
+use super::{ExactDecimal, FixedExactError, WideNormalization, normalize};
 
 type Packet = ([u64; 4], i64, bool);
 const MAX: i128 = i64::MAX as i128;
@@ -30,13 +30,22 @@ fn wide_product<const FACTOR: u128>(words: [u64; 4]) -> ([u64; 4], u128) {
 }
 
 fn actual(
-    mut coefficient: [u64; 4],
+    coefficient: [u64; 4],
     active: usize,
     exponent: i128,
     negative: bool,
 ) -> Result<Packet, FixedExactError> {
-    normalize_words(&mut coefficient[..active], &mut [0; 8], exponent, negative)
-        .map(|stored| (stored.coefficient.0, stored.exponent, stored.negative))
+    let [a, b, c, d] = coefficient;
+    normalize(
+        WideNormalization {
+            words: [a, b, c, d, 0, 0, 0, 0],
+            used: active,
+        },
+        exponent,
+        negative,
+    )
+    .map(ExactDecimal::into_fixed)
+    .map(|stored| (stored.coefficient.0, stored.exponent, stored.negative))
 }
 
 fn assert_packet(

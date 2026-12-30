@@ -231,7 +231,10 @@ fn step(
         }
         Instr::Negate(dest, operand) => {
             let operand = machine.read(program, operand);
-            machine.write(dest, finish_negate(site.span, operand)?);
+            machine.write(
+                dest,
+                finish_negate(&mut state.wide_slots, site.span, operand)?,
+            );
         }
         Instr::Instance(ty, dest, operand) => {
             let operand = machine.read(program, operand);
@@ -722,7 +725,7 @@ pub(super) fn finish_filter_index(
         return Err(reject());
     };
     use feelite_decnum::fixed_index::{FixedI64, fixed_i64};
-    let offset = match fixed_i64(index.exact_operand()) {
+    let offset = match fixed_i64(index.exact_operand_ref()) {
         FixedI64::Integer(i) if i > 0 => usize::try_from(i - 1).ok(),
         FixedI64::Integer(i) if i < 0 => usize::try_from(i.unsigned_abs())
             .ok()
@@ -1071,12 +1074,14 @@ mod numeric_comparison_step_kani {
     use super::numeric_comparison_fixture::{COMPARISONS, comparison_program};
     use super::*;
     use crate::eval::number_comparison_kani::{
-        Parts, arbitrary_order, parts, record, same, signed_zero_with_exponent,
+        NarrowParts, Parts, comparison_word_count, operand_parts, parts, record, ref_parts, same,
+        signed_zero_with_exponent, widen_parts,
     };
     use core::mem::ManuallyDrop;
-    use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
-    use feelite_decnum::DecimalScale;
+    use core::sync::atomic::{AtomicBool, AtomicI8, Ordering::Relaxed};
+    use feelite_decnum::{DecimalScale, fixed_exact::ExactDecimalRef};
 
+    static ORDER: AtomicI8 = AtomicI8::new(0);
     static ORDER_CALLED: AtomicBool = AtomicBool::new(false);
 
     fn comparison_machine(pc: Pc, left: Value, right: Value) -> ManuallyDrop<Machine> {
@@ -1105,6 +1110,7 @@ mod numeric_comparison_step_kani {
     }
 
     fn arithmetic_unreachable(
+        _: &mut WideSlots,
         _: Span,
         _: Arithmetic,
         _: &Number,
@@ -1114,6 +1120,7 @@ mod numeric_comparison_step_kani {
     }
 
     fn power_unreachable(
+        _: &mut WideSlots,
         _: Span,
         _: Option<&Number>,
         _: Option<&Number>,
@@ -1145,10 +1152,22 @@ mod numeric_comparison_step_kani {
         assert!(!ORDER_CALLED.swap(true, Relaxed));
         assert!(same(0, left));
         assert!(same(1, right));
-        arbitrary_order(left, right)
+        ORDER.load(Relaxed)
     }
 
-    fn order_unreachable(_: Parts, _: Parts) -> i8 {
+    fn checked_ref_order(left: ExactDecimalRef<'_>, right: ExactDecimalRef<'_>) -> i8 {
+        checked_order(ref_parts(left), ref_parts(right))
+    }
+
+    fn checked_narrow_order(left: NarrowParts, right: NarrowParts) -> i8 {
+        checked_order(widen_parts(left), widen_parts(right))
+    }
+
+    fn order_unreachable(_: ExactDecimalRef<'_>, _: ExactDecimalRef<'_>) -> i8 {
+        panic!("an input instruction does not compare numbers")
+    }
+
+    fn narrow_order_unreachable(_: NarrowParts, _: NarrowParts) -> i8 {
         panic!("an input instruction does not compare numbers")
     }
 
@@ -1160,12 +1179,21 @@ mod numeric_comparison_step_kani {
         let program = ManuallyDrop::new(comparison_program(op, source));
         let left = Number::arbitrary();
         let right = Number::arbitrary();
-        let order = arbitrary_order(parts(&left), parts(&right));
+        record(0, parts(&left));
+        record(1, parts(&right));
+        let order: i8 = kani::any();
+        ORDER.store(order, Relaxed);
         let signed_zero = signed_zero_with_exponent(&left);
         let expected = expected(order);
-        let mut machine = comparison_machine(2, Value::Number(left), Value::Number(right));
+        let mut machine =
+            comparison_machine(2, Value::Number(left.clone()), Value::Number(right.clone()));
         let context = EvaluationContext::new();
-        let mut state = Evaluation::with_context(None, DecimalScale::DEFAULT, &context);
+        let mut state = ManuallyDrop::new(Evaluation::with_context(
+            None,
+            DecimalScale::DEFAULT,
+            &context,
+            crate::number::WideSlots::default(),
+        ));
 
         let result = ManuallyDrop::new(step(
             &mut state,
@@ -1179,30 +1207,36 @@ mod numeric_comparison_step_kani {
         assert!(matches!(&machine.registers[0], Value::Boolean(actual) if *actual == expected));
         assert!(matches!(machine.registers[1], Value::Null));
         assert!(matches!(machine.registers[2], Value::Null));
+        core::mem::forget((left, right));
         (expected, signed_zero)
     }
+
+    kani::stub_set!(
+        comparison_step_stubs,
+        stub(call, call_unreachable),
+        stub(arithmetic, arithmetic_unreachable),
+        stub(numeric::prepare_power, power_unreachable),
+        stub(finish_membership, membership_unreachable),
+        stub(project_member, member_unreachable),
+        stub(finish_filter_index, index_unreachable),
+        stub(begin_filter, filter_unreachable),
+        stub(filter_next, filter_unreachable),
+        stub(open_iteration, iteration_unreachable),
+        stub(
+            builtin_collection_equal::match_context_keys,
+            builtin_collection_equal::number_equality_kani::context_keys_unreachable
+        ),
+        stub(
+            builtin_collection_equal::first_child,
+            builtin_collection_equal::number_equality_kani::first_child_unreachable
+        ),
+    );
 
     macro_rules! step_harness {
         ($(#[$stub:meta])* fn $name:ident() $body:block) => {
             #[kani::proof]
             #[kani::unwind(1)]
-            #[kani::stub(call, call_unreachable)]
-            #[kani::stub(arithmetic, arithmetic_unreachable)]
-            #[kani::stub(numeric::prepare_power, power_unreachable)]
-            #[kani::stub(finish_membership, membership_unreachable)]
-            #[kani::stub(project_member, member_unreachable)]
-            #[kani::stub(finish_filter_index, index_unreachable)]
-            #[kani::stub(begin_filter, filter_unreachable)]
-            #[kani::stub(filter_next, filter_unreachable)]
-            #[kani::stub(open_iteration, iteration_unreachable)]
-            #[kani::stub(
-                builtin_collection_equal::match_context_keys,
-                builtin_collection_equal::number_equality_kani::context_keys_unreachable
-            )]
-            #[kani::stub(
-                builtin_collection_equal::first_child,
-                builtin_collection_equal::number_equality_kani::first_child_unreachable
-            )]
+            #[kani::use_stub_set(comparison_step_stubs)]
             $(#[$stub])*
             fn $name() $body
         };
@@ -1212,7 +1246,10 @@ mod numeric_comparison_step_kani {
         ($name:ident, $op:ident, $source:literal, $order:ident => $expected:expr) => {
             step_harness! {
                 #[kani::stub(eval_host, host_unreachable)]
-                #[kani::stub(feelite_decnum::fixed_compare::fixed_parts_order, checked_order)]
+                #[kani::stub(feelite_decnum::fixed_compare::exact_decimal_order, checked_ref_order)]
+                #[kani::stub(feelite_decnum::fixed_compare::narrow_decimal_order, checked_narrow_order)]
+                #[kani::stub(operand_parts, ExactDecimalRef::parts)]
+                #[kani::stub(feelite_decnum::payload::integer_words, comparison_word_count)]
                 fn $name() {
                     let (yes, signed_zero) =
                         check_numeric_comparison_step(Op::$op, $source, |$order| $expected);
@@ -1282,7 +1319,12 @@ mod numeric_comparison_step_kani {
             OFFSET.store(if right { source.len() - 1 } else { 0 }, Relaxed);
             let program = ManuallyDrop::new(comparison_program(op, source));
             let context = EvaluationContext::new();
-            let mut state = Evaluation::with_context(None, DecimalScale::DEFAULT, &context);
+            let mut state = ManuallyDrop::new(Evaluation::with_context(
+                None,
+                DecimalScale::DEFAULT,
+                &context,
+                crate::number::WideSlots::default(),
+            ));
             let held = Number::arbitrary();
             let left = if right {
                 record(0, parts(&held));
@@ -1318,12 +1360,14 @@ mod numeric_comparison_step_kani {
             kani::cover!(choice == 3);
             kani::cover!(choice == 4);
             kani::cover!(choice == 5);
+            core::mem::forget(held);
             signed_zero_with_exponent(value)
         }
 
         step_harness! {
             #[kani::stub(eval_host, bound_number)]
-            #[kani::stub(feelite_decnum::fixed_compare::fixed_parts_order, order_unreachable)]
+            #[kani::stub(feelite_decnum::fixed_compare::exact_decimal_order, order_unreachable)]
+            #[kani::stub(feelite_decnum::fixed_compare::narrow_decimal_order, narrow_order_unreachable)]
             fn numeric_host_left_entry() {
                 let zero = check_host_entry(false);
                 kani::cover!(zero);
@@ -1332,7 +1376,8 @@ mod numeric_comparison_step_kani {
 
         step_harness! {
             #[kani::stub(eval_host, bound_number)]
-            #[kani::stub(feelite_decnum::fixed_compare::fixed_parts_order, order_unreachable)]
+            #[kani::stub(feelite_decnum::fixed_compare::exact_decimal_order, order_unreachable)]
+            #[kani::stub(feelite_decnum::fixed_compare::narrow_decimal_order, narrow_order_unreachable)]
             fn numeric_host_right_entry() {
                 let zero = check_host_entry(true);
                 kani::cover!(zero);

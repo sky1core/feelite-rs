@@ -1,0 +1,22 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.DecimalMean.sum_bound",
+    "Feelite.MeanPrecision.mathematical_iff",
+    "Feelite.MeanPrecision.mean_iff",
+    "Feelite.MeanPrecision.median_iff",
+    "Feelite.MeanPrecision.median_outside",
+    "Feelite.MeanPrecision.outside",
+    "Feelite.MeanPrecision.pair",
+    "Feelite.MeanPrecision.rounded_exists"
+  ]
+}

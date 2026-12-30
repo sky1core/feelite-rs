@@ -1,0 +1,31 @@
+classifyNumber_holds : Feelite.PublicClassificationFinalStatementTypes.classifyNumber
+fromExact_holds : Feelite.PublicClassificationFinalStatementTypes.fromExact
+'classifyNumber_holds' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.I128.Insts.CoreConvertFromU32.from,
+ feelite.I64.Insts.CoreConvertFromU32.from,
+ feelite.Shared0A.Insts.CoreCmpOrd.cmp,
+ feelite.core.num.U64.bit_width,
+ feelite.core.num.U64.trailing_zeros,
+ feelite.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'fromExact_holds' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.I128.Insts.CoreConvertFromU32.from,
+ feelite.I32.Insts.CoreConvertTryFromI64TryFromIntError.try_from,
+ feelite.I64.Insts.CoreConvertFromU32.from,
+ feelite.Shared0A.Insts.CoreCmpOrd.cmp,
+ feelite.core.num.U64.bit_width,
+ feelite.core.num.U64.trailing_zeros,
+ feelite.alloc.rcs.arc.Arc.get_mut,
+ feelite.alloc.rcs.arc.Arc.new,
+ feelite.alloc.rcs.arc.Arc.Insts.CoreCloneClone.clone,
+ feelite.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.PublicClassificationWriter.split_digits' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.PublicClassificationWriter.writer_digits' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.PublicClassificationWriter.writerPremisesJointlySatisfiable' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

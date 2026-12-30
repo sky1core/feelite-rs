@@ -1,0 +1,22 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "feelite_decnum.fixed_sqrt.decimal_sqrt",
+      "feelite_decnum.fixed_sqrt.sample_ratio.sample_ratio"
+    ],
+    "inductive": [],
+    "thm": [
+      "Feelite.SampleRatioLeaves.decimal_sqrt",
+      "Feelite.SampleRatioLeaves.sample_ratio"
+    ]
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.TranscendentalInputs.roots",
+    "Feelite.TranscendentalInputs.scans"
+  ]
+}

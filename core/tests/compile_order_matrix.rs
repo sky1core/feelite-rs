@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-use feelite::{CompileOptions, Diagnostic, Environment, Program, compile, compile_with_options};
+use feelite::{
+    CompileOptions, Diagnostic, Environment, EvaluationOutcome, HostCallReport, HostFunction,
+    Program, Value, compile, compile_with_options,
+};
 use std::ops::Range;
 
 const RANGE_VALUE: &str = "standalone range";
@@ -966,6 +969,188 @@ fn assert_compile_diagnostic(
         ),
         "{source:?}",
     );
+}
+
+#[test]
+fn visible_host_function_names_are_rejected_at_definitions() {
+    let env = Environment::new([] as [&str; 0])
+        .unwrap()
+        .with_host_functions(vec![HostFunction::new("echo", &[], |_, _| {
+            Ok(HostCallReport::Success {
+                value: Value::Null,
+                warnings: Vec::new(),
+            })
+        })])
+        .unwrap();
+    for (before, after) in [
+        ("{", ": function(x) x}"),
+        ("{", ": ((function(x) x))}"),
+        ("{", ": 1}"),
+        ("{outer: {\n /* 눈 */ ", ": 1}}"),
+        ("{f: function(", ") 1}"),
+        ("for ", " in [1] return 1"),
+        ("some ", " in [1] satisfies true"),
+        ("every ", " in [1] satisfies true"),
+    ] {
+        let source = format!("{before}echo{after}");
+        assert_compile_diagnostic(
+            &diagnostic(env.compile(&source)),
+            &source,
+            "",
+            "SUBSET_UNSUPPORTED",
+            before.len()..before.len() + "echo".len(),
+        );
+    }
+}
+
+#[test]
+fn prior_source_function_names_are_rejected_at_inner_definitions() {
+    for (before, after) in [
+        ("r: {", ": 1}"),
+        ("g: function(", ") 1"),
+        ("r: for ", " in [1] return 1"),
+        ("r: some ", " in [1] satisfies true"),
+        ("r: every ", " in [1] satisfies true"),
+    ] {
+        let prefix = format!("{{f: function() 1, {before}");
+        let source = format!("{prefix}f{after}}}");
+        assert_compile_diagnostic(
+            &diagnostic(compile(&source)),
+            &source,
+            "",
+            "SUBSET_UNSUPPORTED",
+            prefix.len()..prefix.len() + 1,
+        );
+    }
+}
+
+#[test]
+fn input_names_are_rejected_for_source_functions_before_the_body() {
+    let env = Environment::new(["x"]).unwrap();
+    for source in ["{x: function() 1}", "{x: (function() missing)}"] {
+        assert_compile_diagnostic(
+            &diagnostic(env.compile(source)),
+            source,
+            "",
+            "SUBSET_UNSUPPORTED",
+            1..2,
+        );
+    }
+}
+
+#[test]
+fn ordinary_definitions_can_shadow_input_names() {
+    let env = Environment::new(["x"]).unwrap();
+    let input = env
+        .prepare_input([("x", Value::new_number("9").unwrap())])
+        .unwrap();
+    for (source, expected) in [
+        ("{x: 2, r: x}.r", "2"),
+        ("{r: {x: 2, seen: x}.seen}.r", "2"),
+        ("{f: function(x) x, r: f(2)}.r", "2"),
+        ("for x in [2] return x", "[2]"),
+        ("some x in [2] satisfies x = 2", "true"),
+        ("every x in [2] satisfies x = 2", "true"),
+    ] {
+        let value = env
+            .compile(source)
+            .unwrap()
+            .evaluate_prepared_value(&input)
+            .unwrap();
+        assert_eq!(value.to_json().unwrap(), expected.as_bytes(), "{source}");
+    }
+}
+
+#[test]
+fn duplicate_context_keys_keep_the_evaluation_diagnostic_with_functions() {
+    let env = Environment::new(["x"]).unwrap();
+    for (source, second_key) in [
+        ("{f: function(x) x, f: 1}", 19),
+        ("{x: 1, x: function() 2}", 7),
+    ] {
+        let EvaluationOutcome::NullWithError(error) =
+            env.compile(source).unwrap().evaluate().unwrap()
+        else {
+            panic!("{source}: expected a duplicate key diagnostic");
+        };
+        assert_eq!(error.code, "DUPLICATE_KEY", "{source}");
+        assert_eq!(
+            error.span,
+            feelite::Span {
+                start: second_key,
+                end: second_key + 1,
+                line: 1,
+                column: second_key + 1,
+            },
+            "{source}",
+        );
+    }
+}
+
+#[test]
+fn reserved_function_key_is_rejected_before_the_body() {
+    let source = "{sum: function() missing}";
+    assert_compile_diagnostic(
+        &diagnostic(compile(source)),
+        source,
+        "",
+        "SUBSET_UNSUPPORTED",
+        1..4,
+    );
+}
+
+#[test]
+fn source_function_names_are_visible_only_after_their_entries() {
+    for (source, expected) in [
+        ("{f: function(f) f + 1, r: f(1)}.r", "2"),
+        (
+            "{early: {later: 2}.later, f: function(later) later + 1, iter: for later in [3] return later, later: function() 4, r: [early, f(1), iter, later()]}.r",
+            "[2,2,[3],4]",
+        ),
+    ] {
+        let value = compile(source).unwrap().evaluate_value().unwrap();
+        assert_eq!(value.to_json().unwrap(), expected.as_bytes(), "{source}");
+    }
+}
+
+#[test]
+fn visible_function_names_can_be_members_and_argument_labels() {
+    let env = Environment::new(["data"])
+        .unwrap()
+        .with_host_functions(vec![HostFunction::new(
+            "echo",
+            &["echo"],
+            |_, arguments: &[Value]| {
+                Ok(HostCallReport::Success {
+                    value: arguments[0].clone(),
+                    warnings: Vec::new(),
+                })
+            },
+        )])
+        .unwrap();
+    let input = env
+        .prepare_input([("data", Value::from_json(br#"{"echo":2}"#).unwrap())])
+        .unwrap();
+    let source = "{f: function(x) x + 1, r: f(echo(echo: data.echo))}.r";
+    let value = env
+        .compile(source)
+        .unwrap()
+        .evaluate_prepared_value(&input)
+        .unwrap();
+    assert_eq!(value.to_json().unwrap(), b"3");
+}
+
+#[test]
+fn parsing_and_compiling_agree_on_a_visible_function_name_conflict() {
+    let env = Environment::new([] as [&str; 0]).unwrap();
+    let source = "{f: function() 1, r: {f: 2}}";
+    let options = CompileOptions {
+        source_id: b"names",
+    };
+    let parsed = env.parse(source.as_bytes(), options).err().unwrap();
+    let compiled = diagnostic(compile_with_options(source.as_bytes(), options));
+    assert_compile_diagnostic(&parsed, source, "names", "SUBSET_UNSUPPORTED", 22..23);
+    assert_eq!(parsed, compiled);
 }
 
 // Invalid definitions and decimals retain their diagnostic locations and attribution.

@@ -1,0 +1,59 @@
+'feelite.number.Number.from_i64' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.core.num.I64.unsigned_abs]
+'feelite.number.Number.from_u64' depends on axioms: [propext, Classical.choice, Quot.sound]
+'feelite.number.Number.from_fixed' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.I128.Insts.CoreConvertFromU32.from,
+ feelite.I32.Insts.CoreConvertTryFromI64TryFromIntError.try_from,
+ feelite.I64.Insts.CoreConvertFromU32.from,
+ feelite.Shared0A.Insts.CoreCmpOrd.cmp,
+ feelite.core.num.U64.bit_width,
+ feelite.core.num.U64.trailing_zeros,
+ feelite.alloc.rcs.arc.Arc.get_mut,
+ feelite.alloc.rcs.arc.Arc.new,
+ feelite.alloc.rcs.arc.Arc.Insts.CoreCloneClone.clone,
+ feelite.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'feelite.number.Number.from_parsed_literal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'feelite.number.literal.DecimalDigits.into_number' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.fold]
+'feelite.number.Number.negated' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.I128.Insts.CoreConvertFromU32.from,
+ feelite.I32.Insts.CoreConvertTryFromI64TryFromIntError.try_from,
+ feelite.I64.Insts.CoreConvertFromU32.from,
+ feelite.core.num.I64.abs_diff,
+ feelite.core.num.U64.trailing_zeros,
+ feelite.alloc.rcs.arc.Arc.get_mut,
+ feelite.alloc.rcs.arc.Arc.new,
+ feelite.alloc.rcs.arc.Arc.Insts.CoreCloneClone.clone,
+ feelite.alloc.rcs.arc.Arc.Insts.CoreOpsDerefDeref.deref,
+ feelite.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'feelite.number.Number.absolute' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.I128.Insts.CoreConvertFromU32.from,
+ feelite.I32.Insts.CoreConvertTryFromI64TryFromIntError.try_from,
+ feelite.I64.Insts.CoreConvertFromU32.from,
+ feelite.core.num.I64.abs_diff,
+ feelite.core.num.U64.trailing_zeros,
+ feelite.alloc.rcs.arc.Arc.get_mut,
+ feelite.alloc.rcs.arc.Arc.new,
+ feelite.alloc.rcs.arc.Arc.Insts.CoreCloneClone.clone,
+ feelite.alloc.rcs.arc.Arc.Insts.CoreOpsDerefDeref.deref,
+ feelite.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.NumberConstructionSpec.Stores' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.NumberConstructionSpec.Integers' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.NumberConstructionSpec.Fixed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.NumberConstructionSpec.Parsed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.NumberConstructionSpec.Literal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.NumberConstructionSpec.LiteralBounds' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.NumberConstructionSpec.Signs' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.NumberConstructionSpec.Text' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.NumberConstructionSpec.OutputPaths' depends on axioms: [propext, Classical.choice, Quot.sound]

@@ -1,0 +1,37 @@
+'feelite_decnum.fixed_sqrt.restoring_root_into' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.MutASlice.Insts.CoreIterTraitsCollectIntoIteratorMutATIterMut.into_iter,
+ feelite_decnum.core.num.U64.borrowing_sub,
+ feelite_decnum.core.num.U64.carrying_add,
+ feelite_decnum.core.cmp.Ordering.Insts.CoreCmpPartialEqOrdering.eq,
+ feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.RestoringSquareRootSpec.Inputs' depends on axioms: [propext]
+'Feelite.RestoringSquareRootSpec.Correct' depends on axioms: [propext]
+'Feelite.RestoringSquareRootSpec.Target' depends on axioms: [propext, Quot.sound]
+'Feelite.RestoringSquareRootSpec.ContractsFor' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.RestoringSquareRootSpec.Satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.RestoringSquareRootSpec.Statement' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.MutASlice.Insts.CoreIterTraitsCollectIntoIteratorMutATIterMut.into_iter,
+ feelite_decnum.core.num.U64.borrowing_sub,
+ feelite_decnum.core.num.U64.carrying_add,
+ feelite_decnum.core.cmp.Ordering.Insts.CoreCmpPartialEqOrdering.eq,
+ feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.RestoringSquareRootChecks.rejects_constant' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.RestoringSquareRootChecks.rejects_failure' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.RestoringSquareRootChecks.rejects_small_root' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.RestoringSquareRootChecks.maximal_remainder' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.RestoringSquareRoot.satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.RestoringSquareRoot.restoring_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.MutASlice.Insts.CoreIterTraitsCollectIntoIteratorMutATIterMut.into_iter,
+ feelite_decnum.core.num.U64.borrowing_sub,
+ feelite_decnum.core.num.U64.carrying_add,
+ feelite_decnum.core.cmp.Ordering.Insts.CoreCmpPartialEqOrdering.eq,
+ feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]

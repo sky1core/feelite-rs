@@ -1,0 +1,134 @@
+{
+  "absent": [
+    "Feelite.ExactStack.digitClone",
+    "Feelite.ExactStack.resultClone",
+    "StackExtract.core.result.Result.Insts.CoreCloneClone.clone"
+  ],
+  "conclusions": {
+    "Feelite.ExactStack.binary_step": [],
+    "Feelite.ExactStack.classify": [],
+    "Feelite.ExactStack.copy": [
+      "Feelite.RestatementView.Run"
+    ],
+    "Feelite.ExactStack.delivered": [
+      "Feelite.ExactStack.Delivered"
+    ],
+    "Feelite.ExactStack.diagnostic": [],
+    "Feelite.ExactStack.explanation": [],
+    "Feelite.ExactStack.expression": [
+      "Feelite.ExactStack.Run"
+    ],
+    "Feelite.ExactStack.finish": [
+      "Feelite.RestatementView.Run",
+      "Feelite.RestatementView.NumberCloneReturns",
+      "Feelite.ExactStack.constantReturns"
+    ],
+    "Feelite.ExactStack.fixed_enter": [],
+    "Feelite.ExactStack.fixed_result": [],
+    "Feelite.ExactStack.interpret": [
+      "Feelite.ExactStack.Run"
+    ],
+    "Feelite.ExactStack.observed": [
+      "Feelite.ExactStack.Run"
+    ],
+    "Feelite.ExactStack.right_exact": [
+      "Feelite.RestatementView.Run"
+    ],
+    "Feelite.ExactStack.visit": []
+  },
+  "kinds": {
+    "axiom": [
+      "PublicationExtract.core.result.Result.err",
+      "feelite.alloc.rcs.arc.Arc.Insts.CoreCloneClone.clone"
+    ],
+    "def": [
+      "BinaryExtract.eval.operate_binary",
+      "Feelite.ExactStack.Delivered",
+      "Feelite.ExactStack.Published",
+      "Feelite.ExactStack.Run",
+      "Feelite.RestatementView.NumberCloneReturns",
+      "Feelite.ExactStack.constantReturns",
+      "Feelite.RestatementView.Run",
+      "LinearExactExtract.eval.linear.LinearProgram.lower",
+      "LinearExactExtract.eval.linear.Lower.lower_expr",
+      "LinearExactExtract.eval.source_eval.Machine.read",
+      "LinearExactExtract.eval.source_eval.Machine.take_temp",
+      "LinearExactExtract.eval.source_eval.Machine.write",
+      "LinearExactExtract.eval.source_eval.evaluate",
+      "LinearExactExtract.eval.source_eval.evaluate.observed",
+      "LinearExactExtract.eval.source_eval.run_next",
+      "LinearExactExtract.eval.source_eval.run_next.observed",
+      "LinearExactExtract.eval.source_eval.step",
+      "LinearExactExtract.eval.source_eval.step.observed",
+      "LinearExactExtract.eval.source_eval.step_refusal",
+      "LinearExactExtract.eval.state.StepBudget.new",
+      "LinearExactExtract.eval.state.StepBudget.spend_step",
+      "LinearExactExtract.eval.state.StepBudget.spend_step.observed",
+      "LinearExactExtract.number.NarrowNumber.Insts.CoreCloneClone.clone",
+      "LinearExactExtract.number.Number.Insts.CoreCloneClone.clone",
+      "LinearExactExtract.number.Repr.Insts.CoreCloneClone.clone",
+      "OutcomeCall.eval.evaluate_host_aware_from_state",
+      "OutcomeCall.eval.evaluate_host_aware_from_state.observed",
+      "OutcomeCall.outcome.EvaluationOutcome.into_value_result",
+      "PublicationExtract.eval.publication.validate",
+      "PublicationExtract.number.DigitDomain.diagnostic_fields",
+      "feelite.eval.numeric.arithmetic",
+      "feelite.eval.numeric.fixed_stored_operation",
+      "feelite.eval.numeric.store_exact",
+      "feelite.feelite_decnum.fixed_exact.normalized.exact_arithmetic",
+      "feelite.feelite_decnum.fixed_exact.normalized.mul_active",
+      "feelite.feelite_decnum.fixed_exact.normalized.normalize",
+      "feelite.feelite_decnum.radix_carry.LimbOp",
+      "feelite.feelite_decnum.radix_carry.combine",
+      "feelite.feelite_decnum.radix_carry.combine_equal_width",
+      "feelite.feelite_decnum.radix_carry.combine_equal_width_loop",
+      "feelite.feelite_decnum.radix_carry.combine_equal_width_loop.body",
+      "feelite.feelite_decnum.radix_carry.combine_equal_width.byOp",
+      "feelite.feelite_decnum.radix_carry.combine_equal_width_loop.match_1",
+      "feelite.feelite_decnum.radix_carry.combine_equal_width_loop.body.match_1",
+      "feelite.feelite_decnum.radix_carry.combine_word"
+    ],
+    "inductive": [
+      "feelite_decnum.radix_carry.LimbOp"
+    ],
+    "thm": [
+      "Feelite.BinaryArithmetic.numbers",
+      "Feelite.ExactOperators.binary",
+      "Feelite.ExactOperators.publish",
+      "Feelite.ExactOperators.stored",
+      "Feelite.ExactStack.binary_failure",
+      "Feelite.ExactStack.compute_copied",
+      "Feelite.ExactStack.lowering",
+      "Feelite.ExactStack.run_lowered",
+      "Feelite.ExactStack.run_with_literals",
+      "Feelite.ExactStack.step_binary",
+      "Feelite.ExactStack.step_finish",
+      "Feelite.StackDelivery.accepted",
+      "Feelite.StackDelivery.failed",
+      "Feelite.StackDelivery.refused"
+    ]
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.ExactStack.explanation": "Feelite.ExactStack.Checks.explanation",
+    "Feelite.ExactStack.expression": "Feelite.ExactStack.Checks.expression",
+    "Feelite.ExactStack.observed": "Feelite.ExactStack.Checks.observed",
+    "Feelite.ExactStack.right_exact": "Feelite.ExactStack.Checks.right_exact"
+  },
+  "targets": [
+    "Feelite.ExactStack.binary_step",
+    "Feelite.ExactStack.classify",
+    "Feelite.ExactStack.copy",
+    "Feelite.ExactStack.delivered",
+    "Feelite.ExactStack.diagnostic",
+    "Feelite.ExactStack.explanation",
+    "Feelite.ExactStack.expression",
+    "Feelite.ExactStack.finish",
+    "Feelite.ExactStack.fixed_enter",
+    "Feelite.ExactStack.fixed_result",
+    "Feelite.ExactStack.interpret",
+    "Feelite.ExactStack.observed",
+    "Feelite.ExactStack.right_exact",
+    "Feelite.ExactStack.visit"
+  ]
+}

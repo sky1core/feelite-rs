@@ -1,0 +1,61 @@
+{
+  "absent": [],
+  "conclusions": {
+    "Feelite.IndexSelection.selected": [
+      "Feelite.IndexOperand.answer",
+      "Feelite.IndexOperand.rows",
+      "LinearIndexExtract.eval.source_eval.finish_filter_index"
+    ],
+    "Feelite.IndexSelection.selectedFromWords": [
+      "Feelite.IndexOperand.answer",
+      "Feelite.IndexOperand.rows",
+      "LinearIndexExtract.eval.source_eval.finish_filter_index"
+    ]
+  },
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.IndexOperand.Checks.selection",
+      "Feelite.IndexOperand.answer",
+      "Feelite.IndexOperand.select",
+      "Feelite.IntegerProjection.Checks.projection",
+      "Feelite.IntegerProjection.Correct",
+      "Feelite.IntegerProjection.Within",
+      "Feelite.RestatementView.CloneReturns",
+      "Feelite.RestatementView.Run",
+      "Feelite.RestatementView.WideCopyValue",
+      "LinearIndexExtract.eval.failure.subset_stop",
+      "LinearIndexExtract.eval.source_eval.finish_filter_index",
+      "LinearIndexExtract.number.Number.exact_operand_ref",
+      "LinearIndexExtract.value.Value.Insts.CoreCloneClone.clone",
+      "StackExtract.core.option.Option.and_then",
+      "StackExtract.value.Collection.as_slice",
+      "WordDivisionInPlace.div_word.div_word_in_place_loop.body",
+      "feelite.Feelite.IntegerProjectionSpecIndependent.value",
+      "feelite.core.option.Option.map_or",
+      "feelite.feelite_decnum.fixed_index.fixed_i64"
+    ],
+    "inductive": [],
+    "thm": [
+      "Feelite.BoundaryFinalStatementTypes.storage_value_eq",
+      "Feelite.CoreDivision.integer",
+      "Feelite.IndexOperand.distance",
+      "Feelite.IndexOperand.integer",
+      "Feelite.IndexOperand.read",
+      "Feelite.IndexOperand.reverse",
+      "Feelite.IndexOperand.selected",
+      "Feelite.IntegerBoundary.contracts",
+      "Feelite.IntegerProjection.project",
+      "Feelite.WordDivisionTraversal.agrees",
+      "feelite.Feelite.IntegerProjectionMapOrDischarged.complete",
+      "feelite.Feelite.IntegerProjectionProofs.fixedI64_holds",
+      "feelite.Feelite.IntegerProjectionSpecEquivalence.fixedI64_allowed_iff"
+    ]
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.IndexSelection.selected",
+    "Feelite.IndexSelection.selectedFromWords"
+  ]
+}

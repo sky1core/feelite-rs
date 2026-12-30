@@ -1,0 +1,23 @@
+'feelite_decnum.WithExchange.body' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'feelite_decnum.WithExchange.trailingZeros' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'feelite_decnum.WithExchange.kernel' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.I64.Insts.CoreConvertTryFromI128TryFromIntError.try_from,
+ feelite_decnum.U64.Insts.CoreConvertTryFromI128TryFromIntError.try_from,
+ feelite_decnum.core.num.U64.bit_width,
+ feelite_decnum.core.num.U64.borrowing_sub,
+ feelite_decnum.core.num.U64.carrying_add,
+ feelite_decnum.core.num.U64.carrying_mul_add,
+ feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.slice.Slice.first_mut,
+ feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]

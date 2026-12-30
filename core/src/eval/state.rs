@@ -2,6 +2,7 @@
 use crate::EvaluationContext;
 use crate::Span;
 use crate::host_callbacks::ValidHostFunction;
+use crate::number::WideSlots;
 use crate::slot_map::Slots;
 use crate::{Diagnostic, RuntimeFailure};
 use feelite_decnum::DecimalScale;
@@ -40,6 +41,7 @@ impl StepBudget {
 
 pub(super) struct Evaluation<'a> {
     pub(super) input: Option<&'a Slots>,
+    pub(super) wide_slots: WideSlots,
     pub(super) context: &'a EvaluationContext,
     pub(super) callbacks: &'a [ValidHostFunction],
     pub(super) automatic_scale: DecimalScale,
@@ -73,10 +75,12 @@ impl<'a> Evaluation<'a> {
         input: Option<&'a Slots>,
         automatic_scale: DecimalScale,
         context: &'a EvaluationContext,
+        wide_slots: WideSlots,
     ) -> Self {
         Self {
             input,
             context,
+            wide_slots,
             callbacks: &[],
             automatic_scale,
             division_mode: crate::DivisionMode::default(),
@@ -91,10 +95,6 @@ mod tests {
     use super::*;
     use crate::{EvaluationOutcome, Value};
 
-    fn state(context: &EvaluationContext) -> Evaluation<'_> {
-        Evaluation::with_context(None, feelite_decnum::DecimalScale::DEFAULT, context)
-    }
-
     #[test]
     fn spending_data_stops_on_cancellation() {
         let (cancelled, signal) = EvaluationContext::cancellable();
@@ -106,7 +106,13 @@ mod tests {
             column: 1,
         };
         assert!(matches!(
-            state(&cancelled).spend_data(span, "all", 1),
+            Evaluation::with_context(
+                None,
+                DecimalScale::DEFAULT,
+                &cancelled,
+                WideSlots::default()
+            )
+            .spend_data(span, "all", 1),
             Err(RuntimeFailure::Cancelled)
         ));
     }

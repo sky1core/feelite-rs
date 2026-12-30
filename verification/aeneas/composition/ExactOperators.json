@@ -1,0 +1,83 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.BoundaryResults.ArithmeticExecutionTarget",
+      "Feelite.BoundarySpec.Holds",
+      "Feelite.DecimalStorage.Fits",
+      "Feelite.ExactOperators.Projection",
+      "Feelite.PowerDiagnostics.Text",
+      "Feelite.PowerDiagnostics.numeric",
+      "Feelite.RestatementView.IsNarrow",
+      "Feelite.RestatementView.WideReads",
+      "Feelite.RestatementView.stored",
+      "PublicationExtract.eval.publication.validate",
+      "feelite.eval.numeric.fixed_stored_operation",
+      "feelite.eval.numeric.store_exact",
+      "feelite.feelite_decnum.decimal_limb.scale_words_loop",
+      "feelite.feelite_decnum.decimal_limb.scale_words_loop.body",
+      "feelite.feelite_decnum.fixed_exact.normalized.WideNormalization.Insts.Feelite_decnumFixed_exactNormalizedNormalization.strip",
+      "feelite.feelite_decnum.fixed_exact.normalized.exact_arithmetic",
+      "feelite.feelite_decnum.fixed_exact.normalized.mul_active",
+      "feelite.feelite_decnum.fixed_exact.normalized.mul_active_loop0",
+      "feelite.feelite_decnum.fixed_exact.normalized.normalize",
+      "feelite.feelite_decnum.payload.integer_words",
+      "feelite.feelite_decnum.payload.integer_words.closure",
+      "feelite.feelite_decnum.radix_carry.LimbOp",
+      "feelite.feelite_decnum.radix_carry.LimbOp.ofSub",
+      "feelite.feelite_decnum.radix_carry.combine",
+      "feelite.feelite_decnum.radix_carry.combine_equal_width",
+      "feelite.feelite_decnum.radix_carry.combine_equal_width.byOp",
+      "feelite.feelite_decnum.radix_carry.combine_equal_width_loop",
+      "feelite.feelite_decnum.radix_carry.combine_equal_width_loop.body",
+      "feelite.feelite_decnum.radix_carry.combine_equal_width_loop.body.match_1",
+      "feelite.feelite_decnum.radix_carry.combine_equal_width_loop.match_1",
+      "feelite.feelite_decnum.radix_carry.combine_word",
+      "feelite.number.decimal_text.stored_number"
+    ],
+    "inductive": [],
+    "thm": [
+      "Feelite.BoundaryArithmeticProof.core_eq",
+      "Feelite.BoundaryArithmeticProof.with_kernel_storage",
+      "Feelite.BoundaryCommon.store_exact",
+      "Feelite.BoundaryCommon.store_exact_of_classification",
+      "Feelite.BoundaryDigits.ArithmeticPremises.contracts",
+      "Feelite.DecimalArithmetic.success_iff",
+      "Feelite.DecimalClassificationProved.contracts",
+      "Feelite.DecimalClassificationProved.digitCount",
+      "Feelite.ExactOperators.core",
+      "Feelite.ExactOperators.domain",
+      "Feelite.IteratorOrder.reversedWordsValue",
+      "feelite.Feelite.ArithmeticWordOrder.premise",
+      "feelite.Feelite.ArithmeticWordSearch.premise",
+      "feelite.Feelite.NormalizeWordSearch.premiseFor",
+      "feelite.Feelite.ExactDecimalArithmeticProof.canonical_holds"
+    ]
+  },
+  "premises": {
+    "Feelite.ExactOperators.publish": [
+      "Feelite.ExactOperators.Projection",
+      "Feelite.PowerDiagnostics.Text"
+    ]
+  },
+  "statements": {
+    "Feelite.ExactOperators.binary": "Feelite.ExactOperators.Checks.binary",
+    "Feelite.ExactOperators.boundary": "Feelite.ExactOperators.Checks.boundary",
+    "Feelite.ExactOperators.public_operands": "Feelite.ExactOperators.Checks.public_operands",
+    "Feelite.ExactOperators.stored": "Feelite.ExactOperators.Checks.stored"
+  },
+  "targets": [
+    "Feelite.ArithmeticWordOrder.premise",
+    "Feelite.BoundaryCommon.store_exact",
+    "Feelite.ExactOperators.binary",
+    "Feelite.ExactOperators.boundary",
+    "Feelite.ExactOperators.core",
+    "Feelite.ExactOperators.domain",
+    "Feelite.ExactOperators.normalize",
+    "Feelite.ExactOperators.public_operands",
+    "Feelite.ExactOperators.publish",
+    "Feelite.ExactOperators.stored"
+  ]
+}

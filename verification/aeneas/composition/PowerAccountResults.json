@@ -1,0 +1,18 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.PowerAccountResults.charged",
+    "Feelite.PowerAccountResults.inputs",
+    "Feelite.PowerAccountResults.outcomes",
+    "Feelite.PowerAccountResults.pass"
+  ]
+}

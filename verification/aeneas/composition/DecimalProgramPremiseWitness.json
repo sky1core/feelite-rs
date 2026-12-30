@@ -1,0 +1,45 @@
+{
+  "absent": [],
+  "conclusions": {
+    "Feelite.DecimalProgramPremiseWitness.arcClone_iff": [
+      "Feelite.DecimalProgramPremiseWitness.ArcCloneFor"
+    ],
+    "Feelite.DecimalProgramPremiseWitness.contextSatisfiable": [
+      "Feelite.ProgramProof.SlotsTakeFor",
+      "Feelite.DecimalProgramPremiseWitness.WideReadsFor",
+      "Feelite.DecimalProgramPremiseWitness.WideCopyValueFor"
+    ],
+    "Feelite.DecimalProgramPremiseWitness.evaluationSatisfiable": [
+      "Feelite.ProgramProof.SlotsTakeFor",
+      "Feelite.DecimalProgramPremiseWitness.ArcCloneFor"
+    ],
+    "Feelite.DecimalProgramPremiseWitness.slotsTake_iff": [
+      "Feelite.ProgramProof.SlotsTakeFor"
+    ],
+    "Feelite.DecimalProgramPremiseWitness.wideCopyValue_iff": [
+      "Feelite.DecimalProgramPremiseWitness.WideCopyValueFor"
+    ],
+    "Feelite.DecimalProgramPremiseWitness.wideReads_iff": [
+      "Feelite.DecimalProgramPremiseWitness.WideReadsFor"
+    ]
+  },
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.DecimalProgramPremiseWitness.contextSatisfiable": "Feelite.DecimalProgramPremiseWitness.ContextSatisfiable",
+    "Feelite.DecimalProgramPremiseWitness.evaluationSatisfiable": "Feelite.DecimalProgramPremiseWitness.EvaluationSatisfiable"
+  },
+  "targets": [
+    "Feelite.DecimalProgramPremiseWitness.arcClone_iff",
+    "Feelite.DecimalProgramPremiseWitness.contextSatisfiable",
+    "Feelite.DecimalProgramPremiseWitness.evaluationSatisfiable",
+    "Feelite.DecimalProgramPremiseWitness.slotsTake_iff",
+    "Feelite.DecimalProgramPremiseWitness.wideCopyValue_iff",
+    "Feelite.DecimalProgramPremiseWitness.wideReads_iff"
+  ]
+}

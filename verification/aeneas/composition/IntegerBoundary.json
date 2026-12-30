@@ -1,0 +1,37 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.BoundaryFinalStatementTypes.IterationExecutionTarget",
+      "Feelite.BoundaryResults.ParityExecutionTarget",
+      "Feelite.IntegerBoundary.Statement",
+      "WordDivisionInPlace.div_word.div_word_in_place_loop.body",
+      "feelite.eval.builtin_scalar.parity",
+      "feelite.eval.iteration_endpoint",
+      "feelite.feelite_decnum.fixed_index.bounded_integer_endpoint",
+      "feelite.feelite_decnum.fixed_index.fixed_i64",
+      "feelite.feelite_decnum.fixed_index.integer_parity",
+      "feelite.number.Number.exact_operand_ref"
+    ],
+    "inductive": [],
+    "thm": [
+      "Feelite.BoundaryEndpointProof.holds",
+      "Feelite.BoundaryParityProof.holds",
+      "Feelite.CoreDivision.integer",
+      "Feelite.WordDivisionTraversal.agrees",
+      "feelite.Feelite.IntegerProjectionMapOrDischarged.complete",
+      "feelite.Feelite.IntegerProjectionProofs.integerParity_holds",
+      "feelite.Feelite.IntegerProjectionProofs.iterationEndpoint_holds"
+    ]
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.IntegerBoundary.projections": "Feelite.IntegerBoundary.Statement"
+  },
+  "targets": [
+    "Feelite.IntegerBoundary.contracts",
+    "Feelite.IntegerBoundary.projections"
+  ]
+}

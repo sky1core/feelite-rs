@@ -1,0 +1,4 @@
+import ExactDecimalArithmeticSpec
+
+#print axioms feelite_decnum.fixed_exact.normalized.exact_arithmetic
+#print axioms Feelite.ExactDecimalArithmeticSpec.Target

@@ -1,0 +1,12 @@
+'Feelite.IntegerProjectionEndpointAgreement.result' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.core.num.U64.carrying_mul_add,
+ feelite.core.slice.Slice.first_mut,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.IntegerProjectionEndpointAgreement.independent' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.core.num.U64.carrying_mul_add,
+ feelite.core.slice.Slice.first_mut,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]

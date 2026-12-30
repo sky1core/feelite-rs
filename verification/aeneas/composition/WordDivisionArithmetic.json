@@ -1,0 +1,22 @@
+{
+  "absent": [],
+  "conclusions": {
+    "Feelite.LinkedArithmetic.normalization_division": [
+      "Feelite.WordDivisionModel.divWordModel"
+    ]
+  },
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.DecimalNormalization.InPlaceDivContractFor",
+      "Feelite.DecimalNormalization.SeparateDivContractFor"
+    ],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.LinkedArithmetic.normalization_division"
+  ]
+}

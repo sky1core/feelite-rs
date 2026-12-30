@@ -1,0 +1,38 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "BinaryExtract.eval.operate_binary",
+      "BinaryExtract.eval.operate_binary_loop.body",
+      "Feelite.IteratorOrder.IteratorCmpPremise",
+      "Feelite.IteratorOrder.ReferenceOrdAt",
+      "Feelite.PowerAgreement.Arm",
+      "WordDivisionInPlace.div_word.div_word_in_place_loop.body",
+      "feelite.feelite_decnum.fixed_index.fixed_i64"
+    ],
+    "inductive": [],
+    "thm": [
+      "Feelite.CoreByteSearch.premise",
+      "Feelite.CoreDivision.integer",
+      "Feelite.PowerAgreement.premises",
+      "Feelite.PowerBinary.correct",
+      "Feelite.PowerDigitsByteSearch.standard",
+      "Feelite.PowerPreparation.classification_contracts",
+      "Feelite.PowerPreparation.integer",
+      "Feelite.RoundedPowerCoreOrder.order",
+      "Feelite.RoundedPowerStageOrder.iteratorLex",
+      "Feelite.WordDivisionTraversal.agrees",
+      "Feelite.WordIterLex.premise"
+    ]
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.PowerAgreement.binary",
+    "Feelite.PowerAgreement.binaryFromWords",
+    "Feelite.PowerAgreement.premises",
+    "Feelite.PowerAgreement.stage"
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.DecimalDivision.remainder_overflow": "Feelite.DecimalDivision.RemainderOverflowTarget"
+  },
+  "targets": [
+    "Feelite.DecimalDivision.division",
+    "Feelite.DecimalDivision.fraction_overflow",
+    "Feelite.DecimalDivision.grid",
+    "Feelite.DecimalDivision.integer_overflow",
+    "Feelite.DecimalDivision.modulo",
+    "Feelite.DecimalDivision.public_directed",
+    "Feelite.DecimalDivision.public_divround_zero",
+    "Feelite.DecimalDivision.public_exact_overflow",
+    "Feelite.DecimalDivision.public_modulo",
+    "Feelite.DecimalDivision.public_remainder",
+    "Feelite.DecimalDivision.public_rounded_overflow",
+    "Feelite.DecimalDivision.quotient_bound",
+    "Feelite.DecimalDivision.remainder_overflow",
+    "Feelite.DecimalDivision.rounded_fits"
+  ]
+}

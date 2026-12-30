@@ -1,0 +1,59 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.JsonNumbers.failure",
+      "Feelite.JsonPublic.wire",
+      "Feelite.DecimalTextRenderingSpec.Plain",
+      "JsonExtract.codepoint",
+      "JsonExtract.json_interchange.JsonError.Insts.CoreConvertFromWireError.from",
+      "JsonExtract.json_interchange.Value.to_json",
+      "JsonExtract.json_interchange.Value.to_tagged_json",
+      "JsonExtract.json_interchange.encode",
+      "JsonExtract.json_interchange.write_value",
+      "JsonExtract.json_wire.Writer.finish",
+      "JsonExtract.json_wire.Writer.put",
+      "JsonExtract.json_wire.Writer.quoted",
+      "JsonExtract.json_wire.Writer.quoted_decimal",
+      "JsonExtract.json_wire.Writer.quoted_loop",
+      "JsonExtract.value.ValueLayout.check_size",
+      "RenderExtract.value.Value.layout",
+      "feelite.number.Number.public_domain",
+      "feelite.number.NarrowFlags.public_domain",
+      "Feelite.RestatementView.IsNarrow",
+      "Feelite.RestatementView.WideReads",
+      "Feelite.RestatementView.stored",
+      "feelite.number.Number.render_checked_digits",
+      "feelite.number.decimal_text.PlainDecimal.as_bytes",
+      "feelite.number.decimal_text.render_number"
+    ],
+    "inductive": [],
+    "thm": [
+      "Feelite.CoreWriter.writer",
+      "Feelite.DecimalClassificationProved.Calls.contracts",
+      "Feelite.DecimalConversion.Calls.contracts",
+      "Feelite.JsonNumbers.diagnostic",
+      "Feelite.JsonNumbers.public_bytes",
+      "Feelite.JsonNumbers.rejected",
+      "Feelite.JsonNumbers.rendered",
+      "Feelite.JsonNumbers.standard",
+      "Feelite.JsonNumbers.wrapped",
+      "Feelite.JsonPublic.admitNumber",
+      "Feelite.JsonPublic.encoded",
+      "Feelite.JsonPublic.raw",
+      "Feelite.JsonPublic.rejected",
+      "Feelite.JsonQuoted.pass",
+      "Feelite.JsonQuoted.quote",
+      "Feelite.JsonWire.decimal"
+    ]
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.JsonPublic.encodeNumber": "Feelite.JsonPublic.Checks.encodeNumber"
+  },
+  "targets": [
+    "Feelite.JsonPublic.encodeNumber"
+  ]
+}

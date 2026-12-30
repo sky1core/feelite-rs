@@ -1,0 +1,22 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.WordDivisionTraversal.agrees",
+    "Feelite.WordDivisionTraversal.divide",
+    "Feelite.WordDivisionTraversal.flip_twice",
+    "Feelite.WordDivisionTraversal.result",
+    "Feelite.WordDivisionTraversal.step",
+    "Feelite.WordDivisionTraversal.stop",
+    "Feelite.WordDivisionTraversal.walk",
+    "Feelite.WordDivisionTraversal.write"
+  ]
+}

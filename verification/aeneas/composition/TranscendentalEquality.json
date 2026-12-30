@@ -1,0 +1,19 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.TranscendentalEquality.reduced",
+    "Feelite.TranscendentalEquality.same_nonzero",
+    "Feelite.TranscendentalEquality.same_root",
+    "Feelite.TranscendentalEquality.sqrt_accepts",
+    "Feelite.TranscendentalEquality.zero_kernel"
+  ]
+}

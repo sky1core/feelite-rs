@@ -1,0 +1,6 @@
+'feelite.BorrowedCombine.available' depends on axioms: [propext, Classical.choice, Quot.sound]
+'feelite.BorrowedCombine.agrees' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.core.num.U64.borrowing_sub,
+ feelite.core.num.U64.carrying_add]

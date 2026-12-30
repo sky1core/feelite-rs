@@ -24,6 +24,57 @@ const fn powers10() -> [[u64; 4]; 78] {
     powers
 }
 
+pub(crate) const POWER10_BITS: [u32; POWERS10.len()] = power10_bits();
+
+const fn power10_bits() -> [u32; POWERS10.len()] {
+    let mut bits = [0; POWERS10.len()];
+    let mut i = 0;
+    while i < bits.len() {
+        let mut word = 3;
+        while POWERS10[i][word] == 0 {
+            word -= 1;
+        }
+        bits[i] = 64 * word as u32 + 64 - POWERS10[i][word].leading_zeros();
+        i += 1;
+    }
+    bits
+}
+
+#[inline]
+pub(crate) fn scaled_bit_bound(bits: u32, places: usize) -> u32 {
+    if places == 0 {
+        bits
+    } else {
+        bits + POWER10_BITS[places]
+    }
+}
+
+#[inline]
+pub(crate) fn coefficient_u128(low: u64, high: u64) -> u128 {
+    (u128::from(high) << 64) | u128::from(low)
+}
+
+#[inline]
+pub(crate) fn power10_u128(places: u32) -> u128 {
+    let [low, high, _, _] = POWERS10[places as usize];
+    coefficient_u128(low, high)
+}
+
+fn estimate_decimal_digits(bits: u32) -> u32 {
+    (bits * 1233) >> 12
+}
+
+#[inline]
+pub(crate) fn digits_u128(coefficient: u128) -> i64 {
+    let estimate = estimate_decimal_digits(128 - coefficient.leading_zeros());
+    let increment = if coefficient == 0 || coefficient >= power10_u128(estimate) {
+        1
+    } else {
+        0
+    };
+    i64::from(estimate) + increment
+}
+
 #[cfg(verus_keep_ghost)]
 use vstd::{arithmetic::power::pow, prelude::*};
 
@@ -58,13 +109,12 @@ impl Uint256 {
     }
 
     pub fn digits(self) -> i64 {
-        let width = crate::payload::coefficient_width(&self.0) as u32;
-        let estimate = (width * 1233) >> 12;
-        if width == 0 || self.cmp_mag(Self(POWERS10[estimate as usize])) >= 0 {
-            i64::from(estimate) + 1
-        } else {
-            i64::from(estimate)
+        let [low, high, upper, top] = self.0;
+        if upper | top == 0 {
+            return digits_u128(coefficient_u128(low, high));
         }
+        let estimate = estimate_decimal_digits(crate::payload::coefficient_width(&self.0) as u32);
+        i64::from(estimate) + i64::from(self.cmp_mag(Self(POWERS10[estimate as usize])) >= 0)
     }
 
     pub(crate) fn split_decimal_blocks(self, mut block: impl FnMut(u64)) -> u64 {

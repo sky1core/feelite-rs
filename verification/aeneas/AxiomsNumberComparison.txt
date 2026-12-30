@@ -1,0 +1,27 @@
+'_private.NumberParts.0.Feelite.NumberParts.sign_monotone' depends on axioms: [propext, Quot.sound]
+'_private.NumberParts.0.Feelite.NumberParts.sign_bounds' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.NumberParts.0.Feelite.NumberParts.unit_sign_mul' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.NumberParts.0.Feelite.NumberParts.negative_flag_of_value_negative' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.NumberParts.0.Feelite.NumberParts.nonnegative_flag_of_value_positive' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Feelite.NumberParts.fixed_parts_order_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.num.I64.abs_diff,
+ feelite_decnum.core.num.U64.carrying_mul_add,
+ feelite_decnum.core.slice.Slice.first_mut,
+ feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.NumberComparison.number_compare_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.Shared0A.Insts.CoreCmpOrd.cmp,
+ feelite.core.num.I64.abs_diff,
+ feelite.core.num.U64.carrying_mul_add,
+ feelite.core.slice.Slice.first_mut,
+ feelite.alloc.rcs.arc.Arc.Insts.CoreOpsDerefDeref.deref,
+ feelite.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]

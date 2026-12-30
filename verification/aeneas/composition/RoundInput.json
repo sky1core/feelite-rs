@@ -1,0 +1,46 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.IntegerProjection.Checks.projection",
+      "Feelite.IntegerProjection.Correct",
+      "Feelite.IntegerProjection.Within",
+      "Feelite.RoundInput.Argument",
+      "Feelite.RoundInput.argumentResult",
+      "Feelite.RoundInput.diagnostic",
+      "StackExtract.eval.numeric.integer_argument",
+      "WordDivisionInPlace.div_word.div_word_in_place_loop.body",
+      "feelite.Feelite.IntegerProjectionSpecIndependent.value",
+      "feelite.feelite_decnum.fixed_index.fixed_i64",
+      "feelite.number.Number.exact_operand_ref"
+    ],
+    "inductive": [],
+    "thm": [
+      "Feelite.BoundaryFinalStatementTypes.storage_value_eq",
+      "Feelite.CoreDivision.integer",
+      "Feelite.IntegerBoundary.contracts",
+      "Feelite.IntegerProjection.project",
+      "Feelite.WordDivisionTraversal.agrees",
+      "feelite.Feelite.IntegerProjectionMapOrDischarged.complete",
+      "feelite.Feelite.IntegerProjectionProofs.fixedI64_holds",
+      "feelite.Feelite.IntegerProjectionSpecEquivalence.fixedI64_allowed_iff"
+    ]
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.IntegerProjection.project": "Feelite.IntegerProjection.Checks.project",
+    "Feelite.IntegerProjection.projectFromWords": "Feelite.IntegerProjection.Checks.projectFromWords",
+    "Feelite.RoundInput.argument": "Feelite.RoundInput.Checks.argument",
+    "Feelite.RoundInput.argumentFromWords": "Feelite.RoundInput.Checks.argumentFromWords",
+    "Feelite.RoundInput.null_argument": "Feelite.RoundInput.Checks.null_argument"
+  },
+  "targets": [
+    "Feelite.IntegerProjection.project",
+    "Feelite.IntegerProjection.projectFromWords",
+    "Feelite.RoundInput.argument",
+    "Feelite.RoundInput.argumentFromWords",
+    "Feelite.RoundInput.null_argument"
+  ]
+}

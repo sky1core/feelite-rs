@@ -1,0 +1,19 @@
+'feelite_decnum.fixed_exact.normalized.separated_fixed_sum_cannot_fit' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'feelite_decnum.fixed_exact.normalized.separated_exact_sum_cannot_fit' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Feelite.SeparatedSumBandSpec.Total' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SeparatedSumBandSpec.Earlier' depends on axioms: [propext]
+'Feelite.SeparatedSumBandSpec.contribution' depends on axioms: [propext]
+'Feelite.SeparatedSumBandSpec.Dominance' depends on axioms: [propext]
+'Feelite.SeparatedSumBandSpec.PairStatement' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SeparatedSumBandSpec.BandStatement' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SeparatedSumBandChecks.pair_rejects_constant' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SeparatedSumBandChecks.bands_reject_constant' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SeparatedSumBandChecks.last_fitting_gaps' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SeparatedSumBandChecks.zero_gap_can_overflow' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SeparatedSumBand.pair_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SeparatedSumBand.dominant' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SeparatedSumBand.bands_correct' depends on axioms: [propext, Classical.choice, Quot.sound]

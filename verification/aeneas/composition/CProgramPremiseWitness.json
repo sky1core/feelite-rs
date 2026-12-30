@@ -1,0 +1,30 @@
+{
+  "absent": [],
+  "conclusions": {
+    "Feelite.CProgramPremiseWitness.programTake_iff": [
+      "Feelite.ProgramProof.ProgramTakeFor"
+    ],
+    "Feelite.CProgramPremiseWitness.satisfiable": [
+      "Feelite.ProgramProof.ProgramTakeFor",
+      "Feelite.ProgramProof.SlotsTakeFor"
+    ],
+    "Feelite.CProgramPremiseWitness.slotsTake_iff": [
+      "Feelite.ProgramProof.SlotsTakeFor"
+    ]
+  },
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.CProgramPremiseWitness.satisfiable": "Feelite.CProgramPremiseWitness.Satisfiable"
+  },
+  "targets": [
+    "Feelite.CProgramPremiseWitness.programTake_iff",
+    "Feelite.CProgramPremiseWitness.satisfiable",
+    "Feelite.CProgramPremiseWitness.slotsTake_iff"
+  ]
+}

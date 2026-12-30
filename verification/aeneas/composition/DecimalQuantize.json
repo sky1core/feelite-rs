@@ -1,0 +1,23 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.DecimalQuantize.bracket",
+    "Feelite.DecimalQuantize.ceiling_one",
+    "Feelite.DecimalQuantize.ceiling_overflow",
+    "Feelite.DecimalQuantize.coarse",
+    "Feelite.DecimalQuantize.no_change",
+    "Feelite.DecimalQuantize.nonpositive",
+    "Feelite.DecimalQuantize.public_input",
+    "Feelite.DecimalQuantize.round",
+    "Feelite.DecimalQuantize.storage_iff"
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.OperatorOperands.power_call",
+    "Feelite.OperatorOperands.power_lists",
+    "Feelite.OperatorOperands.power_null",
+    "Feelite.OperatorOperands.power_null_independent",
+    "Feelite.OperatorOperands.power_rejected",
+    "Feelite.PowerOperation.operate_null_dispatch",
+    "Feelite.PowerOperation.operate_null_representation_independent"
+  ]
+}

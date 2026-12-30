@@ -1,0 +1,25 @@
+'feelite_decnum.fixed_exact.product.split_factors' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.ProductDecimalFactorsSpec.Exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.ProductDecimalFactorsSpec.Split' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.ProductDecimalFactorsSpec.Product' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.ProductDecimalFactorsSpec.Products' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.ProductDecimalFactorsSpec.Premise' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.ProductDecimalFactorsSpec.Satisfiable' depends on axioms: [propext, Quot.sound]
+'Feelite.ProductDecimalFactorsSpec.SplitStatement' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.ProductDecimalFactorsSpec.ProductStatement' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.ProductDecimalFactorsChecks.split_rejects_constant' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.ProductDecimalFactorsChecks.split_rejects_always_failing' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Feelite.ProductDecimalFactorsChecks.exact_rejects_insufficient_exponents' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Feelite.ProductDecimalFactorsChecks.exact_rejects_spurious_factors' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Feelite.ProductDecimalFactorsChecks.stripped_overflow_without_early_conditions' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Feelite.ProductDecimalFactors.satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.ProductDecimalFactors.split_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.ProductDecimalFactors.product_correct' depends on axioms: [propext, Classical.choice, Quot.sound]

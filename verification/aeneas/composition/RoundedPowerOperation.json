@@ -1,0 +1,27 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.PowerOperation.lifted_failure",
+    "Feelite.PowerOperation.lifted_number",
+    "Feelite.PowerOperation.operate_allowed_failure",
+    "Feelite.PowerOperation.operate_null_iff",
+    "Feelite.PowerOperation.operate_observed_cutoff",
+    "Feelite.PowerOperation.operate_observed_failure",
+    "Feelite.PowerOperation.operate_observed_outcomes",
+    "Feelite.PowerOperation.operate_proved_allowed_failure",
+    "Feelite.PowerOperation.operate_proved_returned_equal",
+    "Feelite.PowerOperation.operate_proved_returned_number",
+    "Feelite.PowerOperation.operate_returned_equal",
+    "Feelite.PowerOperation.operate_returned_number",
+    "Feelite.PowerOperation.rounded_exact_integer"
+  ]
+}

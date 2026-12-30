@@ -1,0 +1,20 @@
+fixedI64_targets_equiv
+  (f : Feelite.IntegerProjectionSpec.FixedExactDecimal → Aeneas.Std.Result feelite_decnum.fixed_index.FixedI64) :
+  Feelite.IntegerProjectionFinalStatementTypes.FixedI64Target f ↔
+    Feelite.IntegerProjectionSpecIndependent.FixedI64Target f
+integerParity_targets_equiv
+  (f : Feelite.IntegerProjectionSpec.FixedExactDecimal → Aeneas.Std.Result feelite_decnum.fixed_index.IntegerParity) :
+  Feelite.IntegerProjectionFinalStatementTypes.IntegerParityTarget f ↔
+    Feelite.IntegerProjectionSpecIndependent.IntegerParityTarget f
+iterationEndpoint_targets_equiv
+  (f :
+    Feelite.IntegerProjectionSpec.FixedExactDecimal →
+      Aeneas.Std.Result Feelite.IntegerProjectionFinalStatementTypes.IterationResult) :
+  Feelite.IntegerProjectionFinalStatementTypes.IterationEndpointTarget f ↔
+    Feelite.IntegerProjectionSpecIndependent.IterationEndpointTarget f
+'fixedI64_targets_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'integerParity_targets_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'iterationEndpoint_targets_equiv' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.IntegerProjectionSpecIndependent.iteration_exists_unique' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

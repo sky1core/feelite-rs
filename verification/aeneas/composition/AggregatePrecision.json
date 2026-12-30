@@ -1,0 +1,32 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.AggregatePrecision.attained",
+    "Feelite.AggregatePrecision.product_bounded",
+    "Feelite.AggregatePrecision.product_calls_iff",
+    "Feelite.AggregatePrecision.product_iff",
+    "Feelite.AggregatePrecision.product_orders",
+    "Feelite.AggregatePrecision.product_violation",
+    "Feelite.AggregatePrecision.product_witness",
+    "Feelite.AggregatePrecision.sum_bounded",
+    "Feelite.AggregatePrecision.sum_calls_iff",
+    "Feelite.AggregatePrecision.sum_iff",
+    "Feelite.AggregatePrecision.sum_orders",
+    "Feelite.AggregatePrecision.sum_violation",
+    "Feelite.AggregatePrecision.sum_witness",
+    "Feelite.DecimalStorage.mul_digits",
+    "Feelite.DecimalStorage.nines",
+    "Feelite.PublicAggregates.all_orders",
+    "Feelite.PublicAggregates.product_returns",
+    "Feelite.PublicAggregates.sum_returns"
+  ]
+}

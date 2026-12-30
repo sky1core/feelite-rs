@@ -1,0 +1,38 @@
+{
+  "absent": [],
+  "conclusions": {
+    "Feelite.IndexProgramPremiseWitness.indexShared_iff": [
+      "Feelite.IndexProgramPremiseWitness.SharedFor"
+    ],
+    "Feelite.IndexProgramPremiseWitness.satisfiable": [
+      "Feelite.ProgramProof.SlotsTakeFor",
+      "Feelite.ProgramPremiseWitness.WideReadsFor",
+      "Feelite.ProgramPremiseWitness.WideCopyValueFor",
+      "Feelite.ProgramPremiseWitness.CloneReturnsFor",
+      "Feelite.IndexProgramPremiseWitness.UnsignedAbsFor",
+      "Feelite.IndexProgramPremiseWitness.SharedFor"
+    ],
+    "Feelite.IndexProgramPremiseWitness.slotsTake_iff": [
+      "Feelite.ProgramProof.SlotsTakeFor"
+    ],
+    "Feelite.IndexProgramPremiseWitness.unsignedAbs_iff": [
+      "Feelite.IndexProgramPremiseWitness.UnsignedAbsFor"
+    ]
+  },
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.IndexProgramPremiseWitness.satisfiable": "Feelite.IndexProgramPremiseWitness.Satisfiable"
+  },
+  "targets": [
+    "Feelite.IndexProgramPremiseWitness.indexShared_iff",
+    "Feelite.IndexProgramPremiseWitness.satisfiable",
+    "Feelite.IndexProgramPremiseWitness.slotsTake_iff",
+    "Feelite.IndexProgramPremiseWitness.unsignedAbs_iff"
+  ]
+}

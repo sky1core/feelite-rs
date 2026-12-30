@@ -1,0 +1,49 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.RenderCharge.Paid",
+      "Feelite.RenderDispatch.arityError",
+      "Feelite.RenderSpelling.ResultFor",
+      "PowerBudgetExtract.eval.account_data",
+      "RenderExtract.eval.content_units",
+      "RenderExtract.eval.contents",
+      "RenderExtract.eval.conversion.StringRendering.advance",
+      "RenderExtract.eval.conversion.StringRendering.write",
+      "RenderExtract.eval.conversion.render_string",
+      "RenderExtract.eval.conversion.render_string_loop",
+      "RenderExtract.eval.conversion.render_string_loop.body",
+      "RenderExtract.eval.data_units",
+      "RenderExtract.eval.finish_conversion",
+      "RenderExtract.eval.publication.validate",
+      "RenderExtract.value.Value.is_null",
+      "RenderExtract.value.Value.layout"
+    ],
+    "inductive": [
+      "Feelite.RenderCharge.Metered"
+    ],
+    "thm": [
+      "Feelite.CoreWriter.writer",
+      "Feelite.DecimalClassificationProved.Calls.contracts",
+      "Feelite.DecimalConversion.Calls.contracts",
+      "Feelite.PowerBinary.charge",
+      "Feelite.RenderCharge.dispatch",
+      "Feelite.RenderCharge.measure",
+      "Feelite.RenderCharge.paid",
+      "Feelite.RenderDispatch.arity",
+      "Feelite.RenderDispatch.boolean",
+      "Feelite.RenderDispatch.null",
+      "Feelite.RenderDispatch.string",
+      "Feelite.RenderValue.finish"
+    ]
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.RenderDispatch.arguments": "Feelite.RenderDispatch.Checks.arguments"
+  },
+  "targets": [
+    "Feelite.RenderDispatch.arguments"
+  ]
+}

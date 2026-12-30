@@ -78,6 +78,71 @@ fn narrow_powers_and_fixed_arithmetic_are_exact() {
 }
 
 #[test]
+fn power_preserves_results_across_coefficient_and_scale_widths() {
+    let env = Environment::new(Vec::<&str>::new()).unwrap();
+    for (source, expected) in [
+        ("2097151 ** 6", "85070348341609514058038700726445670401"),
+        ("5 ** 42", "227373675443232059478759765625"),
+        ("5 ** 43", "1136868377216160297393798828125"),
+        ("1 ** 128", "1"),
+        ("1 ** 129", "1"),
+        ("(-1) ** 127", "-1"),
+        (
+            "9999999999999999999 ** 2",
+            "99999999999999999980000000000000000001",
+        ),
+        ("4294967295 ** 2", "18446744065119617025"),
+        ("4294967296 ** 2", "18446744073709551616"),
+        (
+            "1844674407370955161.5 ** 2 - 3402823669209384634264811192843491082",
+            "0.25",
+        ),
+        (
+            "1844674407370955161.6 ** 2 - 3402823669209384634633746074317682114",
+            "0.56",
+        ),
+        ("(-12) ** 3", "-1728"),
+        ("(-12) ** 4", "20736"),
+        ("1.5 ** 2", "2.25"),
+        ("1.50 ** 2", "2.25"),
+        ("2.0 ** 3", "8"),
+        ("(-1.50) ** 1", "-1.5"),
+        ("0.1 ** 19", "0.0000000000000000001"),
+        ("0.1 ** 20", "0"),
+    ] {
+        let value = env.compile(source).unwrap().evaluate_value().unwrap();
+        assert_eq!(
+            value.as_number().unwrap().to_decimal_text().unwrap(),
+            expected,
+            "{source}"
+        );
+    }
+    for (scale, source, expected) in [
+        (0, "1.5 ** 2", "2"),
+        (38, "0.1 ** 38", "0.00000000000000000000000000000000000001"),
+        (38, "0.1 ** 39", "0"),
+    ] {
+        let env = Environment::from_declarations_with_automatic_rounding_scale([], scale).unwrap();
+        let value = env.compile(source).unwrap().evaluate_value().unwrap();
+        assert_eq!(
+            value.as_number().unwrap().to_decimal_text().unwrap(),
+            expected,
+            "{source} at scale {scale}"
+        );
+    }
+    for source in ["10 ** 38", "(10000000000000000001 ** 2) * 0"] {
+        assert!(
+            matches!(
+                env.compile(source).unwrap().evaluate().unwrap(),
+                feelite::EvaluationOutcome::NullWithError(d)
+                    if d.code == "NUMBER_OVERFLOW" && d.operation.as_ref() == "**"
+            ),
+            "{source}"
+        );
+    }
+}
+
+#[test]
 fn compounded_returns_preserve_financial_values_and_publication_errors() {
     use feelite::EvaluationOutcome;
     for (source, expected) in [

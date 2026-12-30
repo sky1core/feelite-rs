@@ -1,0 +1,31 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "feelite_decnum.wide.mean.limb_workspace.signed_order.byOp"
+    ],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.VarianceCaller.overflow": "Feelite.VarianceCaller.OverflowTarget"
+  },
+  "targets": [
+    "Feelite.VarianceCalculate.calculate",
+    "Feelite.VarianceCalculate.moments",
+    "Feelite.VarianceCaller.encoded",
+    "Feelite.VarianceCaller.overflow",
+    "Feelite.VarianceCaller.possible",
+    "Feelite.VarianceCaller.sample",
+    "Feelite.VarianceFinish.numerator",
+    "Feelite.VarianceFold.calculate",
+    "Feelite.VariancePremises.satisfiable",
+    "Feelite.VarianceWords.add",
+    "Feelite.VarianceWords.add_magnitude",
+    "Feelite.VarianceWords.multiply",
+    "Feelite.VarianceWords.subtract"
+  ]
+}

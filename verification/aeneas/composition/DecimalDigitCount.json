@@ -1,0 +1,19 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.DecimalDigitCount.calls_iff",
+    "Feelite.DecimalDigitCount.exact_iff",
+    "Feelite.DecimalDigitCount.first",
+    "Feelite.DecimalDigitCount.matches_iff",
+    "Feelite.DecimalDigitCount.sample"
+  ]
+}

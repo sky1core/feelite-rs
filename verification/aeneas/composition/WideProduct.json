@@ -1,0 +1,41 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.ZipWriteback.Restores",
+      "RootCall.BorrowedProduct.feelite_decnum.wide.mean.limb_workspace.multiply_into",
+      "SeparateDivision.div_word_loop.body",
+      "WordDivisionInPlace.div_word.div_word_in_place_loop.body",
+      "feelite_decnum.BorrowedProduct.fixed_exact.normalized.mul_active",
+      "feelite_decnum.BorrowedProduct.fixed_exact.normalized.mul_active_loop0",
+      "feelite_decnum.BorrowedProduct.fixed_exact.normalized.mul_active_loop0.body",
+      "feelite_decnum.BorrowedProduct.fixed_exact.normalized.mul_active_loop0_loop0",
+      "feelite_decnum.BorrowedProduct.fixed_exact.normalized.mul_active_loop0_loop0.body",
+      "feelite_decnum.BorrowedProduct.fixed_exact.normalized.product_coefficient_words",
+      "feelite_decnum.BorrowedProduct.fixed_exp_log.wide_product"
+    ],
+    "inductive": [
+      "Feelite.ProductReader.WordArithmetic"
+    ],
+    "thm": [
+      "Feelite.AggregateArithmetic.arithmetic",
+      "Feelite.AggregateDivision.separate",
+      "Feelite.ExactProduct.product_words",
+      "Feelite.ProductReader.arithmeticPremises",
+      "Feelite.VarianceWords.multiply",
+      "Feelite.WordDivisionTraversal.divide"
+    ]
+  },
+  "premises": {},
+  "statements": {
+    "RootCall.BorrowedProduct.variance": "RootCall.BorrowedProduct.VarianceStatement",
+    "feelite_decnum.BorrowedProduct.coefficient": "feelite_decnum.BorrowedProduct.Checks.coefficient"
+  },
+  "targets": [
+    "RootCall.BorrowedProduct.variance",
+    "feelite_decnum.BorrowedProduct.coefficient",
+    "feelite_decnum.BorrowedProduct.wideProduct"
+  ]
+}

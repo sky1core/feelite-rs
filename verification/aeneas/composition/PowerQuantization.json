@@ -1,0 +1,19 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.PowerQuantization.control",
+    "Feelite.PowerQuantization.convert",
+    "Feelite.PowerQuantization.image",
+    "Feelite.PowerQuantization.quantize",
+    "Feelite.PowerQuantization.raw"
+  ]
+}

@@ -21,6 +21,7 @@ pub(super) fn raw_number(text: &str) -> crate::Number {
     let (whole, fraction) = unsigned.split_once('.').unwrap_or((unsigned, ""));
     let words = coefficient_words(whole.bytes().chain(fraction.bytes()));
     crate::Number::from_fixed(
+        &mut crate::number::WideSlots::default(),
         feelite_decnum::Uint256(words),
         -i64::try_from(fraction.len()).unwrap(),
         negative,
@@ -93,6 +94,7 @@ fn numeric_text_exports_report_domain_errors_before_formatting() {
         ),
     ] {
         let n = Number::from_fixed(
+            &mut crate::number::WideSlots::default(),
             feelite_decnum::Uint256([coefficient, 0, 0, 0]),
             exponent,
             false,
@@ -141,7 +143,12 @@ fn nonzero_decimal_bytes_cover_every_public_layout_and_storage_padding() {
                     format!("{}.{:0places$}", coefficient / power, coefficient % power)
                 };
                 for negative in [false, true] {
-                    let number = Number::from_fixed(words, exponent - padding as i64, negative);
+                    let number = Number::from_fixed(
+                        &mut crate::number::WideSlots::default(),
+                        words,
+                        exponent - padding as i64,
+                        negative,
+                    );
                     let sign = if negative { "-" } else { "" };
                     let expected = format!("{sign}{magnitude}");
                     assert_eq!(

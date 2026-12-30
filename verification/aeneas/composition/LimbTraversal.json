@@ -1,0 +1,28 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.AddToWords.run",
+      "Feelite.LimbTraversal.Access",
+      "Feelite.LimbTraversal.body",
+      "Feelite.LimbTraversal.combine",
+      "Feelite.LimbTraversal.run",
+      "feelite_decnum.radix_carry.combine_word"
+    ],
+    "inductive": [
+      "Feelite.LimbTraversal.Slots"
+    ],
+    "thm": [
+      "Feelite.LimbTraversal.combined",
+      "Feelite.LimbTraversal.traversal"
+    ]
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.LimbTraversal.combined",
+    "Feelite.LimbTraversal.traversal"
+  ]
+}

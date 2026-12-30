@@ -1,0 +1,22 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.MedianPair.central",
+    "Feelite.MedianPair.even",
+    "Feelite.MedianPair.even_bounded",
+    "Feelite.MedianPair.lower_valid",
+    "Feelite.MedianPair.odd",
+    "Feelite.MedianPair.overflow",
+    "Feelite.MedianPair.select",
+    "Feelite.MedianPair.two"
+  ]
+}

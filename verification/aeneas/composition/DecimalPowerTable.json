@@ -1,0 +1,22 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "LimbDigitsCall.decimal_limb.POWERS10",
+      "LimbDigitsCall.decimal_limb.powers10",
+      "LimbDigitsCall.decimal_limb.powers10_loop0",
+      "LimbDigitsCall.decimal_limb.powers10_loop0.body",
+      "LimbDigitsCall.decimal_limb.powers10_loop0_loop0",
+      "LimbDigitsCall.decimal_limb.powers10_loop0_loop0.body"
+    ],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.DecimalPowerTable.powers10_correct"
+  ]
+}

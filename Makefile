@@ -1,4 +1,4 @@
-.PHONY: gate source-manifest check-source-manifest check-target verus-suite verus-core-suite kani-suite kani-core-suite spec-check unicode-check
+.PHONY: gate source-manifest check-source-manifest extracted-models lean-proofs check-model-sources check-target verus-suite verus-core-suite kani-suite kani-core-suite spec-check unicode-check
 CRATE ?= feelite-decnum
 MODULE ?=
 FILTER ?=
@@ -17,6 +17,8 @@ KANI_CORE_INPUTS := core/src $(KANI_INPUTS) core/Cargo.toml decnum/Cargo.toml Ca
 	rust-toolchain.toml verification/kani-core-suite.sh
 
 gate: check-source-manifest
+	python3 -B verification/aeneas/check-operation-chains.py
+	python3 -B verification/aeneas/test-operation-chains.py
 	$(MEASURE) fmt cargo fmt --all --check
 	$(UNCHANGED) clippy $(RUST_INPUTS) -- $(MEASURE) clippy cargo clippy --locked --offline --all-targets -- \
 		-D warnings --force-warn clippy::disallowed_methods --force-warn clippy::disallowed_macros
@@ -29,12 +31,30 @@ gate: check-source-manifest
 	$(UNCHANGED) kani --reads $(KANI_INPUTS) -- $(MEASURE) kani sh verification/kani-suite.sh
 	$(UNCHANGED) kani-core --reads $(KANI_CORE_INPUTS) -- $(MEASURE) kani-core sh verification/kani-core-suite.sh
 	$(MAKE) check-source-manifest
+	$(MAKE) check-model-sources
 
 source-manifest:
 	python3 verification/write-source-manifest.py
 
 check-source-manifest:
 	python3 verification/check-source-manifest.py
+
+extracted-models: source-manifest
+	bash verification/aeneas/regenerate-and-compare.sh . "$(OUT)" "$(STORE)" --update
+	python3 verification/write-source-manifest.py
+
+lean-proofs:
+	. "$(TOOLS)/env.sh" && \
+	cargo fetch --locked && \
+	bash verification/aeneas/regenerate-and-compare.sh . "$(OUT)/regeneration" "$(STORE)" --update && \
+	bash verification/aeneas/check-rust-boundaries.sh . "$(OUT)/boundaries" && \
+	bash verification/aeneas/check-lean.sh "$$AENEAS_LEAN_BACKEND" "$(OUT)/lean" "$(STORE)" "$(JOBS)" && \
+	export LEAN_PATH="$$(cd "$(OUT)/lean" && pwd):$$(cd "$$AENEAS_LEAN_BACKEND" && lake env printenv LEAN_PATH)" && \
+	python3 -B verification/aeneas/test-rounded-power-stage-bound.py "$$(command -v lean)" && \
+	python3 -B verification/aeneas/test-word-division-model.py "$$(command -v lean)"
+
+check-model-sources:
+	python3 verification/aeneas/model-sources.py check
 
 check-target:
 	cargo test --locked --offline -p "$(CRATE)" $(FILTER)

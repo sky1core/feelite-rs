@@ -1,0 +1,29 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "LimbDigitsCall.decimal_limb.POWERS10",
+      "LimbDigitsCall.decimal_limb.Uint256.digits",
+      "LimbDigitsCall.decimal_limb.powers10",
+      "LimbDigitsCall.decimal_limb.powers10_loop0",
+      "LimbDigitsCall.decimal_limb.powers10_loop0.body",
+      "LimbDigitsCall.decimal_limb.powers10_loop0_loop0",
+      "LimbDigitsCall.decimal_limb.powers10_loop0_loop0.body",
+      "LimbDigitsCall.payload.coefficient_width",
+      "feelite_decnum.decimal_limb.Uint256.digits"
+    ],
+    "inductive": [],
+    "thm": [
+      "Feelite.DecimalPowerTable.powers10_correct"
+    ]
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.LimbDigitCount.computed",
+    "Feelite.LimbDigitCount.decimal_digits",
+    "Feelite.LimbDigitCount.writer_iff"
+  ]
+}

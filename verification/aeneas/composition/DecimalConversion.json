@@ -1,0 +1,62 @@
+{
+  "absent": [],
+  "conclusions": {
+    "Feelite.DecimalConversion.fixed": [
+      "Feelite.NumberConstructionFinalStatementTypes.FixedTarget"
+    ],
+    "Feelite.DecimalConversion.text": [
+      "Feelite.DecimalTextRenderingFinalStatementTypes.ByteExactTarget",
+      "Feelite.DecimalTextRenderingFinalStatementTypes.FullTarget",
+      "Feelite.DecimalTextRenderingFinalStatementTypes.RepresentationTarget",
+      "Feelite.DecimalTextRenderingFinalStatementTypes.StoredTarget"
+    ]
+  },
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.DecimalConversion.Fixed",
+      "Feelite.DecimalConversion.Text",
+      "Feelite.NumberConstructionFinalStatementTypes.fixed",
+      "Feelite.PublicClassificationWriter.WriterResult",
+      "Feelite.DecimalTextRenderingFinalStatementTypes.ByteAccuracy",
+      "Feelite.DecimalTextRenderingFinalStatementTypes.RepresentationIndependence",
+      "Feelite.DecimalTextRenderingFinalStatementTypes.full",
+      "Feelite.DecimalTextRenderingFinalStatementTypes.stored",
+      "PowerWriter.feelite_decnum.fixed_decimal_coefficient.coefficient_into_decimal",
+      "feelite.feelite_decnum.decimal_factors.Uint256.trailing_decimal_zeros",
+      "feelite.feelite_decnum.decimal_limb.Uint256.digits",
+      "feelite.feelite_decnum.fixed_decimal_coefficient.coefficient_into_decimal",
+      "feelite.number.Number.from_exact",
+      "feelite.number.Number.from_fixed",
+      "feelite.number.Number.to_decimal_text",
+      "feelite.number.decimal_text.classify_number",
+      "feelite.number.decimal_text.render_public"
+    ],
+    "inductive": [],
+    "thm": [
+      "Feelite.BlockWriter.provider",
+      "Feelite.CorePadding.padding",
+      "Feelite.CoreWriter.writer",
+      "Feelite.DecimalClassificationProved.Calls.contracts",
+      "Feelite.DecimalClassificationProved.contracts",
+      "Feelite.DecimalRender.render",
+      "Feelite.DecimalTrailingZeros.of_padding",
+      "Feelite.NumberConstructionProof.fixed_holds",
+      "Feelite.DecimalTextRenderingProof.byteExact_holds",
+      "Feelite.DecimalTextRenderingProof.full_holds",
+      "Feelite.DecimalTextRenderingProof.representation_holds",
+      "Feelite.DecimalTextRenderingProof.stored_holds",
+      "Feelite.WordDivisionTraversal.agrees",
+      "feelite.Feelite.LimbDigitCount.computed"
+    ]
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.DecimalConversion.fixed": "Feelite.DecimalConversion.Fixed",
+    "Feelite.DecimalConversion.text": "Feelite.DecimalConversion.Text"
+  },
+  "targets": [
+    "Feelite.DecimalConversion.fixed",
+    "Feelite.DecimalConversion.text"
+  ]
+}

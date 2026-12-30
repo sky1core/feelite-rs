@@ -1,0 +1,30 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "SeparateDivision.div_word_loop.body",
+      "WordDivisionInPlace.div_word.div_word_in_place_loop.body"
+    ],
+    "inductive": [],
+    "thm": [
+      "Feelite.AggregateArithmetic.arithmetic",
+      "Feelite.AggregateCalls.contracts",
+      "Feelite.AggregateDivision.contracts",
+      "Feelite.AggregateDivision.separate",
+      "Feelite.DecimalMean.calculate",
+      "Feelite.MedianOrder.even_terms",
+      "Feelite.WordDivisionTraversal.divide"
+    ]
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.MeanFromWords.calculate": "Feelite.MeanFromWords.CalculateStatement",
+    "Feelite.MeanFromWords.even_terms": "Feelite.MeanFromWords.EvenTermsStatement"
+  },
+  "targets": [
+    "Feelite.MeanFromWords.calculate",
+    "Feelite.MeanFromWords.even_terms"
+  ]
+}

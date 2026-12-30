@@ -169,7 +169,7 @@ pub(crate) fn collection_forms(operation: C) -> Option<&'static [Form]> {
 /// The forms a named call can select. Variadic forms have no parameter
 /// names, and neither do `div` and `divround`.
 #[derive(Clone, Copy)]
-pub(super) enum NamedForms {
+pub(crate) enum NamedForms {
     Checked(&'static [Form]),
     Names(&'static [&'static [&'static str]]),
 }
@@ -182,14 +182,14 @@ impl NamedForms {
         }
     }
 
-    pub(super) fn names(self, form: usize) -> &'static [&'static str] {
+    pub(crate) fn names(self, form: usize) -> &'static [&'static str] {
         match self {
             Self::Checked(forms) => forms[form].names,
             Self::Names(forms) => forms[form],
         }
     }
 
-    pub(super) fn of_builtin(builtin: Builtin) -> Self {
+    pub(crate) fn of_builtin(builtin: Builtin) -> Self {
         const N: &[&str] = &["n"];
         const N_SCALE: &[&str] = &["n", "scale"];
         const NUMBER: &[&str] = &["number"];
@@ -222,7 +222,7 @@ impl NamedForms {
         })
     }
 
-    pub(super) fn of_conversion(conversion: Conversion) -> Self {
+    pub(crate) fn of_conversion(conversion: Conversion) -> Self {
         const FROM: &[&str] = &["from"];
         Self::Names(match conversion {
             Conversion::String => &[FROM],

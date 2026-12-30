@@ -1,0 +1,5 @@
+'Feelite.IteratorOrder.compare_reverse' depends on axioms: [propext]
+'Feelite.IteratorOrder.lexical' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.IteratorOrder.reverseExhausts' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.IteratorOrder.reversedLex' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.IteratorOrder.reversedWordsValue' depends on axioms: [propext, Classical.choice, Quot.sound]

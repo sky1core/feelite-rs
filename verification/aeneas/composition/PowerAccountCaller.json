@@ -1,0 +1,16 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.PowerAccountCaller.before_stage_matches_spend",
+    "Feelite.PowerAccountCaller.pass_with_account"
+  ]
+}

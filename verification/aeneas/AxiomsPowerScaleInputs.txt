@@ -1,0 +1,35 @@
+'Feelite.PowerScaleInputs.default_value' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.PowerScaleInputs.make_scale' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.PowerScaleInputs.reject_scale' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.PowerScaleInputs.scale_value' depends on axioms: [propext, Quot.sound]
+'Feelite.PowerScaleInputs.configured' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ PowerBudgetExtract.host_callbacks.ValidHostFunction,
+ PowerBudgetExtract.host_shapes.Declaration,
+ PowerBudgetExtract.host_shapes.Shape,
+ PowerBudgetExtract.environment.Environment.from_declarations,
+ PowerBudgetExtract.alloc.rcs.arc.Arc]
+'Feelite.PowerScaleInputs.selected_bound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ PowerBudgetExtract.host_callbacks.ValidHostFunction,
+ PowerBudgetExtract.host_shapes.Declaration,
+ PowerBudgetExtract.host_shapes.Shape,
+ PowerBudgetExtract.environment.Environment.from_declarations,
+ PowerBudgetExtract.alloc.rcs.arc.Arc]
+'Feelite.PowerScaleInputs.initialized' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ OperandCall.value.Entry,
+ OperandCall.value.ValueLayout,
+ PowerBudgetExtract.evaluation_context.EvaluationContext,
+ PowerBudgetExtract.host_callbacks.ValidHostFunction,
+ PowerBudgetExtract.host_shapes.Declaration,
+ PowerBudgetExtract.host_shapes.Shape,
+ PowerBudgetExtract.slot_map.SlotHasher,
+ PowerBudgetExtract.core.hash.BuildHasherDefault,
+ PowerBudgetExtract.environment.Environment.from_declarations,
+ PowerBudgetExtract.alloc.rcs.arc.Arc,
+ PowerBudgetExtract.environment.DivisionMode.Insts.CoreDefaultDefault.default,
+ PowerBudgetExtract.std.collections.hash.map.HashMap]

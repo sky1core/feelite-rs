@@ -1,0 +1,68 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [
+      "BinaryExtract.Str.Insts.CoreCmpOrd.cmp"
+    ],
+    "def": [
+      "BinaryExtract.comparison.compare_strings",
+      "BinaryExtract.core.cmp.Ordering.is_ge",
+      "BinaryExtract.core.cmp.Ordering.is_gt",
+      "BinaryExtract.core.cmp.Ordering.is_le",
+      "BinaryExtract.core.cmp.Ordering.is_lt",
+      "BinaryExtract.eval.Ordered.compare",
+      "BinaryExtract.eval.Ordered.new",
+      "BinaryExtract.eval.eval_ordering",
+      "BinaryExtract.eval.operate_binary",
+      "Feelite.IteratorOrder.IteratorCmpPremise",
+      "Feelite.IteratorOrder.ReferenceOrdPremise",
+      "Feelite.NumericDispatch.Mismatch",
+      "Feelite.NumericDispatch.comparesStored",
+      "Feelite.NumericDispatch.invalid",
+      "Feelite.NumericDispatch.label",
+      "Feelite.NumericDispatch.op",
+      "Feelite.NumericDispatch.token",
+      "Feelite.RestatementView.stored",
+      "OperandCall.eval.failure.type_error",
+      "feelite.Feelite.NumberCompareTarget.numeratorAt",
+      "feelite.Feelite.NumberMagnitude.extractedRPosition",
+      "feelite.Feelite.ExactComparisonPremiseModels.AbsDiffPremise",
+      "feelite.Feelite.ExactComparisonPremiseModels.FirstMutPremise",
+      "feelite.Feelite.ExactComparisonPremiseModels.IntrinsicPremise",
+      "feelite.Feelite.ExactComparisonPremiseModels.RPositionPremise",
+      "feelite.eval.failure.semantic_stop",
+      "feelite.feelite_decnum.Uint256.cmp_mag",
+      "feelite.feelite_decnum.decimal_limb.scale_words_loop.body",
+      "feelite.feelite_decnum.fixed_compare.exact_decimal_order",
+      "feelite.feelite_decnum.fixed_compare.narrow_decimal_order",
+      "feelite.feelite_decnum.payload.compare_equal_width",
+      "feelite.feelite_decnum.radix_carry.multiply_add_loop.body",
+      "feelite.number.Number.compare"
+    ],
+    "inductive": [
+      "BinaryExtract.eval.OrderedComparison"
+    ],
+    "thm": [
+      "feelite.Feelite.NumberComparison.number_compare_correct"
+    ]
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.NumericDispatch.diagnostic": "Feelite.NumericDispatch.Checks.diagnostic",
+    "Feelite.NumericDispatch.dispatch": "Feelite.NumericDispatch.Checks.dispatch",
+    "Feelite.NumericDispatch.exact": "Feelite.NumericDispatch.Checks.exact",
+    "Feelite.NumericDispatch.mismatch": "Feelite.NumericDispatch.Checks.mismatch",
+    "Feelite.NumericDispatch.nulls": "Feelite.NumericDispatch.Checks.nulls",
+    "Feelite.NumericDispatch.numbers": "Feelite.NumericDispatch.Checks.numbers"
+  },
+  "targets": [
+    "Feelite.NumericDispatch.compared",
+    "Feelite.NumericDispatch.diagnostic",
+    "Feelite.NumericDispatch.dispatch",
+    "Feelite.NumericDispatch.exact",
+    "Feelite.NumericDispatch.mismatch",
+    "Feelite.NumericDispatch.nulls",
+    "Feelite.NumericDispatch.numbers"
+  ]
+}

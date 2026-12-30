@@ -1,0 +1,128 @@
+'Feelite.PaddingRemoval.outer' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.num.U64.carrying_mul_add,
+ feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.slice.Slice.first_mut,
+ feelite_decnum.core.iter.traits.iterator.Iterator.rposition.default,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.PaddingRemoval.padding' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.num.U64.carrying_mul_add,
+ feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.slice.Slice.first_mut,
+ feelite_decnum.core.iter.traits.iterator.Iterator.rposition.default,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.NormalizeArithmeticContract.decimalsSame' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.NormalizeArithmeticContract.wordsSame' depends on axioms: [propext]
+'Feelite.NormalizeArithmeticContract.capacitySame' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.NormalizeArithmeticContract.resultCorrect' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.NormalizeArithmeticContract.resultWidth' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.NormalizeArithmeticContract.normalization_fromReference' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Feelite.NormalizeArithmeticContract.normalizeSame' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.NormalizeArithmeticContract.workspaceNormalization' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.ExactArithmeticOperandScale.scale_correct' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ core.num.U64.carrying_mul_add,
+ core.slice.Slice.first_mut]
+'Feelite.NormalizeArithmeticContract.actualNormalization_fromPrimitives' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.num.U64.carrying_mul_add,
+ feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.slice.Slice.first_mut,
+ feelite_decnum.core.iter.traits.iterator.Iterator.rposition.default,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.NormalizeArithmeticContract.actualNormalization_withCasts' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.num.U64.carrying_mul_add,
+ feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.slice.Slice.first_mut,
+ feelite_decnum.core.iter.traits.iterator.Iterator.rposition.default,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.ExactArithmeticStd.fromU32' depends on axioms: [propext, Quot.sound]
+'Feelite.ExactArithmeticStd.unsignedAbs' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.ExactArithmeticStd.toI64' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.ExactArithmeticStd.toU64' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.ExactArithmeticWithNormalization.mapOrHolds' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.ExactArithmeticWithNormalization.exponentI64' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.num.U64.carrying_mul_add,
+ feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.slice.Slice.first_mut,
+ feelite_decnum.core.iter.traits.iterator.Iterator.rposition.default,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.ExactArithmeticWithNormalization.exponentU64' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.num.U64.carrying_mul_add,
+ feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.slice.Slice.first_mut,
+ feelite_decnum.core.iter.traits.iterator.Iterator.rposition.default,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.ExactArithmeticWithNormalization.canonical' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.Shared0A.Insts.CoreCmpOrd.cmp,
+ feelite_decnum.core.num.U64.borrowing_sub,
+ feelite_decnum.core.num.U64.carrying_add,
+ feelite_decnum.core.num.U64.carrying_mul_add,
+ feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.slice.Slice.first_mut,
+ feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite_decnum.core.iter.traits.iterator.Iterator.rposition.default,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.ExactArithmeticWithNormalization.arithmetic' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.Shared0A.Insts.CoreCmpOrd.cmp,
+ feelite_decnum.core.num.U64.borrowing_sub,
+ feelite_decnum.core.num.U64.carrying_add,
+ feelite_decnum.core.num.U64.carrying_mul_add,
+ feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.slice.Slice.first_mut,
+ feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite_decnum.core.iter.traits.iterator.Iterator.rposition.default,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.ExactArithmeticWithNormalization.independent' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.Shared0A.Insts.CoreCmpOrd.cmp,
+ feelite_decnum.core.num.U64.borrowing_sub,
+ feelite_decnum.core.num.U64.carrying_add,
+ feelite_decnum.core.num.U64.carrying_mul_add,
+ feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.slice.Slice.first_mut,
+ feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite_decnum.core.iter.traits.iterator.Iterator.rposition.default,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.ExactArithmeticWithNormalization.success' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.Shared0A.Insts.CoreCmpOrd.cmp,
+ feelite_decnum.core.num.U64.borrowing_sub,
+ feelite_decnum.core.num.U64.carrying_add,
+ feelite_decnum.core.num.U64.carrying_mul_add,
+ feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.slice.Slice.first_mut,
+ feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite_decnum.core.iter.traits.iterator.Iterator.rposition.default,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.ExactArithmeticWithNormalization.representation' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.Shared0A.Insts.CoreCmpOrd.cmp,
+ feelite_decnum.core.num.U64.borrowing_sub,
+ feelite_decnum.core.num.U64.carrying_add,
+ feelite_decnum.core.num.U64.carrying_mul_add,
+ feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.slice.Slice.first_mut,
+ feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite_decnum.core.iter.traits.iterator.Iterator.rposition.default,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]

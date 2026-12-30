@@ -5,14 +5,16 @@ use super::failure::semantic_stop;
 use crate::Diagnostic;
 use crate::Number;
 use crate::Span;
+use crate::number::WideSlots;
 use feelite_decnum::fixed_index::{FixedI64, fixed_i64};
 use feelite_decnum::{
     DecimalScale,
     fixed_division::CompactDivisionKind,
-    fixed_exact::{FixedExactDecimal, FixedExactOperation, fixed_decimal_arithmetic},
+    fixed_exact::{ExactDecimal, FixedExactDecimal, FixedExactOperation, exact_arithmetic},
     positive_decimal::PositiveDecimal,
     rounded_power::{
         PowerExponent, PowerPrecision, PowerWorkspace, RoundedPower, integer_power_stage_bound,
+        narrow_positive_integer_power,
     },
 };
 
@@ -27,7 +29,7 @@ pub(super) fn integer_argument(
     let crate::Value::Number(number) = value else {
         return Ok(None);
     };
-    match fixed_i64(number.exact_operand()) {
+    match fixed_i64(number.exact_operand_ref()) {
         FixedI64::Integer(value) => Ok(Some(value)),
         FixedI64::Range => Ok(None),
         FixedI64::Fractional => Err(EvaluationFailure::SubsetStop(
@@ -90,7 +92,7 @@ enum IntegerExponent {
 }
 
 fn integer_power_exponent(exponent: &Number) -> Result<IntegerExponent, PowerDomainError> {
-    match fixed_i64(exponent.exact_operand()) {
+    match fixed_i64(exponent.exact_operand_ref()) {
         FixedI64::Integer(0) => Ok(IntegerExponent::Zero),
         FixedI64::Integer(value) => {
             let magnitude = u32::try_from(value.unsigned_abs())
@@ -127,6 +129,7 @@ pub(super) enum PowerStage {
 }
 
 pub(super) fn finish_integer_power(
+    slots: &mut WideSlots,
     span: Span,
     request: PowerOperands,
     precision: PowerPrecision,
@@ -141,7 +144,7 @@ pub(super) fn finish_integer_power(
     );
     let value = match result {
         RoundedPower::Value(coefficient, exponent) => {
-            Number::from_fixed(coefficient, exponent, request.negative)
+            Number::from_fixed(slots, coefficient, exponent, request.negative)
         }
         RoundedPower::Overflow => return Err(range_overflow(span, "**")),
         RoundedPower::NeedsMorePrecision => return Ok(PowerStage::Refine),
@@ -155,6 +158,7 @@ pub(super) enum PowerRequest {
 }
 
 pub(super) fn prepare_power(
+    slots: &mut WideSlots,
     span: Span,
     base: Option<&Number>,
     exponent: Option<&Number>,
@@ -167,19 +171,31 @@ pub(super) fn prepare_power(
     let Some(base) = base else {
         return Ok(PowerRequest::Ready(None));
     };
+    let (power, inverse) = match exponent {
+        IntegerExponent::Zero if base.exact_operand_ref().is_zero() => {
+            return Err(PowerDomainError::ZeroZero.failure(span));
+        }
+        IntegerExponent::Zero => return Ok(PowerRequest::Ready(Some(Number::from_u64(1)))),
+        IntegerExponent::Nonzero { magnitude, inverse } => (magnitude, inverse),
+    };
+    if !inverse
+        && let Some(exact) = narrow_positive_integer_power(base.exact_operand_ref(), power, scale)
+    {
+        return match exact {
+            Ok(value) => {
+                let number = store_exact(slots, span, "**", ExactDecimal::Narrow(value))?;
+                Ok(PowerRequest::Ready(Some(number)))
+            }
+            Err(_) => Err(range_overflow(span, "**")),
+        };
+    }
     let operand = base.exact_operand();
-    let (base, power, inverse) = match (PositiveDecimal::magnitude(operand), exponent) {
-        (None, IntegerExponent::Zero) => return Err(PowerDomainError::ZeroZero.failure(span)),
-        (None, IntegerExponent::Nonzero { inverse: true, .. }) => {
-            return Err(PowerDomainError::ZeroNegative.failure(span));
-        }
-        (None, IntegerExponent::Nonzero { inverse: false, .. }) => {
-            return Ok(PowerRequest::Ready(Some(Number::from_u64(0))));
-        }
-        (Some(_), IntegerExponent::Zero) => {
-            return Ok(PowerRequest::Ready(Some(Number::from_u64(1))));
-        }
-        (Some(base), IntegerExponent::Nonzero { magnitude, inverse }) => (base, magnitude, inverse),
+    let Some(base) = PositiveDecimal::magnitude(operand) else {
+        return if inverse {
+            Err(PowerDomainError::ZeroNegative.failure(span))
+        } else {
+            Ok(PowerRequest::Ready(Some(Number::from_u64(0))))
+        };
     };
     Ok(PowerRequest::Certify(PowerOperands {
         base,
@@ -219,6 +235,7 @@ impl Arithmetic {
 }
 
 pub(super) fn arithmetic(
+    slots: &mut WideSlots,
     span: Span,
     op: Arithmetic,
     a: &Number,
@@ -226,15 +243,16 @@ pub(super) fn arithmetic(
 ) -> EvaluationResult<Number> {
     use FixedExactOperation::{Add, Multiply, Subtract};
     match op {
-        Arithmetic::Plus => fixed_stored_operation(span, op.text(), Add, a, b),
-        Arithmetic::Minus => fixed_stored_operation(span, op.text(), Subtract, a, b),
-        Arithmetic::Multiply => fixed_stored_operation(span, op.text(), Multiply, a, b),
+        Arithmetic::Plus => fixed_stored_operation(slots, span, op.text(), Add, a, b),
+        Arithmetic::Minus => fixed_stored_operation(slots, span, op.text(), Subtract, a, b),
+        Arithmetic::Multiply => fixed_stored_operation(slots, span, op.text(), Multiply, a, b),
         Arithmetic::Divide(kind) => {
-            super::builtin_scalar::fixed_division(span, op.text(), [a, b], kind)
+            super::builtin_scalar::fixed_division(slots, span, op.text(), [a, b], kind)
         }
     }
 }
 
+#[cold]
 pub(super) fn range_overflow(span: Span, operation: &str) -> EvaluationFailure {
     semantic_stop(
         Diagnostic::new(
@@ -248,26 +266,43 @@ pub(super) fn range_overflow(span: Span, operation: &str) -> EvaluationFailure {
 }
 
 pub(super) fn store(
+    slots: &mut WideSlots,
     span: Span,
     operation: &str,
     value: FixedExactDecimal,
 ) -> EvaluationResult<Number> {
     match crate::number::decimal_text::stored_number(value) {
-        Some(number) => Ok(number),
+        Some(storage) => Ok(storage.place(slots)),
         None => Err(range_overflow(span, operation)),
     }
 }
 
+#[inline]
+pub(super) fn store_exact(
+    slots: &mut WideSlots,
+    span: Span,
+    operation: &str,
+    value: ExactDecimal,
+) -> EvaluationResult<Number> {
+    let storage = match value {
+        ExactDecimal::Narrow(numeric) => crate::number::decimal_text::stored_narrow_number(numeric),
+        ExactDecimal::Wide(numeric) => crate::number::decimal_text::stored_number(numeric),
+    }
+    .ok_or_else(|| range_overflow(span, operation))?;
+    Ok(storage.place(slots))
+}
+
 pub(super) fn fixed_stored_operation(
+    slots: &mut WideSlots,
     span: Span,
     operation: &str,
     op: FixedExactOperation,
     a: &Number,
     b: &Number,
 ) -> EvaluationResult<Number> {
-    let fixed = fixed_decimal_arithmetic(op, a.exact_operand(), b.exact_operand())
+    let result = exact_arithmetic(op, a.exact_operand_ref(), b.exact_operand_ref())
         .map_err(|_| range_overflow(span, operation))?;
-    store(span, operation, fixed)
+    store_exact(slots, span, operation, result)
 }
 
 #[cfg(test)]
@@ -275,7 +310,12 @@ pub(super) fn fixed_stored_operation(
 fn fixed_multiplication_preserves_value_across_normalization() {
     use feelite_decnum::Uint256;
     let from_words = |hi, lo, exponent, negative| {
-        Number::from_fixed(Uint256([lo, hi, 0, 0]), exponent, negative)
+        Number::from_fixed(
+            &mut crate::number::WideSlots::default(),
+            Uint256([lo, hi, 0, 0]),
+            exponent,
+            negative,
+        )
     };
 
     let span = Span {
@@ -295,11 +335,18 @@ fn fixed_multiplication_preserves_value_across_normalization() {
             "9999999999999999999999999999999999999800000000000000000000000000000000000001",
         ),
     ] {
-        let actual =
-            fixed_stored_operation(span, "*", FixedExactOperation::Multiply, operand, operand)
-                .map_err(crate::eval::tests::FailureDiagnostic::into_diagnostic)
-                .unwrap();
+        let actual = fixed_stored_operation(
+            &mut WideSlots::default(),
+            span,
+            "*",
+            FixedExactOperation::Multiply,
+            operand,
+            operand,
+        )
+        .map_err(crate::eval::tests::FailureDiagnostic::into_diagnostic)
+        .unwrap();
         let expected = Number::from_fixed(
+            &mut crate::number::WideSlots::default(),
             Uint256(crate::plain_decimal_expectations::coefficient_words(
                 expected.bytes(),
             )),
@@ -315,7 +362,12 @@ fn fixed_multiplication_preserves_value_across_normalization() {
 fn boundary_u128_coefficients_cancel_to_one() {
     use feelite_decnum::Uint256;
     let from_words = |hi, lo, exponent, negative| {
-        Number::from_fixed(Uint256([lo, hi, 0, 0]), exponent, negative)
+        Number::from_fixed(
+            &mut crate::number::WideSlots::default(),
+            Uint256([lo, hi, 0, 0]),
+            exponent,
+            negative,
+        )
     };
 
     let span = Span {
@@ -329,9 +381,16 @@ fn boundary_u128_coefficients_cancel_to_one() {
         let a = from_words((value >> 64) as u64, value as u64, 0, false);
         let b = from_words((previous >> 64) as u64, previous as u64, 0, false);
 
-        let result = fixed_stored_operation(span, "-", FixedExactOperation::Subtract, &a, &b)
-            .map_err(crate::eval::tests::FailureDiagnostic::into_diagnostic)
-            .unwrap();
+        let result = fixed_stored_operation(
+            &mut WideSlots::default(),
+            span,
+            "-",
+            FixedExactOperation::Subtract,
+            &a,
+            &b,
+        )
+        .map_err(crate::eval::tests::FailureDiagnostic::into_diagnostic)
+        .unwrap();
         assert_eq!(result.compare(&Number::from_i64(1)), 0);
     }
 }
@@ -341,7 +400,12 @@ fn boundary_u128_coefficients_cancel_to_one() {
 fn exact_alignment_subtraction_preserves_the_lowest_public_quantum() {
     use feelite_decnum::Uint256;
     let from_words = |hi, lo, exponent, negative| {
-        Number::from_fixed(Uint256([lo, hi, 0, 0]), exponent, negative)
+        Number::from_fixed(
+            &mut crate::number::WideSlots::default(),
+            Uint256([lo, hi, 0, 0]),
+            exponent,
+            negative,
+        )
     };
 
     let span = Span {
@@ -353,9 +417,16 @@ fn exact_alignment_subtraction_preserves_the_lowest_public_quantum() {
     let left = from_words(0, 1, 0, false);
     let right = from_words(5421010862427522170, 687399551400673279, -38, false);
 
-    let n = fixed_stored_operation(span, "-", FixedExactOperation::Subtract, &left, &right)
-        .map_err(crate::eval::tests::FailureDiagnostic::into_diagnostic)
-        .unwrap();
+    let n = fixed_stored_operation(
+        &mut WideSlots::default(),
+        span,
+        "-",
+        FixedExactOperation::Subtract,
+        &left,
+        &right,
+    )
+    .map_err(crate::eval::tests::FailureDiagnostic::into_diagnostic)
+    .unwrap();
     assert_eq!(n.compare(&from_words(0, 1, -38, false)), 0);
 }
 
@@ -376,9 +447,16 @@ fn add_sub_reject_out_of_range_coefficients() {
         column: 1,
     };
     {
-        let a = Number::from_fixed(feelite_decnum::Uint256([u64::MAX; 4]), -76, false);
+        let a = Number::from_fixed(
+            &mut crate::number::WideSlots::default(),
+            feelite_decnum::Uint256([u64::MAX; 4]),
+            -76,
+            false,
+        );
         for operator in [Arithmetic::Plus, Arithmetic::Minus] {
-            let Err(EvaluationFailure::SemanticStop(d)) = arithmetic(span, operator, &a, b) else {
+            let Err(EvaluationFailure::SemanticStop(d)) =
+                arithmetic(&mut WideSlots::default(), span, operator, &a, b)
+            else {
                 panic!("256-bit operand, {operator:?}: expected coefficient overflow");
             };
             assert_eq!(d.code, "NUMBER_OVERFLOW");
@@ -485,6 +563,7 @@ fn rounded_power_handles_nonrepresentable_exact_reciprocals() {
     let exponent = Number::from_i64(-1);
     let certify = |base: &Number, scale| {
         let PowerRequest::Certify(operands) = prepare_power(
+            &mut WideSlots::default(),
             span,
             Some(base),
             Some(&exponent),
@@ -493,10 +572,13 @@ fn rounded_power_handles_nonrepresentable_exact_reciprocals() {
         .unwrap_or_else(|error| panic!("{}", error.into_diagnostic())) else {
             panic!("nonzero power requires certification");
         };
-        let PowerStage::Complete(number) =
-            finish_integer_power(span, operands, PowerPrecision::INITIAL)
-                .unwrap_or_else(|error| panic!("{}", error.into_diagnostic()))
-        else {
+        let PowerStage::Complete(number) = finish_integer_power(
+            &mut WideSlots::default(),
+            span,
+            operands,
+            PowerPrecision::INITIAL,
+        )
+        .unwrap_or_else(|error| panic!("{}", error.into_diagnostic())) else {
             panic!("reciprocal certifies at the initial precision");
         };
         number.to_decimal_text().unwrap()
@@ -505,7 +587,12 @@ fn rounded_power_handles_nonrepresentable_exact_reciprocals() {
 
     // The exact reciprocal 5^255 * 10^-255 cannot fit a 256-bit
     // coefficient, but is much smaller than half of one scale-38 unit.
-    let base = Number::from_fixed(feelite_decnum::Uint256([0, 0, 0, 1 << 63]), 0, false);
+    let base = Number::from_fixed(
+        &mut crate::number::WideSlots::default(),
+        feelite_decnum::Uint256([0, 0, 0, 1 << 63]),
+        0,
+        false,
+    );
     assert_eq!(certify(&base, 38), "0");
 }
 
@@ -520,13 +607,23 @@ fn power_domain_classifies_before_evaluation() {
             Err(InvalidExponent)
         ));
     }
-    let half = Number::from_fixed(feelite_decnum::Uint256([5, 0, 0, 0]), -1, false);
+    let half = Number::from_fixed(
+        &mut crate::number::WideSlots::default(),
+        feelite_decnum::Uint256([5, 0, 0, 0]),
+        -1,
+        false,
+    );
     assert!(matches!(
         integer_power_exponent(&half),
         Err(InvalidExponent)
     ));
 
-    let one = Number::from_fixed(feelite_decnum::Uint256([10, 0, 0, 0]), -1, false);
+    let one = Number::from_fixed(
+        &mut crate::number::WideSlots::default(),
+        feelite_decnum::Uint256([10, 0, 0, 0]),
+        -1,
+        false,
+    );
     assert!(
         matches!(integer_power_exponent(&one), Ok(IntegerExponent::Nonzero {
         magnitude, inverse: false
@@ -566,14 +663,15 @@ fn power_stage_requests_refinement_when_endpoints_disagree() {
         column: 1,
     };
     let first = PowerPrecision::new(78).unwrap();
-    let PowerStage::Refine = finish_integer_power(span, request, first)
+    let PowerStage::Refine = finish_integer_power(&mut WideSlots::default(), span, request, first)
         .unwrap_or_else(|error| panic!("{}", error.into_diagnostic()))
     else {
         panic!("the enclosure straddles the rounding tie")
     };
     let next = first.doubled();
-    let PowerStage::Complete(settled) = finish_integer_power(span, request, next)
-        .unwrap_or_else(|error| panic!("{}", error.into_diagnostic()))
+    let PowerStage::Complete(settled) =
+        finish_integer_power(&mut WideSlots::default(), span, request, next)
+            .unwrap_or_else(|error| panic!("{}", error.into_diagnostic()))
     else {
         panic!("expected the refined enclosure to certify the value")
     };

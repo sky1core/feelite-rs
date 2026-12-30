@@ -1,0 +1,4 @@
+'feelite.BorrowedProduct.product' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.core.num.U64.carrying_mul_add]

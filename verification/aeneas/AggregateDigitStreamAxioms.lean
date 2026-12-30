@@ -1,0 +1,11 @@
+import AggregateDigitStreamSpec
+
+#print axioms feelite_decnum.fixed_division.mean_quotient.decimal_digit_words
+#print axioms feelite_decnum.fixed_division.mean_quotient.append_stream_digit
+#print axioms Feelite.AggregateDigitStreamSpec.MulAdd
+#print axioms Feelite.AggregateDigitStreamSpec.Satisfiable
+#print axioms Feelite.AggregateDigitStreamSpec.DigitStatement
+#print axioms Feelite.AggregateDigitStreamSpec.AppendStatement
+#print axioms Feelite.AggregateDigitStreamSpec.Steps
+#print axioms Feelite.AggregateDigitStreamSpec.StreamStatement
+#print axioms Feelite.AggregateDigitStreamSpec.Overflow

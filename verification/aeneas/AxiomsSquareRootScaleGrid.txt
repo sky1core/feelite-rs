@@ -1,0 +1,14 @@
+'feelite_decnum.payload.integer_words' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'feelite_decnum.fixed_exact.normalized.FixedExactDecimal.from_u64' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Feelite.SquareRootScaleGrid.satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SquareRootScaleGrid.zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SquareRootScaleGrid.count' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.SquareRootScaleGrid.tiny' depends on axioms: [propext]

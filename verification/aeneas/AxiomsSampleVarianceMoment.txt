@@ -1,0 +1,85 @@
+'feelite_decnum.wide.mean.exponent_gap' depends on axioms: [propext, Classical.choice, Quot.sound]
+'feelite_decnum.payload.integer_words' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'feelite_decnum.wide.mean.decimal_alignment_steps' depends on axioms: [propext, Classical.choice, Quot.sound]
+'feelite_decnum.wide.mean.limb_workspace.scale_into' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.num.U64.carrying_mul_add,
+ feelite_decnum.core.slice.Slice.first_mut,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.SampleVarianceMoment.satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SampleVarianceMoment.basis' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SampleVarianceMoment.denominator' depends on axioms: [propext, Quot.sound]
+'Feelite.SampleVarianceMoment.measure' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.SampleVarianceMoment.row' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.num.U64.carrying_mul_add,
+ feelite_decnum.core.slice.Slice.first_mut,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.SampleVarianceMoment.profile' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.MutASlice.Insts.CoreIterTraitsCollectIntoIteratorMutATIterMut.into_iter,
+ feelite_decnum.alloc.vec.Vec.as_mut_slice,
+ feelite_decnum.core.num.U64.borrowing_sub,
+ feelite_decnum.core.num.U64.carrying_add,
+ feelite_decnum.core.num.U64.carrying_mul_add,
+ feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.slice.Slice.first_mut,
+ feelite_decnum.core.cmp.Ordering.Insts.CoreCmpPartialEqOrdering.eq,
+ feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.SampleVarianceMoment.pair_identity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SampleVarianceMoment.fold_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SampleVarianceMoment.exact_moments' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SampleVarianceMoment.bounds' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.SampleVarianceMoment.encoding' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.SampleVarianceMoment.ready' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.MutASlice.Insts.CoreIterTraitsCollectIntoIteratorMutATIterMut.into_iter,
+ feelite_decnum.alloc.vec.Vec.as_mut_slice,
+ feelite_decnum.core.num.U64.borrowing_sub,
+ feelite_decnum.core.num.U64.carrying_add,
+ feelite_decnum.core.num.U64.carrying_mul_add,
+ feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.slice.Slice.first_mut,
+ feelite_decnum.core.cmp.Ordering.Insts.CoreCmpPartialEqOrdering.eq,
+ feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.SampleVarianceMoment.ready_with_division' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.MutASlice.Insts.CoreIterTraitsCollectIntoIteratorMutATIterMut.into_iter,
+ feelite_decnum.alloc.vec.Vec.as_mut_slice,
+ feelite_decnum.core.num.U64.borrowing_sub,
+ feelite_decnum.core.num.U64.carrying_add,
+ feelite_decnum.core.num.U64.carrying_mul_add,
+ feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.slice.Slice.first_mut,
+ feelite_decnum.core.cmp.Ordering.Insts.CoreCmpPartialEqOrdering.eq,
+ feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.SampleVarianceMoment.statement' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.MutASlice.Insts.CoreIterTraitsCollectIntoIteratorMutATIterMut.into_iter,
+ feelite_decnum.alloc.vec.Vec.as_mut_slice,
+ feelite_decnum.core.num.U64.borrowing_sub,
+ feelite_decnum.core.num.U64.carrying_add,
+ feelite_decnum.core.num.U64.carrying_mul_add,
+ feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.slice.Slice.first_mut,
+ feelite_decnum.core.cmp.Ordering.Insts.CoreCmpPartialEqOrdering.eq,
+ feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]

@@ -1,0 +1,9 @@
+'Feelite.NumberCloneProof.clone_narrow' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.alloc.rcs.arc.Arc.Insts.CoreCloneClone.clone]
+'Feelite.NumberCloneProof.copy' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.alloc.rcs.arc.Arc.Insts.CoreCloneClone.clone]
+'Feelite.NumberCloneProof.parsed_literal_is_narrow' depends on axioms: [propext, Classical.choice, Quot.sound]

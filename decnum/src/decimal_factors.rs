@@ -4,9 +4,9 @@
 use crate::magnitude;
 use crate::{
     Uint256,
-    decimal_limb::{POWER10_CHUNK_DIGITS, small_power10},
+    decimal_limb::{POWER10_CHUNK_DIGITS, coefficient_u128, small_power10},
     div_word::{div_word, div_word_in_place},
-    payload::integer_words,
+    payload::{integer_words, read_uint256},
 };
 #[cfg(verus_keep_ghost)]
 use vstd::{arithmetic::power::pow, prelude::*};
@@ -43,14 +43,65 @@ impl DecimalFactor {
     }
 }
 
-pub(crate) fn strip_word_trailing_zeros(mut word: u64) -> (u64, u32) {
-    debug_assert!(word != 0);
+#[inline]
+pub fn strip_u64_trailing_zeros(mut coefficient: u64, limit: u64) -> (u64, u32) {
     let mut removed = 0;
-    while word.is_multiple_of(10) {
-        word /= 10;
+    while u64::from(removed) < limit && coefficient != 0 && coefficient.is_multiple_of(10) {
+        coefficient /= 10;
         removed += 1;
     }
-    (word, removed)
+    (coefficient, removed)
+}
+
+fn trailing_zero_chunk(low_word: u64) -> u32 {
+    low_word.trailing_zeros().min(POWER10_CHUNK_DIGITS)
+}
+
+#[inline]
+pub fn strip_u128_trailing_zeros(coefficient: u128, limit: u64) -> (u128, u32) {
+    if coefficient <= u128::from(u64::MAX) {
+        let (coefficient, removed) = strip_u64_trailing_zeros(coefficient as u64, limit);
+        (u128::from(coefficient), removed)
+    } else if limit == 0 || !coefficient.is_multiple_of(10) {
+        (coefficient, 0)
+    } else {
+        strip_u128_chunks(coefficient, limit)
+    }
+}
+
+#[inline(never)]
+fn strip_u128_chunks(mut coefficient: u128, limit: u64) -> (u128, u32) {
+    let mut removed = 0;
+    loop {
+        let remaining = limit - u64::from(removed);
+        let places = remaining.min(u64::from(trailing_zero_chunk(coefficient as u64))) as u32;
+        let divisor = u128::from(small_power10(places));
+        let quotient = coefficient / divisor;
+        let remainder = (coefficient - quotient * divisor) as u64;
+        if remainder != 0 {
+            let (remainder, remainder_removed) = strip_word_trailing_zeros(remainder);
+            let quotient_scale = u128::from(small_power10(places - remainder_removed));
+            return (
+                quotient * quotient_scale + u128::from(remainder),
+                removed + remainder_removed,
+            );
+        }
+        coefficient = quotient;
+        removed += places;
+        if coefficient <= u128::from(u64::MAX) {
+            let (coefficient, narrow_removed) =
+                strip_u64_trailing_zeros(coefficient as u64, limit - u64::from(removed));
+            return (u128::from(coefficient), removed + narrow_removed);
+        }
+        if u64::from(removed) == limit || !coefficient.is_multiple_of(10) {
+            return (coefficient, removed);
+        }
+    }
+}
+
+pub(crate) fn strip_word_trailing_zeros(word: u64) -> (u64, u32) {
+    debug_assert!(word != 0);
+    strip_u64_trailing_zeros(word, u64::MAX)
 }
 
 pub(crate) fn strip_decimal_trailing_zeros<'a>(
@@ -60,9 +111,7 @@ pub(crate) fn strip_decimal_trailing_zeros<'a>(
 ) -> (&'a [u64], i128) {
     let mut removed = 0;
     while !words.is_empty() && removed < max_removed {
-        let places = (max_removed - removed).min(i128::from(
-            words[0].trailing_zeros().min(POWER10_CHUNK_DIGITS),
-        ));
+        let places = (max_removed - removed).min(i128::from(trailing_zero_chunk(words[0])));
         if places == 0 {
             break;
         }
@@ -90,20 +139,60 @@ pub(crate) fn strip_decimal_trailing_zeros<'a>(
 
 impl Uint256 {
     pub(crate) fn remove_decimal_padding(self, max_removed: u64) -> (Self, u32) {
+        let [low, high, upper, top] = self.0;
+        if upper | top == 0 {
+            let (coefficient, removed) =
+                strip_u128_trailing_zeros(coefficient_u128(low, high), max_removed);
+            return (
+                Self([coefficient as u64, (coefficient >> 64) as u64, 0, 0]),
+                removed,
+            );
+        }
         let mut words = self.0;
         let used = integer_words(&words);
         let mut scratch = [0; 4];
         let (words, removed) =
             strip_decimal_trailing_zeros(&mut words[..used], &mut scratch, i128::from(max_removed));
-        let mut coefficient = [0; 4];
-        coefficient[..words.len()].copy_from_slice(words);
-        (Self(coefficient), removed as u32)
+        (read_uint256(words), removed as u32)
     }
 
     pub fn trailing_decimal_zeros(self, limit: u64) -> u32 {
         self.remove_decimal_padding(limit).1
     }
 }
+
+macro_rules! scalar_factor_removal {
+    ($remove:ident, $scalar:ty) => {
+        #[inline]
+        pub(crate) fn $remove(
+            mut coefficient: $scalar,
+            factor: DecimalFactor,
+            limit: u32,
+        ) -> ($scalar, u32) {
+            if <$scalar>::BITS > 64 && u128::from(coefficient) <= u128::from(u64::MAX) {
+                let (residual, count) = remove_u64_factors(coefficient as u64, factor, limit);
+                return (residual as $scalar, count);
+            }
+            match factor {
+                DecimalFactor::Two => {
+                    let count = coefficient.trailing_zeros().min(limit);
+                    (coefficient.wrapping_shr(count), count)
+                }
+                DecimalFactor::Five => {
+                    let mut count = 0;
+                    while count < limit && coefficient.is_multiple_of(5) {
+                        coefficient /= 5;
+                        count += 1;
+                    }
+                    (coefficient, count)
+                }
+            }
+        }
+    };
+}
+
+scalar_factor_removal!(remove_u64_factors, u64);
+scalar_factor_removal!(remove_u128_factors, u128);
 
 /// Remove up to `limit` exact factors, returning the remaining coefficient
 /// and the count removed. For a nonzero coefficient the valuation is at most
@@ -195,6 +284,36 @@ mod tests {
             assert_eq!(multiply_add(&mut words, 10, 0), 0);
         }
         words
+    }
+
+    #[test]
+    fn scalar_padding_removal_preserves_exact_coefficients_at_every_bound() {
+        let boundary = 1_u128 << 64;
+        for (coefficient, zeros) in [
+            (0, 0_u32),
+            (boundary - 1, 0),
+            (boundary, 0),
+            (boundary + 1, 0),
+            (boundary + 2, 0),
+            (boundary - 6, 1),
+            (boundary + 4, 1),
+            (22 * 10_u128.pow(18), 18),
+            (3 * 10_u128.pow(19), 19),
+            (7 * 10_u128.pow(20), 20),
+            (2 * 10_u128.pow(37), 37),
+            (3 * 10_u128.pow(38), 38),
+            (u128::MAX, 0),
+        ] {
+            for limit in (0..=39).chain([u64::MAX]) {
+                let removed = limit.min(u64::from(zeros)) as u32;
+                let expected = (coefficient / 10_u128.pow(removed), removed);
+                assert_eq!(
+                    strip_u128_trailing_zeros(coefficient, limit),
+                    expected,
+                    "coefficient {coefficient}, limit {limit}"
+                );
+            }
+        }
     }
 
     #[test]

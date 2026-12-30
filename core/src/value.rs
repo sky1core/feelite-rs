@@ -311,6 +311,12 @@ pub struct Entry {
     pub value: Value,
 }
 
+#[cfg(target_pointer_width = "64")]
+const _: () = {
+    assert!(size_of::<Value>() == 24);
+    assert!(size_of::<Entry>() == 40);
+};
+
 impl Value {
     pub(crate) fn source_function() -> Self {
         Self::Function(FunctionValue(()))

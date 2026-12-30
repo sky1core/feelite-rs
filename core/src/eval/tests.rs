@@ -103,6 +103,7 @@ fn publication_preserves_values_and_validates_every_occurrence() {
         assert_eq!(result.to_json().unwrap(), expected.as_bytes(), "{source}");
     }
     let inner = Value::new_list(vec![Value::Number(Number::from_fixed(
+        &mut crate::number::WideSlots::default(),
         feelite_decnum::Uint256([1, 0, 0, 0]),
         -39,
         false,
@@ -133,6 +134,7 @@ fn composite_publication_reports_each_numeric_domain_with_valid_siblings() {
     let span = source_span("null");
     let number = |coefficient, exponent| {
         Value::Number(Number::from_fixed(
+            &mut crate::number::WideSlots::default(),
             feelite_decnum::Uint256([coefficient, 0, 0, 0]),
             exponent,
             false,
@@ -363,6 +365,18 @@ fn wide_arithmetic_normalizes_stored_coefficients_before_the_next_operation() {
 }
 
 #[test]
+fn exact_arithmetic_keeps_small_integer_and_fractional_results() {
+    for (source, expected) in [("(3 + 4) * 5", "35"), ("12345.67 * 0.25 - 1", "3085.4175")] {
+        let value = crate::compile(source).unwrap().evaluate_value().unwrap();
+        assert_eq!(
+            value.as_number().unwrap().to_decimal_text().unwrap(),
+            expected,
+            "{source}"
+        );
+    }
+}
+
+#[test]
 fn wide_arithmetic_caps_the_normalized_result_not_the_aligned_operands() {
     let p = "(10**37 * 10)";
     let max = format!("(({p} - 1) * ({p} + 1))");
@@ -524,6 +538,7 @@ fn bounded_numeric_order_follows_actual_relational_callers() {
         let words = crate::plain_decimal_expectations::coefficient_words(digits.bytes());
         assert_ne!(words[3], 0);
         Value::Number(Number::from_fixed(
+            &mut crate::number::WideSlots::default(),
             feelite_decnum::Uint256(words),
             exponent,
             sign,
@@ -654,7 +669,12 @@ fn index_projection_preserves_the_original_signed_input_domain() {
     let span = source_span("0");
     let integer = |v| numeric::integer_argument(span, "sublist", &v);
     let number = |words, exponent, negative| {
-        Value::Number(Number::from_fixed(Uint256(words), exponent, negative))
+        Value::Number(Number::from_fixed(
+            &mut crate::number::WideSlots::default(),
+            Uint256(words),
+            exponent,
+            negative,
+        ))
     };
     for (value, expected) in [
         (Value::Null, None),

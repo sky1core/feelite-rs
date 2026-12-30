@@ -1,0 +1,29 @@
+'Feelite.CoreDivision.quotient' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.CoreDivision.quantize' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.CoreDivision.integer' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.CoreDivision.PaddingCalls.contracts' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.I128.Insts.CoreConvertFromU32.from,
+ feelite.I64.Insts.CoreConvertFromU32.from,
+ feelite.I64.Insts.CoreConvertTryFromI128TryFromIntError.try_from,
+ feelite.U64.Insts.CoreConvertTryFromI128TryFromIntError.try_from,
+ feelite.core.num.I64.abs_diff,
+ feelite.core.num.U64.carrying_mul_add,
+ feelite.core.num.U64.trailing_zeros,
+ feelite.core.slice.Slice.first_mut,
+ feelite.core.iter.traits.iterator.Iterator.rposition.default,
+ feelite.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.CoreDivision.withoutPadding' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite.I128.Insts.CoreConvertFromU32.from,
+ feelite.I64.Insts.CoreConvertFromU32.from,
+ feelite.I64.Insts.CoreConvertTryFromI128TryFromIntError.try_from,
+ feelite.U64.Insts.CoreConvertTryFromI128TryFromIntError.try_from,
+ feelite.core.num.I64.abs_diff,
+ feelite.core.num.U64.carrying_mul_add,
+ feelite.core.num.U64.trailing_zeros,
+ feelite.core.slice.Slice.first_mut,
+ feelite.core.iter.traits.iterator.Iterator.rposition.default,
+ feelite.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]

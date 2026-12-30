@@ -1,0 +1,8 @@
+'Feelite.ExpLogLimbMultiplication.mulActive' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ core.num.U64.carrying_mul_add]
+'Feelite.ExpLogLimbMultiplication.mulAdd' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ core.num.U64.carrying_mul_add]

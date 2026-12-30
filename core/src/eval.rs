@@ -30,6 +30,7 @@ use state::Evaluation;
 #[cfg(test)]
 mod tests;
 
+use crate::number::WideSlots;
 use crate::{
     Collection, Diagnostic, Entry, EvaluationContext, EvaluationOutcome, Number, RuntimeFailure,
     Span, Value,
@@ -269,12 +270,22 @@ fn eval_builtin_values(
     }
     let scale = state.automatic_scale;
     match builtin {
-        RegularBuiltin::Scalar(scalar) => {
-            builtin_scalar::evaluate(scale, scalar, operation, values, span)
-        }
-        RegularBuiltin::Transcendental(kind) => {
-            builtin_transcendental::evaluate(scale, kind, operation, span, values)
-        }
+        RegularBuiltin::Scalar(scalar) => builtin_scalar::evaluate(
+            &mut state.wide_slots,
+            scale,
+            scalar,
+            operation,
+            values,
+            span,
+        ),
+        RegularBuiltin::Transcendental(kind) => builtin_transcendental::evaluate(
+            &mut state.wide_slots,
+            scale,
+            kind,
+            operation,
+            span,
+            values,
+        ),
         RegularBuiltin::Collection(C::Regex(regex)) => {
             regex::MatchBoundary::evaluate(state, regex, operation, span, values)
         }
@@ -302,7 +313,13 @@ fn eval_builtin_values(
         RegularBuiltin::Aggregate(aggregate) => {
             let bound = builtin_aggregate::inputs(aggregate, span, args, operation)?;
             account_data(state, span, operation, content_units(args.values))?;
-            builtin_aggregate::evaluate(bound, state.automatic_scale, span, operation)
+            builtin_aggregate::evaluate(
+                &mut state.wide_slots,
+                bound,
+                state.automatic_scale,
+                span,
+                operation,
+            )
         }
     }
 }
@@ -372,9 +389,9 @@ fn finish_membership(
     })))
 }
 
-fn finish_negate(span: Span, value: Value) -> EvaluationResult<Value> {
+fn finish_negate(slots: &mut WideSlots, span: Span, value: Value) -> EvaluationResult<Value> {
     match value {
-        Value::Number(n) => Ok(Value::Number(n.negated())),
+        Value::Number(n) => Ok(Value::Number(n.negated(slots))),
         Value::Null => Ok(Value::Null),
         _ => Err(type_error(span, "-", "sign change requires numeric input")),
     }
@@ -451,6 +468,7 @@ fn operate_binary(
             return Err(argument_type());
         }
         let value = match numeric::prepare_power(
+            &mut state.wide_slots,
             span,
             left.as_number(),
             right.as_number(),
@@ -467,7 +485,12 @@ fn operate_binary(
                         text,
                         operations.saturating_mul(wide_work_units(width)),
                     )?;
-                    match numeric::finish_integer_power(span, operands, precision)? {
+                    match numeric::finish_integer_power(
+                        &mut state.wide_slots,
+                        span,
+                        operands,
+                        precision,
+                    )? {
                         numeric::PowerStage::Complete(value) => break Some(value),
                         numeric::PowerStage::Refine => precision = precision.doubled(),
                     }
@@ -493,7 +516,7 @@ fn operate_binary(
             Ok(join_text(a, b, len))
         }
         (true, Value::Number(a), Value::Number(b)) => {
-            arithmetic(span, arithmetic_op, a, b).map(Value::Number)
+            arithmetic(&mut state.wide_slots, span, arithmetic_op, a, b).map(Value::Number)
         }
         (true, Value::Null, _) | (true, _, Value::Null) => Ok(Value::Null),
         _ => Err(argument_type()),
@@ -619,7 +642,7 @@ fn collection_size_limit(
 
 fn iteration_endpoint(span: Span, operation: &str, num: Number) -> EvaluationResult<i64> {
     use feelite_decnum::fixed_index::{IntegerEndpointError, bounded_integer_endpoint};
-    bounded_integer_endpoint(num.exact_operand()).map_err(|error| match error {
+    bounded_integer_endpoint(num.exact_operand_ref()).map_err(|error| match error {
         IntegerEndpointError::Fractional => subset_stop(
             span,
             operation,
@@ -750,15 +773,22 @@ pub(crate) fn evaluate_host_aware(
     environment: Option<&crate::Environment>,
     context: &EvaluationContext,
     registers: &mut Vec<Value>,
+    wide_slots: &mut WideSlots,
 ) -> Result<EvaluationOutcome, RuntimeFailure> {
     let scale = environment.map_or(feelite_decnum::DecimalScale::DEFAULT, |env| {
         env.automatic_rounding_scale
     });
-    let mut state = Evaluation::with_context(input.map(|data| &data.slots), scale, context);
+    let mut state = Evaluation::with_context(
+        input.map(|data| &data.slots),
+        scale,
+        context,
+        std::mem::take(wide_slots),
+    );
     state.division_mode =
         environment.map_or(crate::DivisionMode::default(), |env| env.division_mode);
     state.callbacks = environment.map_or(&[], |env| &env.callbacks);
     let value = source_eval::evaluate(&mut state, program, registers);
+    *wide_slots = state.wide_slots;
     let result = value.and_then(|value| {
         publication::validate(
             &value,
@@ -807,12 +837,14 @@ mod power_tests;
 #[cfg(kani)]
 mod number_comparison_kani {
     use super::{Evaluation, Ordered, OrderedComparison, builtin_collection_equal, operate_binary};
+    use crate::number::WideSlots;
     use crate::syntax::Op;
     use crate::{EvaluationContext, Number, Span, Value};
     use core::sync::atomic::{AtomicBool, AtomicI8, AtomicI64, AtomicU64, Ordering::Relaxed};
-    use feelite_decnum::{DecimalScale, Uint256};
+    use feelite_decnum::{DecimalScale, Uint256, fixed_exact::ExactDecimalRef};
 
     pub(super) type Parts = (Uint256, i64, bool);
+    pub(super) type NarrowParts = ([u64; 2], i32, bool);
 
     static RECORDED: AtomicBool = AtomicBool::new(false);
     static WORDS: [AtomicU64; 8] = [const { AtomicU64::new(0) }; 8];
@@ -850,6 +882,38 @@ mod number_comparison_kani {
         order
     }
 
+    pub(super) fn operand_parts<'a>(_: ExactDecimalRef<'a>) -> (&'a [u64], i64, bool)
+    where
+        'a: 'a,
+    {
+        panic!("operand parts require the decimal accessor")
+    }
+
+    pub(super) fn ref_parts(operand: ExactDecimalRef<'_>) -> Parts {
+        let (words, exponent, negative) = operand_parts(operand);
+        let padded = match *words {
+            [] => [0; 4],
+            [a] => [a, 0, 0, 0],
+            [a, b] => [a, b, 0, 0],
+            [a, b, c] => [a, b, c, 0],
+            [a, b, c, d] => [a, b, c, d],
+            _ => unreachable!(),
+        };
+        (Uint256(padded), exponent, negative)
+    }
+
+    pub(super) fn arbitrary_ref_order(a: ExactDecimalRef<'_>, b: ExactDecimalRef<'_>) -> i8 {
+        arbitrary_order(ref_parts(a), ref_parts(b))
+    }
+
+    pub(super) fn widen_parts(([lo, hi], exponent, negative): NarrowParts) -> Parts {
+        (Uint256([lo, hi, 0, 0]), i64::from(exponent), negative)
+    }
+
+    pub(super) fn arbitrary_narrow_order(a: NarrowParts, b: NarrowParts) -> i8 {
+        arbitrary_order(widen_parts(a), widen_parts(b))
+    }
+
     pub(super) fn parts(n: &Number) -> Parts {
         let n = n.exact_operand();
         (n.coefficient, n.exponent, n.negative)
@@ -864,8 +928,16 @@ mod number_comparison_kani {
     // the recursive `Value` type would otherwise be unwound for every variant.
     // The equality harness is in `builtin_collection_equal`.
     #[kani::proof]
-    #[kani::unwind(3)]
-    #[kani::stub(feelite_decnum::fixed_compare::fixed_parts_order, arbitrary_order)]
+    #[kani::unwind(5)]
+    #[kani::stub(
+        feelite_decnum::fixed_compare::exact_decimal_order,
+        arbitrary_ref_order
+    )]
+    #[kani::stub(
+        feelite_decnum::fixed_compare::narrow_decimal_order,
+        arbitrary_narrow_order
+    )]
+    #[kani::stub(operand_parts, ExactDecimalRef::parts)]
     fn numeric_ordering_follows_the_order() {
         let x = Number::arbitrary();
         let y = Number::arbitrary();
@@ -889,11 +961,39 @@ mod number_comparison_kani {
         kani::cover!(!expected);
         kani::cover!(signed_zero_with_exponent(&x));
     }
+    pub(super) fn comparison_word_count(words: &[u64]) -> usize {
+        match *words {
+            [_, _, _, d] if d != 0 => 4,
+            [_, _, c, _] if c != 0 => 3,
+            [_, b] | [_, b, _, _] if b != 0 => 2,
+            [a, _] | [a, _, _, _] if a != 0 => 1,
+            [_, _] | [_, _, _, _] => 0,
+            _ => panic!("comparison operands have two or four words"),
+        }
+    }
+
+    #[kani::proof]
+    #[kani::unwind(5)]
+    fn comparison_word_count_matches_product() {
+        use feelite_decnum::payload::integer_words;
+        let narrow: [u64; 2] = kani::any();
+        let wide: [u64; 4] = kani::any();
+        let narrow_count = comparison_word_count(&narrow);
+        let wide_count = comparison_word_count(&wide);
+        assert_eq!(narrow_count, integer_words(&narrow));
+        assert_eq!(wide_count, integer_words(&wide));
+        kani::cover!(narrow_count == 2);
+        kani::cover!(wide_count == 4);
+    }
+
     macro_rules! numeric_operator {
         ($name:ident, $op:ident, $order:ident => $expected:expr) => {
             #[kani::proof]
             #[kani::unwind(1)]
-            #[kani::stub(feelite_decnum::fixed_compare::fixed_parts_order, arbitrary_order)]
+            #[kani::stub(feelite_decnum::fixed_compare::exact_decimal_order, arbitrary_ref_order)]
+            #[kani::stub(feelite_decnum::fixed_compare::narrow_decimal_order, arbitrary_narrow_order)]
+            #[kani::stub(operand_parts, ExactDecimalRef::parts)]
+            #[kani::stub(feelite_decnum::payload::integer_words, comparison_word_count)]
             #[kani::stub(builtin_collection_equal::match_context_keys, builtin_collection_equal::number_equality_kani::context_keys_unreachable)]
             #[kani::stub(builtin_collection_equal::first_child, builtin_collection_equal::number_equality_kani::first_child_unreachable)]
             fn $name() {
@@ -907,6 +1007,7 @@ mod number_comparison_kani {
                     None,
                     DecimalScale::DEFAULT,
                     &context,
+                    WideSlots::default(),
                 );
                 let span = Span {
                     start: 0,
@@ -918,11 +1019,11 @@ mod number_comparison_kani {
                     &mut state,
                     span,
                     Op::$op,
-                    Value::Number(x),
-                    Value::Number(y),
+                    Value::Number(x.clone()),
+                    Value::Number(y.clone()),
                 );
                 assert!(matches!(result, Ok(Value::Boolean(actual)) if actual == expected));
-                core::mem::forget(result);
+                core::mem::forget((result, state, x, y));
                 kani::cover!(expected);
                 kani::cover!(!expected);
                 kani::cover!(signed_zero);

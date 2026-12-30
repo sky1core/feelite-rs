@@ -1,0 +1,4 @@
+import ExactDecimalArithmeticSpecEquivalence
+
+#print axioms Feelite.ExactDecimalArithmeticSpecEquivalence.target_iff
+#print axioms Feelite.ExactDecimalArithmeticSpecEquivalence.equivalent_inputs

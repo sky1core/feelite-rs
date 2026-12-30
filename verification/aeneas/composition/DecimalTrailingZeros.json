@@ -1,0 +1,32 @@
+{
+  "absent": [],
+  "conclusions": {
+    "Feelite.DecimalTrailingZeros.of_padding": [
+      "Feelite.PublicClassificationPremises.TrailingZerosPremise",
+      "feelite.feelite_decnum.decimal_factors.Uint256.trailing_decimal_zeros"
+    ]
+  },
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.DecimalPadding.RemovesZeros",
+      "Feelite.DecimalTrailingZeros.PaddingPremise",
+      "Feelite.DecimalTrailingZeros.Statement",
+      "WordDivisionInPlace.div_word.div_word_in_place",
+      "feelite.feelite_decnum.decimal_factors.strip_decimal_trailing_zeros"
+    ],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {
+    "Feelite.DecimalTrailingZeros.of_padding": [
+      "Feelite.DecimalTrailingZeros.PaddingPremise"
+    ]
+  },
+  "statements": {
+    "Feelite.DecimalTrailingZeros.of_padding": "Feelite.DecimalTrailingZeros.Statement"
+  },
+  "targets": [
+    "Feelite.DecimalTrailingZeros.of_padding"
+  ]
+}

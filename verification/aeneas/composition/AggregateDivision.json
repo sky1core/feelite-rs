@@ -1,0 +1,33 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.AggregateDivision.Statement",
+      "Feelite.MeanKernel.RangeResult",
+      "SeparateDivision.div_word",
+      "SeparateDivision.div_word_loop.body",
+      "WordDivisionInPlace.div_word.div_word_in_place_loop.body",
+      "feelite_decnum.fixed_division.mean_quotient.calculate",
+      "feelite_decnum.fixed_division.mean_quotient.finish"
+    ],
+    "inductive": [],
+    "thm": [
+      "Feelite.MeanFinish.premises",
+      "Feelite.MeanKernel.statement",
+      "Feelite.SeparateTraversal.euclidean",
+      "Feelite.WordDivisionTraversal.divide"
+    ]
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.AggregateDivision.calculate": "Feelite.AggregateDivision.Statement"
+  },
+  "targets": [
+    "Feelite.AggregateDivision.calculate",
+    "Feelite.AggregateDivision.contracts",
+    "Feelite.AggregateDivision.separate",
+    "Feelite.AggregateDivision.separate_positive"
+  ]
+}

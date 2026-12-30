@@ -1,0 +1,33 @@
+{
+  "absent": [
+    "feelite.number.Number.logical_operand"
+  ],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.NumberConstructionFinalStatementTypes.SignedResult",
+      "Feelite.NumberConstructionFinalStatementTypes.SignsTarget",
+      "Feelite.SignPadding.Statement",
+      "WordDivisionInPlace.div_word.div_word_in_place_loop.body",
+      "feelite.feelite_decnum.decimal_factors.strip_decimal_trailing_zeros",
+      "feelite.feelite_decnum.fixed_exact.normalized.FixedExactDecimal.without_padding",
+      "feelite.number.Number.absolute",
+      "feelite.number.Number.negated"
+    ],
+    "inductive": [],
+    "thm": [
+      "Feelite.CorePadding.padding",
+      "Feelite.NumberConstructionProof.signs_holds",
+      "Feelite.NumberPadding.withoutPadding",
+      "Feelite.WordDivisionTraversal.agrees"
+    ]
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.SignPadding.signs": "Feelite.SignPadding.Statement"
+  },
+  "targets": [
+    "Feelite.SignPadding.signs"
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.NormalizeExchange.Exchanges",
+      "feelite.WithExchange.feelite_decnum.decimal_factors.strip_decimal_trailing_zeros",
+      "feelite.WithExchange.ArrayU648.Insts.Feelite_decnumFixed_exactNormalizedWorkspace.normalize"
+    ],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "feelite.WithExchange.body",
+    "feelite.WithExchange.normalization",
+    "feelite.WithExchange.trailingZeros"
+  ]
+}

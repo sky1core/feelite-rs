@@ -1,0 +1,29 @@
+{
+  "absent": [],
+  "conclusions": {
+    "Feelite.IntegerProjectionEndpointAgreement.independent": [
+      "Feelite.IntegerProjectionSpecIndependent.IterationEndpointStatement"
+    ],
+    "Feelite.IntegerProjectionEndpointAgreement.result": [
+      "Feelite.IntegerProjectionSpec.operand",
+      "feelite_decnum.fixed_index.bounded_integer_endpoint"
+    ]
+  },
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.IntegerProjectionSpec.operand",
+      "Feelite.IntegerProjectionSpecIndependent.IterationEndpointStatement",
+      "feelite_decnum.fixed_exact.normalized.ExactDecimalRef.from_wide",
+      "feelite_decnum.fixed_index.bounded_integer_endpoint"
+    ],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.IntegerProjectionEndpointAgreement.independent",
+    "Feelite.IntegerProjectionEndpointAgreement.result"
+  ]
+}

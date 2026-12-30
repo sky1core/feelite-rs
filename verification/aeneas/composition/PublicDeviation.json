@@ -1,0 +1,20 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.PublicDeviation.bounded",
+    "Feelite.PublicDeviation.candidates",
+    "Feelite.PublicDeviation.criterion",
+    "Feelite.PublicDeviation.forced",
+    "Feelite.PublicDeviation.overflow",
+    "Feelite.PublicDeviation.sample"
+  ]
+}

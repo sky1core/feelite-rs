@@ -1,0 +1,23 @@
+'feelite_decnum.fixed_division.mean_quotient.decimal_digit_words' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'feelite_decnum.fixed_division.mean_quotient.append_stream_digit' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.num.U64.carrying_mul_add]
+'feelite_decnum.radix_carry.add_one' depends on axioms: [propext, Classical.choice, Quot.sound]
+'feelite_decnum.round.half_even_increment' depends on axioms: [propext, Quot.sound]
+'Feelite.AggregateDigitStream.satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.AggregateDecimalExpansion.expand' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.num.U64.carrying_mul_add]
+'Feelite.AggregateDecimalExpansion.termination' depends on axioms: [propext, Quot.sound]
+'Feelite.AggregateDecimalExpansion.first' depends on axioms: [propext, Quot.sound]
+'Feelite.AggregateDecimalExpansion.choice' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.AggregateDecimalExpansion.carry' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.AggregateDecimalExpansion.reject' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.AggregateDecimalExpansion.statement' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.num.U64.carrying_mul_add]

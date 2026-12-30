@@ -1,0 +1,20 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.AggregateCalls.central",
+    "Feelite.AggregateCalls.contracts",
+    "Feelite.AggregateCalls.limits",
+    "Feelite.AggregateCalls.lookup",
+    "Feelite.AggregateCalls.lower_eq",
+    "Feelite.AggregateCalls.sum_mean"
+  ]
+}

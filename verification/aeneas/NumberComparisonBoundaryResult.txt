@@ -1,0 +1,4 @@
+commit-hash: 739adecd444342128b4ef32cbbd8352856cb1651
+Number.compare=65888 fixed_parts_order=65888 domain_pairs=16 cases_per_pair=4118 mismatches=0
+fixture_sha256=b0c7f27b71d3c9531e8c5f7bfc6e3f4af0a3005d93e1c21a639050b92fead709
+result_sha256=86f4b5c1632ecad56233446df048959f67f6dacb3c5207b862e3a16d50d1cb6b

@@ -4,7 +4,7 @@ use super::{Arguments, Builtin, Callee, CalleeKind, Conversion, Infix, NamedForm
 use super::{
     ContextEntry, Expr, ExprKind, ExpressionStop, FilterItems, FunctionRestriction,
     IterationHeader, IterationKind, Label, LocalBinding, LocalScope, Op, Parser, ReferenceAction,
-    TokenKind, keyword, primary_exclusion,
+    TokenKind, find_ordered_name, keyword, primary_exclusion, unsupported,
 };
 use crate::{Diagnostic, Span};
 use std::sync::Arc;
@@ -136,8 +136,24 @@ impl<'a> Parser<'a> {
                     if !matches!(self.current().kind, TokenKind::Open) {
                         return Err(self.unexpected_token(self.current()));
                     }
-                    if !self.is_outermost_entry_value(&pending) {
+                    let Some((name, span)) = self.outermost_entry_key(&pending) else {
                         return Err(FunctionRestriction::OutermostEntry.diagnostic(start));
+                    };
+                    if find_ordered_name(self.declarations.len(), |index| {
+                        self.declarations[index].as_ref().cmp(name)
+                    })
+                    .is_ok()
+                        && self
+                            .scopes
+                            .last()
+                            .expect("context scope")
+                            .get(name)
+                            .is_none()
+                    {
+                        return Err(unsupported(
+                            span,
+                            "a function cannot take the name of a declared input",
+                        ));
                     }
                     self.first_top_function.get_or_insert(start);
                     self.bump();
@@ -673,16 +689,18 @@ impl<'a> Parser<'a> {
         }
     }
 
-    /// Whether the expression that starts here is the value of an entry of the
-    /// outermost context, with or without parentheses around it.
-    fn is_outermost_entry_value(&self, pending: &[ExpressionFrame<'a>]) -> bool {
+    fn outermost_entry_key(&self, pending: &[ExpressionFrame<'a>]) -> Option<(&'a str, Span)> {
         let owner = pending
             .iter()
             .rev()
             .map(|frame| &frame.head)
             .find(|head| !matches!(head, PendingHead::Group(..)));
-        matches!(owner, Some(PendingHead::Context(context))
-            if Some(context.open.start) == self.top_context)
+        match owner {
+            Some(PendingHead::Context(context)) if Some(context.open.start) == self.top_context => {
+                Some(context.key)
+            }
+            _ => None,
+        }
     }
 
     fn store_context_frame_entry(&mut self, ctx: &mut ContextFrame<'a>, value: Expr) {

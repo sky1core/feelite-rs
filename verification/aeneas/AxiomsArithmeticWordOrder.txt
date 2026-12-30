@@ -1,0 +1,5 @@
+'Feelite.ArithmeticWordOrder.premise' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.Shared0A.Insts.CoreCmpOrd.cmp,
+ feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default]

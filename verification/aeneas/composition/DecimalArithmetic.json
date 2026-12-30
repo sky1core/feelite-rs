@@ -1,0 +1,53 @@
+{
+  "absent": [
+    "Feelite.DecimalArithmetic.Required"
+  ],
+  "conclusions": {
+    "Feelite.DecimalArithmetic.classification": [],
+    "Feelite.DecimalArithmetic.correct": [
+      "Feelite.BoundaryResults.arithmeticExecution",
+      "Feelite.BoundaryResults.arithmeticInput",
+      "feelite.eval.numeric.fixed_stored_operation",
+      "Feelite.DecimalStorage.Fits"
+    ],
+    "Feelite.DecimalArithmetic.overflows": [
+      "Feelite.DecimalArithmetic.Overflow"
+    ],
+    "Feelite.DecimalArithmetic.public_arithmetic": [
+      "Feelite.BoundaryResults.SuccessfulExecution",
+      "Feelite.BoundaryResults.arithmeticInput",
+      "feelite.eval.numeric.fixed_stored_operation",
+      "Feelite.DecimalStorage.Fits",
+      "Feelite.BoundarySpec.HoldsCanonical"
+    ],
+    "Feelite.DecimalArithmetic.public_iff": [],
+    "Feelite.DecimalArithmetic.success_iff": [],
+    "Feelite.DecimalStorage.endpoints": [],
+    "Feelite.DecimalStorage.outside": []
+  },
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.BoundaryFinalStatementTypes.OperandSearch",
+      "Feelite.BoundarySpec.failedWithSlots",
+      "Feelite.DecimalArithmetic.Overflow",
+      "Feelite.NumberStorageSpec.ExactStoreContracts"
+    ],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.DecimalArithmetic.public_arithmetic": "Feelite.DecimalArithmetic.PublicArithmetic"
+  },
+  "targets": [
+    "Feelite.DecimalArithmetic.classification",
+    "Feelite.DecimalArithmetic.correct",
+    "Feelite.DecimalArithmetic.overflows",
+    "Feelite.DecimalArithmetic.public_arithmetic",
+    "Feelite.DecimalArithmetic.public_iff",
+    "Feelite.DecimalArithmetic.success_iff",
+    "Feelite.DecimalStorage.endpoints",
+    "Feelite.DecimalStorage.outside"
+  ]
+}

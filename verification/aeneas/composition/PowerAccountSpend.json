@@ -1,0 +1,19 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.PowerAccountSpend.debit",
+    "Feelite.PowerAccountSpend.failures",
+    "Feelite.PowerAccountSpend.matches_spend",
+    "Feelite.PowerAccountSpend.positive_forwards",
+    "Feelite.PowerAccountSpend.zero"
+  ]
+}

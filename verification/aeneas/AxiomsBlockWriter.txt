@@ -1,0 +1,15 @@
+'Feelite.BlockWriter.digit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.BlockWriter.walk' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.BlockWriter.block' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.BlockWriter.step' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ PowerWriter.feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.BlockWriter.split' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ PowerWriter.feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
+'Feelite.BlockWriter.provider' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ PowerWriter.feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]

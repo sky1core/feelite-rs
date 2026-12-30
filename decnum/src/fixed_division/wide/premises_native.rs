@@ -167,12 +167,7 @@ fn mathematical_f(n: &Nat, d: &Nat, delta: i128, quantum: i128) -> Option<Packet
 }
 
 fn actual(n: [u64; 4], d: [u64; 4], delta: i128, quantum: i128) -> Option<Packet> {
-    match quantum_quotient(
-        Uint256(n),
-        NonzeroDivisor::new(Uint256(d)).unwrap(),
-        delta,
-        quantum,
-    ) {
+    match quantum_quotient(Uint256(n), Uint256(d), delta, quantum) {
         Ok(q) => Some(Packet {
             coefficient: q.coefficient.0,
             exponent: q.exponent,
@@ -408,7 +403,7 @@ fn check_normalization(c: [u64; 4], e: i128, negative: bool) {
     } else {
         n.times10((en - cap) as usize).fits()
     };
-    let actual = crate::fixed_exact::normalize_fixed(Uint256(c), e, negative);
+    let actual = normalize(Uint256(c), e, negative).map(ExactDecimal::into_fixed);
     match actual {
         Ok(a) => {
             assert!(
@@ -614,7 +609,8 @@ fn quotient_wide_exponent_matrix() {
 type StoredResult = Result<([u64; 4], i64, bool), crate::fixed_exact::FixedExactError>;
 
 fn observed_storage(c: [u64; 4], e: i128, negative: bool) -> StoredResult {
-    crate::fixed_exact::normalize_fixed(Uint256(c), e, negative)
+    normalize(Uint256(c), e, negative)
+        .map(ExactDecimal::into_fixed)
         .map(|x| (x.coefficient.0, x.exponent, x.negative))
 }
 

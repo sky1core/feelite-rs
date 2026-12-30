@@ -1,0 +1,30 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.ArithmeticWordSearch.find",
+      "Feelite.IteratorOrder.IteratorCmpPremise",
+      "Feelite.IteratorOrder.ReferenceOrdAt",
+      "Feelite.SliceSearch.LastIndex",
+      "Feelite.ZipWriteback.Restores",
+      "feelite_decnum.BorrowedProduct.fixed_exact.normalized.mul_active",
+      "feelite_decnum.BorrowedProduct.fixed_exact.normalized.mul_active_loop0",
+      "feelite_decnum.BorrowedProduct.fixed_exact.normalized.mul_active_loop0.body",
+      "feelite_decnum.BorrowedProduct.fixed_exact.normalized.mul_active_loop0_loop0",
+      "feelite_decnum.BorrowedProduct.fixed_exact.normalized.mul_active_loop0_loop0.body",
+      "feelite_decnum.WithExchange.Product.fixed_exact.normalized.exact_arithmetic"
+    ],
+    "inductive": [],
+    "thm": [
+      "Feelite.ArithmeticWordOrder.premise",
+      "Feelite.NormalizeWordSearch.premise"
+    ]
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "feelite_decnum.WithExchange.Product.kernel"
+  ]
+}

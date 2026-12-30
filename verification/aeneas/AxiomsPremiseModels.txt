@@ -1,0 +1,24 @@
+'Feelite.ExactComparisonPremiseModels.first_mut_satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.PremiseModels.0.Feelite.ExactComparisonPremiseModels.radix_pos' depends on axioms: [propext]
+'_private.PremiseModels.0.Feelite.ExactComparisonPremiseModels.limb_sum_lt_radix_sq' depends on axioms: [propext,
+ Quot.sound]
+'_private.PremiseModels.0.Feelite.ExactComparisonPremiseModels.intrinsicModel_satisfies' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Feelite.ExactComparisonPremiseModels.exhausts_deterministic' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.PremiseModels.0.Feelite.ExactComparisonPremiseModels.cmpOutcome_unique' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.PremiseModels.0.Feelite.ExactComparisonPremiseModels.iteratorCmpModel_satisfies' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'_private.PremiseModels.0.Feelite.ExactComparisonPremiseModels.referenceOrdModel_satisfies' depends on axioms: [propext,
+ Quot.sound]
+'Feelite.ExactComparisonPremiseModels.intrinsic_satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.ExactComparisonPremiseModels.iterator_cmp_satisfiable' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Feelite.ExactComparisonPremiseModels.reference_ord_satisfiable' depends on axioms: [propext, Quot.sound]
+'Feelite.ExactComparisonPremiseModels.compare_pair_satisfiable' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

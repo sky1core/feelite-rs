@@ -1,0 +1,25 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.IterationCursor.advance",
+    "Feelite.IterationCursor.all_rows",
+    "Feelite.IterationCursor.converted",
+    "Feelite.IterationCursor.descending",
+    "Feelite.IterationCursor.inclusive",
+    "Feelite.IterationCursor.open_range",
+    "Feelite.IterationCursor.opens_iff",
+    "Feelite.IterationCursor.remaining_rows",
+    "Feelite.IterationCursor.stop",
+    "Feelite.IterationCursor.unsupported",
+    "Feelite.IterationNumber.exact_integer"
+  ]
+}

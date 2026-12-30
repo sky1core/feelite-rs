@@ -1,0 +1,12 @@
+'Feelite.RoundedPowerComparison.extracted' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ feelite_decnum.core.cmp.Ordering.is_eq,
+ feelite_decnum.core.cmp.Ordering.is_gt,
+ feelite_decnum.core.cmp.Ordering.is_lt,
+ feelite_decnum.core.cmp.Ordering.then_with,
+ feelite_decnum.core.slice.Slice.copy_within,
+ feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite_decnum.core.ops.range.RangeTo.Insts.CoreOpsRangeRangeBounds.end_bound,
+ feelite_decnum.core.ops.range.RangeTo.Insts.CoreOpsRangeRangeBounds.start_bound]
+'Feelite.RoundedPowerComparison.consistent' depends on axioms: [propext, Classical.choice, Quot.sound]

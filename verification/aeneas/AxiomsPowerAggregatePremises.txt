@@ -1,0 +1,8 @@
+'Feelite.PowerAggregatePremises.rPositionModel_rightmost' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.PowerAggregatePremises.sharedMapOr_is_index_plus_one' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'Feelite.PowerAggregatePremises.sharedFirst_preserves_tail' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.PowerAggregatePremises.common_power_aggregate_models' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]

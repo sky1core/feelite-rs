@@ -1,0 +1,17 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.TranscendentalCaller.log_guard",
+    "Feelite.TranscendentalCaller.positive_iff",
+    "Feelite.TranscendentalCaller.sqrt_guard"
+  ]
+}

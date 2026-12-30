@@ -1,0 +1,10 @@
+'Feelite.PrepareInput.declaration_charge' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.PrepareInput.constructed_names_fit' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ ProgramExtract.host_callbacks.ValidHostFunction,
+ ProgramExtract.host_shapes.Shape,
+ BinaryExtract.Str.Insts.CoreCmpOrd.cmp,
+ PrepareInputExtract.core.slice.Slice.binary_search_by,
+ PrepareInputExtract.alloc.rcs.arc.Arc.Insts.CoreConvertAsRef.as_ref,
+ ProgramExtract.alloc.rcs.arc.Arc.Insts.CoreOpsDerefDeref.deref]

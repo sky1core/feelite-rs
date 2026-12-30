@@ -23,6 +23,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 Compile the program and prepare its input with the same environment.
 Names must be in Unicode NFC and match exactly, including case.
+Three functions decide whether a string can be used as a name before it is
+passed in: `is_identifier` for a key of a context value, `is_field_name` for a
+field of a context shape, and `is_declarable_name` for a declared input, a host
+function or one of its parameters. A keyword such as `if` is an identifier but
+not a field name, and a builtin name such as `sum` is a field name but cannot
+be declared.
+A context key, function parameter or loop variable cannot take the name of a
+function that is visible there. A function defined in an expression cannot take
+the name of a declared input. Both are compile errors. A key that is repeated in
+one context is an evaluation error.
 `evaluate` and `evaluate_prepared` return an `EvaluationOutcome` with the
 value or diagnostics. Use these methods to keep warnings. `evaluate_value` and
 `evaluate_prepared_value` return a value on success. They distinguish FEEL
@@ -52,6 +62,37 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 `set` keeps the values of the other names, and an error leaves the input
 unchanged.
+
+To restrict what an expression may contain, parse it first, check the
+read-only expression, and compile the same parsed expression:
+
+```rust
+use feelite::{CalledFunction, CompileOptions, Environment, Expression, ExpressionKind};
+
+fn allowed(expression: Expression<'_>) -> bool {
+    match expression.kind() {
+        ExpressionKind::Number(_) | ExpressionKind::Input(_) => true,
+        ExpressionKind::Binary { left, right, .. } => allowed(left) && allowed(right),
+        ExpressionKind::Call(call) => {
+            call.function() == CalledFunction::Builtin("abs")
+                && call.arguments().all(|argument| allowed(argument.value))
+        }
+        _ => false,
+    }
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let env = Environment::new(["price"])?;
+    let parsed = env.parse(b"abs(price) + 1", CompileOptions::default())?;
+    assert!(allowed(parsed.expression()));
+    let program = parsed.compile();
+    assert_eq!(program.source(), "abs(price) + 1");
+    Ok(())
+}
+```
+
+`expression` returns lists, contexts, conditions, loops and function definitions
+as `ExpressionKind::Other`, without their contents.
 
 For cancellation, call
 `program.evaluate_with_context(Some(&input), &context)`. Use `None` for a
@@ -129,6 +170,43 @@ RUSTFLAGS='--check-cfg=cfg(extended_multiplication_checks) --cfg extended_multip
   sh verification/kani-suite.sh --harness multiply_words_2_2
 RUSTFLAGS='--check-cfg=cfg(extended_numeric_checks) --cfg extended_numeric_checks -Zcrate-attr=recursion_limit="256"' \
   cargo kani -p feelite --lib -Z stubbing --harness admit_public_nonzero
+```
+
+## Proofs
+
+Lean proves properties of models that Charon and Aeneas extract from the
+Rust source. The proved results cover numeric comparison, exact addition,
+subtraction and multiplication, the division modes, modulo, rounding, sign
+and parity, integer projection, number construction, the public range check
+and decimal text. For `**`, `sqrt`, `exp`, `log`, `sum`, `product`, `mean`,
+`median`, `stddev`, `min`, `max` and `mode` they cover the numeric kernels and
+selected evaluation paths. The
+[operation table](verification/aeneas/operation-chain-status.tsv) lists the
+Rust functions covered for each operation, and
+[operation-chains.tsv](verification/aeneas/operation-chains.tsv) names the
+theorems.
+
+The proofs trust the Charon and Aeneas translation, the Lean kernel and the
+[documented behavior of the standard-library functions they use](verification/aeneas/trusted-library-contracts.tsv).
+They assume that memory allocation succeeds and that `Arc::clone` returns.
+The `unchecked-*.tsv` files in [verification/aeneas](verification/aeneas/)
+list the other steps that no tool checks: edits to the translation, joins
+between models, links to call sites and remaining premises. An entry applies
+to the results it names and to every result that uses one of them. No tool
+checks that the Kani, Verus, test and script evidence cited there matches the
+Lean premises.
+
+Parsing, lowering and evaluation in general, cancellation, resource limits
+and some 32-bit cases are not proved.
+
+With Git, Make, curl, tar, zstd, a C compiler, Python 3.10 or later and rustup
+installed and 20 GB of free disk space, run these commands from the workspace
+root. They install the pinned tools, extract the models and check the proofs:
+
+```sh
+TOOLS="$(mktemp -d)"
+verification/aeneas/install-tools.sh "$TOOLS"
+make lean-proofs TOOLS="$TOOLS" OUT="$(mktemp -d)" STORE="$(mktemp -d)" JOBS=4
 ```
 
 ## License

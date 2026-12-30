@@ -1,0 +1,22 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.ArithmeticPrecision.all_iff",
+    "Feelite.ArithmeticPrecision.calls_iff",
+    "Feelite.ArithmeticPrecision.excess",
+    "Feelite.ArithmeticPrecision.overflows",
+    "Feelite.ArithmeticPrecision.simultaneous",
+    "Feelite.DecimalStorage.Fits.widen",
+    "Feelite.DecimalStorage.add_bounded",
+    "Feelite.DecimalStorage.mul_bounded"
+  ]
+}

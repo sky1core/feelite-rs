@@ -1,0 +1,44 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.BoundaryCallerSpec.ExponentAt",
+      "Feelite.BoundaryPowerSpec.FinishTarget",
+      "Feelite.BoundaryPowerSpec.PowerTarget",
+      "Feelite.PowerPreparation.Final",
+      "Feelite.PowerPreparation.Inputs",
+      "WordDivisionInPlace.div_word.div_word_in_place_loop.body",
+      "feelite.eval.numeric.finish_integer_power",
+      "feelite.eval.numeric.integer_power_exponent",
+      "feelite.eval.numeric.prepare_power",
+      "feelite.feelite_decnum.decimal_factors.Uint256.trailing_decimal_zeros",
+      "feelite.feelite_decnum.decimal_limb.Uint256.digits",
+      "feelite.feelite_decnum.fixed_index.fixed_i64",
+      "feelite.feelite_decnum.positive_decimal.PositiveDecimal.magnitude",
+      "feelite.feelite_decnum.positive_decimal.PositiveDecimal.new",
+      "feelite.number.Number.from_fixed",
+      "feelite.number.decimal_text.classify_number"
+    ],
+    "inductive": [],
+    "thm": [
+      "Feelite.BoundaryExponentProof.holds",
+      "Feelite.BoundaryPowerProof.holds",
+      "Feelite.CoreDivision.integer",
+      "Feelite.PowerPreparation.classification_contracts",
+      "Feelite.PowerPreparation.integer",
+      "Feelite.RoundedPowerDriver.finish_contract",
+      "Feelite.WordDivisionTraversal.agrees"
+    ]
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.PowerPreparation.finish": "Feelite.PowerPreparation.Final",
+    "Feelite.PowerPreparation.prepare": "Feelite.PowerPreparation.Inputs"
+  },
+  "targets": [
+    "Feelite.PowerPreparation.finish",
+    "Feelite.PowerPreparation.prepare"
+  ]
+}

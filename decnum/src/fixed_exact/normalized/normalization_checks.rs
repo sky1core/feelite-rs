@@ -1,15 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 
-use super::{FixedExactError, normalize_words};
+use super::{ExactDecimal, FixedExactError, Scratch, WideNormalization, normalize};
 
 const MIN: i128 = i64::MIN as i128;
 const MAX: i128 = i64::MAX as i128;
 const EXTERNAL_BOUND: i128 = (1i128 << 64) + 512;
-#[cfg(extended_decimal_checks)]
 const MASK: u128 = u64::MAX as u128;
 type Packet = ([u64; 4], i64, bool);
 
-#[cfg(extended_decimal_checks)]
+impl<'a> super::ExactDecimalRef<'a> {
+    #[doc(hidden)]
+    pub fn kani_parts(self) -> (&'a [u64], i64, bool) {
+        self.parts()
+    }
+}
+
 const fn powers10() -> [[u64; 4]; 78] {
     let mut out = [[0; 4]; 78];
     out[0][0] = 1;
@@ -28,7 +33,6 @@ const fn powers10() -> [[u64; 4]; 78] {
     out
 }
 
-#[cfg(extended_decimal_checks)]
 const POWERS10: [[u64; 4]; 78] = powers10();
 
 #[cfg(extended_decimal_checks)]
@@ -49,9 +53,12 @@ fn expected(c: u64, e: i128, negative: bool) -> Option<Packet> {
     if p <= MAX {
         return Some(([reduced, 0, 0, 0], p as i64, negative));
     }
+    expected_upper(reduced, p - MAX, negative)
+}
+
+fn expected_upper(coefficient: u64, places: i128, negative: bool) -> Option<Packet> {
     // MAX gives the least possible coefficient among storable exponents.
     // If even that exceeds four words, no representation exists.
-    let places = p - MAX;
     if places >= POWERS10.len() as i128 {
         return None;
     }
@@ -59,7 +66,7 @@ fn expected(c: u64, e: i128, negative: bool) -> Option<Packet> {
     let mut result = [0; 4];
     let mut carry = 0;
     for i in 0..4 {
-        let term = u128::from(factor[i]) * u128::from(reduced) + carry;
+        let term = u128::from(factor[i]) * u128::from(coefficient) + carry;
         result[i] = (term & MASK) as u64;
         carry = term >> 64;
     }
@@ -70,8 +77,23 @@ fn expected(c: u64, e: i128, negative: bool) -> Option<Packet> {
     }
 }
 
-fn actual(words: &mut [u64], exponent: i128, negative: bool) -> Result<Packet, FixedExactError> {
-    normalize_words(words, &mut [0; 8], exponent, negative)
+fn actual<const N: usize>(
+    words: [u64; N],
+    exponent: i128,
+    negative: bool,
+) -> Result<Packet, FixedExactError> {
+    let [a, b, c, d] = crate::payload::read_uint256(&words).0;
+    actual_wide([a, b, c, d, 0, 0, 0, 0], N, exponent, negative)
+}
+
+fn actual_wide(
+    words: Scratch,
+    used: usize,
+    exponent: i128,
+    negative: bool,
+) -> Result<Packet, FixedExactError> {
+    normalize(WideNormalization { words, used }, exponent, negative)
+        .map(ExactDecimal::into_fixed)
         .map(|v| (v.coefficient.0, v.exponent, v.negative))
 }
 
@@ -96,7 +118,7 @@ fn normalize_empty() {
     let e: i128 = kani::any();
     let negative = kani::any();
     kani::assume((-EXTERNAL_BOUND..=EXTERNAL_BOUND).contains(&e));
-    same(actual(&mut [], e, negative), Ok(([0; 4], 0, false)));
+    same(actual([], e, negative), Ok(([0; 4], 0, false)));
     kani::cover!(e < MIN && negative);
     kani::cover!(e > MAX && !negative);
     kani::cover!((MIN..=MAX).contains(&e));
@@ -113,7 +135,7 @@ fn normalize_one_word_coefficient() {
     kani::assume(c > 0 && (-EXTERNAL_BOUND..=EXTERNAL_BOUND).contains(&e));
     let check = expected(c, e, negative);
     same(
-        actual(&mut [c], e, negative),
+        actual([c], e, negative),
         check.ok_or(FixedExactError::Unrepresentable),
     );
     kani::cover!(e < MIN && check.is_none());
@@ -131,7 +153,7 @@ fn normalize_odd_inside() {
     let e: i64 = kani::any();
     let negative = kani::any();
     same(
-        actual(&mut [c], e.into(), negative),
+        actual([c], e.into(), negative),
         Ok(([c, 0, 0, 0], e, negative)),
     );
     kani::cover!(e == i64::MIN && negative);
@@ -147,7 +169,7 @@ fn normalize_odd_below() {
     let negative = kani::any();
     kani::assume((-EXTERNAL_BOUND..MIN).contains(&e));
     same(
-        actual(&mut [c], e, negative),
+        actual([c], e, negative),
         Err(FixedExactError::Unrepresentable),
     );
     kani::cover!(e == MIN - 1 && negative);
@@ -164,8 +186,8 @@ fn normalize_value_pair() {
     let negative = kani::any();
     kani::assume(n > 0 && n % 10 != 0);
     let n = u64::from(n);
-    let a = actual(&mut [n], e.into(), negative);
-    let b = actual(&mut [n * 10], i128::from(e) - 1, negative);
+    let a = actual([n], e.into(), negative);
+    let b = actual([n * 10], i128::from(e) - 1, negative);
     same(a, b);
     kani::cover!(e == i64::MIN && negative);
     kani::cover!(e == i64::MAX && !negative);
@@ -180,7 +202,7 @@ fn normalize_odd_upper_pad() {
     // All odd words at this just-outside exponent. 1e5*n fits in u128.
     let v = u128::from(n) * 100_000;
     let want = ([v as u64, (v >> 64) as u64, 0, 0], i64::MAX, negative);
-    same(actual(&mut [n], MAX + 5, negative), Ok(want));
+    same(actual([n], MAX + 5, negative), Ok(want));
     kani::cover!(v >> 64 == 0);
     kani::cover!(v >> 64 != 0 && negative);
 }
@@ -195,7 +217,7 @@ fn normalize_odd_two_words() {
     let negative = kani::any();
     kani::assume(hi != 0);
     same(
-        actual(&mut [lo, hi], e.into(), negative),
+        actual([lo, hi], e.into(), negative),
         Ok(([lo, hi, 0, 0], e, negative)),
     );
     kani::cover!(hi == u64::MAX && e == i64::MIN && negative);
@@ -211,8 +233,8 @@ fn normalize_value_pair_small() {
     let negative: bool = kani::any();
     let e: i64 = kani::any();
     kani::assume(n != 0);
-    let a = actual(&mut [n], e.into(), negative);
-    let b = actual(&mut [n * 10], i128::from(e) - 1, negative);
+    let a = actual([n], e.into(), negative);
+    let b = actual([n * 10], i128::from(e) - 1, negative);
     same(a, b);
     kani::cover!(e == i64::MIN && negative);
     kani::cover!(e == i64::MAX && !negative);
@@ -227,7 +249,7 @@ fn normalize_lower_exponent_by_stripping_zero() {
     let negative: bool = kani::any();
     kani::assume(n != 0);
     same(
-        actual(&mut [10 * n], MIN - 1, negative),
+        actual([10 * n], MIN - 1, negative),
         Ok(([n, 0, 0, 0], i64::MIN, negative)),
     );
     kani::cover!(n == 7 && negative);
@@ -242,8 +264,8 @@ fn normalize_value_pair_unit() {
     let negative: bool = kani::any();
     let e: i64 = kani::any();
     same(
-        actual(&mut [1], e.into(), negative),
-        actual(&mut [10], i128::from(e) - 1, negative),
+        actual([1], e.into(), negative),
+        actual([10], i128::from(e) - 1, negative),
     );
     kani::cover!(e == i64::MIN && negative);
     kani::cover!(e == i64::MAX && !negative);
@@ -255,14 +277,14 @@ fn normalize_value_pair_unit() {
 fn normalize_pair_at_lower_limit() {
     let negative: bool = kani::any();
     let want = Ok(([1, 0, 0, 0], i64::MIN, negative));
-    same(actual(&mut [1], MIN, negative), want);
-    same(actual(&mut [10], MIN - 1, negative), want);
+    same(actual([1], MIN, negative), want);
+    same(actual([10], MIN - 1, negative), want);
     same(
-        actual(&mut [1], MIN - 1, negative),
+        actual([1], MIN - 1, negative),
         Err(FixedExactError::Unrepresentable),
     );
     same(
-        actual(&mut [10], MIN - 2, negative),
+        actual([10], MIN - 2, negative),
         Err(FixedExactError::Unrepresentable),
     );
     kani::cover!(negative);
@@ -284,9 +306,115 @@ fn normalize_any_word_at_upper_limits() {
     } else {
         Ok(([c, 0, 0, 0], i64::MAX, negative))
     };
-    same(actual(&mut [c], e, negative), want);
+    same(actual([c], e, negative), want);
     kani::cover!(outside && c == 1);
     kani::cover!(!outside && c == u64::MAX && negative);
+}
+
+fn actual_scalar<C: super::Normalization>(
+    coefficient: C,
+    exponent: i128,
+    negative: bool,
+) -> Result<Packet, FixedExactError> {
+    normalize(coefficient, exponent, negative)
+        .map(ExactDecimal::into_fixed)
+        .map(|v| (v.coefficient.0, v.exponent, v.negative))
+}
+
+#[kani::proof]
+#[kani::unwind(2)]
+#[kani::solver(kissat)]
+fn normalize_scalar_u64_bounds_zero_and_odd() {
+    let (c, e, negative): (u64, i128, bool) = kani::any();
+    kani::assume((-EXTERNAL_BOUND..=EXTERNAL_BOUND).contains(&e));
+    let zero = actual_scalar(0u64, e, negative);
+    let canonical_zero = Ok(([0; 4], 0, false));
+    same(zero, canonical_zero);
+    let odd = c | 1;
+    if let Ok(stored) = i64::try_from(e) {
+        same(
+            actual_scalar(odd, e, negative),
+            Ok(([odd, 0, 0, 0], stored, negative)),
+        );
+    } else if e < MIN {
+        same(
+            actual_scalar(odd, e, negative),
+            Err(FixedExactError::Unrepresentable),
+        );
+    }
+    kani::cover!(e == MIN - 1 && negative);
+    kani::cover!(e == -EXTERNAL_BOUND);
+    kani::cover!(e == MIN && negative);
+    kani::cover!(e == MAX && !negative);
+    kani::cover!(e > MAX && !negative && matches!(zero, Ok(([0, 0, 0, 0], 0, false))));
+}
+
+#[kani::proof]
+#[kani::unwind(8)]
+#[kani::solver(kissat)]
+fn normalize_scalar_u64_bounds_upper() {
+    let (c, negative): (u64, bool) = kani::any();
+    kani::assume(c > 0);
+    let odd = c | 1;
+    let padded = u128::from(odd) * 100_000;
+    same(
+        actual_scalar(odd, MAX + 5, negative),
+        Ok((
+            [padded as u64, (padded >> 64) as u64, 0, 0],
+            i64::MAX,
+            negative,
+        )),
+    );
+    same(
+        actual_scalar(c, MAX, negative),
+        Ok(([c, 0, 0, 0], i64::MAX, negative)),
+    );
+    same(
+        actual_scalar(c, MAX + 78, negative),
+        Err(FixedExactError::Unrepresentable),
+    );
+    kani::cover!(padded <= u128::from(u64::MAX));
+    kani::cover!(padded > u128::from(u64::MAX) && negative);
+    kani::cover!(c == 1);
+    kani::cover!(c == u64::MAX && negative);
+}
+
+#[kani::proof]
+#[kani::unwind(3)]
+#[kani::solver(kissat)]
+fn normalize_scalar_u64_bounds_lower_pair() {
+    let negative = kani::any();
+    let unit = Ok(([1, 0, 0, 0], i64::MIN, negative));
+    same(actual_scalar(1u64, MIN, negative), unit);
+    same(actual_scalar(10u64, MIN - 1, negative), unit);
+    same(
+        actual_scalar(1u64, MIN - 1, negative),
+        Err(FixedExactError::Unrepresentable),
+    );
+    same(
+        actual_scalar(10u64, MIN - 2, negative),
+        Err(FixedExactError::Unrepresentable),
+    );
+    kani::cover!(negative);
+    kani::cover!(!negative);
+}
+
+#[kani::proof]
+#[kani::unwind(2)]
+#[kani::solver(kissat)]
+fn normalize_scalar_u128_odd_two_words() {
+    let lo = kani::any::<u64>() | 1;
+    let hi: u64 = kani::any();
+    let e: i64 = kani::any();
+    let negative: bool = kani::any();
+    kani::assume(hi != 0);
+    let coefficient = (u128::from(hi) << 64) | u128::from(lo);
+    same(
+        actual_scalar(coefficient, e.into(), negative),
+        Ok(([lo, hi, 0, 0], e, negative)),
+    );
+    kani::cover!(hi == u64::MAX && e == i64::MIN && negative);
+    kani::cover!(e == i64::MAX && !negative);
 }
 
 #[cfg(extended_decimal_checks)]
@@ -298,8 +426,8 @@ fn normalize_one_exact_factor() {
     let negative: bool = kani::any();
     let e: i64 = kani::any();
     kani::assume(k <= u64::MAX / 10);
-    let a = actual(&mut [k], i128::from(e), negative);
-    let b = actual(&mut [10 * k], i128::from(e) - 1, negative);
+    let a = actual([k], i128::from(e), negative);
+    let b = actual([10 * k], i128::from(e) - 1, negative);
     same(a, Ok(([k, 0, 0, 0], e, negative)));
     same(b, a);
     kani::cover!(e == i64::MIN && negative);
@@ -328,7 +456,7 @@ macro_rules! normalize_exponent_harness {
             let (c, e, negative): (u64, i128, bool) = kani::any();
             kani::assume(c != 0 && ($lower..=$upper).contains(&e));
             let reference = expected(c, e, negative);
-            let actual_result = actual(&mut [c], e, negative);
+            let actual_result = actual([c], e, negative);
             $(normalize_outcome_cover!(actual_result, $outcome);)+
             same(actual_result, reference.ok_or(FixedExactError::Unrepresentable));
             kani::cover!(e == $lower && negative);
@@ -363,8 +491,8 @@ fn normalize_pair_full_domain() {
     let padded = u128::from(n) * scale;
     let other = e - i128::from(k);
     kani::assume(padded <= MASK && other >= -EXTERNAL_BOUND);
-    let a = actual(&mut [n], e, negative);
-    let b = actual(&mut [padded as u64], other, negative);
+    let a = actual([n], e, negative);
+    let b = actual([padded as u64], other, negative);
     kani::cover!(k != 0 && a.is_ok() && b.is_ok());
     kani::cover!(k != 0 && a.is_err() && b.is_err());
     same(a, b);
@@ -387,7 +515,7 @@ macro_rules! normalize_far_below_valuation {
             kani::assume(c != 0 && (-EXTERNAL_BOUND..=MIN - 20).contains(&e));
             let v2 = c.trailing_zeros();
             kani::assume(($min..=$max).contains(&v2));
-            let out = actual(&mut [c], e, negative);
+            let out = actual([c], e, negative);
             kani::cover!(e == -EXTERNAL_BOUND && out.is_err());
             kani::cover!(e == MIN - 20 && negative && out.is_err());
             same(out, Err(FixedExactError::Unrepresentable));
@@ -416,7 +544,7 @@ fn unexpected_division(_: &[u64], _: u64, _: &mut [u64]) -> u64 {
 #[kani::unwind(2)]
 #[kani::stub(crate::div_word::div_word, unexpected_division)]
 fn irreducible_wide_coefficient_is_rejected() {
-    let mut words: [u64; 8] = kani::any();
+    let words: [u64; 8] = kani::any();
     let n = usize::from(kani::any::<u8>());
     kani::assume((5..=8).contains(&n));
     kani::assume(words[n - 1] != 0);
@@ -425,7 +553,7 @@ fn irreducible_wide_coefficient_is_rejected() {
     kani::assume(words[0] & 1 == 1 || e >= MAX);
     let negative: bool = kani::any();
     same(
-        actual(&mut words[..n], e, negative),
+        actual_wide(words, n, e, negative),
         Err(FixedExactError::Unrepresentable),
     );
     kani::cover!(n == 5 && e == 0 && negative);
@@ -452,7 +580,7 @@ const fn append_digits(mut words: [u64; 8], digit: u64, count: usize) -> [u64; 8
 }
 
 fn check_padded_product(coefficient: [u64; 4], exponent: i64, negative: bool) {
-    use super::{FixedExactDecimal, FixedExactOperation, fixed_decimal_arithmetic};
+    use super::{ExactDecimal, FixedExactDecimal, FixedExactOperation, exact_arithmetic};
     use crate::Uint256;
 
     const TEN77: [u64; 8] = append_digits([1, 0, 0, 0, 0, 0, 0, 0], 0, 77);
@@ -466,8 +594,13 @@ fn check_padded_product(coefficient: [u64; 4], exponent: i64, negative: bool) {
     let unit = FixedExactDecimal::from_parts(Uint256([1, 0, 0, 0]), 0, right_negative);
     for right in [padded, unit] {
         same(
-            fixed_decimal_arithmetic(FixedExactOperation::Multiply, left, right)
-                .map(|v| (v.coefficient.0, v.exponent, v.negative)),
+            exact_arithmetic(
+                FixedExactOperation::Multiply,
+                left.as_operand(),
+                right.as_operand(),
+            )
+            .map(ExactDecimal::into_fixed)
+            .map(|v| (v.coefficient.0, v.exponent, v.negative)),
             Ok((coefficient, exponent, negative)),
         );
     }
@@ -479,12 +612,11 @@ fn normalize_padded_product_in_range() {
     const VALUE: [u64; 8] = append_digits([0; 8], 9, 74);
     const FULL: [u64; 8] = append_digits(VALUE, 0, 77);
     let negative: bool = kani::any();
-    let mut words = FULL;
     let [a, b, c, d, 0, 0, 0, 0] = VALUE else {
         unreachable!()
     };
     same(
-        actual(&mut words, -77, negative),
+        actual_wide(FULL, 8, -77, negative),
         Ok(([a, b, c, d], 0, negative)),
     );
     check_padded_product([a, b, c, d], 0, negative);
@@ -498,12 +630,51 @@ fn normalize_padded_maximum_at_min_exponent() {
     const M: u64 = u64::MAX;
     const FULL: [u64; 8] = append_digits([M, M, M, M, 0, 0, 0, 0], 0, 77);
     let negative: bool = kani::any();
-    let mut words = FULL;
     same(
-        actual(&mut words, MIN - 77, negative),
+        actual_wide(FULL, 8, MIN - 77, negative),
         Ok(([M; 4], i64::MIN, negative)),
     );
     check_padded_product([M; 4], i64::MIN, negative);
     kani::cover!(negative);
     kani::cover!(!negative);
 }
+
+fn check_odd_upper<const PLACES: i128>(odd: u64, negative: bool) {
+    let expected = expected_upper(odd, PLACES, negative).ok_or(FixedExactError::Unrepresentable);
+    same(actual_scalar(odd, MAX + PLACES, negative), expected);
+}
+
+#[kani::proof]
+#[kani::unwind(10)]
+#[kani::solver(kissat)]
+fn normalize_scalar_u64_odd_upper_01() {
+    let c = kani::any::<u64>() | 1;
+    let negative = kani::any();
+    check_odd_upper::<1>(c, negative);
+    kani::cover!(negative && c == u64::MAX);
+    kani::cover!(!negative && c == 1);
+}
+
+macro_rules! odd_upper_endpoint_coefficients {
+    ($($name:ident => $places:literal),+) => {$(
+        #[kani::proof]
+        #[kani::unwind(10)]
+        #[kani::solver(kissat)]
+        fn $name() {
+            let negative = kani::any();
+            check_odd_upper::<$places>(1, negative);
+            check_odd_upper::<$places>(u64::MAX, negative);
+            kani::cover!(negative);
+            kani::cover!(!negative);
+        }
+    )+};
+}
+
+odd_upper_endpoint_coefficients!(
+    normalize_scalar_u64_odd_upper_19 => 19,
+    normalize_scalar_u64_odd_upper_20 => 20,
+    normalize_scalar_u64_odd_upper_38 => 38,
+    normalize_scalar_u64_odd_upper_39 => 39,
+    normalize_scalar_u64_odd_upper_58 => 58,
+    normalize_scalar_u64_odd_upper_59 => 59
+);

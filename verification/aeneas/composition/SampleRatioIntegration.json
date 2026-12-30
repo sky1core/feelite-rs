@@ -1,0 +1,36 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.DecimalAggregate.counterexamples",
+    "Feelite.DecimalAggregate.mean",
+    "Feelite.DecimalAggregate.mean_outcome",
+    "Feelite.DecimalAggregate.product",
+    "Feelite.DecimalAggregate.product_outcome",
+    "Feelite.DecimalRoot.root",
+    "Feelite.DecimalSqrt.boundary",
+    "Feelite.DecimalSum.bands",
+    "Feelite.DecimalSum.paths",
+    "Feelite.DecimalSum.permuted",
+    "Feelite.DecimalSum.same_result",
+    "Feelite.DecimalSum.sum",
+    "Feelite.DecimalVariance.encode",
+    "Feelite.DecimalVariance.overflow_pair",
+    "Feelite.DecimalVariance.sample",
+    "Feelite.ExactProduct.statement",
+    "Feelite.MeanKernel.statement",
+    "Feelite.NormalizeFromLeaves.normalize_words_stored",
+    "Feelite.SampleRatio.statement",
+    "Feelite.SampleRatioLeaves.boundary",
+    "Feelite.SampleRatioLeaves.decimal_sqrt",
+    "Feelite.SampleRatioLeaves.sample_ratio"
+  ]
+}

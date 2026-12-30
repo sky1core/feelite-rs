@@ -1,0 +1,37 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.OutcomeDelivery.reports",
+      "Feelite.OutcomeDelivery.success",
+      "OutcomeCall.eval.evaluate_host_aware_from_state",
+      "OutcomeCall.eval.linear.Operation.text",
+      "OutcomeCall.eval.semantic_outcome",
+      "OutcomeCall.outcome.EvaluationOutcome.into_value_result",
+      "OutcomeCall.outcome.RuntimeFailure.Insts.CoreConvertFromDiagnostic.from"
+    ],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.OutcomeDelivery.accepted": "Feelite.OutcomeDelivery.Checks.accepted",
+    "Feelite.OutcomeDelivery.diagnostic": "Feelite.OutcomeDelivery.Checks.diagnostic",
+    "Feelite.OutcomeDelivery.failed": "Feelite.OutcomeDelivery.Checks.failed",
+    "Feelite.OutcomeDelivery.refused": "Feelite.OutcomeDelivery.Checks.refused",
+    "Feelite.OutcomeDelivery.stopped": "Feelite.OutcomeDelivery.Checks.stopped"
+  },
+  "targets": [
+    "Feelite.OutcomeDelivery.accepted",
+    "Feelite.OutcomeDelivery.at_source",
+    "Feelite.OutcomeDelivery.diagnostic",
+    "Feelite.OutcomeDelivery.failed",
+    "Feelite.OutcomeDelivery.operator_text",
+    "Feelite.OutcomeDelivery.refused",
+    "Feelite.OutcomeDelivery.semantic",
+    "Feelite.OutcomeDelivery.stopped",
+    "Feelite.OutcomeDelivery.value_result"
+  ]
+}

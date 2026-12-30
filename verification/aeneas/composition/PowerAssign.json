@@ -1,0 +1,26 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "PowerStage.feelite_decnum.rounded_power.Bound.multiply_assign",
+      "PowerStage.feelite_decnum.rounded_power.Bound.multiply_assign.bySide",
+      "feelite_decnum.rounded_power.Bound.multiply_write"
+    ],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.PowerAssign.control",
+    "Feelite.PowerAssign.full",
+    "Feelite.PowerAssign.loop_eq",
+    "Feelite.PowerAssign.project",
+    "Feelite.PowerAssign.read",
+    "Feelite.PowerAssign.restore",
+    "Feelite.PowerAssign.run",
+    "Feelite.PowerAssign.write"
+  ]
+}

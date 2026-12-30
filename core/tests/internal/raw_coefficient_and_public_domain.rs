@@ -9,7 +9,12 @@ const ABOVE: &str =
 #[test]
 fn full_256_bit_coefficient_is_a_raw_value_not_public_decimal_text() {
     for negative in [false, true] {
-        let number = Number::from_fixed(feelite_decnum::Uint256([u64::MAX; 4]), -76, negative);
+        let number = Number::from_fixed(
+            &mut crate::number::WideSlots::default(),
+            feelite_decnum::Uint256([u64::MAX; 4]),
+            -76,
+            negative,
+        );
         assert_eq!(number.exact_operand().coefficient_bit_len(), 256);
         let value = Value::Number(number);
         let expected = if negative {

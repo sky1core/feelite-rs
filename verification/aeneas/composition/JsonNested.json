@@ -1,0 +1,76 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.JsonEscape.escape",
+      "Feelite.JsonNested.Deliver",
+      "Feelite.JsonNested.ResultFor",
+      "Feelite.JsonNested.Within",
+      "Feelite.JsonRows.append",
+      "Feelite.DecimalTextRenderingSpec.Plain",
+      "JsonExtract.codepoint",
+      "JsonExtract.json_interchange.Value.to_json",
+      "JsonExtract.json_interchange.Value.to_tagged_json",
+      "JsonExtract.json_interchange.encode",
+      "JsonExtract.json_interchange.write_value",
+      "JsonExtract.json_interchange.write_value_loop0",
+      "JsonExtract.json_interchange.write_value_loop1",
+      "JsonExtract.json_interchange.write_value_loop2",
+      "JsonExtract.json_wire.Writer.finish",
+      "JsonExtract.json_wire.Writer.put",
+      "JsonExtract.json_wire.Writer.quoted",
+      "JsonExtract.json_wire.Writer.quoted_decimal",
+      "JsonExtract.json_wire.Writer.quoted_loop",
+      "JsonExtract.value.ValueLayout.check_size",
+      "RenderExtract.value.Collection.as_slice",
+      "RenderExtract.value.Value.layout",
+      "feelite.number.Number.render_checked_digits",
+      "feelite.number.decimal_text.render_number"
+    ],
+    "inductive": [
+      "Feelite.JsonTree.Shape",
+      "Feelite.JsonTree.Spells",
+      "Feelite.JsonUnicode.Scan",
+      "Feelite.RenderNested.Root"
+    ],
+    "thm": [
+      "Feelite.CoreWriter.writer",
+      "Feelite.DecimalClassificationProved.Calls.contracts",
+      "Feelite.DecimalConversion.Calls.contracts",
+      "Feelite.JsonContainers.context",
+      "Feelite.JsonContainers.list",
+      "Feelite.JsonEscape.control",
+      "Feelite.JsonEscape.step",
+      "Feelite.JsonFields.field",
+      "Feelite.JsonFields.key",
+      "Feelite.JsonLeaves.boolean",
+      "Feelite.JsonLeaves.null",
+      "Feelite.JsonLeaves.number",
+      "Feelite.JsonLeaves.rejected",
+      "Feelite.JsonLeaves.string",
+      "Feelite.JsonNested.oversized",
+      "Feelite.JsonNested.standard",
+      "Feelite.JsonNested.tagged",
+      "Feelite.JsonRows.item",
+      "Feelite.JsonRows.join",
+      "Feelite.JsonRows.next",
+      "Feelite.JsonTree.traversal",
+      "Feelite.JsonUnicode.emit",
+      "Feelite.JsonUnicode.encoding",
+      "Feelite.JsonUnicode.pass",
+      "Feelite.JsonUnicode.quote",
+      "Feelite.JsonUnicode.stringBound"
+    ]
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.JsonNested.encoders": "Feelite.JsonNested.Checks.encoders",
+    "Feelite.JsonUnicode.string": "Feelite.JsonUnicode.Checks.string"
+  },
+  "targets": [
+    "Feelite.JsonNested.encoders",
+    "Feelite.JsonUnicode.string"
+  ]
+}

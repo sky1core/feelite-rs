@@ -1,0 +1,58 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [
+      "ScalarExtract.eval.builtin_binding.check_numeric_arguments"
+    ],
+    "def": [
+      "Feelite.ScalarRound.Rounded",
+      "Feelite.ScalarRound.applyRound",
+      "Feelite.ScalarRound.arity",
+      "Feelite.ScalarRound.builtin",
+      "Feelite.ScalarRound.inputs",
+      "Feelite.ScalarRound.readScale",
+      "Feelite.ScalarRound.target",
+      "ScalarExtract.eval.builtin_scalar.evaluate",
+      "ScalarExtract.eval.builtin_scalar.operation",
+      "WordDivisionDigitExtract.div_word.divide_limb",
+      "WordDivisionInPlace.div_word.div_word_in_place_loop.body",
+      "feelite.eval.builtin_scalar.issue",
+      "feelite.eval.builtin_scalar.quantize_target",
+      "feelite.eval.builtin_scalar.round",
+      "feelite.eval.numeric.store_exact",
+      "feelite.feelite_decnum.quantize.quantize_fixed"
+    ],
+    "inductive": [],
+    "thm": [
+      "Feelite.BoundaryDigits.RoundingPremises.contracts",
+      "Feelite.BoundaryScaleProof.holds",
+      "Feelite.BoundaryScaleProof.rejected",
+      "Feelite.CoreDivision.quantize",
+      "Feelite.CorePadding.padding",
+      "Feelite.ScalarRound.rounded",
+      "Feelite.WordDivisionTraversal.agrees",
+      "Feelite.WordDivisionTraversal.divide",
+      "feelite.Feelite.QuantizeWordSearch.premise",
+      "feelite.Feelite.DecimalQuantizationMapOrDischarged.complete",
+      "feelite.Feelite.DecimalQuantizationProof.quantize_ref_correct"
+    ]
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.ScalarRound.dispatch": "Feelite.ScalarRound.Checks.dispatch",
+    "Feelite.ScalarRound.null_argument": "Feelite.ScalarRound.Checks.null_argument",
+    "Feelite.ScalarRound.refused": "Feelite.ScalarRound.Checks.refused",
+    "Feelite.ScalarRound.rejected": "Feelite.ScalarRound.Checks.rejected",
+    "Feelite.ScalarRound.rounded": "Feelite.ScalarRound.Checks.rounded",
+    "Feelite.ScalarRound.roundedFromWords": "Feelite.ScalarRound.Checks.roundedFromWords"
+  },
+  "targets": [
+    "Feelite.ScalarRound.dispatch",
+    "Feelite.ScalarRound.null_argument",
+    "Feelite.ScalarRound.refused",
+    "Feelite.ScalarRound.rejected",
+    "Feelite.ScalarRound.rounded",
+    "Feelite.ScalarRound.roundedFromWords"
+  ]
+}

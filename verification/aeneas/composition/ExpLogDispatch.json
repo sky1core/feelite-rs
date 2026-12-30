@@ -1,0 +1,46 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "Feelite.ExpLogDispatch.logError",
+      "Feelite.RootDispatch.invalid",
+      "Feelite.TranscendentalCaller.ThenSome",
+      "RootCall.eval.numeric.store",
+      "ScalarExtract.eval.builtin_binding.check_numeric_arguments",
+      "StackExtract.Tuple.Insts.CoreOpsFunctionFnOnceTupleNumberValue.call_once",
+      "StackExtract.core.option.Option.ok_or_else",
+      "StackExtract.eval.builtin_transcendental.evaluate",
+      "StackExtract.eval.builtin_transcendental.evaluate.closure.Insts.CoreOpsFunctionFnTupleShared3StrShared4StrShared5StrEvaluationFailure.call",
+      "StackExtract.eval.builtin_transcendental.evaluate.closure_2.Insts.CoreOpsFunctionFnOnceTupleEvaluationFailure.call_once",
+      "StackExtract.eval.builtin_transcendental.exp",
+      "StackExtract.eval.builtin_transcendental.exp.closure.Insts.CoreOpsFunctionFnOnceTupleFixedExpLogErrorEvaluationFailure.call_once",
+      "StackExtract.value.Value.Number.constructor",
+      "TransCall.feelite_decnum.positive_decimal.PositiveDecimal.new",
+      "feelite.number.Number.exact_operand",
+      "feelite_decnum.fixed_exp_log.decimal_exp",
+      "feelite_decnum.fixed_exp_log.decimal_log"
+    ],
+    "inductive": [
+      "Feelite.NumericBinding.Library"
+    ],
+    "thm": [
+      "Feelite.NumericBinding.single",
+      "Feelite.RootDispatch.operandValue",
+      "Feelite.RootDispatch.readOperand",
+      "Feelite.TranscendentalCaller.log_guard"
+    ]
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.ExpLogDispatch.exponential": "Feelite.ExpLogDispatch.Checks.exponential",
+    "Feelite.ExpLogDispatch.log_invalid": "Feelite.ExpLogDispatch.Checks.log_invalid",
+    "Feelite.ExpLogDispatch.logarithm": "Feelite.ExpLogDispatch.Checks.logarithm"
+  },
+  "targets": [
+    "Feelite.ExpLogDispatch.exponential",
+    "Feelite.ExpLogDispatch.log_invalid",
+    "Feelite.ExpLogDispatch.logarithm"
+  ]
+}

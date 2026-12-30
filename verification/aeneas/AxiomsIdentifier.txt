@@ -1,0 +1,7 @@
+'Feelite.Identifier.exclusions' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.Identifier.name_character' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.Identifier.normalization' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.Identifier.step' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.Identifier.scan' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.Identifier.accepts' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Feelite.Identifier.alphabet' depends on axioms: [propext, Classical.choice, Quot.sound]

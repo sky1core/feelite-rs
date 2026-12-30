@@ -1,0 +1,88 @@
+{
+  "absent": [],
+  "conclusions": {
+    "Feelite.IteratorPremiseWitness.aggregateSatisfiable": [
+      "Feelite.StoragePremiseWitness.Satisfiable",
+      "Feelite.MeanScratchPremiseWitness.Satisfiable",
+      "Feelite.ProductIteratorWitness.Satisfiable",
+      "Feelite.CProgramPremiseWitness.Satisfiable",
+      "Feelite.IteratorPremiseWitness.Satisfiable"
+    ],
+    "Feelite.IteratorPremiseWitness.arrayCopies_iff": [
+      "Feelite.IteratorPremiseWitness.ArrayCopiesFor"
+    ],
+    "Feelite.IteratorPremiseWitness.arrayMapCopies_iff": [
+      "Feelite.IteratorPremiseWitness.ArrayMapCopiesFor"
+    ],
+    "Feelite.IteratorPremiseWitness.arrayMaps_iff": [
+      "Feelite.IteratorPremiseWitness.ArrayMapsFor"
+    ],
+    "Feelite.IteratorPremiseWitness.arrayRead_iff": [
+      "Feelite.IteratorPremiseWitness.ArrayReadFor"
+    ],
+    "Feelite.IteratorPremiseWitness.cloneYields_iff": [
+      "Feelite.IteratorPremiseWitness.CloneYieldsFor"
+    ],
+    "Feelite.IteratorPremiseWitness.copies_iff": [
+      "Feelite.IteratorPremiseWitness.CopiesFor"
+    ],
+    "Feelite.IteratorPremiseWitness.filterCopies_iff": [
+      "Feelite.IteratorPremiseWitness.FilterCopiesFor"
+    ],
+    "Feelite.IteratorPremiseWitness.filterOf_iff": [
+      "Feelite.IteratorPremiseWitness.FilterOfFor"
+    ],
+    "Feelite.IteratorPremiseWitness.mapCopies_iff": [
+      "Feelite.IteratorPremiseWitness.MapCopiesFor"
+    ],
+    "Feelite.IteratorPremiseWitness.mapYields_iff": [
+      "Feelite.IteratorPremiseWitness.MapYieldsFor"
+    ],
+    "Feelite.IteratorPremiseWitness.maps_iff": [
+      "Feelite.IteratorPremiseWitness.MapsFor"
+    ],
+    "Feelite.IteratorPremiseWitness.satisfiable": [
+      "Feelite.IteratorPremiseWitness.FilterOfFor",
+      "Feelite.IteratorPremiseWitness.FilterCopiesFor",
+      "Feelite.IteratorPremiseWitness.MapYieldsFor",
+      "Feelite.IteratorPremiseWitness.MapsFor",
+      "Feelite.IteratorPremiseWitness.MapCopiesFor",
+      "Feelite.IteratorPremiseWitness.ArrayMapsFor",
+      "Feelite.IteratorPremiseWitness.ArrayMapCopiesFor",
+      "Feelite.IteratorPremiseWitness.ArrayCopiesFor",
+      "Feelite.IteratorPremiseWitness.ArrayReadFor",
+      "Feelite.IteratorPremiseWitness.CopiesFor",
+      "Feelite.IteratorPremiseWitness.VarianceMapsFor"
+    ],
+    "Feelite.IteratorPremiseWitness.varianceMaps_iff": [
+      "Feelite.IteratorPremiseWitness.VarianceMapsFor"
+    ]
+  },
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.IteratorPremiseWitness.aggregateSatisfiable": "Feelite.IteratorPremiseWitness.AggregateSatisfiable",
+    "Feelite.IteratorPremiseWitness.satisfiable": "Feelite.IteratorPremiseWitness.Satisfiable"
+  },
+  "targets": [
+    "Feelite.IteratorPremiseWitness.aggregateSatisfiable",
+    "Feelite.IteratorPremiseWitness.arrayCopies_iff",
+    "Feelite.IteratorPremiseWitness.arrayMapCopies_iff",
+    "Feelite.IteratorPremiseWitness.arrayMaps_iff",
+    "Feelite.IteratorPremiseWitness.arrayRead_iff",
+    "Feelite.IteratorPremiseWitness.cloneYields_iff",
+    "Feelite.IteratorPremiseWitness.copies_iff",
+    "Feelite.IteratorPremiseWitness.filterCopies_iff",
+    "Feelite.IteratorPremiseWitness.filterOf_iff",
+    "Feelite.IteratorPremiseWitness.mapCopies_iff",
+    "Feelite.IteratorPremiseWitness.mapYields_iff",
+    "Feelite.IteratorPremiseWitness.maps_iff",
+    "Feelite.IteratorPremiseWitness.satisfiable",
+    "Feelite.IteratorPremiseWitness.varianceMaps_iff"
+  ]
+}

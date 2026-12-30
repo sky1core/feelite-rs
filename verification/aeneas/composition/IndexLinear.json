@@ -1,0 +1,108 @@
+{
+  "absent": [],
+  "conclusions": {
+    "Feelite.IndexLowering.lowering": [
+      "Feelite.IndexLowering.program",
+      "LinearIndexExtract.eval.linear.LinearProgram.lower"
+    ],
+    "Feelite.IndexPreparedRun.selected_program": [
+      "Feelite.IndexPreparedRun.Form.result",
+      "LinearIndexExtract.eval.linear.LinearProgram.lower",
+      "LinearIndexExtract.eval.source_eval.evaluate.answer",
+      "Feelite.IndexPreparedRun.ExecutionReturns",
+      "Feelite.RestatementView.Run"
+    ],
+    "Feelite.IndexPublic.basic_selected": [
+      "Feelite.IndexPreparedRun.Form.result",
+      "Feelite.IndexPublic.BothReturns"
+    ],
+    "Feelite.IndexPublic.context_selected": [
+      "Feelite.IndexPreparedRun.Form.result",
+      "Feelite.IndexPublic.FullReturn",
+      "ProgramExtract.program.Program.evaluate_with_context"
+    ],
+    "Feelite.IndexPublic.host_selected": [
+      "Feelite.IndexPreparedRun.Form.result",
+      "Feelite.IndexPublic.BothReturns",
+      "Feelite.IndexPublic.NumericReturn",
+      "Feelite.OrderingEvaluation.lookupResult"
+    ],
+    "Feelite.IndexPublic.index": [
+      "Feelite.IndexOperand.answer",
+      "Feelite.IndexOperand.rows",
+      "Feelite.IndexPublic.BothReturns"
+    ],
+    "Feelite.IndexRun.receiver_missing": [
+      "Feelite.OrderingEvaluation.missing",
+      "LinearIndexExtract.eval.source_eval.evaluate.answer"
+    ],
+    "Feelite.IndexRun.receiver_rejected": [
+      "Feelite.IndexInstructions.rejectedReceiver",
+      "LinearIndexExtract.eval.source_eval.run_next.answer"
+    ]
+  },
+  "kinds": {
+    "axiom": [],
+    "def": [
+      "BinaryExtract.value.Collection.layout",
+      "Feelite.RestatementView.NumberCloneReturns",
+      "Feelite.ExactStack.constantReturns",
+      "Feelite.IndexOperand.answer",
+      "Feelite.IndexPreparedRun.ExecutionReturns",
+      "Feelite.IndexPreparedRun.Form.result",
+      "Feelite.IndexPreparedRun.ReadOutcome",
+      "Feelite.IndexPreparedRun.SelectionContent",
+      "Feelite.IndexPublic.BothReturns",
+      "Feelite.IndexPublic.Holds",
+      "Feelite.IndexPublic.NumericReturn",
+      "Feelite.ProgramProof.SlotsTake",
+      "Feelite.ProgramProof.Explains",
+      "Feelite.RestatementView.Run",
+      "IndexPublicationExtract.eval.publication.validate",
+      "LinearIndexExtract.eval.linear.LinearProgram.lower",
+      "LinearIndexExtract.eval.source_eval.evaluate",
+      "LinearIndexExtract.eval.source_eval.run_next",
+      "LinearIndexExtract.eval.source_eval.step_outlined",
+      "ProgramExtract.program.Program.evaluate_prepared",
+      "ProgramExtract.program.Program.evaluate_prepared_value",
+      "ProgramExtract.program.Program.evaluate_with_context",
+      "WordDivisionDigitExtract.div_word.divide_limb",
+      "WordDivisionInPlace.div_word.div_word_in_place_loop.body"
+    ],
+    "inductive": [
+      "Feelite.ProgramProof.RangeReport"
+    ],
+    "thm": [
+      "Feelite.CoreDivision.integer",
+      "Feelite.IndexInstructions.begin_null",
+      "Feelite.IndexInstructions.begin_rejected",
+      "Feelite.IndexLowering.lowering_effect",
+      "Feelite.IndexPreparedRun.loweredOperandReturns",
+      "Feelite.IndexPublic.delivered",
+      "Feelite.IndexPublic.numeric",
+      "Feelite.IndexRun.selected_answer_run",
+      "Feelite.IndexSelection.selected",
+      "Feelite.IntegerBoundary.contracts",
+      "Feelite.WordDivisionTraversal.divide",
+      "feelite.Feelite.IntegerProjectionMapOrDischarged.complete"
+    ]
+  },
+  "premises": {},
+  "statements": {
+    "Feelite.IndexPreparedRun.selected_program": "Feelite.IndexPreparedRun.Checks.selected_program",
+    "Feelite.IndexPublic.basic_selected": "Feelite.IndexPublic.Checks.basic_selected",
+    "Feelite.IndexPublic.context_selected": "Feelite.IndexPublic.Checks.context_selected",
+    "Feelite.IndexPublic.host_selected": "Feelite.IndexPublic.Checks.host_selected",
+    "Feelite.IndexPublic.index": "Feelite.IndexPublic.Checks.index"
+  },
+  "targets": [
+    "Feelite.IndexLowering.lowering",
+    "Feelite.IndexPreparedRun.selected_program",
+    "Feelite.IndexPublic.basic_selected",
+    "Feelite.IndexPublic.context_selected",
+    "Feelite.IndexPublic.host_selected",
+    "Feelite.IndexPublic.index",
+    "Feelite.IndexRun.receiver_missing",
+    "Feelite.IndexRun.receiver_rejected"
+  ]
+}

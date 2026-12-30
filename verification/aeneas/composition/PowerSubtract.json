@@ -1,0 +1,20 @@
+{
+  "absent": [],
+  "conclusions": {},
+  "kinds": {
+    "axiom": [],
+    "def": [],
+    "inductive": [],
+    "thm": []
+  },
+  "premises": {},
+  "statements": {},
+  "targets": [
+    "Feelite.PowerSubtract.after_compare",
+    "Feelite.PowerSubtract.agree",
+    "Feelite.PowerSubtract.difference",
+    "Feelite.PowerSubtract.digits",
+    "Feelite.PowerSubtract.last",
+    "Feelite.PowerSubtract.rejected"
+  ]
+}

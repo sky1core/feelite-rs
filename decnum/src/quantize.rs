@@ -184,36 +184,65 @@ pub(crate) fn retained_coefficient_is_odd<const LIMBS: usize>(words: &[u64; LIMB
     low & 1 != 0
 }
 
-pub fn quantize_fixed(
-    coefficient: crate::Uint256,
+use crate::{
+    Uint256,
+    decimal_discard::DiscardCoefficient,
+    fixed_exact::{ExactDecimal, ExactDecimalRef},
+};
+
+pub fn quantize_fixed(value: ExactDecimalRef<'_>, target: i64, mode: RoundingMode) -> ExactDecimal {
+    let (words, source, negative) = value.parts();
+    match words.len() {
+        0 => ExactDecimal::ZERO,
+        1 => quantize::<u64>(words, source, target, mode, negative),
+        2 => quantize::<u128>(words, source, target, mode, negative),
+        _ => quantize::<Uint256>(words, source, target, mode, negative),
+    }
+}
+
+#[inline]
+fn quantize<W: DiscardCoefficient>(
+    words: &[u64],
     source: i64,
     target: i64,
     mode: RoundingMode,
     negative: bool,
-) -> (crate::Uint256, i64) {
-    use crate::Uint256;
-    if coefficient.is_zero() {
-        return (coefficient, 0);
+) -> ExactDecimal {
+    let mut coefficient = W::read(words);
+    let mut exponent = source;
+    if target > source {
+        let places = (i128::from(target) - i128::from(source)) as u128;
+        let (retained, discarded) = coefficient.discard(places);
+        coefficient = retained;
+        if quantize_increment(
+            mode,
+            negative,
+            coefficient.is_odd(),
+            discarded.top(),
+            discarded.below_top(),
+        ) {
+            coefficient = coefficient.add_one().0;
+        }
+        exponent = target;
     }
-    if target <= source {
-        return (coefficient, source);
+    let (coefficient, removed) =
+        coefficient.strip_padding((i128::from(i64::MAX) - i128::from(exponent)) as u64);
+    coefficient.into_decimal(exponent.saturating_add(i64::from(removed)), negative)
+}
+
+#[cfg(test)]
+fn parts_at_quantum(value: ExactDecimal, source: i64, target: i64) -> (Uint256, i64) {
+    let value = value.into_fixed();
+    if value.coefficient.is_zero() {
+        return (value.coefficient, value.exponent);
     }
-    let drop = (i128::from(target) - i128::from(source)) as u128;
-    let mut words = coefficient.0;
-    let discarded = crate::decimal_discard::discard(&mut words, drop);
-    let increment = quantize_increment(
-        mode,
-        negative,
-        retained_coefficient_is_odd(&words),
-        discarded.top(),
-        discarded.below_top(),
-    );
-    let mut result = Uint256(words);
-    if increment {
-        result = result.add_with_status(Uint256([1, 0, 0, 0])).0;
-    }
-    let exponent = if result.is_zero() { 0 } else { target };
-    (result, exponent)
+    let exponent = source.max(target);
+    assert!(value.exponent >= exponent);
+    let (coefficient, fits) = value
+        .coefficient
+        .scale((i128::from(value.exponent) - i128::from(exponent)) as u64);
+    assert!(fits);
+    (coefficient, exponent)
 }
 
 #[cfg(test)]
@@ -221,34 +250,57 @@ mod tests;
 
 #[cfg(kani)]
 mod quantize_kani {
-    use super::{RoundingMode, quantize_fixed};
-    use crate::Uint256;
+    use super::{ExactDecimal, ExactDecimalRef, RoundingMode, quantize_fixed};
 
-    #[kani::proof]
-    #[kani::unwind(5)]
-    fn fixed_quantum_agrees_with_integer_neighbors() {
-        let (coefficient, target, mode, negative): (u8, i8, RoundingMode, bool) = kani::any();
-        if !(-3..=1).contains(&target) {
-            return;
+    fn checked_parts_at_quantum(value: ExactDecimal, negative: bool, quantum: i64) -> (u64, i64) {
+        let actual = value.into_fixed();
+        let [lo, high, w2, w3] = actual.coefficient.0;
+        assert_eq!(high | w2 | w3, 0);
+        assert_eq!(actual.negative, lo != 0 && negative);
+        if lo == 0 {
+            assert_eq!(actual.exponent, 0);
+        } else {
+            assert!(lo % 10 != 0 || actual.exponent == i64::MAX);
         }
+        assert!(matches!(value, ExactDecimal::Narrow(_)));
+        if lo == 0 {
+            return (0, actual.exponent);
+        }
+        let coefficient = match i128::from(actual.exponent) - i128::from(quantum) {
+            0 => lo,
+            1 => 10 * lo,
+            2 => 100 * lo,
+            _ => panic!("the check grid coefficient has at most three digits"),
+        };
+        (coefficient, quantum)
+    }
+
+    fn check_target<const TARGET: i64>(
+        coefficient: u8,
+        mode: RoundingMode,
+        negative: bool,
+    ) -> (bool, bool, bool) {
         let c = u32::from(coefficient);
-        let e = i64::from(target);
-        let (words, exponent) =
-            quantize_fixed(Uint256([u64::from(c), 0, 0, 0]), -2, e, mode, negative);
-        let [lo_word, w1, w2, w3] = words.0;
-        assert_eq!(w1 | w2 | w3, 0);
-        if c == 0 || target <= -2 {
+        let words = [u64::from(c), 0];
+        let operand = ExactDecimalRef::from_narrow(&words, -2, negative);
+        let (coefficient_words, source, sign) = operand.parts();
+        assert_eq!(coefficient_words.len(), usize::from(c != 0));
+        assert_eq!((source, sign), (-2, negative));
+        if c != 0 {
+            assert_eq!(coefficient_words[0], u64::from(c));
+        }
+        let value = quantize_fixed(operand, TARGET, mode);
+        let (lo_word, exponent) = checked_parts_at_quantum(value, negative, (-2).max(TARGET));
+        if c == 0 || TARGET <= -2 {
             assert_eq!(lo_word, u64::from(c));
             assert_eq!(exponent, if c == 0 { 0 } else { -2 });
-            return;
+            return (false, false, false);
         }
-        let quantum = match target {
-            -1 => 10,
-            0 => 100,
-            _ => 1000,
+        let (lo, hi, quantum) = match TARGET {
+            -1 => (c / 10, c.div_ceil(10), 10),
+            0 => (c / 100, c.div_ceil(100), 100),
+            _ => (c / 1000, c.div_ceil(1000), 1000),
         };
-        let lo = c / quantum;
-        let hi = c.div_ceil(quantum);
         let from_lo = c - lo * quantum;
         let from_hi = hi * quantum - c;
         let expected = match mode {
@@ -291,15 +343,37 @@ mod quantize_kani {
             }
         };
         assert_eq!(lo_word, u64::from(expected));
-        assert_eq!(exponent, if expected == 0 { 0 } else { e });
-        kani::cover!(
-            matches!(mode, RoundingMode::HalfEven) && lo < hi && from_lo == from_hi && lo & 1 == 0
-        );
-        kani::cover!(
-            matches!(mode, RoundingMode::HalfEven) && lo < hi && from_lo == from_hi && lo & 1 == 1
-        );
-        kani::cover!(
-            target == 1 && matches!(mode, RoundingMode::Floor) && negative && expected == 1
-        );
+        assert_eq!(exponent, if expected == 0 { 0 } else { TARGET });
+        let half_even_tie = matches!(mode, RoundingMode::HalfEven) && lo < hi && from_lo == from_hi;
+        (
+            half_even_tie && lo & 1 == 0,
+            half_even_tie && lo & 1 == 1,
+            TARGET == 1 && matches!(mode, RoundingMode::Floor) && negative && expected == 1,
+        )
+    }
+
+    fn unexpected_double_word(_: &[u64]) -> u128 {
+        panic!("the input reaches the two-word quantizer");
+    }
+
+    fn unexpected_wide(_: &[u64]) -> super::Uint256 {
+        panic!("the input reaches the wide quantizer");
+    }
+
+    #[kani::proof]
+    #[kani::unwind(5)]
+    #[kani::solver(kissat)]
+    #[kani::stub(crate::payload::read_u128, unexpected_double_word)]
+    #[kani::stub(crate::payload::read_uint256, unexpected_wide)]
+    fn fixed_quantum_agrees_with_integer_neighbors() {
+        let (coefficient, mode, negative): (u8, RoundingMode, bool) = kani::any();
+        check_target::<-3>(coefficient, mode, negative);
+        check_target::<-2>(coefficient, mode, negative);
+        let (tenths_even, tenths_odd, _) = check_target::<-1>(coefficient, mode, negative);
+        let (units_even, units_odd, _) = check_target::<0>(coefficient, mode, negative);
+        let (tens_even, tens_odd, negative_floor) = check_target::<1>(coefficient, mode, negative);
+        kani::cover!(tenths_even || units_even || tens_even);
+        kani::cover!(tenths_odd || units_odd || tens_odd);
+        kani::cover!(negative_floor);
     }
 }
