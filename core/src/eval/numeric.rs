@@ -14,6 +14,7 @@ use feelite_decnum::{
     positive_decimal::PositiveDecimal,
     rounded_power::{
         PowerExponent, PowerPrecision, PowerWorkspace, RoundedPower, integer_power_stage_bound,
+        narrow_positive_integer_power,
     },
 };
 
@@ -157,6 +158,7 @@ pub(super) enum PowerRequest {
 }
 
 pub(super) fn prepare_power(
+    slots: &mut WideSlots,
     span: Span,
     base: Option<&Number>,
     exponent: Option<&Number>,
@@ -169,19 +171,31 @@ pub(super) fn prepare_power(
     let Some(base) = base else {
         return Ok(PowerRequest::Ready(None));
     };
+    let (power, inverse) = match exponent {
+        IntegerExponent::Zero if base.exact_operand_ref().is_zero() => {
+            return Err(PowerDomainError::ZeroZero.failure(span));
+        }
+        IntegerExponent::Zero => return Ok(PowerRequest::Ready(Some(Number::from_u64(1)))),
+        IntegerExponent::Nonzero { magnitude, inverse } => (magnitude, inverse),
+    };
+    if !inverse
+        && let Some(exact) = narrow_positive_integer_power(base.exact_operand_ref(), power, scale)
+    {
+        return match exact {
+            Ok(value) => {
+                let number = store_exact(slots, span, "**", ExactDecimal::Narrow(value))?;
+                Ok(PowerRequest::Ready(Some(number)))
+            }
+            Err(_) => Err(range_overflow(span, "**")),
+        };
+    }
     let operand = base.exact_operand();
-    let (base, power, inverse) = match (PositiveDecimal::magnitude(operand), exponent) {
-        (None, IntegerExponent::Zero) => return Err(PowerDomainError::ZeroZero.failure(span)),
-        (None, IntegerExponent::Nonzero { inverse: true, .. }) => {
-            return Err(PowerDomainError::ZeroNegative.failure(span));
-        }
-        (None, IntegerExponent::Nonzero { inverse: false, .. }) => {
-            return Ok(PowerRequest::Ready(Some(Number::from_u64(0))));
-        }
-        (Some(_), IntegerExponent::Zero) => {
-            return Ok(PowerRequest::Ready(Some(Number::from_u64(1))));
-        }
-        (Some(base), IntegerExponent::Nonzero { magnitude, inverse }) => (base, magnitude, inverse),
+    let Some(base) = PositiveDecimal::magnitude(operand) else {
+        return if inverse {
+            Err(PowerDomainError::ZeroNegative.failure(span))
+        } else {
+            Ok(PowerRequest::Ready(Some(Number::from_u64(0))))
+        };
     };
     Ok(PowerRequest::Certify(PowerOperands {
         base,
@@ -549,6 +563,7 @@ fn rounded_power_handles_nonrepresentable_exact_reciprocals() {
     let exponent = Number::from_i64(-1);
     let certify = |base: &Number, scale| {
         let PowerRequest::Certify(operands) = prepare_power(
+            &mut WideSlots::default(),
             span,
             Some(base),
             Some(&exponent),

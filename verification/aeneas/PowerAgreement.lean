@@ -65,9 +65,10 @@ def Arm : Prop := PowerBinary.BinaryTarget
 theorem binary (classification : DecimalClassificationProved.Calls ∧ PublicClassificationSpec.I64ToI32Contract)
     (text : Text) (opt : OptionResult)
     (integers : feelite.Feelite.IntegerProjectionPremises.Contracts) (exponents : BoundaryCallerPremises.ExponentContracts)
+    (lib : BoundaryFinalStatementTypes.PowerLibraryContracts)
     (std : RoundedPowerDriver.CoreUnits)
     (coreRPosition : SliceSearch.LastIndex CoreByteSearch.find) : Arm := by
-  exact PowerBinary.correct text opt integers exponents
+  exact PowerBinary.correct text opt integers exponents lib
     (premises scan stageStd digitsRPosition digitsMapOr writerRPosition padding scale first stageCmp
       stageOrd divisionCmp mul carry borrow orderingCopyWithin widen)
     gap std ⟨PowerPreparation.classification_contracts classification.1, classification.2⟩
@@ -81,7 +82,7 @@ theorem binaryFromWords
     Arm :=
   binary scan stageStd digitsRPosition digitsMapOr writerRPosition padding scale first stageCmp stageOrd divisionCmp
     mul carry borrow orderingCopyWithin widen gap
-    classification text opt (PowerPreparation.integer c) c.exponents std coreRPosition
+    classification text opt (PowerPreparation.integer c) c.exponents c.library std coreRPosition
 
 end Feelite.PowerAgreement
 

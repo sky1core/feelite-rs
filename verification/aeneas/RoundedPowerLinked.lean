@@ -2,6 +2,7 @@ import LinkedPowerCalls
 import RoundedPowerComposition
 import RoundedPowerStageBoundProof
 import RoundedPowerWriterContractBridge
+import RoundedPowerKernelBridge
 import BoundaryPowerProof
 import DecimalPower
 
@@ -18,8 +19,6 @@ open RoundedPowerDriver (StageBound CoreUnits NoWideStorage driveBeforeStorage)
 open PowerOperation (SameOptionValue)
 open DecimalStorage (Fits)
 open private Feelite.PowerOperation.returned_after_stage Feelite.PowerOperation.returned_narrow_from_fixed from RoundedPowerOperationCoherence
-open private nonzero nonzero_spec from BoundaryExponentProof
-open private unsigned magnitude_eq rejected_eq from BoundaryPowerProof
 open BoundaryCallerPremises BoundaryPowerPremises feelite.Feelite
 open RoundedPowerStageBoundDigits (RPositionFor extractedRightmost)
 open RoundedPowerKernelBridge (base buffer report)
@@ -38,121 +37,31 @@ theorem kernel (p : RoundedPowerComposition.Premises)
     apply final c t split canonical room
     cases outcome <;> simp_all [report]
 
-private theorem returned_magnitude (exponents : ExponentContracts) {e : Number} {p : U32} {inv : Bool}
-    (returned : feelite.eval.numeric.integer_power_exponent e = .ok (.Ok (.Nonzero p inv))) :
-    1 ≤ p.val ∧ p.val ≤ 999999999 := by
-  unfold feelite.eval.numeric.integer_power_exponent at returned
-  obtain ⟨_, _, next⟩ := NumberStorageProof.bind_returned returned
-  obtain ⟨fixed, _, next⟩ := NumberStorageProof.bind_returned next
-  cases fixed with
-  | Fractional => cases Result.ok_injective next
-  | Range => cases Result.ok_injective next
-  | Integer v =>
-    change (match v with
-      | 0#iscalar => Result.ok (core.result.Result.Ok IntegerExponent.Zero)
-      | _ => nonzero v) = .ok (.Ok (.Nonzero p inv)) at next
-    split at next
-    · cases Result.ok_injective next
-    · change nonzero v = .ok (.Ok (.Nonzero p inv)) at next
-      have spec := nonzero_spec exponents v
-      by_cases enough : 1 ≤ v.val.natAbs ∧ v.val.natAbs ≤ 999999999
-      · obtain ⟨m, ran, value⟩ := spec.1 enough
-        cases Result.ok_injective (ran.symm.trans next)
-        exact value.symm ▸ enough
-      · rw [spec.2 enough] at next
-        cases Result.ok_injective next
-
-private theorem returned_preparation (exponents : ExponentContracts)
-    {span : Span} {base exponent : Option Number} {scale : DecimalScale} {req : PowerRequest}
-    (ret : feelite.eval.numeric.prepare_power span base exponent scale = .ok (.Ok req)) :
-    match req with
-    | .Ready none => base = none ∨ exponent = none
-    | .Ready (some n) => holdsNumber n 0 ∨ holdsNumber n 1
-    | .Certify operands => Requests operands (requested operands) scale := by
-  have power : BoundaryPowerPremises.PowerContracts := by
-    intro v
-    unfold feelite.feelite_decnum.positive_decimal.PositiveDecimal.new
-    rw [NumberInputs.zero, ← PublicClassificationSpecIndependent.coefficientValue_eq]
-    cases v.negative <;>
-      simp [bind_ok, exponents.thenSomeHolds, BoundaryCallerPremises.thenSomeModel]
-  cases exponent with
-  | none => cases Result.ok_injective ret; exact Or.inr rfl
-  | some e =>
-    have observed := ret
-    unfold feelite.eval.numeric.prepare_power at observed
-    obtain ⟨decoded, expRun, observed⟩ := NumberStorageProof.bind_returned observed
-    cases decoded with
-    | Err error =>
-      have bad := (rejected_eq span base e scale error expRun).symm.trans ret
-      obtain ⟨_, _, bad⟩ := NumberStorageProof.bind_returned bad
-      cases Result.ok_injective bad
-    | Ok exp =>
-      simp only [core.result.Result.map_err, core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok] at observed
-      cases base with
-      | none => cases Result.ok_injective observed; exact Or.inl rfl
-      | some b =>
-        obtain ⟨d, _, observed⟩ := NumberStorageProof.bind_returned observed
-        rw [magnitude_eq power] at observed
-        by_cases zero : coefficientValue d.coefficient = 0
-        · simp only [zero, ne_eq, not_true_eq_false, ↓reduceIte, Std.bind_ok] at observed
-          cases exp with
-          | Zero =>
-            obtain ⟨_, _, bad⟩ := NumberStorageProof.bind_returned observed
-            cases Result.ok_injective bad
-          | Nonzero m inv =>
-            cases inv with
-            | true =>
-              obtain ⟨_, _, bad⟩ := NumberStorageProof.bind_returned observed
-              cases Result.ok_injective bad
-            | false =>
-              obtain ⟨n, ready, holds⟩ := unsigned 0#u64
-              rw [ready, Std.bind_ok] at observed
-              cases Result.ok_injective observed
-              exact Or.inl holds
-        · simp only [zero, ne_eq, not_false_eq_true, ↓reduceIte, Std.bind_ok] at observed
-          cases exp with
-          | Zero =>
-            obtain ⟨n, ready, holds⟩ := unsigned 1#u64
-            rw [ready, Std.bind_ok] at observed
-            cases Result.ok_injective observed
-            exact Or.inr holds
-          | Nonzero m inv =>
-            have range := returned_magnitude exponents expRun
-            have positive : 0 < PublicClassificationSpec.valueOf { d with negative := false } := by
-              rw [BoundaryCommon.valueOf_eq]
-              simp only [Bool.false_eq_true, ↓reduceIte]
-              exact mul_pos (by exact_mod_cast Nat.pos_of_ne_zero zero) (by positivity)
-            cases negative : d.negative <;>
-              simp only [negative, Bool.false_eq_true, ↓reduceIte,
-                feelite.feelite_decnum.rounded_power.PowerExponent.get, Std.lift, Std.bind_ok] at observed <;>
-              cases Result.ok_injective observed <;>
-              exact ⟨positive, range.1, range.2, rfl, rfl⟩
+open BoundaryFinalStatementTypes (PowerLibraryContracts)
+open RoundedPowerKernelBridge (returned_preparation)
 
 private theorem stored_execution (stage : KernelStage) (bound : StageBound) (std : CoreUnits)
     (domain : PublicClassificationPremises.Contracts ∧ PublicClassificationSpec.I64ToI32Contract)
-    (exponents : ExponentContracts) : StoredExecutionResults := by
+    (integers : feelite.Feelite.IntegerProjectionPremises.Contracts) (exponents : ExponentContracts)
+    (lib : PowerLibraryContracts) : StoredExecutionResults := by
   intro slots stops span base exponent scale remaining left n out validSlots hs hr returned content
   unfold operate PowerOperation.operateWith at returned
-  obtain ⟨request, prepared, returned⟩ := NumberStorageProof.bind_returned returned
+  obtain ⟨⟨request, next⟩, prepared, returned⟩ := NumberStorageProof.bind_returned returned
+  simp only [Std.uncurry_apply_pair] at returned
   cases request with
   | Err _ => cases Result.ok_injective returned
   | Ok request =>
-    have preparation := returned_preparation exponents prepared
+    have preparation := returned_preparation integers exponents lib hs prepared
     cases request with
     | Ready result =>
       cases Result.ok_injective returned
-      have fits {q : ℚ} (facts : holdsNumber n q) (fit : Fits 76 q) :
-          Fits 76 (value (stored n)) ∧ Classified (stored n) := by
-        refine ⟨?_, facts.2⟩
-        change Fits 76 (numberValue (stored n))
-        rwa [facts.1]
-      rcases preparation with zero | one
-      · obtain ⟨fits, classified⟩ := fits zero ⟨0, 0, by norm_num, by norm_num, by norm_num⟩
-        exact ⟨stored n, rfl, fits, classified, validSlots⟩
-      · obtain ⟨fits, classified⟩ := fits one ⟨1, 0, by norm_num, by norm_num, by norm_num⟩
-        exact ⟨stored n, rfl, fits, classified, validSlots⟩
+      obtain ⟨rfl, _, fits, classified⟩ := preparation
+      exact ⟨stored n, rfl, fits, classified, validSlots⟩
     | Certify operands =>
       have run := PowerOperation.lifted_number returned
+      have requests := preparation.2
+      have sameSlots := preparation.1
+      subst next
       have stageContent : NoWideStorage (driveBeforeStorage PowerStageLink.stage stops operands remaining)
           operands.negative ∨ StoreValue := by
         rcases content with narrow | store
@@ -164,13 +73,14 @@ private theorem stored_execution (stage : KernelStage) (bound : StageBound) (std
         · exact Or.inr store
       obtain ⟨validOut, _, r, within, rounds, holds⟩ :=
         (drive_holds stage bound std domain slots stops span operands _ scale remaining
-          validSlots preparation hs hr stageContent).1 (.value n, left) out run
+          validSlots requests hs hr stageContent).1 (.value n, left) out run
       refine ⟨stored n, rfl, ?_, holds.2, validOut⟩
       change Fits 76 (numberValue (stored n))
       rw [holds.1]
       exact DecimalPower.rounded_fits hs within rounds
 
 theorem operation (integers : feelite.Feelite.IntegerProjectionPremises.Contracts) (exponents : ExponentContracts)
+    (lib : PowerLibraryContracts)
     (p : RoundedPowerComposition.Premises)
     (gap : ExactComparisonPremiseModels.AbsDiffPremise PowerStage.feelite_decnum.core.num.I64.abs_diff)
     (std : RoundedPowerDriver.CoreUnits)
@@ -183,8 +93,8 @@ theorem operation (integers : feelite.Feelite.IntegerProjectionPremises.Contract
   have writer : RoundedPowerWriterContractBridge.SameExtractedWriter := rfl
   have bound := RoundedPowerWriterContractBridge.stage_bound_of_provider stageStd rpos p.trim
     divide p.writer writer
-  exact ⟨PowerOperation.execution_of_prepare_and_drive (BoundaryPowerProof.holds integers exponents)
-    (drive_holds (kernel p gap) bound std domain), stored_execution (kernel p gap) bound std domain exponents⟩
+  exact ⟨PowerOperation.execution_of_prepare_and_drive (BoundaryPowerProof.holds integers exponents lib)
+    (drive_holds (kernel p gap) bound std domain), stored_execution (kernel p gap) bound std domain integers exponents lib⟩
 
 theorem operate_representation_publication :
   OperationTarget →

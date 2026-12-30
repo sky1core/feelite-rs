@@ -1,5 +1,6 @@
 import RestatementView
 import PublicClassificationSpec
+import Mathlib.Algebra.Order.Ring.Abs
 
 /-!
 Required results of three evaluator functions around the kernels of `**` and `/`:
@@ -8,6 +9,20 @@ Required results of three evaluator functions around the kernels of `**` and `/`
 * `eval::numeric::finish_integer_power` (the number built from the result the power kernel reports)
 * `eval::numeric::division_kind` (the division kind of the environment mode)
 -/
+
+namespace Feelite.RoundedPowerDriver
+
+/-- `r` is `q` rounded half-even to a multiple of `10^-s`. -/
+def Rounded (s : ℕ) (q r : ℚ) : Prop :=
+  ∃ n : ℤ, (|q * (10 : ℚ) ^ s - (n : ℚ)| < 1 / 2 ∨
+      (|q * (10 : ℚ) ^ s - (n : ℚ)| = 1 / 2 ∧ Even n)) ∧ r = (n : ℚ) / (10 : ℚ) ^ s
+
+/-- The magnitude before rounding or the magnitude of the value rounded at `s` is at least
+`10^38`. -/
+def Overflows (s : ℕ) (q : ℚ) : Prop :=
+  (10 : ℚ) ^ 38 ≤ |q| ∨ ∃ r, Rounded s q r ∧ (10 : ℚ) ^ 38 ≤ |r|
+
+end Feelite.RoundedPowerDriver
 
 namespace Feelite.BoundaryPowerSpec
 
@@ -30,9 +45,9 @@ def holdsNumber (n : Number) (q : ℚ) : Prop :=
   let v := stored n
   numberValue v = q ∧ PublicClassificationSpec.allowedResult (coefficientValue v.1.coefficient) v.1.exponent.val v.2
 
-private noncomputable def failed {α : Type} (failure : Result Failure) : Result (Outcome α) := do
+noncomputable def failedAt {α : Type} (slots : WideSlots) (failure : Result Failure) : SlotOutcome α := do
   let f ← failure
-  .ok (.Err f)
+  .ok (.Err f, slots)
 
 abbrev PowerRequest := feelite.eval.numeric.PowerRequest
 abbrev PowerOperands := feelite.eval.numeric.PowerOperands
@@ -55,32 +70,43 @@ def Requests (r : PowerOperands) (q : ℚ) (scale : DecimalScale) : Prop :=
   0 < valueOf r.base ∧ 1 ≤ r.power.val ∧ r.power.val ≤ 999999999 ∧ r.scale = scale ∧
     requested r = q
 
-/-- A null exponent gives a null result. An exponent that is not an integer of magnitude at
-most 999999999 is rejected, also with a null base. With an integer exponent `k` in that range, a
-null base gives a null result, `0 ** 0` and a negative power of zero are rejected, a positive
-power of zero is 0, the zeroth power of a nonzero base is 1, and any other power is requested
-from the kernel as the exact `x ^ k`. -/
+def DirectValue (n : Number) (q : ℚ) : Prop :=
+  ∃ v classification, SelectsNarrow v ∧ IsNarrow n ∧
+    feelite.number.decimal_text.classify_number v.coefficient v.exponent = .ok classification ∧
+    n = RestatementView.encode (v, classification) ∧
+    coefficientValue (stored n).1.coefficient % 10 ≠ 0 ∧ holdsNumber n q
+
+def DirectCompletion (run : SlotOutcome PowerRequest) (slots : WideSlots)
+    (span : Span) (s : ℕ) (q : ℚ) : Prop :=
+  RoundedPowerDriver.Rounded s q q ∧
+    ((RoundedPowerDriver.Overflows s q ∧
+      run = failedAt slots (feelite.eval.numeric.range_overflow span (toStr "**"))) ∨
+     (¬ RoundedPowerDriver.Overflows s q ∧
+      ∃ n, run = .ok (.Ok (.Ready (some n)), slots) ∧ DirectValue n q))
+
 def PowerTarget
-    (f : Span → Option Number → Option Number → DecimalScale → Result (Outcome PowerRequest)) :
+    (f : WideSlots → Span → Option Number → Option Number → DecimalScale → SlotOutcome PowerRequest) :
     Prop :=
-  ∀ span base exponent scale,
-    let run := f span base exponent scale
-    let rejected : PowerDomainError → Result (Outcome PowerRequest) := fun error =>
-      failed (feelite.eval.numeric.PowerDomainError.failure error span)
-    (exponent = none → run = .ok (.Ok (.Ready none))) ∧
+  ∀ slots span base exponent scale,
+    let run := f slots span base exponent scale
+    let rejected : PowerDomainError → SlotOutcome PowerRequest := fun error =>
+      failedAt slots (feelite.eval.numeric.PowerDomainError.failure error span)
+    (exponent = none → run = .ok (.Ok (.Ready none), slots)) ∧
     ∀ e, exponent = some e → (IsNarrow e ∨ WideReads) →
       let y := numberValue (stored e)
       ((∀ k : ℤ, y ≠ k) → run = rejected .InvalidExponent) ∧
       (∀ k : ℤ, y = k → 999999999 < |k| → run = rejected .InvalidExponent) ∧
       ∀ k : ℤ, y = k → |k| ≤ 999999999 →
-        (base = none → run = .ok (.Ok (.Ready none))) ∧
+        (base = none → run = .ok (.Ok (.Ready none), slots)) ∧
         ∀ b, base = some b → (IsNarrow b ∨ WideReads) →
           let x := numberValue (stored b)
           (x = 0 → k = 0 → run = rejected .ZeroZero) ∧
           (x = 0 → k < 0 → run = rejected .ZeroNegative) ∧
-          (x = 0 → 0 < k → ∃ n, run = .ok (.Ok (.Ready (some n))) ∧ holdsNumber n 0) ∧
-          (x ≠ 0 → k = 0 → ∃ n, run = .ok (.Ok (.Ready (some n))) ∧ holdsNumber n 1) ∧
-          (x ≠ 0 → k ≠ 0 → ∃ r, run = .ok (.Ok (.Certify r)) ∧ Requests r (x ^ k) scale)
+          (x = 0 → 0 < k → ∃ n, run = .ok (.Ok (.Ready (some n)), slots) ∧ holdsNumber n 0) ∧
+          (x ≠ 0 → k = 0 → ∃ n, run = .ok (.Ok (.Ready (some n)), slots) ∧ holdsNumber n 1) ∧
+          (x ≠ 0 → k ≠ 0 → scale.val ≤ 38 →
+            (∃ r, run = .ok (.Ok (.Certify r), slots) ∧ Requests r (x ^ k) scale) ∨
+            (0 < k ∧ DirectCompletion run slots span scale.val (x ^ k)))
 
 /-! ## After the power kernel -/
 

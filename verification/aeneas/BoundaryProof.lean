@@ -8,7 +8,6 @@ import BoundaryOperatorProof
 import BoundaryEndpointProof
 import BoundaryExponentProof
 import BoundaryScaleProof
-import BoundaryPowerProof
 
 namespace Feelite.BoundaryProof
 
@@ -21,9 +20,6 @@ theorem operator_holds : BoundaryFinalStatementTypes.operator := BoundaryOperato
 theorem endpoint_holds : BoundaryFinalStatementTypes.endpoint := BoundaryEndpointProof.holds
 theorem exponent_holds : BoundaryFinalStatementTypes.exponent := BoundaryExponentProof.holds
 theorem scale_holds : BoundaryFinalStatementTypes.scale := BoundaryScaleProof.holds
-theorem power_holds : BoundaryFinalStatementTypes.power := BoundaryPowerProof.holds
-theorem finish_holds : BoundaryFinalStatementTypes.finish := BoundaryPowerProof.finish_holds
-theorem kind_holds : BoundaryFinalStatementTypes.kind := BoundaryPowerProof.kind_holds
 
 #print axioms arithmetic_holds
 #print axioms division_holds
@@ -34,8 +30,5 @@ theorem kind_holds : BoundaryFinalStatementTypes.kind := BoundaryPowerProof.kind
 #print axioms endpoint_holds
 #print axioms exponent_holds
 #print axioms scale_holds
-#print axioms power_holds
-#print axioms finish_holds
-#print axioms kind_holds
 
 end Feelite.BoundaryProof

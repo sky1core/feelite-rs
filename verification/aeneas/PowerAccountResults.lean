@@ -17,7 +17,6 @@ open RestatementView (StoredValue stored ValidSlots IsNarrow WideReads StoreValu
 open feelite.eval.numeric (PowerDomainError)
 open Result
 open private Feelite.LinkedPower.lifted_not_null from LinkedPowerCalls
-open private Feelite.LinkedPower.returned_preparation from RoundedPowerLinked
 open private Feelite.PowerOperation.returned_after_stage Feelite.PowerOperation.returned_narrow_from_fixed from RoundedPowerOperationCoherence
 open RoundedPowerDriver (Rounded Overflows)
 open DecimalStorage (Fits)
@@ -105,13 +104,13 @@ private theorem integer_exponent_returns (integers : feelite.Feelite.IntegerProj
     exact ⟨_, run⟩
 
 private theorem prepare_null_requires_absence {slots out : WideSlots}
-    (exponents : BoundaryCallerPremises.ExponentContracts)
     {stops : ℕ → Bool} {span : Span} {base exponent : Option Number} {scale : DecimalScale}
     {remaining left : Usize}
     (ret : LinkedPower.operate slots stops span base exponent scale remaining = .ok ((.value none, left), out)) :
     base = none ∨ exponent = none := by
   unfold LinkedPower.operate PowerOperation.operateWith at ret
-  obtain ⟨request, prepared, ret⟩ := NumberStorageProof.bind_returned ret
+  obtain ⟨⟨request, preparedSlots⟩, prepared, ret⟩ := NumberStorageProof.bind_returned ret
+  simp only [Std.uncurry_apply_pair] at ret
   cases request with
   | Err _ => cases Result.ok_injective ret
   | Ok request =>
@@ -119,10 +118,16 @@ private theorem prepare_null_requires_absence {slots out : WideSlots}
     | Certify _ => exact False.elim (Feelite.LinkedPower.lifted_not_null ret)
     | Ready option =>
       cases Result.ok_injective ret
-      exact Feelite.LinkedPower.returned_preparation exponents prepared
+      exact RoundedPowerKernelBridge.prepare_ready_none prepared
+
+private theorem integer_within (s : ℕ) (n : ℤ) (bound : |(n : ℚ)| < 10 ^ 38) :
+    ¬ Overflows s (n : ℚ) := by
+  rw [RoundedPowerDriver.operation_overflow_iff_of_rounded (PowerOperation.rounded_exact_integer s n)]
+  exact fun over => over.elim (not_le.mpr bound) (not_le.mpr bound)
 
 theorem outcomes (integers : feelite.Feelite.IntegerProjectionPremises.Contracts)
     (exponents : BoundaryCallerPremises.ExponentContracts)
+    (lib : BoundaryFinalStatementTypes.PowerLibraryContracts)
     (p : RoundedPowerComposition.Premises)
     (gap : ExactComparisonPremiseModels.AbsDiffPremise PowerStage.feelite_decnum.core.num.I64.abs_diff)
     (std : RoundedPowerDriver.CoreUnits)
@@ -151,7 +156,7 @@ theorem outcomes (integers : feelite.Feelite.IntegerProjectionPremises.Contracts
     | .failure f => exponentReads → baseReads → ObservedFailure base exponent s span f
     | .stopped | .limit => exponentReads → baseReads → CutoffInputs base exponent) := by
   obtain ⟨_, hs, hr⟩ := inputs option selected init trace
-  have execution := (LinkedPower.operation integers exponents p gap std domain stageStd rpos).1
+  have execution := (LinkedPower.operation integers exponents lib p gap std domain stageStd rpos).1
   have validOut := LinkedPower.operate_preserves_slots validSlots run
   refine ⟨validOut, ?_⟩
   let Evidence (o : Ended) : Prop :=
@@ -201,15 +206,12 @@ theorem outcomes (integers : feelite.Feelite.IntegerProjectionPremises.Contracts
             obtain ⟨zerozero, zeroNeg, zeroPos, one, general⟩ := baseCases b rfl (readB e power b rfl accepted rfl)
             have ready {q : ℚ} (valid : value (stored b) ≠ 0 ∨ 0 < k)
                 (powerValue : value (stored b) ^ k = q)
-                (rounded : Rounded s.val q q) (bounded : |q| < (10 : ℚ)^38)
+                (rounded : Rounded s.val q q) (fits : ¬ Overflows s.val q)
                 (result : ∃ n, LinkedPower.operate start.wide_slots stops span (some b) (some e) s remaining =
                   .ok ((.value (some n), remaining), start.wide_slots) ∧ holdsNumber n q) :
                 Evidence outcome := by
               obtain ⟨n, actual, facts⟩ := result
               cases Result.ok_injective (actual.symm.trans run)
-              have fits : ¬ Overflows s.val q := by
-                rw [RoundedPowerDriver.operation_overflow_iff_of_rounded rounded]
-                exact fun over => over.elim (not_le.mpr bounded) (not_le.mpr bounded)
               have signed : value (stored n) = q := facts.1
               refine ⟨stored n, rfl, b, e, stored b, stored e, k, rfl, rfl, rfl, rfl, exp, inRange, valid, ?_, ?_, ?_, facts.2⟩
               · simpa only [powerValue, signed] using rounded
@@ -224,12 +226,21 @@ theorem outcomes (integers : feelite.Feelite.IntegerProjectionPremises.Contracts
                   (zerozero bz z)
               · exact ready (Or.inr pos) (by rw [bz, zero_zpow k (by omega)])
                   (by simpa using PowerOperation.rounded_exact_integer s.val 0)
-                  (by norm_num) (zeroPos bz pos)
+                  (by simpa using integer_within s.val 0 (by norm_num))
+                  (zeroPos bz pos)
             · by_cases z : k = 0
               · exact ready (Or.inl bz) (by rw [z, zpow_zero])
                   (by simpa using PowerOperation.rounded_exact_integer s.val 1)
-                  (by norm_num) (one bz z)
-              · obtain ⟨operands, _, equals, certify⟩ := general bz z
+                  (by simpa using integer_within s.val 1 (by norm_num))
+                  (one bz z)
+              · rcases general bz z with ⟨operands, _, equals, certify⟩ |
+                    ⟨_, rounds, ⟨overflows, failed⟩ | ⟨within, n, returned, fields⟩⟩
+                rotate_left
+                · obtain ⟨f, diagnostic, ret⟩ := NumberStorageProof.bind_returned (failed.symm.trans run)
+                  cases Result.ok_injective ret
+                  exact .overflow b e k rfl rfl rfl rfl exp inRange (Or.inl bz) overflows diagnostic
+                · obtain ⟨_, _, _, _, _, _, _, holds⟩ := fields
+                  exact ready (Or.inl bz) rfl rounds within ⟨n, returned, holds⟩
                 have liftedRun := equals.symm.trans run
                 cases outcome with
                 | value option =>
@@ -284,7 +295,7 @@ theorem outcomes (integers : feelite.Feelite.IntegerProjectionPremises.Contracts
       exact all readE readB (fun _ equality => by cases Ended.value.inj equality; exact content)
     | none =>
       intro readE
-      have absent := prepare_null_requires_absence exponents run
+      have absent := prepare_null_requires_absence run
       rcases absent with b | e
       · cases exponent with
         | none => exact Or.inl rfl

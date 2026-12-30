@@ -1,5 +1,6 @@
 import LinearExact
 import NumberStorageProof
+import PowerPreparationFrame
 
 namespace Feelite.ProgramProof
 
@@ -165,6 +166,16 @@ private theorem store_exact_slots (slots : WideSlots) (span : Span) (operation :
     obtain ⟨_, _, finished⟩ := bind_returned run
     exact returned_ok (P := fun r => ValidSlots r.2) finished valid
 
+private theorem prepare_power_slots {slots next : WideSlots} {span : Span}
+    {base exponent : Option Number} {scale : BoundaryPowerSpec.DecimalScale}
+    {result : BoundaryPowerSpec.Outcome BoundaryPowerSpec.PowerRequest}
+    (valid : ValidSlots slots)
+    (run : feelite.eval.numeric.prepare_power slots span base exponent scale = .ok (result, next)) :
+    ValidSlots next := by
+  rcases PowerOperation.prepare_power_frame run with ⟨rfl, _⟩ | ⟨_, _, _, stored, _⟩
+  · exact valid
+  · exact store_exact_slots _ _ _ _ valid _ stored
+
 private theorem arithmetic_slots (slots : WideSlots) (span : Span)
     (op : feelite.eval.numeric.Arithmetic) (a b : Number) :
     ValidReturn slots (feelite.eval.numeric.arithmetic slots span op a b) := by
@@ -236,10 +247,10 @@ private theorem account_preserves (s : Evaluation) (span : PowerBudgetExtract.di
   · exact returned_ok (P := fun r => r.2.wide_slots = s.wide_slots) run rfl
 
 
-private theorem power_loop_slots (s : Evaluation) (span : Span) (text : Str)
+private theorem power_loop_slots (s : Evaluation) (slots : WideSlots) (span : Span) (text : Str)
     (operands : feelite.eval.numeric.PowerOperands) (precision : feelite.feelite_decnum.rounded_power.PowerPrecision)
-    (valid : ValidSlots s.wide_slots) {out : _}
-    (run : BinaryExtract.eval.operate_binary_loop s.input s.wide_slots s.context s.callbacks
+    (valid : ValidSlots slots) {out : _}
+    (run : BinaryExtract.eval.operate_binary_loop s.input slots s.context s.callbacks
       s.automatic_scale s.division_mode s.operations s.warnings span text operands precision = .ok out) :
     ValidSlots out.2.wide_slots := by
   unfold BinaryExtract.eval.operate_binary_loop at run
@@ -299,7 +310,7 @@ elab "slot_step " run:ident " with " valid:ident : tactic => do
     evalTactic (← `(tactic|
       exact returned_ok (P := fun r : BinaryResult => ValidSlots r.2.wide_slots) $run (by assumption)))
   else if function == some ``BinaryExtract.eval.operate_binary_loop then
-    evalTactic (← `(tactic| exact power_loop_slots _ _ _ _ _ $valid $run))
+    evalTactic (← `(tactic| exact power_loop_slots _ _ _ _ _ _ (by assumption) $run))
   else if function == some ``BinaryExtract.eval.eval_ordering then
     evalTactic (← `(tactic| unfold BinaryExtract.eval.eval_ordering at $run:ident))
   else if function == some ``Std.bind || function == some ``Bind.bind then
@@ -308,6 +319,11 @@ elab "slot_step " run:ident " with " valid:ident : tactic => do
       evalTactic (← `(tactic|
         (apply returned_then $run; clear $run; intro ⟨_, slots⟩ evaluated $run;
          have slotsValid : ValidSlots slots := arithmetic_slots _ _ _ _ _ $valid _ evaluated)))
+    else if inner == some ``feelite.eval.numeric.prepare_power then
+      evalTactic (← `(tactic|
+        (apply returned_then $run; clear $run; intro ⟨_, slots⟩ prepared $run;
+         have slotsValid : ValidSlots slots :=
+           prepare_power_slots $valid prepared)))
     else if inner == some ``PowerBudgetExtract.eval.account_data then
       evalTactic (← `(tactic|
         (apply returned_then $run; clear $run; intro ⟨_, debited⟩ charged $run;

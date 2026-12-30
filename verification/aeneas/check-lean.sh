@@ -111,11 +111,11 @@ printf '%s  %s\n' \
     eeece60ef64b001e1ec976f3e47f11ac006777ecd98168ba3dfc8352b0e1e647 AxiomsBinaryText.txt \
     a5dbc08e4715a361bd4747d0e72fa3077a097132000843a8369525427e65a509 AxiomsOutcomeDelivery.txt \
     a8265286568d80b62205ae710704871340fc7aba3173d9a60e1ccedb3398b114 OutcomeProjection.lean \
-    69106b8850bdfb81916c798e33bd2b6e1e1bae05cfa3d908438a0882f201f54d AxiomsPowerCompletion.txt \
-    99e870394f2814ac44feac7c80ab60fbe53a2615035b89cf3118daca4f4e7dc9 AxiomsPowerLoop.txt \
+    534a8110e3818f2a6150f184cb492a98c5aa01290db2733678b3107acb8424e5 AxiomsPowerCompletion.txt \
+    6eb330894d295894f38ceee3c2f6bc76f56fd70e1359ff02c547f54d8d281239 AxiomsPowerLoop.txt \
     8ecd68370d81bbea6993408c654119644881334ae68fa3360da7213ed0f287d2 AxiomsPreparedInput.txt \
     2dcf52c16b6b65b8298a6542ab9dcaedb358c365dcb73133d771a5288190fe72 BinaryArithmetic.lean \
-    b3f33f88ad5bab17a0bb689cfab0b53f2450a4468f753ce68b2d04f83f59d96c extracted/BinaryCalls.lean \
+    58c2b32dec6923209cec9c7065d875e714fa238cc2157d30849de5b41b68fb75 extracted/BinaryCalls.lean \
     f8ca429d98d3869f0014a324ca6d9c2edc2fafd448c29066564a0e417c4ba353 BinaryDivision.lean \
     aae1dc54fa35a553348fd867680f8e9db58f17cff0b1ecc709ed9b97c59478f9 link-scalar.py \
     910756d53980a97424f732727d5ffe648ac9f8afbeff64caf4f235017f4af884 extracted/ScalarCalls.lean \
@@ -247,11 +247,11 @@ printf '%s  %s\n' \
     aa6d5f19118c3ba01c1ed91c3f5babebf51f5e5672836f5dbb0c9e65734822c8 extracted/OutcomeCalls.lean \
     b4e7c1c98ac56199b15d12bf14fff59966aa42155ffba2cb360b742abf4bc15f OutcomeDelivery.lean \
     54ce56011a5ac840039fc0020f2c0d40c0ae15ceacc992ab326e06c07aacb8c2 extracted/OutcomeExecution.lean \
-    9cdee77408eabe4552ee066d839d15ce820b76daf7cb6ee7f2a21a841c80a26a PowerBinary.lean \
+    c2996602a9725419965cf4db4be47c97b519bd9d45cd21d7117c99a05b260ce2 PowerBinary.lean \
     02699b1a3dd67f6f1b282be1da9b8511e5f41fb8c2d767d1ceea73ebe3117b0a PowerCharge.lean \
-    f6fe04e78d0b5e97ae1d8bdf8391b40a2b0dd220720e7294b62a06d71f6db841 PowerCompletion.lean \
+    f56624968c013fbafb2443100c6e794e88be0a7d22443f913c703a669d0b6d01 PowerCompletion.lean \
     bb7ebb85bd3a26757381612468f9cc5281c6246bcd65d41eb5e0776bff4ced19 PowerDiagnostics.lean \
-    fc2045c68512ec5efc09c1542a8736aaef7fb1f5acce609a530e983b618bd374 PowerLoop.lean \
+    d780dba4eb3adc12d662391a34fbff133ae7cf0c09d9a3648f867cbb8ee1e214 PowerLoop.lean \
     c8e77b50543cd924e8b4a03f65e47e91bbd9fc56bd2dde851e86138bed2f3e25 PowerPass.lean \
     d9057b4d79f6f61ff374d974a8c06844a57c8a80f6709e1542edd55c3767d9a3 InputValue.lean \
     70a2332b69047caed1f3095adca4adb051c41fde0bfa93e65cbc6cb9663ac670 DiagnosticText.lean \
@@ -296,7 +296,7 @@ printf '%s  %s\n' \
     0817bd49f72802d1a12fa0d3c231b75dc012b0b0b3ebf20ff9c60be9df40b769 AxiomsDecimalRootCaller.txt \
     afdd8fd6eaa9b72a395e995677b9ed98145421e7103fb95640723050e34afe26 AxiomsMedianOrder.txt \
     70148fda59c86cd319d3f0e3a7d630450f722c6032bee8d17aa01567229dcbc8 AxiomsMedianPair.txt \
-    fb3e0ed7763ba802de74bff8a6e4f461fef1b1c1445ea090910351a5db4fefad AxiomsPowerOperationWriterBridge.txt \
+    7c7cb71cf77e71b00b8e73e62a9001580396033c6d791d4962d135df74327bee AxiomsPowerOperationWriterBridge.txt \
     9dbbb27dc099d21fb22668af803197d813fa2634cecf24166a031d8ade82c0e5 AxiomsPublicAggregates.txt \
     e5db14c926fa7422be35baa9085989bfce840a053624993543c2eb88fff7e99f AxiomsRepeatedSample.txt \
     e830d72944aa2ac7632e0b0fe629c68e01f2f0ffe101f3587c0b727e707acb29 AxiomsRootStorage.txt \
@@ -335,8 +335,8 @@ printf '%s  %s\n' \
     e9224d7bfc6e8e04bf36fde2e9c06f708e135839987e0d471fe97538ecbfabea AxiomsSignPadding.txt \
     8885eea55dd97eec8bda628c50be7af2a66e0c5d1299e25407a29eb3b914c8d0 IntegerBoundary.lean \
     3198c7aecb474ecb2eb48a2145d48f5d3c08634ed276ef9a78c94282ac91d9a2 AxiomsIntegerBoundary.txt \
-    bf7c1f293b38c549ae1f446129e4ae54912e1883d0dfc3b1261047edda17a99f PowerPreparation.lean \
-    fc2591a48ab014ef8721f1506ca0ab528caadb67093370576bbe9b9c624b7be5 AxiomsPowerPreparation.txt \
+    1a7ab4173a23f05c0fed79dc1569b3b2ed39bfa50776a851270b920dfd3523d2 PowerPreparation.lean \
+    d7a6c51e8a1fac813365ad1b228365167211e30f7ee0ca6365881e24d0beafea AxiomsPowerPreparation.txt \
     59fa41810c6ea51056619cbb645b539647788a4d61701019adee78f982d4b751 AxiomsCoreWriter.txt \
     069c989340457e204a2613455c19e71605caf6b32c229e9cb20c404d4825a41e AxiomsPowerWriterWordSearch.txt \
     4a566c8383df1bbfcd709b883c576a082e7303a2bcb5b8a6c84394771d6ac04c AxiomsCoreByteSearch.txt \
@@ -345,7 +345,7 @@ printf '%s  %s\n' \
     4952f61d83225598b3216ab6b06ab4b9e5bba9d60859389feb9274a665c0e522 AxiomsDecimalRender.txt \
     f5afbeab2b3fff3695e9342aaea371d87aaaf420b65979e805482750763c45fc DecimalConversion.lean \
     85726de6db62cdb8d5725a30cfc20f6479fe090ce53f2d93a1a0717642f03dc0 AxiomsDecimalConversion.txt \
-    f4d5dd1c139b1985ca95ac61c68a2a772fe2cbe6480fee9cf65c771c58a1b149 AxiomsBoundary.txt \
+    a03d90f8f5a68f24077096a8ee5b8500aca318ed28f779432df436b08f08b823 AxiomsBoundary.txt \
     49e7e810956a7e5bd27871db1df902513e024ca85d8ea130465a44113b3472a8 AxiomsExpLogScalarKernels.txt \
     637de67b09d2c7491bb369d219091858343094679a7a4b218ca6ec44b62b9c84 AxiomsNumberConstruction.txt \
     e6b90d0f4479699e2372fda119aa9fe92ebb30b32fb980b16a3dfd9cc515ba37 AxiomsNumberConstructionProof.txt \
@@ -412,7 +412,7 @@ printf '%s  %s\n' \
     f513bb31bb8f733f530165976240eba1a7b6899056101ead946baa92b3c451aa AxiomsNormalizeWordSearch.txt \
     58f1275162d574fe594a842a706ba190b2253ca6aad87d8e930e3fa3542be8c9 ExactBoundary.lean \
     15519db03ae3e5cc4d68a5edb7a005523d15ebdc648d2984123e80b9dbd8a6fd AxiomsExactBoundary.txt \
-    63c551a32999a7a1af3ec68950577a3ba872f76c49f9aadcea9b5d01809b04f9 PowerAgreement.lean \
+    a0f7ecf2c996550d45648f18add9ad48e9c28b047c811e15d8bc1290360949d5 PowerAgreement.lean \
     bb450d56e37349c3a6b32b0aa4558b5df267aec96d0a122170e2c17c5d79c0d8 AxiomsPowerAgreement.txt \
     05e8d289435c3e18c053cd145ae769f01ec1264c541c7317b3d5af71ffc3742c MeanBoundary.lean \
     b8956ed1f69e357aeec200e67fab6a4414c1442d445e84026267a6c32ecfa439 AxiomsMeanBoundary.txt \
@@ -441,8 +441,8 @@ printf '%s  %s\n' \
     d99320ef3e66deb26c055703be80f4961e745c403662aeedadaecf5f0ee38b34 link-power-endpoints.py \
     c463dae155762444bcbd269a1e1464a568b1ea52117ce463b9f79d8c5d4fd2fd PowerQuantization.lean \
     5c57946bcddd51b115859bd2fae72f91e64944b463a60719b88fa2ac93585d18 AxiomsPowerQuantization.txt \
-    68a1ed3a29a1772922595acfaabd15e5a999cae04ad369486e610e8caada99f2 AxiomsRoundedPowerDriverValue.txt \
-    d106f7bfb3a5bd168e616cb45d2a69bb17bc2e3389da6447d5e875ed13652ab0 AxiomsRoundedPowerKernelBridge.txt \
+    a05462ee5fcccc6870d4d9e496eedfa6d3ba05d16917b78804a82f26c050e0e0 AxiomsRoundedPowerDriverValue.txt \
+    9bc59e10b3c2d7ab0ff384a2b2e23c1b36dff3c73689fb771c50c46b4cce7b11 AxiomsRoundedPowerKernelBridge.txt \
     74636626d3e07d98dccffa85045b852f14825396a8f06506f9a981dec64b4580 AxiomsPublicSum.txt \
     0f4ee2f0fd5e4a0f6a996aad653a1f67d48b28ffb38039b230eca019c833499d AxiomsArithmeticPrecision.txt \
     5ac1167b0e606674591ec64c1fcba505a3ffcce70159f35648d193d2a07f15d0 AxiomsMeanPrecision.txt \
@@ -450,13 +450,13 @@ printf '%s  %s\n' \
     b2c3f219cd823a56ebcaad1b14b08f2f220c2cf006eda64da37684e2a3be2ec8 AxiomsFinitePrecision.txt \
     8c6407a1eb6cdd0f3e07a78f86760121003828b38721c672e1ebf5c855535dae AxiomsRemainderPrecision.txt \
     7e5de9f14885f71f1ac87fe51c8502b98f7506aa80337a28c0b8921e335924fa AxiomsDivisionPrecision.txt \
-    84d4efd8c5b43480d47344ddfb164ffc7dbf6b8755e3bb3335d4274c855aa531 AxiomsRoundedPowerRepresentation.txt \
+    a501a12ffe36813aa4b6ed74b6ee240a1adbf71701671ba24b0b7a7d4dfc91f6 AxiomsRoundedPowerRepresentation.txt \
     b7bd9c59bc489235c5866f2fc896455f3f533323fa986b1cd459c2bbc8206014 AxiomsDeviationPrecision.txt \
     01344031d5f970c2bc052e3041c2c594f233efc3201233c8c7a7ada0bc586e3d AxiomsAggregatePrecision.txt \
     18f19dc29fd466aac76b6f8932fc40699484f64f117616efb42e7ed6636a540c AxiomsQuantizePrecision.txt \
     cc2ff174a6af15f8a294c1117ed465df1afc1231909df2b11233d8f178de1bf5 AxiomsVariancePreparation.txt \
     7670cbfc6bd4afe2619ee60b643368de81cc33e52d1af7f0133460f955e2947b AxiomsPowerAccountCaller.txt \
-    700d00f316ad20e65a4e1c196094c2d91aef0ea966022c6c51f29f2264d16097 AxiomsPowerAccountResults.txt \
+    901db48ccaaabce489042519720b56ef6b2dd094c1141d9ddcfd85209334915c AxiomsPowerAccountResults.txt \
     747523fb7ad27cba5f698bf9d9584682efae34551455d37dc774cedc9fb00523 AxiomsPowerAccountSpend.txt \
     77c860a70cd70f78434dcc40b48437158603355baf38af1241c40952e5ce2cd1 AxiomsPowerAggregatePremises.txt \
     aa037412d7debf0de4607b75a29ea2fd598b97204592166cad047e640f31a079 AxiomsOperatorOperands.txt \
@@ -466,8 +466,8 @@ printf '%s  %s\n' \
     dee706525b279c41f207acf43cd4b6fff7f7004213d68052d5f6f5cee7300cef AxiomsLimbDigitCount.txt \
     2205cf1a6ef2b60a43653c63a94087e227707cabbfb97505adc126857dde4108 AxiomsLinkedArithmetic.txt \
     f6ae1e2ff65448fa31dfe39741288a317287c378d5edd4c44d16d49774aeb361 AxiomsPowerBudgetInputs.txt \
-    09e1a79d471c0f7e9ec052e49320c942c0c49449110d49a9bb61bd250c48c3f0 AxiomsPowerBudgetOperation.txt \
-    e2e72f1d124da8cec76adabfa3ffa384c6627c21a579facb629adee413929a7d AxiomsPowerNullDispatch.txt \
+    ca2b79c3a7db7caf2aa5c8c45ccd36a645bfe7623cdb8f1741eed14a690a7eee AxiomsPowerBudgetOperation.txt \
+    1d9c6bd40d733364d89663b1e3062053ed2f2beda3790395c64c4685f3a74055 AxiomsPowerNullDispatch.txt \
     c78fc6f14d2ae956a42dfb8fc8423a7e5fe68acfdde617d7e53328006fe7d989 AxiomsAddTo.txt \
     92b37eda435a304305e48d4e1f5a42b881932f0541b45fca9278c0ba128a9323 MappedWords.lean \
     5e44e42aa1d69b935d08cad4395f2846c28f65b319f3131e3219af7c2f44448b NamedPlacementIter.lean \
@@ -493,7 +493,7 @@ printf '%s  %s\n' \
     f1f5fde7ec73a0d2fb15a6b70be4fc73629ee0908d87e9cbd602e21253fe3d28 AxiomsMeanFinish.txt \
     1b0de8dbb4162a4638cc8c0cbb36ede1a13b66499acadfbed5ca0cf5ce7e5985 AxiomsMeanGrouping.txt \
     eea6908327d42a92280593924def3d05131df8a06c21f45551fde5ac3d589ac4 AxiomsPowerScaleInputs.txt \
-    26a12447ed13c93d4db9617a26a63696068841a272e76af02d168b5dbec59432 AxiomsPowerWriterClassification.txt \
+    6d423a7cdc0319ed23ac3672b8e9f786c6eaa1eaed8e50864907b31dc584ca9a AxiomsPowerWriterClassification.txt \
     a64948f9640cbf4ab5dc1ec44a3bf27619357c8d7c10bab4b2c3056bd79a1e29 AxiomsMeanQuotientRun.txt \
     a502516edd3d108f82c1ea6cb22f20d9229189e9fba81c2ff5268fa7e2aeff11 AxiomsSignedSumAccumulator.txt \
     898e0b4c30c006420a91dfac086e5f19b60cbe67386aaa9909187fce320c0647 AxiomsSumAcrossBands.txt \
@@ -501,8 +501,8 @@ printf '%s  %s\n' \
     437a3f902189f5a65551aa8e724e651651334a47ba4b9bda9f4dac657a20225e AxiomsSumGroups.txt \
     75f7ac1715749330eac51f3dc92534f5f1540db70c859559cacfb335332e7469 AxiomsSumSpanRejection.txt \
     ac4d9b4f7fd39fcdb26087d14ba05a1a03922c0b0ae20311f4260a4930b3f15c AxiomsPublicDeviation.txt \
-    7f1f53bff49e6105a4c56cf9d24744252c6d4b9ebe2833714ab4412e7ca4d13a AxiomsRoundedPowerLinked.txt \
-    b1a5408039a60271b07d0e8f79dce929b7ce06e9d4e113cd0eb8cec1a18632a5 AxiomsRoundedPowerOperation.txt \
+    e26867cd3ae19f61cd57291ffd0868dbb02263d3f7cf09a0f923a249b6ff7f5b AxiomsRoundedPowerLinked.txt \
+    e9394877945069a05b799f754229f451e69f0982a3bc37a6588d076b3fca0a26 AxiomsRoundedPowerOperation.txt \
     aefa7ba1f4f43c194309b8136939f83407a82f4209b7ccd010204ed44aaf3289 AxiomsTranscendentalCaller.txt \
     51fe3759c53321076b0608ef114799a46fd96c198e187b8cc661ae2931344b68 AxiomsTranscendentalEquality.txt \
     ad35c63961010cd13730f665c17c81cb4b3598b4ce9ae4bb7bda48ae07e7686d AxiomsTranscendentalInputs.txt \
@@ -514,7 +514,7 @@ printf '%s  %s\n' \
     3efb0bc18e1b82f3dbb99fc93e684e6049114b6d30034b527a1f5614eb8d1649 DecimalClassification.lean \
     164ebe3e5c86ade5204332fea2e3366e4f707f179db50d617b4e3a422b582f55 DecimalDivision.lean \
     4d98ff9f11b72cbe83e1d061a50dafc7dc3fc25e20903a5468712579f4d19d83 DecimalMean.lean \
-    7e593a757301bb7583ee7198e437febdd7bb9a022d867d44ebfda314d394a2e0 DecimalPower.lean \
+    1b0afaea63d1eb81eeb1ecf83228be6ffce203ba3168a1baf6e0983e9dcc39ed DecimalPower.lean \
     970eaeb86dc34bde96ee595f855d16392ce7c4e20f06c999ab519f10dc5629fc DecimalQuantize.lean \
     28e6622ddc2dbbb677c27b749167082610418951bef7eca1db2aad52e31ba518 DecimalRoot.lean \
     246482a033e4c123ea7b4c43065dcdd66df15c3b3da42c6802d1696849006154 DecimalRootCaller.lean \
@@ -530,12 +530,12 @@ printf '%s  %s\n' \
     7242f1e329f2013b0483f3758be5b49fbfbe2fd54e4a8e51a52e1532c6075d5e AxiomsMeanFromWords.txt \
     ca45e1d379790d76725df4d431d1beb7b373876b8cb82a4d5af8b7e7b55c05c5 MedianPair.lean \
     273a31c359564e8b60e7d41847d93da7f85f6c5d015d1a2a22690bb34d9d27ae PowerBudgetInputs.lean \
-    de457ecaf7d0358dda342a51f25463058fc11f69846672c88f3f5a7fc46fda9a PowerBudgetOperation.lean \
+    d7423492e18a7f840a7e49a6dc1bc0ed640b35735c514ff00a250ecd7e5db491 PowerBudgetOperation.lean \
     f1495421e2cfe822c8977f2100462ff7e1c7cd64b08700b41e99edae365dd70f extracted/PowerDigitsProbe.lean \
-    d58a280fb5d994ba3dc1229766515e8d9087bdd5d5068084c05b3737e2bba66c PowerOperationProof.lean \
-    7d050e352f08422921d0407893783a6353a4ae94ec04eadf9aaa7947ebff54b2 PowerOperationSpec.lean \
-    1563a2132cb0020a95bf2304354ce7d251dcffb4943d6a3f20160834198f17e4 PowerOperationStageBoundProof.lean \
-    524568084118a596eadd2c898b9496b686ce091bc9ac0a070b019d8f3a7b7df3 PowerOperationWriterBridge.lean \
+    6c52fb999bcb595c988ecf3fda416d878d807dc8b1071fc3b262a7fd13555a7c PowerOperationProof.lean \
+    4ac413ee934cb562e56229f10693ce7dcd9e58d9fc1a04a943d42d7d984b9851 PowerOperationSpec.lean \
+    aa65634aa8605da86aee64e2ebe449bbe95fe6c80724accc4e839b12eb19882b PowerOperationStageBoundProof.lean \
+    b1c5262c3e8014a1f1069a95c840966514cec1884e353794f635dbebce9d6660 PowerOperationWriterBridge.lean \
     26dadfd5b32032ed45fb1728f2a1172e7aabeece60041ecf3409b1a813816d91 PowerScaleInputs.lean \
     a1ba6b02ecdb5c7f1c4d38ca8910c57242cb135d9ca17667dd0b819262764ba9 PowerStageLink.lean \
     721dff7b42bc47de562136257d576273c0e0bd6136fef3b2f8badc5ccfb30c1b extracted/PowerStageProbe.lean \
@@ -569,7 +569,7 @@ printf '%s  %s\n' \
     9b22fbabc19feb72f5c5b5ce571f67020fe82c2ce455e3f42767de8ab470367c extracted/OperandCalls.lean \
     2c0ed5d0ea5f40c4ee351e2f7bfff93311929bd07da91199b5f3f801787c6455 VariancePreparation.lean \
     5c64b2859f6b7b85ad2a728246d25a26c43de6e664f821b3f4c80e26f644903f PowerAccountCaller.lean \
-    716c5f272d70125a039e620240a765214332de858bf932b0f9da0103f9ec80b6 PowerAccountResults.lean \
+    0107feb2b6b1a69e273d566ddb4d4cbb6a40912c1984ec405228868ebe1770f4 PowerAccountResults.lean \
     83cf2119eafdcdaf099cd339204555f0a6c64f06c3ff94a81cb149c1eb7e0dfb PowerAccountSpend.lean \
     a64709f27707ad8543cad2b81cf649d73e911810c095e5cd9e3c481b2fb8f4b7 PowerAggregatePremises.lean \
     ea22b12acb0b660a26784ec1f39c6fb53aa85f909a09f3ed6fd93dd394bd22f2 OperatorOperands.lean \
@@ -585,7 +585,7 @@ printf '%s  %s\n' \
     60234cd9e258cc4ca0a91ebf9a13fd292f51aac464d265deb7a3e532b9d76275 DecimalDigitCount.lean \
     9495094fb211e809aff09569cd3afe43fd6d9228a98fca6c008120e7e4efb97f MeanFinish.lean \
     476f35d5f38039ac229494adacbbe2fd18263997bc2dd4f1a73a5efc07391baf MeanGrouping.lean \
-    4334b1cad3a89de4c05785168b7cc8e44ee780c0468b3670d14b3538df72d76e PowerWriterClassification.lean \
+    0bd9d5797aeaff4e3a0b6c75fe9eb1625381e9fea18482001d9c6dd101fbacd1 PowerWriterClassification.lean \
     1780d370a67a0e0ece45df7f9a1da254f762469e0a18b8b1c16ca99bd401ffbb PublicClassificationWriter.lean \
     369fbbfd4b0c89071adb3c543a16a07e2a507b2ed024e37f4cee6c3c999e8971 PublicDeviation.lean \
     97e2033a42c5db8a159e7f09e2805469895eebd81262962d8f0d81a86507aeea RepeatedSample.lean \
@@ -600,21 +600,21 @@ printf '%s  %s\n' \
     fa2a6432dc5837da1a68ecb738f414ae7e1defd2add1d469f625055a300fc82e RoundedPowerDigitWriter.lean \
     aece8aa0eb8ef3469850b879b944cbaef27301b75c9870300678ec061cab35ab extracted/RoundedPowerDriverCallees.lean \
     9f305df08394bd5252f39f744d35bd7c824e6022ed3e19dd568f1a2405609e1c RoundedPowerDriverProof.lean \
-    a09549bd670fc5f5640b54ebb49f04e7ab9a5b4d4874d688100a3b5d3d200ebf RoundedPowerDriverSpec.lean \
+    105d588a5674f9b65bb462f00bf76f0beacab64d3f0da19158aba0dd3c472047 RoundedPowerDriverSpec.lean \
     335ee5a20ea36b5c53d29e915668a0aeb56c243d28f1342d0b1d1e23433dbb5f RoundedPowerDriverValue.lean \
     987604bd94aa96e0182714d4f24db4d3acbf32c9b6c3bdd57d3b756cac10b512 RoundedPowerDriverValueControls.lean \
     134f454fb91ba4ed8196197f4cf54c57821a67e342df67f7b93760069394ab48 RoundedPowerExtractedLoops.lean \
     5e372e3331949f53ca8e3db370e473b5d73e35ee021f03ad26aefd6b6d9ea11b RoundedPowerExtractedProof.lean \
-    95a06c3a411d135a56404c1b1400e24b9280ef6e0c53bebe02dd47929f6a3a2c RoundedPowerExtractedSpec.lean \
+    c7dbbc69a2ba76ec0c4c6ed1625d8e27398b4e35595c4d87d83a62989e4c7a40 RoundedPowerExtractedSpec.lean \
     2fde53538a68b6f6c597949e56ea210b7f014dfa8dce90c4eedf2052e71e2afc RoundedPowerExtractedSteps.lean \
     c53feb24117df06e1e9243b4f3f1fffc9a91408b0a01bf069eb68a605e4d9ffc RoundedPowerFromWordsProof.lean \
-    ad71d623a1087ec4621fa6d64b3deb0b0ce5dbfba73d7b3c25ab14521ac982f5 RoundedPowerKernelBridge.lean \
-    18d75b63a711764dc1f566fe2faf114aa1556265e2d7afd8f480bdeeb261e35a RoundedPowerLinked.lean \
+    201eaae4f45009b5a3f151cab581262f16f70f8e37bfbc72d10e3caf04c2288c RoundedPowerKernelBridge.lean \
+    d89fb303b8e5aabfd90a89c02d97f817706228570353caf5333a62b28cae38ba RoundedPowerLinked.lean \
     b2aef9c48c217d034b5e45d69f680183ece067163f0628efdfe40f092eb08215 RoundedPowerMultiplyProof.lean \
     93f6a5b4d4cd048d5ae6f90d4e37bec80f9ad208a9d0c4a155b229e05d7aaa4c RoundedPowerMultiplySpec.lean \
-    988cb21b322e18ddaedbeede701593c562612604d24a9f6c111c81aa1a3fa1f8 RoundedPowerOperationCoherence.lean \
-    5ddb88bb4fb3ea1a4b640cd011c6ab68bba8327b9b7fa45742124403de413dbc RoundedPowerOperationOutcomes.lean \
-    d94d727dd610aa45d4b74b2406d9b1eff48e1a4554b1e82345e38cac7b087234 RoundedPowerOperationReturned.lean \
+    d40d8b7528a507f86994e207c28f0c180b51b3be707f4f29b7bbcb520220995e RoundedPowerOperationCoherence.lean \
+    a97c753e802f53e5f71d6a1a2b57832f2161813a02771555ed011b927047cdb0 RoundedPowerOperationOutcomes.lean \
+    480a222be92aff3f13c2ba98b7af41582631866fc8e91626c67a546899dfef1a RoundedPowerOperationReturned.lean \
     efed45947ec714255beaf13e40e5c437e5cee38042dce642642a0ea70784f3b9 RoundedPowerOverflowThreshold.lean \
     da811c2c84dfdeef6cd67f4cacc3849fe08d00c1820953b995985e2f0cba88ce RoundedPowerPublication.lean \
     135683135b2528c333e189e6411259b5ad1c84a5cdc79564ec5b4cf3da66b85c RoundedPowerQuantize.lean \
@@ -825,9 +825,9 @@ printf '%s  %s\n' \
     65b451a9bc4e64470b40754727bb9fe8db365f05f55764df70a91f55ae55c866 AxiomsProgramEvaluator.txt \
     32d3bb0632ea84aa373e34c405c79a8c97f9ce3be1228d5159eab64a6e38ccb7 prepare-power-program.py \
     2a348a5e7148ff2a6b307120bf1ef3174496cee528de517936d27af32d1c17b8 ProgramInvalid.lean \
-    584ba54670582dfe9dc2c29fe6e8ce55f463c17398ce695071ac7de9f3b6b0cf PowerComputation.lean \
-    081513fdec9338003b187dc6d3d683f5501bf5e34dda89314f051ffc823acbfb ProgramPower.lean \
-    57374c791b650df9f4ef36254ad274ee29c1eb381b1d5132dcdc68d4feb522bd PowerEvaluation.lean \
+    677b0efc99d01160947e0b1703470c12bca9703a8999bd222d888d9eba9dc6cc PowerComputation.lean \
+    1c6bf1866c05e97cbbfc536a6660934830ff03ae816e4e50059082db5fda65f9 ProgramPower.lean \
+    0fe6754b3f4031f571d132db0593b7e34c711ff27412872c429b2690683859a8 PowerEvaluation.lean \
     0cf8ea138c49bccf0d69915651d21c73403773f027b26d68d9acd9da41b821bc AxiomsPowerEvaluation.txt \
     5584c5590effd1191e245e72c2034c352c859e87adae3a17b88a41dbc1933842 AxiomsScalarEvaluation.txt \
     760f015975a0301abbc8d9a2d5e461e4d0b4ddb32a3823bed445b3bd96741ed5 DivisionDelivery.lean \
@@ -1006,7 +1006,7 @@ printf '%s  %s\n' \
     4ae9eac6f137cc72802a0415a86310c96daa4626dc41611f52da54a987dd3adf link-median-comparator.py \
     d38a7393b6b795a7f6c68b90c1d23c864a85f1ca414ed9c42f7da02e2e0bb10c link-root-callers.py \
     bc2ad034b98d6d4de0c09b125936b2ac2aeeccc70b874d794a05cd5999268707 link-word-division-digit.py \
-    a0adee709ae9f82a364c19f449d3e42c4662f86671f280ebc51eeb7d713f0af7 prepare-linked-power.py \
+    5012a8cbc918b673c0f330b94383ab640c47f57b9924dccab1e7e36f931c19e8 prepare-linked-power.py \
     8d1122a4d2abb5c4f8f2a70df88462429d9ddf18d394122b0df862fb00b0fdb7 prepare-root-classification.py \
     c14a1703f01e5d37fa0a003098dacbd8432f2bff9bff5ab29e0fe3248283f230 prepare-extracted-word-proofs.py \
     6b893c811567ce2e53f156e9b5a6c7529fe9ffa2cf37f0646f4546e731d75d89 prepare-division-comparison.py \
@@ -1317,7 +1317,7 @@ printf '%s  %s\n' \
     b4c34c8cb0067d9f4c46195ffed5128aa5c2acd3741cd0003af53a2a60912a82 IntegerProjectionFinalStatementTypes.lean \
     02dfb06c1fd275735d3f7bb2f8af1e4b835006d70acd547dcd6cb08a28dcafbc IntegerProjectionSpecIndependent.lean \
     1f1a04b99e8fb1ce9ecd896c3303356e4a87ab87cbc9a7c02f98224ad449f9b6 IntegerProjectionSpecEquivalence.lean \
-    7ba066bf0dfea40b49c0caf89545ea38fb1025286715582587be7ec4586f5b62 extracted/NumberDomainProbe.lean \
+    cd96e265dc40bb5a727f9172349a0e70e13720fb9ede1293ebacc003072c3bcb extracted/NumberDomainProbe.lean \
     297999404c5a348a16426695262760335ede171e35e28d77b32547d707df62f0 DecimalTextRenderingSpec.lean \
     23e239cf5e036f2b37fd814bbe4bdf8a1b67ea82bfdc6ac3f491f37998fdfa13 NumberConstructionSpec.lean \
     ad0818dfbad946b8a1d364c3ffdd35e9e0a38f4003032ca7c6245320d8250ab7 NumberConstructionAxioms.lean \
@@ -1826,10 +1826,13 @@ printf '%s  %s\n' \
     80cd34b8d3f0360d3ff0883de18137bef5b1eae30948a64ca24dbfe1625a14c8 BoundaryCommon.lean \
     fa3e8777eb819d98c978731c9eb30737c84249d56b9d4b60f507f4e320ae8a43 BoundaryCallerSpec.lean \
     f507ec34ff1039e236a50ec187248c998ce879cc06fda2f023519d6a4c59882d BoundaryCallerPremises.lean \
-    d1929b05b99fb294d43cf8fce7dfeb2a909f3fc71a921ee933660872367ed962 BoundaryPowerSpec.lean \
+    14d24911bf6ad50556cfdfdc26ab6a87ba42b16391278c926ad83379829dae16 BoundaryPowerSpec.lean \
+    1e3dd27444cf45423b6b70e9aeeb315d8f8ea21329179dbd95ec19cb66f17dab PowerPreparationFrame.lean \
+    e428a0d37a75a6f2022b862bf4a9cee258b103de95826b473d548bbdc93e61f0 NarrowPower.lean \
+    78617be9a27507066cc6c0bf06c2a887edb3b8c58206d471ee1c2811154abe7b PowerScaleWiden.lean \
     9e41e58f14023205a0d1e6776031a3a8bc350cd30bb4554d124453d69c858f9b BoundaryPowerPremises.lean \
-    9b1636ad720f020d368f85affd7106b3ccf4d40dd69c95e0f2b4b070b4ef3991 BoundaryPremiseModels.lean \
-    907fbc6c47541747f706cba0b133c225b267bba62c13f2baaff419648eadcd54 BoundaryFinalStatementTypes.lean \
+    5a6c4b5ea6e4db1d78bd1ef7177ee896b3e0b567e1021d447cc91b2af36ba583 BoundaryPremiseModels.lean \
+    dba4614a4a0df65e32758a10af27bc2f747257be976895d157c646fb6847ba5b BoundaryFinalStatementTypes.lean \
     5e5f755fe4b8afb1858d49253091912b8ef41508281660d6a28fcdec24de0d3d BoundaryArithmeticProof.lean \
     cc833ab6eba565ff922a9b627ddb3b178925cd96b74da6bb1967458f3b7dec80 BoundaryDivisionProof.lean \
     71e73061dd609c762e073971aa54a766351b16d75594b326889d958bf01a9ff5 BoundaryModuloProof.lean \
@@ -1839,8 +1842,8 @@ printf '%s  %s\n' \
     105fca978f65ca2a6fd7b95f8d5c9ce41a6372f61f7528627a9a28dadded6354 BoundaryEndpointProof.lean \
     95c21881eec555b6a643efeabc577a28d22a169b071074b7f4cc0cb7abe0a9fc BoundaryExponentProof.lean \
     75c88c36950a698e89e674841c9a0fd3a4394ed835a4e8125541709e5c42fae6 BoundaryScaleProof.lean \
-    9d816a12272da709e6ecb1353621979a0cf3daa8e815ce45e8c272cde74dccef BoundaryPowerProof.lean \
-    c505b58efeca30291d303438228921e28bd1f6d9f9cc931c42d6995f56c40134 BoundaryProof.lean \
+    4c4ee5651ab12cb629a3cd94ca0dd0ef8a69bddb07e2ed6c48e1b5c33b5e7703 BoundaryPowerProof.lean \
+    ff18314338db2d0d480d4384598a8d9754c3b7db4822d748f8bd25891fc7bb23 BoundaryProof.lean \
     00c31dee61e56e5fbfce38a790c49278b6b2957357098caea13f9af347737e03 DivisionLimbQuotientNarrow.lean \
     8248cc481e7d4ce2f649b0bcad13d4c66bfa26531d290f24adf71139488a1301 DivisionQuantumControl.lean \
     2a4ffff14b00192cf5fe8cf22d281c3ebc65191d2cd3b97a3c838e171ed7075e DivisionQuantumPrimitiveContracts.lean \
@@ -1899,7 +1902,7 @@ printf '%s  %s\n' \
     0a6e204b2a39dcc2716e20c2cc83762dbdf6dd74056a88b8888dbe8b3ab3ec72 SumWidth.lean \
     edd93f9a761fb8bf4627f6644c9b9420167b8db22f241cf21b0001b5ecf03ef4 AggregatePairProgram.lean \
     2c586652bb496daf32ab5e4b32501bfd52621f98d394c5afb75d71dd51b85879 ExactOperatorCore.lean \
-    4151697c5c8bf5b6c07d315139c851fda171ba28af193453ca3fe4f63f923d5f BinarySlots.lean \
+    00c02db51ed69b70752d8dfc21078749e273b128fc8622feb5dfe72cb903b3eb BinarySlots.lean \
     d53395a2e5af3bbb22accda33c30f65789a8b37f9b41e54653fe4c02e20a5e61 ProgramExecution.lean \
     540d563c91a9432a7c2bfc447a0f587be1420d3771becbc081abf6abd7d06bdd ProgramArithmeticExecution.lean \
     21ed1481328ac175a414362eb29e6c8c992559a7bc0390a867383f95db86aadd extracted-paths.txt \
@@ -2174,7 +2177,7 @@ ported="$(python3 "$here/core-world.py" "$here" "$models" "$here/extracted/Numbe
     ArithmeticWordOrder DivisionWordOrder ModuloWordOrder)" ||
     fail 'Cannot rewrite the kernel proofs for the Core model'
 for module in $(printf 'CoreWorld/%s\n' $ported) $domain_digits BoundaryResults BoundaryCallerSpec OperandCalls IntegerValueCalls IntegerValues OperatorOperands \
-    BoundaryPowerSpec BoundaryPowerPremises BoundaryPremiseModels \
+    BoundaryPowerSpec PowerPreparationFrame PowerScaleWiden NarrowPower BoundaryPowerPremises BoundaryPremiseModels \
     BoundaryFinalStatementTypes BoundaryArithmeticProof BoundaryDivisionProof BoundaryModuloProof \
     BoundaryRoundProof BoundaryParityProof BoundaryOperatorProof BoundaryEndpointProof \
     BoundaryExponentProof BoundaryScaleProof BoundaryPowerProof BoundaryProof \
@@ -2516,7 +2519,7 @@ axioms DivisionRelations DivisionRelationAxioms
 axioms DivisionNormalizeCanonical DivisionNormalizeCanonical
 axioms DivisionQuantumModel DivisionQuantumPrimitiveContracts DivisionLimbQuotientNarrow \
     DivisionQuantumModelNarrow
-axioms Boundary BoundaryCallerPremises BoundaryPowerPremises BoundaryPremiseModels BoundaryProof
+axioms Boundary BoundaryCallerPremises BoundaryPowerPremises BoundaryPremiseModels BoundaryProof BoundaryPowerProof
 cat "$out/AxiomsNumberComparison.txt"
 checked_targets="$out/operation-targets.txt"
 statement_reports="$out/statement-reports.txt"
@@ -2676,7 +2679,7 @@ bundle division-final check-division-export.py -- DivisionRegisteredProof Divisi
     Feelite.DivisionNormalizeCanonical.divideFixed_from_singleRun \
     Feelite.DivisionNormalizeCanonical.canonical_zero \
     Feelite.DivisionNormalizeCanonical.canonical_saturated_ten
-bundle boundary-final check-statement-exports.py --evaluator-boundary -- BoundaryProof BoundaryPremiseModels DecimalArithmetic -- Feelite.DecimalArithmetic.public_arithmetic \
+bundle boundary-final check-statement-exports.py --evaluator-boundary -- BoundaryProof BoundaryPowerProof BoundaryPremiseModels DecimalArithmetic -- Feelite.DecimalArithmetic.public_arithmetic \
     Feelite.BoundaryProof.arithmetic_holds \
     Feelite.BoundaryProof.division_holds Feelite.BoundaryProof.modulo_holds \
     Feelite.BoundaryProof.round_holds Feelite.BoundaryProof.parity_holds \

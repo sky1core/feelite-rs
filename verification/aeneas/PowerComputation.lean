@@ -29,6 +29,7 @@ structure Contracts : Prop where
   checked : PowerBudgetInputs.CheckedOption
   integers : feelite.Feelite.IntegerProjectionPremises.Contracts
   exponents : BoundaryCallerPremises.ExponentContracts
+  powerLibrary : BoundaryFinalStatementTypes.PowerLibraryContracts
   units : RoundedPowerDriver.CoreUnits
   coreRPosition : SliceSearch.LastIndex CoreByteSearch.find
   scan : PublicClassificationPremises.AnyPremise any
@@ -69,8 +70,8 @@ def ComputeTarget : Prop :=
     let v := start i ctx n
     let span := p.program.origin.span
     PowerRead (some a) (some b) →
-    (NoWide (fun _ => false) span (some a) (some b) v.automatic_scale n ∨ StoreValue) →
-    Run (PowerReturns (StoreReturnsAt v.wide_slots) (fun _ => false) span (some a) (some b) v.automatic_scale n)
+    (NoWide v.wide_slots (fun _ => false) span (some a) (some b) v.automatic_scale n ∨ StoreValue) →
+    Run (PowerReturns v.wide_slots (StoreReturnsAt v.wide_slots) (fun _ => false) span (some a) (some b) v.automatic_scale n)
       (operate_binary v span .Power (.Number a) (.Number b))
       (fun (reply, out) =>
         ∃ e left, Computed span v.automatic_scale a b v e ∧ PowerBinary.StateAfter v out left ∧
@@ -85,7 +86,7 @@ theorem compute : ComputeTarget := by
   have valid : ValidSlots v.wide_slots := by
     change (0#usize).val < 8
     decide
-  have complete := PowerCompletion.complete c.text c.integers c.exponents
+  have complete := PowerCompletion.complete c.text c.integers c.exponents c.powerLibrary
     kernel c.gap c.units ⟨PowerPreparation.classification_contracts c.classification.1, c.classification.2⟩
     c.stageStd (CoreByteSearch.premise c.coreRPosition)
     (start := initial ctx (scaleOf p.environment) .Div empty n) c.checked scale init

@@ -14,6 +14,7 @@ open feelite.number (WideSlots)
 
 theorem returned_number_with_bounded_input
     (integers : feelite.Feelite.IntegerProjectionPremises.Contracts) (exponents : BoundaryCallerPremises.ExponentContracts)
+    (lib : BoundaryFinalStatementTypes.PowerLibraryContracts)
     (kernel : RoundedPowerDriver.KernelStage)
     (bound : RoundedPowerDriver.StageBound) (std : RoundedPowerDriver.CoreUnits)
     (domain : (PublicClassificationPremises.Contracts ∧ PublicClassificationSpec.I64ToI32Contract))
@@ -37,7 +38,7 @@ theorem returned_number_with_bounded_input
       PublicClassificationSpec.allowedResult (PublicClassificationSpec.coefficientValue v.1.coefficient) v.1.exponent.val v.2) := by
   intro reads content
   obtain ⟨validOut, v, rv, b, e, x, y, k, rb, re, rx, ry, integer, range, valid, rounds, fits, classified⟩ :=
-    operate_proved_returned_number integers exponents kernel bound std domain
+    operate_proved_returned_number integers exponents lib kernel bound std domain
       (PowerScaleInputs.initialized selection run).1
       (power_remaining_bound run (checked_charges option debits)) validSlots ret reads content
   exact ⟨validOut, b, e, x, y, v, k, rb, re, rx, ry, rv, integer, range, valid, rounds, fits, classified⟩

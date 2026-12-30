@@ -97,15 +97,15 @@ theorem requests (text : Text) (opt : OptionResult)
   ∃ reply, prepared s span x y = .ok (reply, {s with operations := left, wide_slots := slots'}) ∧
     reports span (toStr "**") reply outcome := by
   unfold LinkedPower.operate PowerOperation.operateWith at run
-  obtain ⟨request, call, rest⟩ := bind_result run
-  simp only [prepared, call, Std.bind_ok]
+  obtain ⟨⟨request, preparedSlots⟩, call, rest⟩ := bind_result run
+  simp only [prepared, call, Std.bind_ok, Std.uncurry_apply_pair]
   rcases request with ((n | ops) | failure)
   · cases Result.ok_injective rest
     exact ⟨_, rfl, rfl⟩
   · unfold PowerOperation.lifted at rest
     obtain ⟨⟨⟨e, left⟩, slots⟩, loopRun, final⟩ := bind_result rest
     cases Result.ok_injective final
-    exact drive_replay text opt test loopRun
+    exact drive_replay text opt (s := {s with wide_slots := preparedSlots}) test loopRun
   · cases Result.ok_injective rest
     exact ⟨_, rfl, rfl⟩
 
@@ -218,11 +218,11 @@ private theorem simulation_returns (text : Text) (opt : OptionResult)
     obtain ⟨x, hx, ret⟩ := bind_result ret
     obtain ⟨y, hy, ret⟩ := bind_result ret
     unfold prepared at ret
-    obtain ⟨request, call, ret⟩ := bind_result ret
-    simp only [hx, hy, LinkedPower.operate, PowerOperation.operateWith, call, Std.bind_ok]
+    obtain ⟨⟨request, preparedSlots⟩, call, ret⟩ := bind_result ret
+    simp only [hx, hy, LinkedPower.operate, PowerOperation.operateWith, call, Std.bind_ok, Std.uncurry_apply_pair]
     rcases request with ((n | ops) | failure)
     · exact ⟨_, rfl⟩
-    · obtain ⟨⟨⟨outcome, left⟩, slots⟩, run⟩ := drive_returns text opt check ret
+    · obtain ⟨⟨⟨outcome, left⟩, slots⟩, run⟩ := drive_returns text opt (s := {s with wide_slots := preparedSlots}) check ret
       exact ⟨((ended outcome, left), slots), by
         simp only [PowerOperation.lifted, run, Std.bind_ok, Std.uncurry_apply_pair]⟩
     · exact ⟨_, rfl⟩
@@ -245,20 +245,21 @@ def BinaryTarget : Prop :=
     Checked s stop → ValidSlots s.wide_slots → ∀ span a b,
     (∀ x y, a = inject x → b = inject y → PowerRead x y) →
     ((∀ x y, a = inject x → b = inject y →
-      NoWide (fun _ => stop) span x y s.automatic_scale s.operations) ∨ StoreValue) →
+      NoWide s.wide_slots (fun _ => stop) span x y s.automatic_scale s.operations) ∨ StoreValue) →
     Run (∀ x y, a = inject x → b = inject y →
-      PowerReturns (StoreReturnsAt s.wide_slots) (fun _ => stop) span x y s.automatic_scale s.operations)
+      PowerReturns s.wide_slots (StoreReturnsAt s.wide_slots) (fun _ => stop) span x y s.automatic_scale s.operations)
       (operate_binary s span .Power a b) (fun (reply, out) => BinaryOutcome s stop span a b reply out)
 
 theorem correct :
   Text → OptionResult → feelite.Feelite.IntegerProjectionPremises.Contracts → BoundaryCallerPremises.ExponentContracts →
+  BoundaryFinalStatementTypes.PowerLibraryContracts →
   RoundedPowerComposition.Premises →
   ExactComparisonPremiseModels.AbsDiffPremise PowerStage.feelite_decnum.core.num.I64.abs_diff →
   RoundedPowerDriver.CoreUnits → (PublicClassificationPremises.Contracts ∧ PublicClassificationSpec.I64ToI32Contract) →
   RoundedPowerStageBoundProof.CoreContracts →
   RoundedPowerStageBoundDigits.RPositionFor RoundedPowerStageBoundDigits.extractedRightmost →
   BinaryTarget := by
-  intro text opt integers exponents p gap std domain stageStd rpos s start stop input initial ctx
+  intro text opt integers exponents lib p gap std domain stageStd rpos s start stop input initial ctx
     option selected init trace check valid span a b reads content
   have initAt : Evaluation.with_context input initial ctx s.wide_slots =
       .ok {start with wide_slots := s.wide_slots} := by
@@ -270,7 +271,7 @@ theorem correct :
     exact congrArg (fun t : Evaluation => Result.ok {t with wide_slots := s.wide_slots})
       (Result.ok_injective rest)
   have complete : PowerCompletion.OperandCompletion :=
-    PowerCompletion.operands text integers exponents p gap std domain stageStd rpos
+    PowerCompletion.operands text integers exponents lib p gap std domain stageStd rpos
   unfold PowerCompletion.OperandCompletion at complete
   obtain ⟨observes, returns⟩ :=
     complete (start := {start with wide_slots := s.wide_slots}) option selected initAt

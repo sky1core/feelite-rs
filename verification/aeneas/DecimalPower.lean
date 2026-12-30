@@ -129,25 +129,65 @@ private theorem drive_from_invalid {slots out : WideSlots} (invalid : ¬ ValidSl
         exact ih (i+1) debit next ret
   exact main 0 remaining feelite.feelite_decnum.rounded_power.PowerPrecision.INITIAL returned
 
+private theorem store_exact_from_invalid {slots out : WideSlots} (invalid : ¬ ValidSlots slots)
+    (fresh : WideSlots) {span : Span} {d : feelite.feelite_decnum.fixed_exact.normalized.NarrowDecimal}
+    {n : Number}
+    (returned : feelite.eval.numeric.store_exact slots span (toStr "**") (.Narrow d) = .ok (.Ok n, out)) :
+    feelite.eval.numeric.store_exact fresh span (toStr "**") (.Narrow d) = .ok (.Ok n, fresh) := by
+  unfold feelite.eval.numeric.store_exact at returned ⊢
+  obtain ⟨_, classified, returned⟩ := NumberStorageProof.bind_returned returned
+  obtain ⟨choice, chosen, returned⟩ := NumberStorageProof.bind_returned returned
+  simp only [classified, chosen, Std.bind_ok]
+  cases choice with
+  | Err f =>
+    simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok] at returned
+    obtain ⟨result, residual, returned⟩ := NumberStorageProof.bind_returned returned
+    have failure : Result.ok (.Err f : BoundaryPowerSpec.Outcome Number) = .ok result := by
+      simpa only [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+        core.convert.FromSame.from, Std.bind_ok, Std.bind_tc_ok] using residual
+    cases Result.ok_injective failure
+    cases Result.ok_injective returned
+  | Ok storage =>
+    simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok] at returned ⊢
+    cases storage with
+    | Narrow _ =>
+      simp only [NumberStorage.place, Std.bind_ok, Std.uncurry_apply_pair] at returned ⊢
+      cases Result.ok_injective returned
+      rfl
+    | Wide wide =>
+      unfold NumberStorage.place at returned
+      rw [Std.bind_assoc] at returned
+      obtain ⟨_, allocated, _⟩ := NumberStorageProof.bind_returned returned
+      exact False.elim (invalid_slots_cannot_store invalid allocated)
+
 private theorem refit_invalid_slots {slots out : WideSlots} (invalid : ¬ ValidSlots slots)
     (fresh : WideSlots) {stops : ℕ → Bool} {span : Span} {base exponent : Option Number}
     {scale : DecimalScale} {remaining left : Usize} {n : Number}
     (returned : operate slots stops span base exponent scale remaining = .ok ((.value (some n), left), out)) :
     operate fresh stops span base exponent scale remaining = .ok ((.value (some n), left), fresh) := by
   unfold operate PowerOperation.operateWith at returned ⊢
-  obtain ⟨request, prepared, ret⟩ := NumberStorageProof.bind_returned returned
-  rw [prepared, Std.bind_ok]
-  cases request with
-  | Err _ => cases Result.ok_injective ret
-  | Ok request =>
+  obtain ⟨⟨request, next⟩, prepared, returned⟩ := NumberStorageProof.bind_returned returned
+  simp only [Std.uncurry_apply_pair] at returned
+  rcases PowerOperation.prepare_power_frame prepared with ⟨rfl, replay⟩ | ⟨d, r, req, stored, replay⟩
+  · simp only [replay fresh, Std.bind_ok, Std.uncurry_apply_pair]
     cases request with
-    | Ready _ =>
-      cases Result.ok_injective ret
-      rfl
-    | Certify ops =>
-      have before := PowerOperation.lifted_number ret
-      have replay := drive_from_invalid invalid fresh before
-      simp only [PowerOperation.lifted, replay, Std.bind_ok, Std.uncurry_apply_pair, PowerOperation.ended]
+    | Err _ => cases Result.ok_injective returned
+    | Ok request =>
+      cases request with
+      | Ready _ =>
+        cases Result.ok_injective returned
+        rfl
+      | Certify ops =>
+        have before := PowerOperation.lifted_number returned
+        have drive := drive_from_invalid invalid fresh before
+        simp only [PowerOperation.lifted, drive, Std.bind_ok, Std.uncurry_apply_pair, PowerOperation.ended]
+  · subst request
+    cases r with
+    | Err _ => cases Result.ok_injective returned
+    | Ok _ =>
+      cases Result.ok_injective returned
+      simp only [replay fresh fresh (store_exact_from_invalid invalid fresh stored),
+        PowerOperation.directRequest, Std.bind_ok, Std.uncurry_apply_pair]
 
 open DecimalStorage (Fits)
 open BoundaryPowerSpec (numberValue)

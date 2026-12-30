@@ -9,6 +9,7 @@ import Batteries.Tactic.OpenPrivate
 import PublicClassificationPremises
 import BoundaryCallerPremises
 import BoundaryPowerPremises
+import StoragePremiseWitness
 
 /-!
 Joint satisfiability of the premise sets that one boundary theorem assumes together.
@@ -27,7 +28,7 @@ open feelite.Feelite
 
 /-! ## Exact arithmetic and division (`fixed_stored_operation`, `fixed_division`, `arithmetic`) -/
 
-def OperatorContractsFor (d : DivisionCorePremises.Dependencies) (unsignedAbs : ExactDecimalArithmeticPremises.UnsignedAbsFn)
+def OperatorContractsFor (d : feelite.Feelite.DivisionCorePremises.Dependencies) (unsignedAbs : ExactDecimalArithmeticPremises.UnsignedAbsFn)
     (firstMut : ExactDecimalArithmeticPremises.FirstMutFn) (mulActive : ExactDecimalArithmeticPremises.MulActiveFn)
     (normalizeWide : ExactDecimalArithmeticPremises.NormalizeFn ExactDecimalArithmeticPremises.WideNormalization)
     (digits : PublicClassificationPremises.DigitCountFn) (trailingZeros : PublicClassificationPremises.TrailingZerosFn)
@@ -35,49 +36,49 @@ def OperatorContractsFor (d : DivisionCorePremises.Dependencies) (unsignedAbs : 
   ExactDecimalArithmeticPremises.ContractsFor d.fromU32 unsignedAbs d.carryingMulAdd firstMut d.iterCmp d.mapOr
       d.rPosition d.padding (fun a b sub => d.combine a b (feelite.feelite_decnum.radix_carry.LimbOp.ofSub sub))
       mulActive d.normalize64 d.normalize128 normalizeWide ∧
-    DivisionCorePremises.ContractsFor d ∧ PublicClassificationPremises.ContractsFor digits trailingZeros widening
+    feelite.Feelite.DivisionCorePremises.ContractsFor d ∧ PublicClassificationPremises.ContractsFor digits trailingZeros widening
 
-theorem operatorContracts_instance (two : ExactDecimalArithmeticPremises.Contracts) (four : DivisionCorePremises.Contracts)
+theorem operatorContracts_instance (two : ExactDecimalArithmeticPremises.Contracts) (four : feelite.Feelite.DivisionCorePremises.Contracts)
     (domain : PublicClassificationPremises.Contracts) :
     ∃ unsignedAbs firstMut mulActive normalizeWide
       digits trailingZeros widening,
-      OperatorContractsFor DivisionCorePremises.extracted unsignedAbs firstMut mulActive normalizeWide
+      OperatorContractsFor feelite.Feelite.DivisionCorePremises.extracted unsignedAbs firstMut mulActive normalizeWide
         digits trailingZeros widening :=
   ⟨_, _, _, _, _, _, _, two, four, domain⟩
 
 set_option smartUnfolding false in
-private theorem rPositionModel_eq (it : DivisionCorePremises.WordIter) :
-    DivisionCorePremises.rPositionModel it = ExactDecimalArithmeticPremises.rPositionModel it :=
+private theorem rPositionModel_eq (it : feelite.Feelite.DivisionCorePremises.WordIter) :
+    feelite.Feelite.DivisionCorePremises.rPositionModel it = ExactDecimalArithmeticPremises.rPositionModel it :=
   rfl
 
-private theorem scalar_normalization {C : Type} {magnitude : C → Nat} {normalize : DivisionCorePremises.NormalizeFn C}
-    (h : DivisionCorePremises.NormalizePremise magnitude normalize) :
+private theorem scalar_normalization {C : Type} {magnitude : C → Nat} {normalize : feelite.Feelite.DivisionCorePremises.NormalizeFn C}
+    (h : feelite.Feelite.DivisionCorePremises.NormalizePremise magnitude normalize) :
     ExactDecimalArithmeticPremises.NormalizePremise normalize magnitude (fun _ => True) := by
   have domain (e : I128) (lo : -(2 ^ 64 : Int) ≤ e.val) (hi : e.val ≤ 2 ^ 64) :
-      DivisionCorePremises.InNormalizeDomain e := by
-    unfold DivisionCorePremises.InNormalizeDomain
+      feelite.Feelite.DivisionCorePremises.InNormalizeDomain e := by
+    unfold feelite.Feelite.DivisionCorePremises.InNormalizeDomain
     omega
   constructor
   · intro c e negative _ lo hi
     obtain ⟨result, run, observation⟩ := h.valueOrUnrepresentable c e negative (domain e lo hi)
-    have inputValue : DivisionCorePremises.normalizeInputValue (magnitude c) e negative =
+    have inputValue : feelite.Feelite.DivisionCorePremises.normalizeInputValue (magnitude c) e negative =
         ExactDecimalArithmeticPremises.normalizationValue magnitude c e negative := by
-      unfold DivisionCorePremises.normalizeInputValue ExactDecimalArithmeticPremises.normalizationValue ExactDecimalArithmeticPremises.signed
-      rw [DivisionProof.decimalValue_eq]
+      unfold feelite.Feelite.DivisionCorePremises.normalizeInputValue ExactDecimalArithmeticPremises.normalizationValue ExactDecimalArithmeticPremises.signed
+      rw [feelite.Feelite.DivisionProof.decimalValue_eq]
       rfl
     rw [inputValue] at observation
     refine ⟨result, run, ?_⟩
     cases result with
     | Ok output =>
       obtain ⟨value, canonical⟩ := observation
-      have fixed : DivisionSpec.toFixed output = ExactDecimalArithmeticSpec.toFixed output := by cases output <;> rfl
-      rw [fixed, DivisionSpec.exactValue, DivisionProof.decimalValue_eq] at value
+      have fixed : feelite.Feelite.DivisionSpec.toFixed output = ExactDecimalArithmeticSpec.toFixed output := by cases output <;> rfl
+      rw [fixed, feelite.Feelite.DivisionSpec.exactValue, feelite.Feelite.DivisionProof.decimalValue_eq] at value
       exact ⟨value, ⟨canonical.zero, canonical.reduced⟩⟩
     | Err error =>
       cases error
-      refine ⟨fun fits => observation ((DivisionProof.stored_iff_fits _).2 ?_), trivial⟩
+      refine ⟨fun fits => observation ((feelite.Feelite.DivisionProof.stored_iff_fits _).2 ?_), trivial⟩
       obtain ⟨c, e, bound, lo, hi, value⟩ := fits
-      exact ⟨c, e, bound, ⟨lo, hi⟩, by rwa [DivisionProof.decimalValue_eq]⟩
+      exact ⟨c, e, bound, ⟨lo, hi⟩, by rwa [feelite.Feelite.DivisionProof.decimalValue_eq]⟩
   · intro c e negative result _ lo hi run
     cases result with
     | Ok output => cases output <;> exact h.widthCanonical c e negative _ (domain e lo hi) run
@@ -90,9 +91,9 @@ theorem operatorPremisesJointlySatisfiable :
         digits trailingZeros widening := by
   obtain ⟨_, unsignedAbs, _, firstMut, compareWide, _, _, _, combineWide, mulActive,
     _, _, wide, two⟩ := ExactDecimalArithmeticPremises.premisesJointlySatisfiable
-  obtain ⟨d, standard, product⟩ := DivisionCorePremises.premisesJointlySatisfiable
+  obtain ⟨d, standard, product⟩ := feelite.Feelite.DivisionCorePremises.premisesJointlySatisfiable
   obtain ⟨digits, trailingZeros, widening, domain⟩ := PublicClassificationPremises.premisesJointlySatisfiable
-  let joint : DivisionCorePremises.Dependencies := { d with
+  let joint : feelite.Feelite.DivisionCorePremises.Dependencies := { d with
     iterCmp := fun ⟨left⟩ ⟨right⟩ =>
       if left.slice.val.length = 8 then compareWide ⟨left⟩ ⟨right⟩ else d.iterCmp ⟨left⟩ ⟨right⟩
     combine := fun left right op =>
@@ -182,7 +183,7 @@ private theorem addOneModel_correct {C : Type} (value : C → Nat) (encode : Nat
 
 private theorem strip_bound {C : Type} {value : C → Nat} {strip : DecimalQuantizationPremises.StripPaddingFn C}
     {digits capacity : Nat} (fits : ∀ c, value c < capacity) (size : capacity ≤ 10 ^ (digits + 1))
-    (padding : DivisionCorePremises.ScalarPaddingPremise value strip) :
+    (padding : feelite.Feelite.DivisionCorePremises.ScalarPaddingPremise value strip) :
     DecimalQuantizationPremises.StripPaddingPremise value digits strip := by
   intro c limit
   obtain ⟨reduced, count, run, within, _, same, zero, reducedNormal⟩ := padding c limit
@@ -205,7 +206,7 @@ theorem roundPremisesJointlySatisfiable :
       (width trailing : U64 → Result U32),
       DecimalQuantizationPremises.ContractsFor ops ∧ PublicClassificationPremises.ContractsFor digits trailingZeros widening ∧
         LimbDigitCount.BitWidth width ∧ DecimalQuantizationPremises.TrailingZerosContract trailing := by
-  obtain ⟨d, std, product⟩ := DivisionCorePremises.premisesJointlySatisfiable
+  obtain ⟨d, std, product⟩ := feelite.Feelite.DivisionCorePremises.premisesJointlySatisfiable
   obtain ⟨digits, trailingZeros, widening, classification⟩ := PublicClassificationPremises.premisesJointlySatisfiable
   let word (n : Nat) : U64 := ⟨BitVec.ofNat 64 n⟩
   let double (n : Nat) : U128 := ⟨BitVec.ofNat 128 n⟩
@@ -250,17 +251,17 @@ theorem roundPremisesJointlySatisfiable :
 /-! ## Integer projection and the exponent contracts (`integer_power_exponent`) -/
 
 /-- The integer projection contracts and the exponent contracts. They share `thenSome`. -/
-def ExponentJointFor (thenSome : IntegerProjectionPremises.ThenSomeFn) (mapOr : IntegerProjectionPremises.MapOrFn)
-    (rPosition : IntegerProjectionPremises.RPositionFn)
+def ExponentJointFor (thenSome : feelite.Feelite.IntegerProjectionPremises.ThenSomeFn) (mapOr : feelite.Feelite.IntegerProjectionPremises.MapOrFn)
+    (rPosition : feelite.Feelite.IntegerProjectionPremises.RPositionFn)
     (intrinsic : ExactComparisonPremiseModels.IntrinsicFn) (firstMut : ExactComparisonPremiseModels.FirstMutFn.{0})
-    (divWord : IntegerProjectionPremises.DivWordFn) (unsignedAbs : BoundaryCallerPremises.UnsignedAbsFn)
+    (divWord : feelite.Feelite.IntegerProjectionPremises.DivWordFn) (unsignedAbs : BoundaryCallerPremises.UnsignedAbsFn)
     (narrow : BoundaryCallerPremises.NarrowFn) (ok : BoundaryCallerPremises.OkFn)
     (andThen : BoundaryCallerPremises.AndThenFn)
     (contains : BoundaryCallerPremises.ContainsU32Fn) : Prop :=
-  IntegerProjectionPremises.ContractsFor thenSome mapOr rPosition intrinsic firstMut divWord ∧
+  feelite.Feelite.IntegerProjectionPremises.ContractsFor thenSome mapOr rPosition intrinsic firstMut divWord ∧
     BoundaryCallerPremises.ExponentContractsFor unsignedAbs narrow ok andThen contains thenSome
 
-theorem exponentContracts_instance (seven : IntegerProjectionPremises.Contracts)
+theorem exponentContracts_instance (seven : feelite.Feelite.IntegerProjectionPremises.Contracts)
     (exponent : BoundaryCallerPremises.ExponentContracts) :
     ∃ mapOr rPosition intrinsic firstMut divWord unsignedAbs narrow ok andThen contains,
       ExponentJointFor feelite.core.bool.Bool.then_some mapOr rPosition intrinsic
@@ -275,7 +276,7 @@ theorem exponentJointlySatisfiable :
       ExponentJointFor thenSome mapOr rPosition intrinsic firstMut divWord unsignedAbs
         narrow ok andThen contains := by
   obtain ⟨thenSome, mapOr, rPosition, intrinsic, firstMut, divWord, _, seven, _⟩ :=
-    IntegerProjectionPremises.premisesJointlySatisfiable
+    feelite.Feelite.IntegerProjectionPremises.premisesJointlySatisfiable
   obtain ⟨unsignedAbs, narrow, ok, andThen, contains, _, exponent⟩ :=
     BoundaryCallerPremises.exponentPremisesJointlySatisfiable
   exact ⟨thenSome, mapOr, rPosition, intrinsic, firstMut, divWord, unsignedAbs,
@@ -285,30 +286,74 @@ theorem exponentJointlySatisfiable :
 
 /-! ## Integer projection, the exponent contracts and `PositiveDecimal::new` (`prepare_power`) -/
 
-theorem powerContracts_instance (seven : IntegerProjectionPremises.Contracts)
+open StoragePremiseWitness (Convert OptionBranch OptionResidual I64ToI32ContractFor
+  StorageBranchFor StorageFromResidualFor)
+open private convert_satisfies from StoragePremiseWitness
+
+structure PowerLibraryFunctions where
+  scale : U8 → Result I32
+  trailing : U64 → Result U32
+  digits : PublicClassificationPremises.DigitCountFn
+  decimalZeros : PublicClassificationPremises.TrailingZerosFn
+  widening : PublicClassificationPremises.WideningFn
+  exponent : Convert
+  branch : OptionBranch
+  fromResidual : OptionResidual
+  okOrElse : BoundaryCallerPremises.OkOrElseFn
+
+noncomputable def extractedPowerLibrary : PowerLibraryFunctions where
+  scale := feelite.I32.Insts.CoreConvertFromU8.from
+  trailing := feelite.core.num.U64.trailing_zeros
+  digits := feelite.feelite_decnum.decimal_limb.Uint256.digits
+  decimalZeros := feelite.feelite_decnum.decimal_factors.Uint256.trailing_decimal_zeros
+  widening := feelite.I128.Insts.CoreConvertFromU32.from
+  exponent := feelite.I32.Insts.CoreConvertTryFromI64TryFromIntError.try_from
+  branch := @feelite.core.option.Option.Insts.CoreOpsTry_traitTry.branch
+  fromResidual := feelite.core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+  okOrElse := BoundaryCallerPremises.extractedOkOrElse
+
+def PowerLibraryContractsFor (f : PowerLibraryFunctions) : Prop :=
+  RoundedPowerExtracted.WidenFor f.scale ∧ DecimalQuantizationPremises.TrailingZerosContract f.trailing ∧
+    (∀ d : PublicClassificationSpec.FixedExactDecimal,
+      PublicClassificationPremises.ContractsFor f.digits f.decimalZeros f.widening ∧
+        (DecimalStorage.Fits 76 (RestatementView.value d) → I64ToI32ContractFor f.exponent) ∧
+        StorageBranchFor f.branch ∧ StorageFromResidualFor f.fromResidual) ∧
+    BoundaryCallerPremises.OkOrElsePremise f.okOrElse
+
+theorem powerContracts_instance (seven : feelite.Feelite.IntegerProjectionPremises.Contracts)
     (exponent : BoundaryCallerPremises.ExponentContracts)
-    (new : BoundaryPowerPremises.PowerContracts) :
+    (new : BoundaryPowerPremises.PowerContracts)
+    (lib : BoundaryFinalStatementTypes.PowerLibraryContracts) :
     ∃ mapOr rPosition intrinsic firstMut divWord unsignedAbs narrow ok andThen contains
       newFn,
       ExponentJointFor feelite.core.bool.Bool.then_some mapOr rPosition intrinsic
           firstMut divWord unsignedAbs narrow ok andThen contains ∧
-        BoundaryPowerPremises.NewPremise newFn :=
-  by
-    obtain ⟨_, _, _, _, _, _, _, _, _, _, joint⟩ := exponentContracts_instance seven exponent
-    exact ⟨_, _, _, _, _, _, _, _, _, _, _, joint, new⟩
+        BoundaryPowerPremises.NewPremise newFn ∧ PowerLibraryContractsFor extractedPowerLibrary := by
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, joint⟩ := exponentContracts_instance seven exponent
+  refine ⟨_, _, _, _, _, _, _, _, _, _, _, joint, new, lib.scale, lib.trailingZeros, ?_, lib.storage.2⟩
+  intro d
+  have storage := lib.storage.1 d
+  exact ⟨storage.classification, storage.exponent, storage.branch, storage.fromResidual⟩
 
-/-- `new` is constrained by no other contract. -/
 theorem powerJointlySatisfiable :
     ∃ thenSome mapOr rPosition intrinsic firstMut divWord unsignedAbs narrow ok andThen
-      contains newFn,
+      contains newFn lib,
       ExponentJointFor thenSome mapOr rPosition intrinsic firstMut divWord unsignedAbs
           narrow ok andThen contains ∧
-        BoundaryPowerPremises.NewPremise newFn := by
+        BoundaryPowerPremises.NewPremise newFn ∧ PowerLibraryContractsFor lib := by
   obtain ⟨thenSome, mapOr, rPosition, intrinsic, firstMut, divWord, unsignedAbs,
     narrow, ok, andThen, contains, joint⟩ := exponentJointlySatisfiable
   obtain ⟨newFn, new⟩ := BoundaryPowerPremises.powerPremiseSatisfiable
-  exact ⟨thenSome, mapOr, rPosition, intrinsic, firstMut, divWord, unsignedAbs,
-    narrow, ok, andThen, contains, newFn, joint, new⟩
+  obtain ⟨digits, decimalZeros, widening, classification⟩ := PublicClassificationPremises.premisesJointlySatisfiable
+  refine ⟨thenSome, mapOr, rPosition, intrinsic, firstMut, divWord, unsignedAbs,
+    narrow, ok, andThen, contains, newFn,
+    ⟨fun x => .ok (UScalar.hcast .I32 x), (fun w => .ok (trailingModel w)), digits, decimalZeros, widening,
+      StoragePremiseWitness.convertModel, @StoragePremiseWitness.branchModel,
+      StoragePremiseWitness.fromResidualModel, @BoundaryCallerPremises.okOrElseModel⟩,
+    joint, new, RoundedPowerExtracted.widen_model, (fun w => ⟨_, rfl, trailing_correct w⟩),
+    fun _ => ⟨classification, fun _ => convert_satisfies, ?_, rfl⟩, fun _ _ _ => rfl⟩
+  intro value
+  cases value <;> rfl
 
 /-! ## Modulo (`modulo`) -/
 
@@ -323,7 +368,7 @@ theorem moduloPremisesJointlySatisfiable :
     combine, mulActive, normalize64, normalize128, trailing64, six⟩ := DecimalModuloPremises.premisesJointlySatisfiable
   obtain ⟨_, _, _, firstMut, _, _, _, _, _, _, _, _, _, two⟩ := ExactDecimalArithmeticPremises.premisesJointlySatisfiable
   obtain ⟨digits, trailingZeros, widening, domain⟩ := PublicClassificationPremises.premisesJointlySatisfiable
-  obtain ⟨division, library, _⟩ := DivisionCorePremises.premisesJointlySatisfiable
+  obtain ⟨division, library, _⟩ := feelite.Feelite.DivisionCorePremises.premisesJointlySatisfiable
   exact ⟨division.bitWidth64, fromU32, absDiff, toI64, carryingMulAdd, firstMut, refCmp, iterCmp, mapOr, rPosition, remove,
     combine, mulActive, normalize64, normalize128, trailing64, digits, trailingZeros, widening,
     { six with

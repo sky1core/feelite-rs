@@ -5,7 +5,7 @@ namespace Feelite.PowerOperation
 open Aeneas Aeneas.Std Result
 open feelite.eval.numeric (PowerDomainError)
 open BoundaryPowerSpec
-open RoundedPowerDriver (drive driveWith DriverResult Ends EndObservation NoWideStorage driveBeforeStorage DriverReturns DriveTargets)
+open RoundedPowerDriver (drive driveWith DriverResult Ends EndObservation Rounded Overflows NoWideStorage driveBeforeStorage DriverReturns DriveTargets)
 open RestatementView (stored IsNarrow ValidSlots WideReads StoreValue StoreReturns StoreReturnsAt withSlots)
 open feelite.number (WideSlots)
 
@@ -27,13 +27,41 @@ def lifted (loop : Result ((RoundedPowerDriver.Ended × Usize) × WideSlots)) : 
 
 noncomputable def operateWith (finish : Finish) (slots : WideSlots) (stops : ℕ → Bool) (span : Span) (base exponent : Option Number)
     (scale : DecimalScale) (remaining : Usize) : Result ((Ended × Usize) × WideSlots) := do
-  let request ← feelite.eval.numeric.prepare_power span base exponent scale
+  let (request, slots) ← feelite.eval.numeric.prepare_power slots span base exponent scale
   match request with
   | .Err f => ok ((.failure f, remaining), slots)
   | .Ok (.Ready v) => ok ((.value v, remaining), slots)
   | .Ok (.Certify operands) => lifted (driveWith finish slots stops span operands remaining)
 
 noncomputable abbrev operate := operateWith feelite.eval.numeric.finish_integer_power
+
+def DirectOperation (run : Result ((Ended × Usize) × WideSlots)) (slots : WideSlots)
+    (span : Span) (remaining : Usize) (s : ℕ) (q : ℚ) : Prop :=
+  Rounded s q q ∧
+    ((Overflows s q ∧ run = (do
+      let f ← feelite.eval.numeric.range_overflow span (toStr "**")
+      .ok ((.failure f, remaining), slots))) ∨
+     (¬ Overflows s q ∧
+      ∃ n, run = .ok ((.value (some n), remaining), slots) ∧ DirectValue n q))
+
+theorem direct_ends {run : Result ((Ended × Usize) × WideSlots)} {slots : WideSlots}
+    {span : Span} {remaining : Usize} {s : ℕ} {q : ℚ}
+    (direct : DirectOperation run slots span remaining s q) (stops : ℕ → Bool) (operands : PowerOperands) :
+    ∃ completed, run = lifted completed ∧ Ends stops span operands s q remaining completed := by
+  obtain ⟨rounds, outcome⟩ := direct
+  rcases outcome with failed | returned
+  · obtain ⟨large, ran⟩ := failed
+    let completed : DriverResult := do
+      let f ← feelite.eval.numeric.range_overflow span (toStr "**")
+      .ok ((.failure f, remaining), slots)
+    refine ⟨completed, ?_, Or.inr ⟨large, remaining, slots, le_rfl, rfl⟩⟩
+    rw [ran]
+    simp only [completed, lifted, ended, Std.bind_assoc, Std.bind_ok, Std.uncurry_apply_pair]
+  · obtain ⟨within, n, ran, fields⟩ := returned
+    obtain ⟨_, _, _, _, _, _, _, holds⟩ := fields
+    refine ⟨.ok ((.value n, remaining), slots), ?_, Or.inl ⟨_, slots, rfl, ?_⟩⟩
+    · simp only [ran, lifted, Std.bind_ok, Std.uncurry_apply_pair, ended]
+    · exact ⟨le_rfl, q, within, rounds, holds⟩
 
 def OperationCases (finish : Finish) (read : Number → Prop)
     (certified : WideSlots → (ℕ → Bool) → Span → PowerOperands → ℕ → ℚ → Usize → Prop) :
@@ -58,9 +86,11 @@ def OperationCases (finish : Finish) (read : Number → Prop)
           (x = 0 → k < 0 → reject .ZeroNegative) ∧
           (x = 0 → 0 < k → ∃ n, run = .ok ((.value (some n), remaining), slots) ∧ holdsNumber n 0) ∧
           (x ≠ 0 → k = 0 → ∃ n, run = .ok ((.value (some n), remaining), slots) ∧ holdsNumber n 1) ∧
-          (x ≠ 0 → k ≠ 0 → ∃ operands, Requests operands (x ^ k) scale ∧
-            run = lifted (driveWith finish slots stops span operands remaining) ∧
-            (ValidSlots slots → certified slots stops span operands scale.val (x ^ k) remaining))
+          (x ≠ 0 → k ≠ 0 →
+            (∃ operands, Requests operands (x ^ k) scale ∧
+              run = lifted (driveWith finish slots stops span operands remaining) ∧
+              (ValidSlots slots → certified slots stops span operands scale.val (x ^ k) remaining)) ∨
+            (0 < k ∧ DirectOperation run slots span remaining scale.val (x ^ k)))
 
 
 def OperationTargets (finish : Finish) : Prop :=
@@ -90,20 +120,20 @@ theorem execution_of_prepare_and_drive {finish : Finish} {kernel : Stage}
   intro slots stops span base exponent scale remaining hs hr
   dsimp only
   have rejected (error : PowerDomainError)
-      (run : feelite.eval.numeric.prepare_power span base exponent scale = (do
+      (run : feelite.eval.numeric.prepare_power slots span base exponent scale = (do
         let f ← feelite.eval.numeric.PowerDomainError.failure error span
-        .ok (.Err f))) :
+        .ok (.Err f, slots))) :
       operateWith finish slots stops span base exponent scale remaining = (do
         let f ← feelite.eval.numeric.PowerDomainError.failure error span
         .ok ((.failure f, remaining), slots)) := by
     rw [operateWith, run]
-    simp only [Std.bind_assoc, Std.bind_ok]
+    simp only [Std.bind_assoc, Std.bind_ok, Std.uncurry_apply_pair]
   have ready (v : Option Number)
-      (run : feelite.eval.numeric.prepare_power span base exponent scale = .ok (.Ok (.Ready v))) :
+      (run : feelite.eval.numeric.prepare_power slots span base exponent scale = .ok (.Ok (.Ready v), slots)) :
       operateWith finish slots stops span base exponent scale remaining =
         .ok ((.value v, remaining), slots) := by
-    simp only [operateWith, run, Std.bind_ok]
-  obtain ⟨noExponent, exponentCases⟩ := prepared span base exponent scale
+    simp only [operateWith, run, Std.bind_ok, Std.uncurry_apply_pair]
+  obtain ⟨noExponent, exponentCases⟩ := prepared slots span base exponent scale
   refine ⟨fun hx => ready none (noExponent hx), fun e he hread => ?_⟩
   obtain ⟨fractional, tooLarge, validExponent⟩ := exponentCases e he hread
   refine ⟨fun h => rejected _ (fractional h), fun k eq big => rejected _ (tooLarge k eq big),
@@ -117,9 +147,19 @@ theorem execution_of_prepare_and_drive {finish : Finish} {kernel : Stage}
     exact ⟨n, ready _ run, holds⟩
   · obtain ⟨n, run, holds⟩ := one hz hk
     exact ⟨n, ready _ run, holds⟩
-  · obtain ⟨operands, run, requests⟩ := request hz hk
-    refine ⟨operands, requests, ?_, fun valid => drives slots stops span operands _ scale remaining valid requests hs hr⟩
-    simp only [operateWith, run, Std.bind_ok]
+  · rcases request hz hk hs with ⟨operands, run, requests⟩ | ⟨positive, rounds, failure | success⟩
+    · refine Or.inl ⟨operands, requests, ?_,
+        fun valid => drives slots stops span operands _ scale remaining valid requests hs hr⟩
+      simp only [operateWith, run, Std.bind_ok, Std.uncurry_apply_pair]
+    · refine Or.inr ⟨positive, rounds, Or.inl ⟨failure.1, ?_⟩⟩
+      have ran : feelite.eval.numeric.prepare_power slots span base exponent scale =
+          Std.bind (feelite.eval.numeric.range_overflow span (toStr "**")) (fun f => .ok (.Err f, slots)) :=
+        failure.2
+      rw [operateWith, ran]
+      simp only [Std.bind_assoc, Std.bind_ok, Std.uncurry_apply_pair]
+    · obtain ⟨within, n, run, fields⟩ := success
+      exact Or.inr ⟨positive, rounds,
+        Or.inr ⟨within, n, ready _ run, fields⟩⟩
 
 theorem target_of_execution (finish : Finish) (kernel : Stage) :
     operation_execution_to_target finish kernel := by
@@ -132,10 +172,11 @@ theorem target_of_execution (finish : Finish) (kernel : Stage) :
   refine ⟨noBase, fun b hb _ => ?_⟩
   obtain ⟨zz, zn, zp, one, request⟩ := baseCases b hb (Or.inr read)
   refine ⟨zz, zn, zp, one, fun hz hk => ?_⟩
-  obtain ⟨operands, requests, run, certified⟩ := request hz hk
-  refine ⟨operands, requests, run, fun valid => (certified valid (Or.inr content)).2 ?_⟩
-  intro c e left returned v classification parts classified
-  exact Or.inr ⟨returns.2 _, fun _ => returns.1 _⟩
+  rcases request hz hk with ⟨operands, requests, run, certified⟩ | direct
+  · refine Or.inl ⟨operands, requests, run, fun valid => (certified valid (Or.inr content)).2 ?_⟩
+    intro c e left returned v classification parts classified
+    exact Or.inr ⟨returns.2 _, fun _ => returns.1 _⟩
+  · exact Or.inr direct
 
 def NullInputs (base exponent : Option Number) : Prop :=
   exponent = none ∨ ∃ (e : Number) (v : RestatementView.StoredValue) (k : ℤ), base = none ∧ exponent = some e ∧ RestatementView.stored e = v ∧

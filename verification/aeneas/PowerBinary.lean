@@ -15,12 +15,12 @@ abbrev Packet := Outcome Value × Evaluation
 
 noncomputable def prepared (s : Evaluation) (span : Span) (x y : Option Number) :
     Result Packet := do
-  let request ← feelite.eval.numeric.prepare_power span x y s.automatic_scale
+  let (request, slots) ← feelite.eval.numeric.prepare_power s.wide_slots span x y s.automatic_scale
   match request with
-  | .Err f => .ok (.Err f, s)
-  | .Ok (.Ready n) => .ok (.Ok (inject n), s)
+  | .Err f => .ok (.Err f, {s with wide_slots := slots})
+  | .Ok (.Ready n) => .ok (.Ok (inject n), {s with wide_slots := slots})
   | .Ok (.Certify operands) =>
-    operate_binary_loop s.input s.wide_slots s.context s.callbacks
+    operate_binary_loop s.input slots s.context s.callbacks
       s.automatic_scale s.division_mode s.operations s.warnings span (toStr "**") operands
       feelite.feelite_decnum.rounded_power.PowerPrecision.INITIAL
 
@@ -50,10 +50,10 @@ theorem dispatch :
   all_goals
     apply congrArg
     funext r
-    rcases r with (((_ | n) | o) | h) <;>
+    rcases r with ⟨((_ | n) | o) | h, slots⟩ <;>
       simp only [core.result.Result.Insts.CoreOpsTry.branch, bind_tc_ok,
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-      core.convert.FromSame.from, Std.bind_ok, inject]
+      core.convert.FromSame.from, Std.bind_ok, Std.uncurry_apply_pair, inject]
 
 end Feelite.PowerBinary
 

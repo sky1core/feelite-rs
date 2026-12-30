@@ -72,14 +72,14 @@ def PowerProgramReturns (p : Program) (a b : Number) : Prop :=
   ConstantReturns p.program.constants.val 1 ∧
   ∀ n slots, MAX_OPERATION_UNITS = .ok n →
     ProgramExtract.number.WideSlots.Insts.CoreDefaultDefault.default = .ok slots →
-    PowerReturns (RestatementView.StoreReturnsAt slots) (fun _ => false) p.program.origin.span (some a) (some b)
+    PowerReturns slots (RestatementView.StoreReturnsAt slots) (fun _ => false) p.program.origin.span (some a) (some b)
       (scaleOf p.environment) n
 
 def PowerProgramContent (p : Program) (a b : Number) : Prop :=
   ((IsNarrow a ∧ IsNarrow b) ∨ WideCopyValue) ∧
   PowerRead (some a) (some b) ∧
   ((StoreValue ∧ WideReads) ∨ ∀ n, MAX_OPERATION_UNITS = .ok n →
-    NoWide (fun _ => false) p.program.origin.span (some a) (some b)
+    NoWide emptyWideSlots (fun _ => false) p.program.origin.span (some a) (some b)
       (scaleOf p.environment) n)
 
 def ResultTarget : Prop :=
@@ -185,70 +185,12 @@ private theorem binary_returned_of_program (take : ProgramTake) (polls : Polls)
   obtain ⟨answer, actual, _⟩ := NumberStorageProof.bind_returned raw
   exact ⟨answer, actual⟩
 
-open feelite.eval.numeric (PowerRequest PowerOperands)
+open feelite.eval.numeric (PowerOperands)
 open feelite.number (WideSlots)
 open feelite.feelite_decnum (DecimalScale)
 open Aeneas.Std.ControlFlow Lean.Order
 open RoundedPowerDriver (driveBeforeStorage passBeforeStorage BeforeStorage passWith settleWith spend_cases)
 open private Feelite.PowerOperation.before_storage_step Feelite.PowerOperation.returned_after_stage from RoundedPowerOperationCoherence
-open private Feelite.BoundaryPowerProof.rejected_eq from BoundaryPowerProof
-
-private theorem ready_is_narrow {span : Span} {a b : Option Number} {scale : DecimalScale} {n : Number}
-    (ready : feelite.eval.numeric.prepare_power span a b scale = .ok (.Ok (.Ready (some n)))) :
-    IsNarrow n := by
-  have narrow {v : U64} (run : feelite.number.Number.from_u64 v = .ok n) : IsNarrow n := by
-    unfold feelite.number.Number.from_u64 at run
-    obtain ⟨_, _, run⟩ := NumberStorageProof.bind_returned run
-    unfold feelite.number.Number.from_parsed_literal at run
-    obtain ⟨_, _, run⟩ := NumberStorageProof.bind_returned run
-    obtain ⟨_, _, run⟩ := NumberStorageProof.bind_returned run
-    obtain ⟨_, _, run⟩ := NumberStorageProof.bind_returned run
-    obtain ⟨x, _, run⟩ := NumberStorageProof.bind_returned run
-    cases Result.ok_injective run
-    trivial
-  cases b with
-  | none => cases Result.ok_injective ready
-  | some b =>
-    have observed := ready
-    unfold feelite.eval.numeric.prepare_power at observed
-    obtain ⟨decoded, expRun, observed⟩ := NumberStorageProof.bind_returned observed
-    cases decoded with
-    | Err error =>
-      have bad := (Feelite.BoundaryPowerProof.rejected_eq span a b scale error expRun).symm.trans ready
-      obtain ⟨_, _, bad⟩ := NumberStorageProof.bind_returned bad
-      cases Result.ok_injective bad
-    | Ok exp =>
-      simp only [core.result.Result.map_err, core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok] at observed
-      cases a with
-      | none => cases Result.ok_injective observed
-      | some a =>
-        obtain ⟨d, _, observed⟩ := NumberStorageProof.bind_returned
-          (m := feelite.number.Number.exact_operand a) observed
-        obtain ⟨positive, magnitude, _⟩ := NumberStorageProof.bind_returned
-          (m := feelite.feelite_decnum.positive_decimal.PositiveDecimal.magnitude d) observed
-        simp only [magnitude, Std.bind_ok] at observed
-        cases positive <;> cases exp
-        case none.Zero =>
-          obtain ⟨_, _, stopped⟩ := NumberStorageProof.bind_returned observed
-          cases Result.ok_injective stopped
-        case none.Nonzero =>
-          dsimp only at observed
-          split at observed
-          · obtain ⟨_, _, stopped⟩ := NumberStorageProof.bind_returned observed
-            cases Result.ok_injective stopped
-          · obtain ⟨n', run, done⟩ := NumberStorageProof.bind_returned observed
-            cases Result.ok_injective done
-            exact narrow run
-        case some.Zero =>
-          obtain ⟨n', run, done⟩ := NumberStorageProof.bind_returned observed
-          cases Result.ok_injective done
-          exact narrow run
-        case some.Nonzero positive m inverse =>
-          cases sign : d.negative <;>
-            simp only [sign, Bool.false_eq_true, ↓reduceIte,
-              feelite.feelite_decnum.rounded_power.PowerExponent.get, Std.lift, Std.bind_ok] at observed <;>
-            cases Result.ok_injective observed
-
 unseal Result in
 private theorem before_of_driver {slots out : WideSlots} {span : Span} {stops : ℕ → Bool}
     {ops : PowerOperands} {remaining left : Usize} {ending : RoundedPowerDriver.Ended}
@@ -319,16 +261,23 @@ private theorem before_of_driver {slots out : WideSlots} {span : Span} {stops : 
 
 private theorem narrow_if_no_wide {slots out : WideSlots} {stops : ℕ → Bool} {span : Span}
     {a b : Option Number} {scale : DecimalScale} {remaining left : Usize} {n : Number}
+    (integers : feelite.Feelite.IntegerProjectionPremises.Contracts)
+    (exponents : BoundaryCallerPremises.ExponentContracts)
+    (lib : BoundaryFinalStatementTypes.PowerLibraryContracts)
     (convert : PublicClassificationSpec.I64ToI32Contract)
-    (noWide : NoWide stops span a b scale remaining)
+    (hs : scale.val ≤ 38)
+    (noWide : NoWide slots stops span a b scale remaining)
     (returned : LinkedPower.operate slots stops span a b scale remaining = .ok ((.value (some n), left), out)) :
     IsNarrow n := by
   unfold LinkedPower.operate PowerOperation.operateWith at returned
-  obtain ⟨request, prepared, returned⟩ := NumberStorageProof.bind_returned returned
+  obtain ⟨⟨request, preparedSlots⟩, prepared, returned⟩ := NumberStorageProof.bind_returned returned
+  simp only [Std.uncurry_apply_pair] at returned
   rcases request with ((v | operands) | failure)
   · cases Result.ok_injective returned
-    exact ready_is_narrow prepared
-  · unfold PowerOperation.lifted at returned
+    exact RoundedPowerKernelBridge.prepare_ready_narrow integers exponents lib hs prepared
+  · have same := PowerOperation.certify_slots_eq prepared
+    subst preparedSlots
+    unfold PowerOperation.lifted at returned
     obtain ⟨⟨⟨ending, spent⟩, rest⟩, driver, returned⟩ :=
       NumberStorageProof.bind_returned returned
     obtain ⟨report, beforeLeft, before⟩ := before_of_driver driver
@@ -393,7 +342,7 @@ theorem result : Contracts → ResultTarget := by
     rw [code]
     rfl
   have origin : p.program.origin.operation.text p.program = .ok (toStr "**") := by rw [code]; rfl
-  have noWideOrStore : NoWide (fun _ => false) span (some a) (some b) v.automatic_scale n ∨ StoreValue :=
+  have noWideOrStore : NoWide v.wide_slots (fun _ => false) span (some a) (some b) v.automatic_scale n ∨ StoreValue :=
     publicationContent.elim (fun h => Or.inr h.1) (fun h => Or.inl (h n cost))
   have computed := compute c p i ctx n a b cost scale clear reads noWideOrStore
   have initialSlots :
@@ -460,7 +409,8 @@ theorem result : Contracts → ResultTarget := by
           · exact Or.inl known.2
           · have same := Result.ok_injective (cost.symm.trans max)
             subst units
-            exact Or.inr (narrow_if_no_wide c.classification.2 (narrow n cost) run)
+            exact Or.inr (narrow_if_no_wide c.integers c.exponents c.powerLibrary c.classification.2
+              (PowerScaleInputs.selected_bound scale) (narrow n cost) run)
         change reply = .Ok (.Number number) at report
         rw [report] at raw
         by_cases fits : Fits 38 (value (stored number))

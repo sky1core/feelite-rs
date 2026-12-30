@@ -110,7 +110,8 @@ theorem arithmetic (search : BoundaryFinalStatementTypes.OperandSearch) :
         exact Or.inr wide
 
 theorem operation :
-  feelite.Feelite.IntegerProjectionPremises.Contracts → ExponentContracts → RoundedPowerComposition.Premises →
+  feelite.Feelite.IntegerProjectionPremises.Contracts → ExponentContracts →
+  BoundaryFinalStatementTypes.PowerLibraryContracts → RoundedPowerComposition.Premises →
   ExactComparisonPremiseModels.AbsDiffPremise PowerStage.feelite_decnum.core.num.I64.abs_diff →
   RoundedPowerDriver.CoreUnits → (PublicClassificationPremises.Contracts ∧ PublicClassificationSpec.I64ToI32Contract) →
   RoundedPowerStageBoundProof.CoreContracts → RPositionFor extractedRightmost →

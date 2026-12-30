@@ -124,16 +124,6 @@ def NoWideStorage (run : Result (BeforeStorage × Usize)) (negative : Bool) : Pr
 
 /-! ## Rounding and overflow of `**` -/
 
-/-- `r` is `q` rounded half-even to a multiple of `10^-s`. -/
-def Rounded (s : ℕ) (q r : ℚ) : Prop :=
-  ∃ n : ℤ, (|q * (10 : ℚ) ^ s - (n : ℚ)| < 1 / 2 ∨
-      (|q * (10 : ℚ) ^ s - (n : ℚ)| = 1 / 2 ∧ Even n)) ∧ r = (n : ℚ) / (10 : ℚ) ^ s
-
-/-- The magnitude before rounding or the magnitude of the value rounded at `s` is at least
-`10^38`. -/
-def Overflows (s : ℕ) (q : ℚ) : Prop :=
-  (10 : ℚ) ^ 38 ≤ |q| ∨ ∃ r, Rounded s q r ∧ (10 : ℚ) ^ 38 ≤ |r|
-
 /-- The number of decimal digits of a positive coefficient. -/
 def width (c : ℕ) : ℕ := Nat.log 10 c + 1
 

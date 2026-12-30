@@ -14,11 +14,18 @@ open feelite.Feelite
 
 structure Calls : Prop where
   exponents : ExponentContracts
-  position : IntegerProjectionPremises.RPositionPremise IntegerProjectionPremises.extractedRPosition
+  position : feelite.Feelite.IntegerProjectionPremises.RPositionPremise
+    feelite.Feelite.IntegerProjectionPremises.extractedRPosition
   multiply : ExactComparisonPremiseModels.IntrinsicPremise feelite.core.num.U64.carrying_mul_add
   first : ExactComparisonPremiseModels.FirstMutPremise.{0} feelite.core.slice.Slice.first_mut
+  scale : RoundedPowerExtracted.WidenFor feelite.I32.Insts.CoreConvertFromU8.from
+  trailingZeros : DecimalQuantizationPremises.TrailingZerosContract feelite.core.num.U64.trailing_zeros
+  storage : NumberStorageSpec.ExactStoreContracts DecimalClassificationProved.Calls
 
-theorem integer (c : Calls) : IntegerProjectionPremises.Contracts :=
+theorem Calls.library (c : Calls) : BoundaryFinalStatementTypes.PowerLibraryContracts :=
+  ⟨c.scale, c.trailingZeros, DecimalClassificationProved.exactStoreContracts c.storage⟩
+
+theorem integer (c : Calls) : feelite.Feelite.IntegerProjectionPremises.Contracts :=
   feelite.Feelite.IntegerProjectionMapOrDischarged.complete
     ⟨c.position, c.multiply, c.first, CoreDivision.integer⟩
 
@@ -31,7 +38,7 @@ def Inputs : Prop :=
 
 theorem prepare : Inputs :=
   fun c => ⟨BoundaryExponentProof.holds (integer c) c.exponents,
-    BoundaryPowerProof.holds (integer c) c.exponents⟩
+    BoundaryPowerProof.holds (integer c) c.exponents c.library⟩
 
 def Final : Prop :=
   DecimalClassificationProved.Calls →

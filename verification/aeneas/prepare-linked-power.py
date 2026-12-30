@@ -35,8 +35,10 @@ caller = replace(statement(core[finish]), stage, "Feelite.PowerStageLink.stage")
 kernel = sections("RoundedPowerDriverSpec", "def KernelStage", "/--")
 returned = sections("RoundedPowerOperationReturned", "theorem operate_returned_number",
                     "  returned_number_with_finish")
-coherence = sections("RoundedPowerOperationCoherence", "theorem operate_returned_equal",
-                     "private theorem returned_narrow_from_fixed")
+coherence = "\n\n".join((
+    sections("RoundedPowerOperationCoherence", "theorem operate_returned_equal", "theorem direct_returned_failure"),
+    sections("RoundedPowerOperationCoherence", "theorem operate_allowed_failure", "private theorem returned_narrow_from_fixed"),
+))
 outcomes = sections("RoundedPowerOperationOutcomes", "private noncomputable def rejected", "#print")
 published = sections("RoundedPowerPublication", "theorem operate_number_publication", "private def")
 example = sections("RoundedPowerPublication", "theorem operate_precision_witness_if_numeric", "#print")
@@ -47,7 +49,8 @@ agreement = sections(representation, "theorem operate_representation_agreement",
 equivalence = sections(representation, "theorem returned_number_publication_equiv", "end Feelite.PowerOperation")
 valid = sections("RoundedPowerOperationCoherence", "theorem operate_preserves_slots",
                  "theorem operate_proved_returned_number")
-valid = replace(valid, "exact drive_preserves_slots valid returned", "exact drive_valid valid returned")
+valid = replace(valid, "operate_with_preserves_slots (fun {_ _ _ _ _ _ _} valid run => drive_preserves_slots valid run)",
+                "PowerOperation.operate_with_preserves_slots (fun {_ _ _ _ _ _ _} valid run => drive_valid valid run)")
 
 view = f"""import PowerStageLink
 import RoundedPowerRepresentation
@@ -102,7 +105,7 @@ private theorem drive_valid {{slots stops span operands remaining result out}}
   PowerOperation.returned_number_with_finish target
     (fun {{_ _ _ _ _ _ _}} valid run => drive_valid valid run) hs hr validSlots ret
 
-open PowerOperation (lifted_failure NullInputs DomainRejection ObservedFailure CutoffInputs)
+open PowerOperation (lifted_failure direct_returned_failure NullInputs DomainRejection ObservedFailure CutoffInputs)
 
 {valid}
 

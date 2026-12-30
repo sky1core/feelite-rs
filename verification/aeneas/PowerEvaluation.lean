@@ -54,7 +54,7 @@ end
 
 theorem Calls.contracts (c : Calls) : Contracts :=
   ⟨c.opt, c.text, c.projection, c.checked, PowerPreparation.integer c.preparation,
-    c.preparation.exponents, c.units, c.coreRPosition, c.scan, c.classification, c.stageStd,
+    c.preparation.exponents, c.preparation.library, c.units, c.coreRPosition, c.scan, c.classification, c.stageStd,
     c.digitsRPosition, c.digitsMapOr, c.writerRPosition, c.padding, c.gap, c.scale, c.first,
     c.stageCmp, c.stageOrd, c.divisionCmp, c.mul, c.carry, c.borrow, c.orderingCopyWithin, c.widen⟩
 

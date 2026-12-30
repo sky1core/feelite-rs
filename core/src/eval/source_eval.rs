@@ -1120,6 +1120,7 @@ mod numeric_comparison_step_kani {
     }
 
     fn power_unreachable(
+        _: &mut WideSlots,
         _: Span,
         _: Option<&Number>,
         _: Option<&Number>,

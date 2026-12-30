@@ -10,6 +10,7 @@ import CoreWorld.DecimalModuloPremises
 import CoreWorld.IntegerProjectionPremises
 import BoundaryCommon
 import BoundaryPowerSpec
+import PowerScaleWiden
 import CoreWorld.ActiveLimbMultiplyActual
 import CoreWorld.LimbDigitCount
 import CoreWorld.DivisionWordSearch
@@ -162,8 +163,13 @@ def exponent : Prop :=
 def scale : Prop :=
   ScaleContracts → ScaleTarget feelite.eval.builtin_scalar.quantize_target
 
+structure PowerLibraryContracts : Prop where
+  scale : RoundedPowerExtracted.WidenFor feelite.I32.Insts.CoreConvertFromU8.from
+  trailingZeros : DecimalQuantizationPremises.TrailingZerosContract feelite.core.num.U64.trailing_zeros
+  storage : NumberStorageSpec.ExactStoreContracts PublicClassificationPremises.Contracts
+
 def power : Prop :=
-  IntegerProjectionPremises.Contracts → ExponentContracts →
+  IntegerProjectionPremises.Contracts → ExponentContracts → PowerLibraryContracts →
     PowerTarget feelite.eval.numeric.prepare_power
 
 def finish : Prop :=

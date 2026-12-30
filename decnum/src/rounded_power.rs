@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use crate::{
-    DecimalScale, Uint256, fixed_decimal_coefficient::significant_digit_range,
-    fixed_exact::FixedExactDecimal, positive_decimal::PositiveDecimal,
+    DecimalScale, Uint256,
+    decimal_factors::strip_u128_trailing_zeros,
+    decimal_limb::power10_u128,
+    fixed_decimal_coefficient::significant_digit_range,
+    fixed_exact::{ExactDecimalRef, FixedExactDecimal, FixedExactError, NarrowDecimal},
+    payload::read_u128,
+    positive_decimal::PositiveDecimal,
 };
 #[cfg(verus_keep_ghost)]
 use {crate::big_decimal::power10, vstd::prelude::*};
@@ -464,6 +469,75 @@ impl PowerExponent {
     pub fn get(self) -> u32 {
         self.0
     }
+}
+
+macro_rules! scalar_power {
+    ($name:ident, $scalar:ty) => {
+        #[inline]
+        fn $name(mut factor: $scalar, power: PowerExponent) -> $scalar {
+            let mut remaining = power.get();
+            while remaining & 1 == 0 {
+                factor = factor * factor;
+                remaining >>= 1;
+            }
+
+            let mut result = factor;
+            remaining >>= 1;
+            while remaining != 0 {
+                factor = factor * factor;
+                result = if remaining & 1 != 0 {
+                    result * factor
+                } else {
+                    result
+                };
+                remaining >>= 1;
+            }
+            result
+        }
+    };
+}
+
+scalar_power!(power_u64, u64);
+scalar_power!(power_u128, u128);
+
+#[doc(hidden)]
+#[inline]
+pub fn narrow_positive_integer_power(
+    base: ExactDecimalRef<'_>,
+    power: PowerExponent,
+    scale: DecimalScale,
+) -> Option<Result<NarrowDecimal, FixedExactError>> {
+    let (words, exponent, negative) = base.parts();
+    match words.len() {
+        1 | 2 => {}
+        _ => return None,
+    }
+    let (coefficient, padding) = strip_u128_trailing_zeros(read_u128(words), u64::MAX);
+    let exponent = (i128::from(exponent) + padding as i128) * power.get() as i128;
+    if exponent < -i128::from(scale.get()) {
+        return None;
+    }
+    let base_bits = u128::BITS - coefficient.leading_zeros();
+    let bit_bound = u64::from(base_bits) * u64::from(power.get());
+    if bit_bound > 128 {
+        return None;
+    }
+    if exponent >= 38 {
+        return Some(Err(FixedExactError::Unrepresentable));
+    }
+    let coefficient = if bit_bound <= 64 {
+        u128::from(power_u64(coefficient as u64, power))
+    } else {
+        power_u128(coefficient, power)
+    };
+    if exponent >= 0 && coefficient >= power10_u128((38 - exponent) as u32) {
+        return Some(Err(FixedExactError::Unrepresentable));
+    }
+    Some(Ok(NarrowDecimal {
+        coefficient,
+        exponent: exponent as i64,
+        negative: negative && power.get() & 1 != 0,
+    }))
 }
 
 const STAGE_REGIONS: usize = 5;

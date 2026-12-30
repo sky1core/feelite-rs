@@ -1,5 +1,6 @@
 import RoundedPowerOperationReturned
 import PowerOperationProof
+import PowerPreparationFrame
 
 namespace Feelite.PowerOperation
 
@@ -15,7 +16,7 @@ open RestatementView (IsNarrow SelectsNarrow)
 open RoundedPowerDriver hiding Ended
 open PublicClassificationSpec (coefficientValue)
 open BoundaryCommon (coefficient_lt)
-open private wide_work_lower_bound workspace_returns next_precision_bounds before_charge from RoundedPowerDriverProof
+open private wide_work_lower_bound workspace_returns next_precision_bounds before_charge placed_slots from RoundedPowerDriverProof
 open feelite.feelite_decnum.rounded_power (PowerWorkspace PowerPrecision.doubled)
 open feelite.feelite_decnum.fixed_exact.normalized (FixedExactDecimal)
 open feelite.number (NumberStorage)
@@ -78,6 +79,17 @@ theorem operate_returned_equal (target : OperationTarget)
   rw [base, scale, same] at round₁
   exact ⟨outValid₁, outValid₂, v, w, hv, hw, RoundedPowerDriver.rounded_unique round₁ round₂⟩
 
+theorem direct_returned_failure {run slots span remaining s q out left f}
+    (direct : DirectOperation run slots span remaining s q)
+    (returned : run = .ok ((.failure f, left), out)) :
+    out = slots ∧ Overflows s q ∧
+      feelite.eval.numeric.range_overflow span (toStr "**") = .ok f := by
+  rcases direct.2 with ⟨over, rejected⟩ | ⟨_, _, ready, _⟩
+  · obtain ⟨_, diagnostic, eq⟩ := NumberStorageProof.bind_returned (rejected.symm.trans returned)
+    cases Result.ok_injective eq
+    exact ⟨rfl, over, diagnostic⟩
+  · cases Result.ok_injective (ready.symm.trans returned)
+
 theorem operate_allowed_failure (target : OperationTarget)
     {slots : WideSlots}
     {stops : ℕ → Bool} {span : Span} {scale : DecimalScale} {initial left : Usize}
@@ -104,13 +116,15 @@ theorem operate_allowed_failure (target : OperationTarget)
   · by_cases kzero : k = 0
     · obtain ⟨_, run, _⟩ := one zero kzero
       cases Result.ok_injective (run.symm.trans returned)
-    · obtain ⟨operands, _, run, ends⟩ := general zero kzero
-      have driverRun := lifted_failure (run.symm.trans returned)
-      have observed := ends validSlots
-      dsimp only at observed
-      rw [driverRun] at observed
-      exact ⟨RoundedPowerDriver.drive_preserves_slots validSlots driverRun,
-        RoundedPowerDriver.ends_returned_failure observed⟩
+    · rcases general zero kzero with ⟨operands, _, run, ends⟩ | ⟨_, direct⟩
+      · have driverRun := lifted_failure (run.symm.trans returned)
+        have observed := ends validSlots
+        dsimp only at observed
+        rw [driverRun] at observed
+        exact ⟨RoundedPowerDriver.drive_preserves_slots validSlots driverRun,
+          RoundedPowerDriver.ends_returned_failure observed⟩
+      · obtain ⟨rfl, over, diagnostic⟩ := direct_returned_failure direct returned
+        exact ⟨validSlots, over, diagnostic⟩
 
 private theorem returned_narrow_from_fixed (convert : PublicClassificationSpec.I64ToI32Contract)
     {slots out : WideSlots} {c : feelite.feelite_decnum.Uint256} {e : I64} {negative : Bool}
@@ -372,31 +386,75 @@ private theorem before_storage_overflow (kernel : KernelStage) (bound : StageBou
   exact main 131328 0 remaining 308#usize (by omega) le_rfl (by decide) (by decide)
     (Or.inl rfl)
 
+theorem store_exact_preserves_slots {slots next : WideSlots} {span : Span}
+    {d : feelite.feelite_decnum.fixed_exact.normalized.ExactDecimal} {operation : Str}
+    {result : BoundaryPowerSpec.Outcome Number}
+    (valid : ValidSlots slots)
+    (run : feelite.eval.numeric.store_exact slots span operation d = .ok (result, next)) :
+    ValidSlots next := by
+  unfold feelite.eval.numeric.store_exact at run
+  obtain ⟨_, _, run⟩ := NumberStorageProof.bind_returned run
+  obtain ⟨r, _, run⟩ := NumberStorageProof.bind_returned run
+  cases r with
+  | Err _ =>
+    simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok] at run
+    obtain ⟨_, _, run⟩ := NumberStorageProof.bind_returned run
+    cases Result.ok_injective run
+    exact valid
+  | Ok stored =>
+    simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok] at run
+    obtain ⟨⟨_, out⟩, placed, run⟩ := NumberStorageProof.bind_returned run
+    cases Result.ok_injective run
+    exact placed_slots stored slots valid placed
+
+theorem prepare_power_preserves_slots {slots next : WideSlots} {span : Span} {base exponent : Option Number}
+    {scale : DecimalScale} {result : BoundaryPowerSpec.Outcome PowerRequest}
+    (valid : ValidSlots slots)
+    (run : feelite.eval.numeric.prepare_power slots span base exponent scale = .ok (result, next)) :
+    ValidSlots next := by
+  rcases prepare_power_frame run with ⟨rfl, _⟩ | ⟨_, _, _, stored, _⟩
+  · exact valid
+  · exact store_exact_preserves_slots valid stored
+
+theorem operate_with_preserves_slots {finish : Finish}
+    (validDrive : ∀ {slots stops span operands remaining result out},
+      ValidSlots slots → driveWith finish slots stops span operands remaining =
+        .ok (result, out) → ValidSlots out)
+    {slots out : WideSlots} {stops : ℕ → Bool} {span : Span} {base exponent : Option Number}
+    {scale : DecimalScale} {remaining left : Usize} {outcome : Ended}
+    (valid : ValidSlots slots)
+    (observed : operateWith finish slots stops span base exponent scale remaining = .ok ((outcome, left), out)) :
+    ValidSlots out := by
+  unfold operateWith at observed
+  obtain ⟨⟨request, next⟩, prepared, observed⟩ := NumberStorageProof.bind_returned observed
+  simp only [Std.uncurry_apply_pair] at observed
+  have validNext := prepare_power_preserves_slots valid prepared
+  cases request with
+  | Err f =>
+    cases Result.ok_injective observed
+    exact validNext
+  | Ok request =>
+    cases request with
+    | Ready v =>
+      cases Result.ok_injective observed
+      exact validNext
+    | Certify operands =>
+      unfold lifted at observed
+      obtain ⟨⟨⟨_, _⟩, _⟩, returned, liftedRun⟩ := NumberStorageProof.bind_returned observed
+      cases Result.ok_injective liftedRun
+      exact validDrive validNext returned
+
 theorem operate_preserves_slots
     {slots out : WideSlots} {stops : ℕ → Bool} {span : Span} {base exponent : Option Number}
     {scale : DecimalScale} {remaining left : Usize} {outcome : Ended}
     (valid : ValidSlots slots)
     (observed : operate slots stops span base exponent scale remaining = .ok ((outcome, left), out)) :
-    ValidSlots out := by
-  unfold operate operateWith at observed
-  obtain ⟨request, _, observed⟩ := NumberStorageProof.bind_returned observed
-  cases request with
-  | Err f =>
-    cases Result.ok_injective observed
-    exact valid
-  | Ok request =>
-    cases request with
-    | Ready v =>
-      cases Result.ok_injective observed
-      exact valid
-    | Certify operands =>
-      unfold lifted at observed
-      obtain ⟨⟨⟨_, _⟩, next⟩, returned, liftedRun⟩ := NumberStorageProof.bind_returned observed
-      cases Result.ok_injective liftedRun
-      exact drive_preserves_slots valid returned
+    ValidSlots out :=
+  operate_with_preserves_slots (fun {_ _ _ _ _ _ _} valid run => drive_preserves_slots valid run) valid observed
 
 theorem operate_proved_returned_number
     (integers : feelite.Feelite.IntegerProjectionPremises.Contracts) (exponents : BoundaryCallerPremises.ExponentContracts)
+    (lib : BoundaryFinalStatementTypes.PowerLibraryContracts)
     (kernel : RoundedPowerDriver.KernelStage)
     (bound : RoundedPowerDriver.StageBound) (std : RoundedPowerDriver.CoreUnits)
     (domain : (PublicClassificationPremises.Contracts ∧ PublicClassificationSpec.I64ToI32Contract))
@@ -416,7 +474,7 @@ theorem operate_proved_returned_number
       ¬ Overflows scale.val (value bv ^ k) ∧
       PublicClassificationSpec.allowedResult (PublicClassificationSpec.coefficientValue nv.1.coefficient) nv.1.exponent.val nv.2) := by
   intro reads outputContent
-  obtain ⟨null, casesExponent⟩ := (operation_holds integers exponents kernel bound std domain) slots stops span base exponent scale remaining hs hr
+  obtain ⟨null, casesExponent⟩ := (operation_holds integers exponents lib kernel bound std domain) slots stops span base exponent scale remaining hs hr
   cases exponent with
   | none =>
     have same := Result.ok_injective ((null rfl).symm.trans ret)
@@ -462,24 +520,27 @@ theorem operate_proved_returned_number
               · simpa only [p, eq] using rounded
               · rw [p, RoundedPowerDriver.operation_overflow_iff_of_rounded rounded]
                 norm_num
-            · obtain ⟨operands, _, run, certified⟩ := general zero kzero
-              have driverRun := lifted_number (run.symm.trans ret)
-              have content : NoWideStorage
-                  (driveBeforeStorage feelite.feelite_decnum.rounded_power.fixed_integer_power_stage stops operands remaining)
-                    operands.negative ∨ StoreValue := by
-                rcases outputContent with narrow | store
-                · left
-                  intro c exp beforeLeft beforeRun
-                  obtain ⟨number, eq, fixed⟩ := returned_after_stage (fun _ _ _ _ => rfl) driverRun beforeRun
-                  cases RoundedPowerDriver.Ended.value.inj eq
-                  exact returned_narrow_from_fixed domain.2 fixed narrow
-                · exact Or.inr store
-              obtain ⟨validOut, _, r, fits, rounds, holds⟩ :=
-                (certified validSlots content).1 ((.value n), left) out driverRun
-              refine ⟨validOut, stored n, rfl, b, e, stored b, stored e, k, rfl, rfl, rfl, rfl,
-                integral, inRange, Or.inl zero, ?_, fits, holds.2⟩
-              change Rounded scale.val (numberValue (stored b) ^ k) (numberValue (stored n))
-              rwa [holds.1]
+            · rcases general zero kzero with ⟨operands, _, run, certified⟩ | ⟨_, direct⟩
+              · have driverRun := lifted_number (run.symm.trans ret)
+                have content : NoWideStorage
+                    (driveBeforeStorage feelite.feelite_decnum.rounded_power.fixed_integer_power_stage stops operands remaining)
+                      operands.negative ∨ StoreValue := by
+                  rcases outputContent with narrow | store
+                  · left
+                    intro c exp beforeLeft beforeRun
+                    obtain ⟨number, eq, fixed⟩ := returned_after_stage (fun _ _ _ _ => rfl) driverRun beforeRun
+                    cases RoundedPowerDriver.Ended.value.inj eq
+                    exact returned_narrow_from_fixed domain.2 fixed narrow
+                  · exact Or.inr store
+                obtain ⟨validOut, _, r, fits, rounds, holds⟩ :=
+                  (certified validSlots content).1 ((.value n), left) out driverRun
+                refine ⟨validOut, stored n, rfl, b, e, stored b, stored e, k, rfl, rfl, rfl, rfl,
+                  integral, inRange, Or.inl zero, ?_, fits, holds.2⟩
+                change Rounded scale.val (numberValue (stored b) ^ k) (numberValue (stored n))
+                rwa [holds.1]
+              · obtain ⟨rfl, rounds, within, holds⟩ := direct_returned_number direct ret
+                exact ⟨validSlots, stored n, rfl, b, e, stored b, stored e, k, rfl, rfl, rfl, rfl,
+                  integral, inRange, Or.inl zero, rounds, within, holds.2⟩
       · exact False.elim (rejection_not_number span .InvalidExponent remaining left n slots out
           ((large k integral (by omega)).symm.trans ret))
     · exact False.elim (rejection_not_number span .InvalidExponent remaining left n slots out
@@ -487,6 +548,7 @@ theorem operate_proved_returned_number
 
 theorem operate_proved_returned_equal
     (integers : feelite.Feelite.IntegerProjectionPremises.Contracts) (exponents : BoundaryCallerPremises.ExponentContracts)
+    (lib : BoundaryFinalStatementTypes.PowerLibraryContracts)
     (kernel : RoundedPowerDriver.KernelStage)
     (bound : RoundedPowerDriver.StageBound) (std : RoundedPowerDriver.CoreUnits)
     (domain : (PublicClassificationPremises.Contracts ∧ PublicClassificationSpec.I64ToI32Contract))
@@ -524,10 +586,10 @@ theorem operate_proved_returned_equal
       · exact Option.some.inj hbase ▸ h.2.1
       · exact Option.some.inj hexp ▸ h.2.2.2) id
   obtain ⟨outValid₁, v, hv, b, e, bv, ev, k, hb, he, hbr, her, integral₁, _, _, round₁, _, _⟩ :=
-    operate_proved_returned_number integers exponents kernel bound std domain hs₁ hr₁
+    operate_proved_returned_number integers exponents lib kernel bound std domain hs₁ hr₁
       validSlots₁ first reads₁ (content.imp And.left id)
   obtain ⟨outValid₂, w, hw, b', e', bv', ev', k', hb', he', hbr', her', integral₂, _, _, round₂, _, _⟩ :=
-    operate_proved_returned_number integers exponents kernel bound std domain hs₂ hr₂
+    operate_proved_returned_number integers exponents lib kernel bound std domain hs₂ hr₂
       validSlots₂ second reads₂ (content.imp And.right id)
   cases Option.some.inj hb
   cases Option.some.inj he
@@ -544,6 +606,7 @@ theorem operate_proved_returned_equal
 
 theorem operate_proved_allowed_failure
     (integers : feelite.Feelite.IntegerProjectionPremises.Contracts) (exponents : BoundaryCallerPremises.ExponentContracts)
+    (lib : BoundaryFinalStatementTypes.PowerLibraryContracts)
     (kernel : RoundedPowerDriver.KernelStage)
     (bound : RoundedPowerDriver.StageBound) (std : RoundedPowerDriver.CoreUnits)
     {slots : WideSlots}
@@ -561,39 +624,53 @@ theorem operate_proved_allowed_failure
   ValidSlots out ∧ (Overflows scale.val (value bView ^ k) ∧
       feelite.eval.numeric.range_overflow span (toStr "**") = .ok f) := by
   intro reads
-  have prep := BoundaryPowerProof.holds integers exponents span (some b) (some e) scale
+  have prep := BoundaryPowerProof.holds integers exponents lib slots span (some b) (some e) scale
   obtain ⟨_, _, domainCases⟩ := prep.2 e rfl (reads.imp And.right id)
   obtain ⟨_, values⟩ := domainCases k (by rwa [read_e]) inRange
   obtain ⟨_, _, zeroPos, one, general⟩ := values b rfl (reads.imp And.left id)
   rw [← read_b] at valid ⊢
-  have ready {v} (eq : feelite.eval.numeric.prepare_power span (some b) (some e) scale =
-      .ok (.Ok (.Ready v))) : operate slots stops span (some b) (some e) scale initial =
-        .ok ((.value v, initial), slots) := by simp only [operateWith, eq, Std.bind_ok]
+  have ready {v} (eq : feelite.eval.numeric.prepare_power slots span (some b) (some e) scale =
+      .ok (.Ok (.Ready v), slots)) : operate slots stops span (some b) (some e) scale initial =
+        .ok ((.value v, initial), slots) := by simp only [operateWith, eq, Std.bind_ok, Std.uncurry_apply_pair]
   by_cases zero : value (stored b) = 0
   · obtain ⟨_, run, _⟩ := zeroPos zero (valid.resolve_left (fun notzero => notzero zero))
     cases Result.ok_injective ((ready run).symm.trans returned)
   · by_cases kzero : k = 0
     · obtain ⟨_, run, _⟩ := one zero kzero
       cases Result.ok_injective ((ready run).symm.trans returned)
-    · obtain ⟨operands, prepared, requests⟩ := general zero kzero
-      have operating : operate slots stops span (some b) (some e) scale initial =
-          lifted (drive slots stops span operands initial) := by simp only [operateWith, prepared, Std.bind_ok]
-      have driverRun := lifted_failure (operating.symm.trans returned)
-      obtain ⟨report, _, beforeRun, overflow⟩ := before_storage_overflow kernel bound std requests hs hr
-      have shape := returned_after_stage (fun _ _ _ _ => rfl) driverRun beforeRun
-      cases report with
-      | stopped => cases shape
-      | limit => cases shape
-      | stage result =>
-        cases result with
-        | Value _ _ =>
-          obtain ⟨_, eq, _⟩ := shape
-          cases eq
-        | NeedsMorePrecision => exact shape.elim
-        | Overflow =>
-          obtain ⟨_, eq, diagnostic⟩ := shape
-          cases RoundedPowerDriver.Ended.failure.inj eq
-          exact ⟨drive_preserves_slots validSlots driverRun, overflow rfl, diagnostic⟩
+    · rcases general zero kzero hs with ⟨operands, prepared, requests⟩ | ⟨_, rounded, rejected | success⟩
+      · have operating : operate slots stops span (some b) (some e) scale initial =
+            lifted (drive slots stops span operands initial) := by simp only [operateWith, prepared, Std.bind_ok, Std.uncurry_apply_pair]
+        have driverRun := lifted_failure (operating.symm.trans returned)
+        obtain ⟨report, _, beforeRun, overflow⟩ := before_storage_overflow kernel bound std requests hs hr
+        have shape := returned_after_stage (fun _ _ _ _ => rfl) driverRun beforeRun
+        cases report with
+        | stopped => cases shape
+        | limit => cases shape
+        | stage result =>
+          cases result with
+          | Value _ _ =>
+            obtain ⟨_, eq, _⟩ := shape
+            cases eq
+          | NeedsMorePrecision => exact shape.elim
+          | Overflow =>
+            obtain ⟨_, eq, diagnostic⟩ := shape
+            cases RoundedPowerDriver.Ended.failure.inj eq
+            exact ⟨drive_preserves_slots validSlots driverRun, overflow rfl, diagnostic⟩
+      · have ran : feelite.eval.numeric.prepare_power slots span (some b) (some e) scale =
+            Std.bind (feelite.eval.numeric.range_overflow span (toStr "**")) (fun f => .ok (.Err f, slots)) :=
+          rejected.2
+        have eq : operate slots stops span (some b) (some e) scale initial = (do
+            let f ← feelite.eval.numeric.range_overflow span (toStr "**")
+            .ok ((.failure f, initial), slots)) := by
+          unfold operate operateWith
+          rw [ran]
+          simp only [Std.bind_assoc, Std.bind_ok, Std.uncurry_apply_pair]
+        obtain ⟨rfl, over, diagnostic⟩ :=
+          direct_returned_failure ⟨rounded, Or.inl ⟨rejected.1, eq⟩⟩ returned
+        exact ⟨validSlots, over, diagnostic⟩
+      · obtain ⟨_, _, run, _⟩ := success
+        cases Result.ok_injective ((ready run).symm.trans returned)
 
 #print axioms operate_proved_returned_number
 #print axioms lifted_failure

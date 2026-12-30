@@ -44,6 +44,11 @@ private noncomputable def rejected (span : Span) (err : PowerDomainError) (remai
   let diagnostic ← feelite.eval.numeric.PowerDomainError.failure err span
   .ok ((.failure diagnostic, remaining), slots)
 
+private noncomputable def rejectedOverflow (span : Span) (remaining : Usize)
+    (slots : WideSlots) : Result ((Ended × Usize) × WideSlots) := do
+  let diagnostic ← feelite.eval.numeric.range_overflow span (toStr "**")
+  .ok ((.failure diagnostic, remaining), slots)
+
 private inductive Dispatch (base exponent : Option Number) (span : Span)
     (remaining : Usize) (slots : WideSlots) (result : Result ((Ended × Usize) × WideSlots)) : Prop where
   | missing (why : NullInputs base exponent) (eq : result = .ok ((.value none, remaining), slots)) :
@@ -53,6 +58,10 @@ private inductive Dispatch (base exponent : Option Number) (span : Span)
       Dispatch base exponent span remaining slots result
   | immediate (n : Number) (eq : result = .ok ((.value (some n), remaining), slots)) :
       Dispatch base exponent span remaining slots result
+  | overflow (b e : Number) (k : ℤ) (bas : base = some b) (exp : exponent = some e)
+      (integer : value (stored e) = (k : ℚ)) (inRange : |k| ≤ 999999999)
+      (baseNonzero : value (stored b) ≠ 0)
+      (eq : result = rejectedOverflow span remaining slots) : Dispatch base exponent span remaining slots result
   | certified (b e : Number) (k : ℤ) (bas : base = some b) (exp : exponent = some e)
       (integer : value (stored e) = (k : ℚ)) (inRange : |k| ≤ 999999999)
       (baseNonzero : value (stored b) ≠ 0) (exponentNonzero : k ≠ 0)
@@ -90,8 +99,10 @@ private theorem dispatch (target : OperationTarget)
           · by_cases z : k = 0
             · obtain ⟨n, eq, _⟩ := exponentZero zero z
               exact .immediate n eq
-            · obtain ⟨_, _, eq, _⟩ := general zero z
-              exact .certified b e k rfl rfl integral inRange zero z _ eq
+            · rcases general zero z with ⟨_, _, eq, _⟩ | ⟨_, _, ⟨_, eq⟩ | ⟨_, n, eq, _⟩⟩
+              · exact .certified b e k rfl rfl integral inRange zero z _ eq
+              · exact .overflow b e k rfl rfl integral inRange zero eq
+              · exact .immediate n eq
       · have gt := lt_of_not_ge inRange
         exact .reject .InvalidExponent (.outOfRange e k rfl rfl integral gt) (large k integral gt)
     · have noninteger : ∀ k : ℤ, value (stored e) ≠ (k : ℚ) := fun k eq => isInteger ⟨k, eq⟩
@@ -106,6 +117,15 @@ private theorem rejected_observed {span : Span} {err : PowerDomainError}
   obtain ⟨f, ran, result⟩ := NumberStorageProof.bind_returned observed
   cases Result.ok_injective result
   exact ⟨f, rfl, rfl, ran⟩
+
+private theorem rejected_overflow_observed {span : Span}
+    {remaining left : Usize} {slots out : WideSlots} {outcome : Ended}
+    (observed : rejectedOverflow span remaining slots = .ok ((outcome, left), out)) :
+    ∃ f, outcome = .failure f := by
+  unfold rejectedOverflow at observed
+  obtain ⟨f, _, result⟩ := NumberStorageProof.bind_returned observed
+  cases Result.ok_injective result
+  exact ⟨f, rfl⟩
 
 private theorem lifted_not_null {loop : RoundedPowerDriver.DriverResult} {left : Usize} {out : WideSlots} :
     lifted loop ≠ .ok ((.value none, left), out) := by
@@ -132,6 +152,9 @@ theorem operate_null_iff (target : OperationTarget)
       obtain ⟨_, impossible, _, _⟩ := rejected_observed (eq.symm.trans observed)
       cases impossible
     | immediate _ eq => cases Result.ok_injective (eq.symm.trans observed)
+    | overflow _ _ _ _ _ _ _ _ eq =>
+      obtain ⟨_, impossible⟩ := rejected_overflow_observed (eq.symm.trans observed)
+      cases impossible
     | certified _ _ _ _ _ _ _ _ _ _ eq => exact False.elim (lifted_not_null (eq.symm.trans observed))
   · intro why
     obtain ⟨null, casesExponent⟩ := target slots stops span base exponent scale remaining hs hr
@@ -157,6 +180,7 @@ theorem operate_observed_failure (target : OperationTarget)
     cases same
     exact ⟨outEq.symm ▸ validSlots, .domain err why diagnostic⟩
   | immediate _ eq => cases Result.ok_injective (eq.symm.trans observed)
+  | overflow b e k bas exp integer inRange nz _
   | certified b e k bas exp integer inRange nz _ _ _ =>
     have valid : value (stored b) ≠ 0 ∨ 0 < k := Or.inl nz
     rw [bas, exp] at observed
@@ -184,6 +208,9 @@ theorem operate_observed_cutoff (target : OperationTarget)
     rcases cutoff with rfl | rfl <;> cases impossible
   | immediate _ eq =>
     rcases cutoff with rfl | rfl <;> cases Result.ok_injective (eq.symm.trans observed)
+  | overflow _ _ _ _ _ _ _ _ eq =>
+    obtain ⟨_, impossible⟩ := rejected_overflow_observed (eq.symm.trans observed)
+    rcases cutoff with rfl | rfl <;> cases impossible
   | certified b e k bas exp integer inRange nz kn _ _ =>
     exact ⟨b, e, stored b, stored e, k, bas, exp, rfl, rfl, integer, inRange, nz, kn⟩
 

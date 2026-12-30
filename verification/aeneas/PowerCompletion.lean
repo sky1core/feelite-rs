@@ -20,9 +20,9 @@ open OperatorOperands (applyPower Numeric inject compatible compatible_iff misma
 open RestatementView (stored IsNarrow ValidSlots StoreValue StoreReturnsAt WideReads Run)
 open feelite.number (WideSlots)
 
-open private dispatch rejected drive_valid from LinkedPowerCalls
+open private dispatch rejected rejectedOverflow drive_valid from LinkedPowerCalls
 open private make from PowerDiagnostics
-open private integer_exponent_returns from PowerAccountResults
+open private integer_exponent_returns integer_within from PowerAccountResults
 
 def Correct (stops : ℕ → Bool) (span : Span) (base exponent : Option Number)
     (s : DecimalScale) : Ended → Prop
@@ -40,16 +40,16 @@ def Correct (stops : ℕ → Bool) (span : Span) (base exponent : Option Number)
   | .stopped => CutoffInputs base exponent ∧ ∃ index, stops index = true
   | .limit => CutoffInputs base exponent
 
-def NoWide (stops : ℕ → Bool) (span : Span) (base exponent : Option Number)
+def NoWide (slots : WideSlots) (stops : ℕ → Bool) (span : Span) (base exponent : Option Number)
     (scale : DecimalScale) (remaining : Usize) : Prop :=
-  ∀ operands, feelite.eval.numeric.prepare_power span base exponent scale = .ok (.Ok (.Certify operands)) →
+  ∀ operands, feelite.eval.numeric.prepare_power slots span base exponent scale = .ok (.Ok (.Certify operands), slots) →
     NoWideStorage (driveBeforeStorage PowerStageLink.stage stops operands remaining) operands.negative
 
 
-def PowerReturns (returns : feelite.number.WideNumber → Prop)
+def PowerReturns (slots : WideSlots) (returns : feelite.number.WideNumber → Prop)
     (stops : ℕ → Bool) (span : Span) (base exponent : Option Number)
     (scale : DecimalScale) (remaining : Usize) : Prop :=
-  ∀ operands, feelite.eval.numeric.prepare_power span base exponent scale = .ok (.Ok (.Certify operands)) →
+  ∀ operands, feelite.eval.numeric.prepare_power slots span base exponent scale = .ok (.Ok (.Certify operands), slots) →
     DriverReturns returns (driveBeforeStorage PowerStageLink.stage stops operands remaining) operands.negative
 
 def PowerRead (base exponent : Option Number) : Prop :=
@@ -68,20 +68,21 @@ def Completion : Prop :=
     Accounted start.automatic_scale start.operations s remaining →
     ∀ stops span base exponent, ValidSlots start.wide_slots →
     PowerRead base exponent →
-    (NoWide stops span base exponent s remaining ∨ StoreValue) →
-    Run (PowerReturns (StoreReturnsAt start.wide_slots) stops span base exponent s remaining)
+    (NoWide start.wide_slots stops span base exponent s remaining ∨ StoreValue) →
+    Run (PowerReturns start.wide_slots (StoreReturnsAt start.wide_slots) stops span base exponent s remaining)
       (LinkedPower.operate start.wide_slots stops span base exponent s remaining)
       (CorrectRun stops span base exponent s remaining)
 
 theorem complete :
   Text → feelite.Feelite.IntegerProjectionPremises.Contracts → BoundaryCallerPremises.ExponentContracts →
+  BoundaryFinalStatementTypes.PowerLibraryContracts →
   RoundedPowerComposition.Premises →
   ExactComparisonPremiseModels.AbsDiffPremise PowerStage.feelite_decnum.core.num.I64.abs_diff →
   RoundedPowerDriver.CoreUnits →
   (PublicClassificationPremises.Contracts ∧ PublicClassificationSpec.I64ToI32Contract) → RoundedPowerStageBoundProof.CoreContracts →
   RoundedPowerStageBoundDigits.RPositionFor RoundedPowerStageBoundDigits.extractedRightmost →
   Completion := by
-  intro text integers exponents p gap std domain stageStd rpos start input initial ctx s remaining option
+  intro text integers exponents lib p gap std domain stageStd rpos start input initial ctx s remaining option
     selected init trace stops span base exponent validSlots reads content
   obtain ⟨_, hs, hr⟩ := PowerAccountResults.inputs option selected init trace
   let slots := start.wide_slots
@@ -95,28 +96,28 @@ theorem complete :
       (accepted : feelite.eval.numeric.integer_power_exponent e = .ok (.Ok val)) : IsNarrow b ∨ WideReads :=
     reads.imp (fun narrow => narrow.2 e b val ee be accepted) id
   have ready (v : Option Number)
-      (prepared : feelite.eval.numeric.prepare_power span base exponent s = .ok (.Ok (.Ready v))) :
+      (prepared : feelite.eval.numeric.prepare_power slots span base exponent s = .ok (.Ok (.Ready v), slots)) :
       LinkedPower.operate slots stops span base exponent s remaining = .ok ((.value v, remaining), slots) := by
-    simp only [LinkedPower.operate, operateWith, prepared, Std.bind_ok]
+    simp only [LinkedPower.operate, operateWith, prepared, Std.bind_ok, Std.uncurry_apply_pair]
   have immediate {o : Ended}
       (ret : LinkedPower.operate slots stops span base exponent s remaining = .ok ((o, remaining), slots))
       (correct : Correct stops span base exponent s o) :
-      Run (PowerReturns (StoreReturnsAt slots) stops span base exponent s remaining)
+      Run (PowerReturns slots (StoreReturnsAt slots) stops span base exponent s remaining)
         (LinkedPower.operate slots stops span base exponent s remaining)
         (CorrectRun stops span base exponent s remaining) :=
     ⟨fun _ eq => by cases Result.ok_injective (ret.symm.trans eq); exact ⟨validSlots, le_rfl, correct⟩,
       fun _ => ⟨_, ret⟩⟩
   have rejected (err : feelite.eval.numeric.PowerDomainError) (why : DomainRejection base exponent err)
-      (prepared : feelite.eval.numeric.prepare_power span base exponent s =
-        Std.bind (feelite.eval.numeric.PowerDomainError.failure err span) (fun f => .ok (.Err f))) :
-      Run (PowerReturns (StoreReturnsAt slots) stops span base exponent s remaining)
+      (prepared : feelite.eval.numeric.prepare_power slots span base exponent s =
+        Std.bind (feelite.eval.numeric.PowerDomainError.failure err span) (fun f => .ok (.Err f, slots))) :
+      Run (PowerReturns slots (StoreReturnsAt slots) stops span base exponent s remaining)
         (LinkedPower.operate slots stops span base exponent s remaining)
         (CorrectRun stops span base exponent s remaining) := by
     have ret : LinkedPower.operate slots stops span base exponent s remaining =
         .ok ((.failure (rejection span err), remaining), slots) := by
-      simp only [LinkedPower.operate, operateWith, prepared, domain_error text, Std.bind_ok]
+      simp only [LinkedPower.operate, operateWith, prepared, domain_error text, Std.bind_ok, Std.uncurry_apply_pair]
     exact immediate ret (.inl ⟨err, why, rfl⟩)
-  obtain ⟨nullExponent, exponentCases⟩ := BoundaryPowerProof.holds integers exponents span base exponent s
+  obtain ⟨nullExponent, exponentCases⟩ := BoundaryPowerProof.holds integers exponents lib slots span base exponent s
   cases exponent with
   | none => exact immediate (ready none (nullExponent rfl)) (Or.inl rfl)
   | some e =>
@@ -132,16 +133,13 @@ theorem complete :
           obtain ⟨power, accepted⟩ := integer_exponent_returns integers exponents (readE rfl) integral inRange
           obtain ⟨zerozero, zeroNeg, zeroPos, one, general⟩ := baseCases b rfl (readB rfl rfl accepted)
           have readyNumber {q : ℚ} (valid : value (stored b) ≠ 0 ∨ 0 < k)
-              (pow : value (stored b) ^ k = q) (rounds : Rounded s.val q q) (within : |q| < (10 : ℚ)^38)
-              (result : ∃ n, feelite.eval.numeric.prepare_power span (some b) (some e) s =
-                .ok (.Ok (.Ready (some n))) ∧ holdsNumber n q) :
-              Run (PowerReturns (StoreReturnsAt slots) stops span (some b) (some e) s remaining)
+              (pow : value (stored b) ^ k = q) (rounds : Rounded s.val q q) (fits : ¬ Overflows s.val q)
+              (result : ∃ n, feelite.eval.numeric.prepare_power slots span (some b) (some e) s =
+                .ok (.Ok (.Ready (some n)), slots) ∧ holdsNumber n q) :
+              Run (PowerReturns slots (StoreReturnsAt slots) stops span (some b) (some e) s remaining)
                 (LinkedPower.operate slots stops span (some b) (some e) s remaining)
                 (CorrectRun stops span (some b) (some e) s remaining) := by
             obtain ⟨n, ran, facts⟩ := result
-            have fits : ¬ Overflows s.val q := by
-              rw [RoundedPowerDriver.operation_overflow_iff_of_rounded rounds]
-              exact fun over => over.elim (not_le.mpr within) (not_le.mpr within)
             have same : value (stored n) = q := facts.1
             apply immediate (ready _ ran)
             refine ⟨b, e, stored b, stored e, stored n, k, rfl, rfl, rfl, rfl, rfl, integral, inRange,
@@ -155,15 +153,30 @@ theorem complete :
                 (zerozero bz z)
             · exact readyNumber (Or.inr pos) (by rw [bz, zero_zpow k (by omega)])
                 (by simpa using PowerOperation.rounded_exact_integer s.val 0)
-                (by norm_num) (zeroPos bz pos)
+                (by simpa using integer_within s.val 0 (by norm_num))
+                (zeroPos bz pos)
           · by_cases z : k = 0
             · exact readyNumber (Or.inl bz) (by rw [z, zpow_zero])
                 (by simpa using PowerOperation.rounded_exact_integer s.val 1)
-                (by norm_num) (one bz z)
-            · obtain ⟨operands, prepared, request⟩ := general bz z
+                (by simpa using integer_within s.val 1 (by norm_num))
+                (one bz z)
+            · rcases general bz z hs with ⟨operands, prepared, request⟩ |
+                  ⟨_, rounds, ⟨overflows, failed⟩ | ⟨within, n, returned, fields⟩⟩
+              rotate_left
+              · have ret : LinkedPower.operate slots stops span (some b) (some e) s remaining =
+                    .ok ((.failure (overflow span (toStr "**")), remaining), slots) := by
+                  change feelite.eval.numeric.prepare_power slots span (some b) (some e) s =
+                    Std.bind (feelite.eval.numeric.range_overflow span (toStr "**"))
+                      (fun f => .ok (.Err f, slots)) at failed
+                  simp only [LinkedPower.operate, operateWith, failed, range_error text, Std.bind_ok,
+                    Std.uncurry_apply_pair]
+                exact immediate ret (Or.inr ⟨b, e, stored b, stored e, k, rfl, rfl, rfl, rfl,
+                  integral, inRange, Or.inl bz, overflows, rfl⟩)
+              · obtain ⟨_, _, _, _, _, _, _, holds⟩ := fields
+                exact readyNumber (Or.inl bz) rfl rounds within ⟨n, returned, holds⟩
               have choose : LinkedPower.operate slots stops span (some b) (some e) s remaining =
                   lifted (LinkedPower.drive slots stops span operands remaining) := by
-                simp only [LinkedPower.operate, operateWith, prepared, Std.bind_ok]
+                simp only [LinkedPower.operate, operateWith, prepared, Std.bind_ok, Std.uncurry_apply_pair]
               have observed := drives slots stops span operands _ s remaining validSlots request hs hr
               have allowed := observed (content.imp (fun narrow => narrow operands prepared) id)
               refine ⟨?_, ?_⟩
@@ -214,10 +227,10 @@ def OperandCompletion : Prop :=
     Accounted start.automatic_scale start.operations s remaining →
     ∀ stops span a b, ValidSlots start.wide_slots →
     (∀ x y, a = inject x → b = inject y → PowerRead x y) →
-    ((∀ x y, a = inject x → b = inject y → NoWide stops span x y s remaining) ∨ StoreValue) →
+    ((∀ x y, a = inject x → b = inject y → NoWide start.wide_slots stops span x y s remaining) ∨ StoreValue) →
     let run := applyPower start.wide_slots
       (fun x y => LinkedPower.operate start.wide_slots stops span x y s remaining) span a b remaining
-    Run (∀ x y, a = inject x → b = inject y → PowerReturns (StoreReturnsAt start.wide_slots) stops span x y s remaining) run
+    Run (∀ x y, a = inject x → b = inject y → PowerReturns start.wide_slots (StoreReturnsAt start.wide_slots) stops span x y s remaining) run
       (fun out => ValidSlots out.2 ∧ out.1.2.val ≤ remaining.val ∧
         ((∃ x y, a = inject x ∧ b = inject y ∧ Correct stops span x y s out.1.1) ∨
           (¬ (Numeric a ∧ Numeric b) ∧ out.1.1 = .failure (typeError span (toStr "**")))))
@@ -241,15 +254,16 @@ private theorem numeric_injected {v : Value} (h : Numeric v) : ∃ n, v = inject
 
 theorem operands :
   Text → feelite.Feelite.IntegerProjectionPremises.Contracts → BoundaryCallerPremises.ExponentContracts →
+  BoundaryFinalStatementTypes.PowerLibraryContracts →
   RoundedPowerComposition.Premises →
   ExactComparisonPremiseModels.AbsDiffPremise PowerStage.feelite_decnum.core.num.I64.abs_diff →
   RoundedPowerDriver.CoreUnits →
   (PublicClassificationPremises.Contracts ∧ PublicClassificationSpec.I64ToI32Contract) → RoundedPowerStageBoundProof.CoreContracts →
   RoundedPowerStageBoundDigits.RPositionFor RoundedPowerStageBoundDigits.extractedRightmost →
   OperandCompletion := by
-  intro text integers exponents p gap std domain stageStd rpos start input initial ctx s remaining option
+  intro text integers exponents lib p gap std domain stageStd rpos start input initial ctx s remaining option
     selected init trace stops span a b valid reads content
-  have completeCall := complete text integers exponents p gap std domain stageStd rpos option selected init trace
+  have completeCall := complete text integers exponents lib p gap std domain stageStd rpos option selected init trace
   dsimp only
   unfold applyPower
   simp only [OperandCall.syntax.ast.Op.text, Std.bind_ok]
@@ -288,10 +302,18 @@ theorem terminates (target : LinkedPower.OperationTarget) (text : Text)
     refine ⟨.failure (rejection span err), remaining, slots, ?_, validSlots, le_rfl, by simp⟩
     rw [eq]
     simp only [rejected, domain_error text, Std.bind_ok]
+  | overflow _ _ _ _ _ _ _ _ eq =>
+    refine ⟨.failure (overflow span (toStr "**")), remaining, slots, ?_, validSlots, le_rfl, by simp⟩
+    rw [eq]
+    simp only [rejectedOverflow, range_error text, Std.bind_ok]
   | certified b e k bas exp integer inRange nz kn _ _ =>
     obtain ⟨_, _, exponentCases⟩ := (target slots stops span base exponent scale remaining hs hr).2 e exp trivial
-    obtain ⟨_, _, _, _, certify⟩ := (exponentCases k integer inRange).2 b bas trivial
-    obtain ⟨operands, _, eq, ends⟩ := certify nz kn
+    obtain ⟨_, _, _, _, classify⟩ := (exponentCases k integer inRange).2 b bas trivial
+    rcases classify nz kn with ⟨operands, _, eq, ends⟩ | ⟨_, _, ⟨_, ret⟩ | ⟨_, n, ret, _⟩⟩
+    rotate_left
+    · refine ⟨.failure (overflow span (toStr "**")), remaining, slots, ?_, validSlots, le_rfl, by simp⟩
+      exact ret.trans (by simp only [range_error text, Std.bind_ok])
+    · exact ⟨.value (some n), remaining, slots, ret, validSlots, le_rfl, by simp⟩
     rcases ends validSlots with ⟨⟨result, left⟩, out, ret, balance, post⟩ |
       ⟨_, left, out, balance, ret⟩
     · refine ⟨ended result, left, out, ?_, drive_valid validSlots ret, balance, ?_⟩

@@ -41,6 +41,20 @@ theorem rounded_exact_integer (s : ℕ) (n : ℤ) : Rounded s (n : ℚ) (n : ℚ
     norm_num
   · rw [kc, mul_div_cancel_right₀ _ (by positivity)]
 
+theorem direct_returned_number {run slots span remaining s q out left n}
+    (direct : DirectOperation run slots span remaining s q)
+    (returned : run = .ok ((.value (some n), left), out)) :
+    out = slots ∧ Rounded s q (value (stored n)) ∧ ¬ Overflows s q ∧ holdsNumber n q := by
+  rcases direct.2 with ⟨_, rejected⟩ | ⟨within, number, ready, _, _, _, _, _, _, _, holds⟩
+  · have impossible := rejected.symm.trans returned
+    obtain ⟨_, _, impossible⟩ := NumberStorageProof.bind_returned impossible
+    cases Result.ok_injective impossible
+  · cases Result.ok_injective (ready.symm.trans returned)
+    refine ⟨rfl, ?_, within, holds⟩
+    change Rounded s q (numberValue (stored n))
+    rw [holds.1]
+    exact direct.1
+
 theorem returned_number_with_finish {finish : Finish} (target : OperationTargets finish)
     (validDrive : ∀ {slots stops span operands remaining result out},
       ValidSlots slots → RoundedPowerDriver.driveWith finish slots stops span operands remaining =
@@ -103,21 +117,24 @@ theorem returned_number_with_finish {finish : Finish} (target : OperationTargets
               · simpa only [p, eq] using rounded
               · rw [p, RoundedPowerDriver.operation_overflow_iff_of_rounded rounded]
                 norm_num
-            · obtain ⟨operands, _, run, ends⟩ := general zero kzero
-              have driverRun := lifted_number (run.symm.trans ret)
-              have observed := ends validSlots
-              dsimp only at observed
-              rw [driverRun] at observed
-              rcases observed with ⟨result, out', eq, observed⟩ | ⟨_, _, _, _, eq⟩
-              · cases Result.ok_injective eq
-                obtain ⟨_, r, fits, rounds, holds⟩ := observed
-                have val : value (stored n) = r := holds.1
-                refine ⟨?_, stored n, rfl, b, e, stored b, stored e, k, rfl, rfl, rfl, rfl,
-                  integral, inRange, Or.inl zero, by rwa [val], fits, holds.2⟩
-                exact validDrive validSlots driverRun
-              · change .ok _ = Std.bind (feelite.eval.numeric.range_overflow span (toStr "**")) _ at eq
-                obtain ⟨f, _, ret⟩ := NumberStorageProof.bind_returned eq.symm
-                cases Result.ok_injective ret
+            · rcases general zero kzero with ⟨operands, _, run, ends⟩ | ⟨_, direct⟩
+              · have driverRun := lifted_number (run.symm.trans ret)
+                have observed := ends validSlots
+                dsimp only at observed
+                rw [driverRun] at observed
+                rcases observed with ⟨result, out', eq, observed⟩ | ⟨_, _, _, _, eq⟩
+                · cases Result.ok_injective eq
+                  obtain ⟨_, r, fits, rounds, holds⟩ := observed
+                  have val : value (stored n) = r := holds.1
+                  refine ⟨?_, stored n, rfl, b, e, stored b, stored e, k, rfl, rfl, rfl, rfl,
+                    integral, inRange, Or.inl zero, by rwa [val], fits, holds.2⟩
+                  exact validDrive validSlots driverRun
+                · change .ok _ = Std.bind (feelite.eval.numeric.range_overflow span (toStr "**")) _ at eq
+                  obtain ⟨f, _, ret⟩ := NumberStorageProof.bind_returned eq.symm
+                  cases Result.ok_injective ret
+              · obtain ⟨rfl, rounds, within, holds⟩ := direct_returned_number direct ret
+                exact ⟨validSlots, stored n, rfl, b, e, stored b, stored e, k, rfl, rfl, rfl, rfl,
+                  integral, inRange, Or.inl zero, rounds, within, holds.2⟩
       · exact False.elim (rejection_not_number span .InvalidExponent remaining left n slots out
           ((large k integral (by omega)).symm.trans ret))
     · exact False.elim (rejection_not_number span .InvalidExponent remaining left n slots out

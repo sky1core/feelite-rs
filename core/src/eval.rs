@@ -468,6 +468,7 @@ fn operate_binary(
             return Err(argument_type());
         }
         let value = match numeric::prepare_power(
+            &mut state.wide_slots,
             span,
             left.as_number(),
             right.as_number(),
