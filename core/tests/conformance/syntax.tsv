@@ -49,7 +49,7 @@
 	"{a:1}.\"a\""	!!SYNTAX_ERROR *
 	"{a:1}.a b"	!!SYNTAX_ERROR *
 	"{a:1}.a-b"	!!SUBSET_UNSUPPORTED *
-	"{a:1}.\u00e9"	!MISSING_FIELD 0..8 .
+	"{a:1}.\u00e9"	=null
 	"{a:1}.e\u0301"	!!SUBSET_UNSUPPORTED 6..9
 	"{a:1}.a?"	!!SUBSET_UNSUPPORTED 7..8
 	"{a:1}.a b:2"	!!SYNTAX_ERROR *
@@ -2128,7 +2128,7 @@
 	"{f:function(a,) a,r:f(a:{a:1},)}.r"	={"a":1}
 	"{f:function(a,) a,r:f(a:{a:{b:2}},)}.r"	={"a":{"b":2}}
 	"1 = (2,)"	!!SYNTAX_ERROR 6..7
-	"(null).a"	!TYPE_MISMATCH 0..8 .
+	"(null).a"	=null
 	"for x in (null) return x"	!TYPE_MISMATCH 9..15 for
 	"some x in (null) satisfies true"	!TYPE_MISMATCH 10..16 some
 	"every x in [1] satisfies (null)"	=null
@@ -2253,7 +2253,7 @@
 	"([]) instance of boolean"	=false
 	"([]) instance of Any"	=true
 	"([]) instance of Null"	=false
-	"([null]).a"	!TYPE_MISMATCH 0..10 .
+	"([null]).a"	=[null]
 	"for x in ([null]) return x"	=[null]
 	"some x in ([null]) satisfies true"	=true
 	"every x in [1] satisfies ([null])"	=null
@@ -2290,7 +2290,7 @@
 	"([1,\"a\",null]) instance of boolean"	=false
 	"([1,\"a\",null]) instance of Any"	=true
 	"([1,\"a\",null]) instance of Null"	=false
-	"({}).a"	!MISSING_FIELD 0..6 .
+	"({}).a"	=null
 	"for x in ({}) return x"	!?SUBSET_UNSUPPORTED 9..13 for
 	"some x in ({}) satisfies true"	!?SUBSET_UNSUPPORTED 10..14 some
 	"every x in [1] satisfies ({})"	=null

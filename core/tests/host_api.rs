@@ -1096,18 +1096,14 @@ fn shape_member_checks_include_dead_code_and_stop_at_expression_boundaries() {
         )])
         .unwrap();
     for (source, absent, present) in [
-        ("x.b", "null error MISSING_FIELD", "value null"),
+        ("x.b", "value null", "value null"),
         ("get value(x, \"b\")", "value null", "value null"),
         (
             "get entries(x).key",
             r#"value ["a","flag"]"#,
             r#"value ["a","flag","b"]"#,
         ),
-        (
-            "(x.a).gone",
-            "null error MISSING_FIELD",
-            "null error MISSING_FIELD",
-        ),
+        ("(x.a).gone", "value null", "value null"),
     ] {
         let p = env.compile(source).unwrap();
         cases.check(
@@ -1122,6 +1118,22 @@ fn shape_member_checks_include_dead_code_and_stop_at_expression_boundaries() {
         );
     }
     cases.finish();
+}
+
+#[test]
+fn declared_member_chain_propagates_absence_and_null() {
+    let child = Shape::context([("n", Shape::number())], []).unwrap();
+    let root = Shape::context([], [("b", child)]).unwrap();
+    let env = Environment::from_declarations([Declaration::new("x", root)]).unwrap();
+    let program = env.compile("x.b.n").unwrap();
+    for value in [object(&[]), object(&[("b", Value::Null)])] {
+        let input = env.prepare_input([("x", value)]).unwrap();
+        let outcome = program.evaluate_prepared(&input).unwrap();
+        assert!(
+            matches!(outcome, EvaluationOutcome::Value(Value::Null)),
+            "{outcome:?}"
+        );
+    }
 }
 
 #[test]
@@ -1407,9 +1419,10 @@ fn host_arguments_values_order_counts_and_effect_boundaries() {
             "compile SUBSET_UNSUPPORTED",
             vec![],
         ),
+        ("[mark(1),{}.a,mark(2)]", "value [1,null,2]", vec!["1", "2"]),
         (
-            "[mark(1),{}.a,mark(2)]",
-            "null error MISSING_FIELD",
+            r#"[mark(1),1 + "",mark(2)]"#,
+            "null error TYPE_MISMATCH",
             vec!["1"],
         ),
         (
@@ -1547,8 +1560,13 @@ fn callback_reports_preserve_warnings_errors_labels_and_call_site() {
         ),
         (
             "[notice(1),{}.a,notice(2)]",
-            r#"value null warnings ["FIRST", "SECOND"] error Some("MISSING_FIELD")"#,
-            "diagnostic MISSING_FIELD",
+            r#"value [1,null,2] warnings ["FIRST", "SECOND", "FIRST", "SECOND"] error None"#,
+            "value [1,null,2]",
+        ),
+        (
+            r#"[notice(1),1 + "",notice(2)]"#,
+            r#"value null warnings ["FIRST", "SECOND"] error Some("TYPE_MISMATCH")"#,
+            "diagnostic TYPE_MISMATCH",
         ),
         (
             "empty_warn()",

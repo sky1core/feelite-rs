@@ -57,8 +57,6 @@ fn each_construct_is_named_and_located() {
         ("[«1 > \"a\"»]", "TYPE_MISMATCH", ">"),
         ("[«1 >= \"a\"»]", "TYPE_MISMATCH", ">="),
         ("[«1 in 1»]", "SUBSET_UNSUPPORTED", "in"),
-        ("[«{a: 1}.b»]", "MISSING_FIELD", "."),
-        ("[«null.b»]", "TYPE_MISMATCH", "."),
         ("[«(1).b»]", "TYPE_MISMATCH", "."),
         ("{a: 1, «a»: 2}", "DUPLICATE_KEY", "a"),
         ("[«absent»]", "UNKNOWN_NAME", "absent"),
@@ -142,6 +140,26 @@ fn each_construct_is_named_and_located() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+    for (source, sibling) in [
+        ("[{a: 1}.b]", r#"[«1 + ""»]"#),
+        ("[null.b]", r#"[«1 + ""»]"#),
+    ] {
+        let outcome = environment.compile(source).unwrap().evaluate().unwrap();
+        let EvaluationOutcome::Value(value) = outcome else {
+            panic!("{source}: {outcome:?}");
+        };
+        assert_eq!(value.to_json(usize::MAX).unwrap(), b"[null]", "{source}");
+        let (error, range) = located(&environment, sibling);
+        assert_eq!(
+            (
+                error.code.as_ref(),
+                error.operation.as_ref(),
+                error.span.start..error.span.end
+            ),
+            ("TYPE_MISMATCH", "+", range),
+            "{sibling}"
+        );
+    }
 }
 
 #[test]

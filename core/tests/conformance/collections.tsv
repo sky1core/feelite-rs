@@ -18,9 +18,12 @@
 	"not(([null]))"	!?SUBSET_UNSUPPORTED 0..13 not
 	"is([not(true),not(true)][1],not(true))"	=true
 	"if true then not(true) else {}.missing"	=false
+	"if true then not(true) else 1 + \"\""	=false
 	"for x in [1,2] return not(true)"	=[false,false]
 	"if false then {}.missing else not(true)"	=false
+	"if false then 1 + \"\" else not(true)"	=false
 	"not(if false then {}.missing else true)"	=false
+	"not(if false then 1 + \"\" else true)"	=false
 	"not(negand: [null])"	!?SUBSET_UNSUPPORTED 0..19 not
 	"{p0:0,out:not(negand: p0)}.out"	!TYPE_MISMATCH 10..25 not
 	"{p0:[null],out:not(p0)}.out"	!?SUBSET_UNSUPPORTED 15..22 not
@@ -131,8 +134,11 @@
 	"is(count([1,2]),(count([1,2])))"	=true
 	"for x in [1,2] return count([1,2])"	=[2,2]
 	"if true then count([1,2]) else {}.missing"	=2
+	"if true then count([1,2]) else 1 + \"\""	=2
 	"count(if false then {}.missing else [1,2])"	=2
+	"count(if false then 1 + \"\" else [1,2])"	=2
 	"if false then {}.missing else count([1,2])"	=2
+	"if false then 1 + \"\" else count([1,2])"	=2
 	"is([count([1,2]),not(true)][1],count([1,2]))"	=true
 	"{p0:null,out:count(p0)}.out"	!INVALID_ARGUMENT 13..22 count
 	"{p0:0,out:count(list: p0)}.out"	!?SUBSET_UNSUPPORTED 10..25 count
@@ -316,9 +322,12 @@
 	"distinct values(\"\")"	!?SUBSET_UNSUPPORTED 0..19 distinct values
 	"distinct values(true)"	!?SUBSET_UNSUPPORTED 0..21 distinct values
 	"if true then distinct values([1,1,2]) else {}.missing"	=[1,2]
+	"if true then distinct values([1,1,2]) else 1 + \"\""	=[1,2]
 	"distinct values(if false then {}.missing else [1,1,2])"	=[1,2]
+	"distinct values(if false then 1 + \"\" else [1,1,2])"	=[1,2]
 	"for x in [1,2] return distinct values([1,1,2])"	=[[1,2],[1,2]]
 	"if false then {}.missing else distinct values([1,1,2])"	=[1,2]
+	"if false then 1 + \"\" else distinct values([1,1,2])"	=[1,2]
 	"is(distinct values([1,1,2]),(distinct values([1,1,2])))"	=true
 	"{p0:null,out:distinct values(p0)}.out"	!INVALID_ARGUMENT 13..32 distinct values
 	"{p0:0,out:distinct values(list: p0)}.out"	!?SUBSET_UNSUPPORTED 10..35 distinct values
@@ -772,9 +781,12 @@
 	"reverse(true)"	!?SUBSET_UNSUPPORTED 0..13 reverse
 	"is(reverse([1,2]),(reverse([1,2])))"	=true
 	"if true then reverse([1,2]) else {}.missing"	=[2,1]
+	"if true then reverse([1,2]) else 1 + \"\""	=[2,1]
 	"for x in [1,2] return reverse([1,2])"	=[[2,1],[2,1]]
 	"if false then {}.missing else reverse([1,2])"	=[2,1]
+	"if false then 1 + \"\" else reverse([1,2])"	=[2,1]
 	"reverse(if false then {}.missing else [1,2])"	=[2,1]
+	"reverse(if false then 1 + \"\" else [1,2])"	=[2,1]
 	"is([reverse([1,2]),not(true)][1],reverse([1,2]))"	=true
 	"{p0:null,out:reverse(p0)}.out"	!INVALID_ARGUMENT 13..24 reverse
 	"{p0:0,out:reverse(list: p0)}.out"	!?SUBSET_UNSUPPORTED 10..27 reverse
@@ -967,9 +979,12 @@
 	"flatten(true)"	!?SUBSET_UNSUPPORTED 0..13 flatten
 	"is(flatten([[1],2]),(flatten([[1],2])))"	=true
 	"if true then flatten([[1],2]) else {}.missing"	=[1,2]
+	"if true then flatten([[1],2]) else 1 + \"\""	=[1,2]
 	"flatten(if false then {}.missing else [[1],2])"	=[1,2]
+	"flatten(if false then 1 + \"\" else [[1],2])"	=[1,2]
 	"for x in [1,2] return flatten([[1],2])"	=[[1,2],[1,2]]
 	"if false then {}.missing else flatten([[1],2])"	=[1,2]
+	"if false then 1 + \"\" else flatten([[1],2])"	=[1,2]
 	"{p0:null,out:flatten(p0)}.out"	!INVALID_ARGUMENT 13..24 flatten
 	"is([flatten([[1],2]),not(true)][1],flatten([[1],2]))"	=true
 	"{p0:0,out:flatten(list: p0)}.out"	!?SUBSET_UNSUPPORTED 10..27 flatten
@@ -1307,8 +1322,11 @@
 	"{p0:[null],out:get entries(p0)}.out"	!?SUBSET_UNSUPPORTED 15..30 get entries
 	"{p0:[null],out:get entries(m: p0)}.out"	!?SUBSET_UNSUPPORTED 15..33 get entries
 	"if true then get entries({a:1}) else {}.missing"	=[{"key":"a","value":1}]
+	"if true then get entries({a:1}) else 1 + \"\""	=[{"key":"a","value":1}]
 	"get entries(if false then {}.missing else {a:1})"	=[{"key":"a","value":1}]
+	"get entries(if false then 1 + \"\" else {a:1})"	=[{"key":"a","value":1}]
 	"if false then {}.missing else get entries({a:1})"	=[{"key":"a","value":1}]
+	"if false then 1 + \"\" else get entries({a:1})"	=[{"key":"a","value":1}]
 	"for x in [1,2] return get entries({a:1})"	=[[{"key":"a","value":1}],[{"key":"a","value":1}]]
 {"p0":{}}	"get entries(p0)"	=[]
 	"get entries(({a:1}))"	=[{"key":"a","value":1}]
@@ -1449,8 +1467,11 @@
 	"{p0:0,out:context merge(p0)}.out"	!TYPE_MISMATCH 10..27 context merge
 	"is(context merge([{a:1}]),(context merge([{a:1}])))"	=true
 	"if true then context merge([{a:1}]) else {}.missing"	={"a":1}
+	"if true then context merge([{a:1}]) else 1 + \"\""	={"a":1}
 	"context merge(if false then {}.missing else [{a:1}])"	={"a":1}
+	"context merge(if false then 1 + \"\" else [{a:1}])"	={"a":1}
 	"if false then {}.missing else context merge([{a:1}])"	={"a":1}
+	"if false then 1 + \"\" else context merge([{a:1}])"	={"a":1}
 	"for x in [1,2] return context merge([{a:1}])"	=[{"a":1},{"a":1}]
 	"{p0:0,out:context merge(contexts: p0)}.out"	!TYPE_MISMATCH 10..37 context merge
 	"is([context merge([{a:1}]),not(true)][1],context merge([{a:1}]))"	=true
@@ -1516,8 +1537,11 @@
 	"context([{key:\"\",value:null}])"	!?SUBSET_UNSUPPORTED 0..30 context
 	"{p0:{},out:context(entries: p0)}.out"	!?SUBSET_UNSUPPORTED 11..31 context
 	"if true then context([{key:\"a\",value:1}]) else {}.missing"	={"a":1}
+	"if true then context([{key:\"a\",value:1}]) else 1 + \"\""	={"a":1}
 	"context(if false then {}.missing else [{key:\"a\",value:1}])"	={"a":1}
+	"context(if false then 1 + \"\" else [{key:\"a\",value:1}])"	={"a":1}
 	"if false then {}.missing else context([{key:\"a\",value:1}])"	={"a":1}
+	"if false then 1 + \"\" else context([{key:\"a\",value:1}])"	={"a":1}
 	"for x in [1,2] return context([{key:\"a\",value:1}])"	=[{"a":1},{"a":1}]
 	"is(context([{key:\"a\",value:1}]),(context([{key:\"a\",value:1}])))"	=true
 	"is([context([{key:\"a\",value:1}]),not(true)][1],context([{key:\"a\",value:1}]))"	=true
@@ -1549,33 +1573,33 @@
 	"[].a"	=[]
 {"r":{"é":2}}	"r.é"	=2
 	"0.a"	!TYPE_MISMATCH 0..3 .
-	"{}.a"	!MISSING_FIELD 0..4 .
+	"{}.a"	=null
 	"[1].a"	!TYPE_MISMATCH 0..5 .
 	"(-1).a"	!TYPE_MISMATCH 0..6 .
 	"\"\".a"	!TYPE_MISMATCH 0..4 .
-	"null.a"	!TYPE_MISMATCH 0..6 .
+	"null.a"	=null
 	"true.a"	!TYPE_MISMATCH 0..6 .
 	"{a:1}.if"	!!SYNTAX_ERROR 6..8
 {"z":{"a":1}}	"z.a"	=1
 {"r":{"a":1,"а":2}}	"r.a"	=1
 	"1.a"	!TYPE_MISMATCH 0..3 .
-{"z":{}}	"z.a"	!MISSING_FIELD 0..3 .
+{"z":{}}	"z.a"	=null
 	"[[1]].a"	!TYPE_MISMATCH 0..7 .
 	"\"a\".a"	!TYPE_MISMATCH 0..5 .
-{"z":null}	"z.a"	!TYPE_MISMATCH 0..3 .
+{"z":null}	"z.a"	=null
 	"false.a"	!TYPE_MISMATCH 0..7 .
 {"z":[]}	"z.a"	=[]
 	"{a:{b:2}}.a"	={"b":2}
 {"r":{"가":2,"𐐀":3}}	"r.가"	=2
 	"2.a"	!TYPE_MISMATCH 0..3 .
-	"{key:\"a\",value:1}.a"	!MISSING_FIELD 0..19 .
+	"{key:\"a\",value:1}.a"	=null
 	"\"가\".a"	!TYPE_MISMATCH 0..7 .
 {"z":true}	"z.a"	!TYPE_MISMATCH 0..3 .
 {"z":[{"a":1}]}	"z.a"	=[1]
 {"z":{"a":{"b":2}}}	"z.a"	={"b":2}
 {"r":{"가":2,"𐐀":3}}	"r.𐐀"	=3
 	"0.5.a"	!TYPE_MISMATCH 0..5 .
-{"z":{"key":"a","value":1}}	"z.a"	!MISSING_FIELD 0..3 .
+{"z":{"key":"a","value":1}}	"z.a"	=null
 {"z":[1]}	"z.a"	!TYPE_MISMATCH 0..3 .
 	"\"𐐀\".a"	!TYPE_MISMATCH 0..8 .
 {"z":false}	"z.a"	!TYPE_MISMATCH 0..3 .
@@ -1585,7 +1609,7 @@
 {"z":""}	"z.a"	!TYPE_MISMATCH 0..3 .
 {"r":{"b":1,"a":null}}	"r.b"	=1
 {"z":1}	"z.a"	!TYPE_MISMATCH 0..3 .
-{"z":[null]}	"z.a"	!TYPE_MISMATCH 0..3 .
+{"z":[null]}	"z.a"	=[null]
 {"z":"a"}	"z.a"	!TYPE_MISMATCH 0..3 .
 {"r":{"a":null,"b":1}}	"r.a"	=null
 {"z":2}	"z.a"	!TYPE_MISMATCH 0..3 .
@@ -1596,14 +1620,22 @@
 {"z":[1,"a",null]}	"z.a"	!TYPE_MISMATCH 0..3 .
 {"z":"𐐀"}	"z.a"	!TYPE_MISMATCH 0..3 .
 	"for x in [[1,2]] return x[1]"	=[1]
-	"for x in [1,{}.a] return 0"	!MISSING_FIELD 12..16 .
-	"for x in [1,{}.a] return null"	!MISSING_FIELD 12..16 .
-	"for x in [1,{}.a] return true"	!MISSING_FIELD 12..16 .
-	"for x in [1,2] return if x = 1 then 0 else {}.a"	!MISSING_FIELD 43..47 .
-	"for x in [1,{}.a] return false"	!MISSING_FIELD 12..16 .
-	"for x in [1,2] return if x = 1 then null else {}.a"	!MISSING_FIELD 46..50 .
-	"for x in [1,2] return if x = 1 then true else {}.a"	!MISSING_FIELD 46..50 .
-	"for x in [1,2] return if x = 1 then false else {}.a"	!MISSING_FIELD 47..51 .
+	"for x in [1,{}.a] return 0"	=[0,0]
+	"for x in [1,1 + \"\"] return 0"	!TYPE_MISMATCH 12..18 +
+	"for x in [1,{}.a] return null"	=[null,null]
+	"for x in [1,1 + \"\"] return null"	!TYPE_MISMATCH 12..18 +
+	"for x in [1,{}.a] return true"	=[true,true]
+	"for x in [1,1 + \"\"] return true"	!TYPE_MISMATCH 12..18 +
+	"for x in [1,2] return if x = 1 then 0 else {}.a"	=[0,null]
+	"for x in [1,2] return if x = 1 then 0 else 1 + \"\""	!TYPE_MISMATCH 43..49 +
+	"for x in [1,{}.a] return false"	=[false,false]
+	"for x in [1,1 + \"\"] return false"	!TYPE_MISMATCH 12..18 +
+	"for x in [1,2] return if x = 1 then null else {}.a"	=[null,null]
+	"for x in [1,2] return if x = 1 then null else 1 + \"\""	!TYPE_MISMATCH 46..52 +
+	"for x in [1,2] return if x = 1 then true else {}.a"	=[true,null]
+	"for x in [1,2] return if x = 1 then true else 1 + \"\""	!TYPE_MISMATCH 46..52 +
+	"for x in [1,2] return if x = 1 then false else {}.a"	=[false,null]
+	"for x in [1,2] return if x = 1 then false else 1 + \"\""	!TYPE_MISMATCH 47..53 +
 	"if 0 then 1 else 2"	=2
 	"if [] then 1 else 2"	=2
 	"if {} then 1 else 2"	=2
@@ -1648,22 +1680,32 @@
 	"every x in [0] satisfies x"	=null
 	"some x in 0 satisfies x"	!?SUBSET_UNSUPPORTED 10..11 some
 	"every x in 0 satisfies x"	!?SUBSET_UNSUPPORTED 11..12 every
-	"some x in [1,{}.a] satisfies 0"	!MISSING_FIELD 13..17 .
+	"some x in [1,{}.a] satisfies 0"	=null
+	"some x in [1,1 + \"\"] satisfies 0"	!TYPE_MISMATCH 13..19 +
 	"some x in {} satisfies x"	!?SUBSET_UNSUPPORTED 10..12 some
-	"every x in [1,{}.a] satisfies 0"	!MISSING_FIELD 14..18 .
+	"every x in [1,{}.a] satisfies 0"	=null
+	"every x in [1,1 + \"\"] satisfies 0"	!TYPE_MISMATCH 14..20 +
 	"every x in {} satisfies x"	!?SUBSET_UNSUPPORTED 11..13 every
 	"some x in \"\" satisfies x"	!?SUBSET_UNSUPPORTED 10..12 some
 	"some x in true satisfies x"	!?SUBSET_UNSUPPORTED 10..14 some
 	"every x in \"\" satisfies x"	!?SUBSET_UNSUPPORTED 11..13 every
 	"every x in true satisfies x"	!?SUBSET_UNSUPPORTED 11..15 every
-	"some x in [1,{}.a] satisfies null"	!MISSING_FIELD 13..17 .
-	"some x in [1,{}.a] satisfies true"	!MISSING_FIELD 13..17 .
-	"every x in [1,{}.a] satisfies null"	!MISSING_FIELD 14..18 .
-	"every x in [1,{}.a] satisfies true"	!MISSING_FIELD 14..18 .
+	"some x in [1,{}.a] satisfies null"	=null
+	"some x in [1,1 + \"\"] satisfies null"	!TYPE_MISMATCH 13..19 +
+	"some x in [1,{}.a] satisfies true"	=true
+	"some x in [1,1 + \"\"] satisfies true"	!TYPE_MISMATCH 13..19 +
+	"every x in [1,{}.a] satisfies null"	=null
+	"every x in [1,1 + \"\"] satisfies null"	!TYPE_MISMATCH 14..20 +
+	"every x in [1,{}.a] satisfies true"	=true
+	"every x in [1,1 + \"\"] satisfies true"	!TYPE_MISMATCH 14..20 +
 	"some x in [1,2] satisfies if x = 1 then true else {}.a"	=true
+	"some x in [1,2] satisfies if x = 1 then true else 1 + \"\""	=true
 	"every x in [1,2] satisfies if x = 1 then false else {}.a"	=false
-	"some x in [1,2] satisfies if x = 1 then 0 else {}.a"	!MISSING_FIELD 47..51 .
-	"every x in [1,2] satisfies if x = 1 then 0 else {}.a"	!MISSING_FIELD 48..52 .
+	"every x in [1,2] satisfies if x = 1 then false else 1 + \"\""	=false
+	"some x in [1,2] satisfies if x = 1 then 0 else {}.a"	=null
+	"some x in [1,2] satisfies if x = 1 then 0 else 1 + \"\""	!TYPE_MISMATCH 47..53 +
+	"every x in [1,2] satisfies if x = 1 then 0 else {}.a"	=null
+	"every x in [1,2] satisfies if x = 1 then 0 else 1 + \"\""	!TYPE_MISMATCH 48..54 +
 	"every x in [1] satisfies x"	=null
 	"some x in [] satisfies x"	=false
 	"some x in 1 satisfies x"	!?SUBSET_UNSUPPORTED 10..11 some
@@ -1674,10 +1716,14 @@
 	"some x in false satisfies x"	!?SUBSET_UNSUPPORTED 10..15 some
 	"every x in \"a\" satisfies x"	!?SUBSET_UNSUPPORTED 11..14 every
 	"every x in false satisfies x"	!?SUBSET_UNSUPPORTED 11..16 every
-	"some x in [1,{}.a] satisfies false"	!MISSING_FIELD 13..17 .
-	"every x in [1,{}.a] satisfies false"	!MISSING_FIELD 14..18 .
-	"some x in [1,2] satisfies if x = 1 then null else {}.a"	!MISSING_FIELD 50..54 .
-	"every x in [1,2] satisfies if x = 1 then null else {}.a"	!MISSING_FIELD 51..55 .
+	"some x in [1,{}.a] satisfies false"	=false
+	"some x in [1,1 + \"\"] satisfies false"	!TYPE_MISMATCH 13..19 +
+	"every x in [1,{}.a] satisfies false"	=false
+	"every x in [1,1 + \"\"] satisfies false"	!TYPE_MISMATCH 14..20 +
+	"some x in [1,2] satisfies if x = 1 then null else {}.a"	=null
+	"some x in [1,2] satisfies if x = 1 then null else 1 + \"\""	!TYPE_MISMATCH 50..56 +
+	"every x in [1,2] satisfies if x = 1 then null else {}.a"	=null
+	"every x in [1,2] satisfies if x = 1 then null else 1 + \"\""	!TYPE_MISMATCH 51..57 +
 	"every x in [[1]] satisfies x"	=null
 	"some x in [2] satisfies x"	=null
 	"some x in [[1]] satisfies x"	=null
@@ -1690,8 +1736,10 @@
 {"xs":true}	"some x in xs satisfies x"	!?SUBSET_UNSUPPORTED 10..12 some
 	"every x in \"가\" satisfies x"	!?SUBSET_UNSUPPORTED 11..16 every
 {"xs":true}	"every x in xs satisfies x"	!?SUBSET_UNSUPPORTED 11..13 every
-	"some x in [1,2] satisfies if x = 1 then false else {}.a"	!MISSING_FIELD 51..55 .
-	"every x in [1,2] satisfies if x = 1 then true else {}.a"	!MISSING_FIELD 51..55 .
+	"some x in [1,2] satisfies if x = 1 then false else {}.a"	=null
+	"some x in [1,2] satisfies if x = 1 then false else 1 + \"\""	!TYPE_MISMATCH 51..57 +
+	"every x in [1,2] satisfies if x = 1 then true else {}.a"	=null
+	"every x in [1,2] satisfies if x = 1 then true else 1 + \"\""	!TYPE_MISMATCH 51..57 +
 	"every x in [null] satisfies x"	=null
 	"some x in [-1] satisfies x"	=null
 	"some x in [null] satisfies x"	=null
@@ -1744,7 +1792,8 @@
 	"\"\" in true"	!?SUBSET_UNSUPPORTED 0..10 in
 	"null in \"\""	!?SUBSET_UNSUPPORTED 0..10 in
 	"true in \"\""	!?SUBSET_UNSUPPORTED 0..10 in
-	"1 in [1,{}.missing]"	!MISSING_FIELD 8..18 .
+	"1 in [1,{}.missing]"	=true
+	"1 in [1,1 + \"\"]"	!TYPE_MISMATCH 8..14 +
 {"a":0,"b":0}	"a in b"	!?SUBSET_UNSUPPORTED 0..6 in
 {"a":"","b":0}	"a in b"	!?SUBSET_UNSUPPORTED 0..6 in
 {"a":0,"b":""}	"a in b"	!?SUBSET_UNSUPPORTED 0..6 in
@@ -1892,22 +1941,27 @@
 	"null[\"\"]"	=null
 	"null[null]"	=null
 	"null[{}.a]"	=null
+	"null[1 + \"\"]"	=null
 	"[][item = {}.a]"	=[]
+	"[][item = 1 + \"\"]"	=[]
 	"null[[1][0.5]]"	=null
 	"null[count(1)]"	=null
 	"[1,2,3][2 < item]"	=[3]
 	"[1,2,3][2 = item]"	=[2]
 	"[1,2,3][2 > item]"	=[1]
 	"null[item = {}.a]"	=null
+	"null[item = 1 + \"\"]"	=null
 	"[1,2,3][2 != item]"	=[1,3]
 	"[1,2,3][2 <= item]"	=[2,3]
 	"[1,2,3][2 >= item]"	=[1,2]
 	"{r:null,s:0,i:r[s]}.i"	=null
-	"[][{}.a]"	!MISSING_FIELD 3..7 .
+	"[][{}.a]"	!?SUBSET_UNSUPPORTED 3..7 [
+	"[][1 + \"\"]"	!TYPE_MISMATCH 3..9 +
 {"r":null,"s":true}	"r[s]"	=null
 	"[][[]]"	!?SUBSET_UNSUPPORTED 3..5 [
 	"[][{}]"	!?SUBSET_UNSUPPORTED 3..5 [
 	"1[{}.a]"	!?SUBSET_UNSUPPORTED 0..1 [
+	"1[1 + \"\"]"	!?SUBSET_UNSUPPORTED 0..1 [
 	"[0][item instance of number]"	=[0]
 	"[][0.5]"	!?SUBSET_UNSUPPORTED 3..6 [
 	"[][\"\"]"	!?SUBSET_UNSUPPORTED 3..5 [
@@ -1922,7 +1976,8 @@
 	"1[[1][0.5]]"	!?SUBSET_UNSUPPORTED 0..1 [
 	"1[count(1)]"	!?SUBSET_UNSUPPORTED 0..1 [
 	"[4,5][\"\"]"	!?SUBSET_UNSUPPORTED 6..8 [
-	"[1][item = {}.a]"	!MISSING_FIELD 11..15 .
+	"[1][item = {}.a]"	=[]
+	"[1][item = 1 + \"\"]"	!TYPE_MISMATCH 11..17 +
 	"[4,5][null]"	!?SUBSET_UNSUPPORTED 6..10 [
 	"[4,5][true]"	!!SUBSET_UNSUPPORTED 6..10
 {"flag":true}	"null[false or flag]"	=null
@@ -1931,6 +1986,7 @@
 	"[][count(1)]"	!?SUBSET_UNSUPPORTED 3..11 count
 {"row":{"item":1}}	"[10,20][row.item]"	=10
 	"1[item = {}.a]"	!?SUBSET_UNSUPPORTED 0..1 [
+	"1[item = 1 + \"\"]"	!?SUBSET_UNSUPPORTED 0..1 [
 {"flag":true}	"null[(false or flag)]"	=null
 	"[1,2,3][1 < 2]"	!!SUBSET_UNSUPPORTED 8..13
 	"[1,2,3][1 = 2]"	!!SUBSET_UNSUPPORTED 8..13
@@ -1951,7 +2007,7 @@
 	"[0].a"	!TYPE_MISMATCH 0..5 .
 	"[{é:2},{},{é:2}].é"	=[2,null,2]
 	"[{a:1}].a"	=[1]
-	"[null].a"	!TYPE_MISMATCH 0..8 .
+	"[null].a"	=[null]
 	"[{a:1,а:2},{},{a:1,а:2}].a"	=[1,null,1]
 	"[{}].a"	=[null]
 	"[true].a"	!TYPE_MISMATCH 0..8 .
@@ -1963,7 +2019,7 @@
 {"z":0}	"[z].a"	!TYPE_MISMATCH 0..5 .
 	"[{a:null,b:1},{},{a:null,b:1}].b"	=[1,null,1]
 {"z":{"a":1}}	"[z].a"	=[1]
-{"z":null}	"[z].a"	!TYPE_MISMATCH 0..5 .
+{"z":null}	"[z].a"	=[null]
 	"[{b:1,a:null},{},{b:1,a:null}].b"	=[1,null,1]
 	"[{a:{b:2}}].a"	=[{"b":2}]
 {"z":true}	"[z].a"	!TYPE_MISMATCH 0..5 .
@@ -1977,7 +2033,8 @@
 	"{w:1,a:w,v:{w:2,a:w}.a,r:w}.a"	=1
 	"{a:b,b:2}"	!!SUBSET_UNSUPPORTED 3..4
 {"a":9,"b":8}	"{a:b,b:2}"	={"a":8,"b":2}
-	"{w:1,a:{}.missing,z:0}.a"	!MISSING_FIELD 7..17 .
+	"{w:1,a:{}.missing,z:0}.a"	=null
+	"{w:1,a:1 + \"\",z:0}.a"	!TYPE_MISMATCH 7..13 +
 	"{x:null,y:x}.y"	=null
 	"{x:true,y:x}.y"	=true
 {"z":0}	"{x:z,y:x}.y"	=0

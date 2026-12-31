@@ -699,36 +699,22 @@ fn project_member(
         Value::Context(context) => {
             let rows = context.as_slice().len();
             account_data(state, span, ".", lookup_units(rows, key))?;
-            value.get(key).cloned().ok_or_else(|| {
-                semantic_stop(
-                    Diagnostic::new(
-                        span,
-                        "MISSING_FIELD",
-                        "the context has no field with this name",
-                    )
-                    .at_operation("."),
-                )
-            })
+            Ok(value.get(key).cloned().unwrap_or(Value::Null))
         }
         Value::List(list) => {
             use crate::{ValueKind, value::Kinds};
             let layout = list.layout();
             let terminals = layout.projection;
-            if !terminals.fits(Kinds::of(ValueKind::Context)) {
-                let message = if terminals.contains(ValueKind::Null) {
-                    "a member cannot be selected from null"
-                } else {
-                    "member projection accepts a context or context list"
-                };
-                return Err(type_error(span, ".", message));
+            if !terminals.fits(Kinds::nullable(ValueKind::Context)) {
+                return Err(type_error(
+                    span,
+                    ".",
+                    "member projection accepts a context or context list",
+                ));
             }
             project_list(state, &mut RowReads::default(), span, list.as_slice(), key)
         }
-        Value::Null => Err(type_error(
-            span,
-            ".",
-            "a member cannot be selected from null",
-        )),
+        Value::Null => Ok(Value::Null),
         _ => Err(type_error(
             span,
             ".",

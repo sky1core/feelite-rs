@@ -24,6 +24,29 @@ fn operators_preserve_text_numeric_and_member_values() {
 }
 
 #[test]
+fn member_reads_propagate_null_through_chains_and_filters() {
+    for (source, expected) in [
+        ("{a:true}.b", "null"),
+        ("{a: null}.a.b", "null"),
+        ("{a: 1}.b.c", "null"),
+        (
+            r#"[{name:"keep"},{},null][item.name = "keep"]"#,
+            r#"[{"name":"keep"}]"#,
+        ),
+    ] {
+        let outcome = compile(source).unwrap().evaluate().unwrap();
+        let EvaluationOutcome::Value(value) = outcome else {
+            panic!("{source}: {outcome:?}");
+        };
+        assert_eq!(
+            value.to_json(usize::MAX).unwrap(),
+            expected.as_bytes(),
+            "{source}"
+        );
+    }
+}
+
+#[test]
 fn instance_of_binds_tighter_than_arithmetic_and_comparison() {
     for (source, expected) in [
         ("true = 1 instance of number", "true"),
@@ -71,17 +94,12 @@ fn instance_of_binds_tighter_than_arithmetic_and_comparison() {
 
 #[test]
 fn operator_domain_failures_preserve_diagnostics() {
-    for (source, expected, operation) in [
-        ("6 > false", "TYPE_MISMATCH", ">"),
-        ("{a:true}.b", "MISSING_FIELD", "."),
-    ] {
-        let outcome = compile(source).unwrap().evaluate().unwrap();
-        assert!(
-            matches!(&outcome, EvaluationOutcome::NullWithError(error)
-                if error.code == expected && error.operation.as_ref() == operation),
-            "{source}: {outcome:?}"
-        );
-    }
+    let outcome = compile("6 > false").unwrap().evaluate().unwrap();
+    assert!(
+        matches!(&outcome, EvaluationOutcome::NullWithError(error)
+            if error.code == "TYPE_MISMATCH" && error.operation.as_ref() == ">"),
+        "6 > false: {outcome:?}"
+    );
 
     let outcome = compile("true in [1,2]").unwrap().evaluate().unwrap();
     assert!(

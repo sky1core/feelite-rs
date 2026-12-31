@@ -342,14 +342,15 @@ fn observed_runtime_stop_preserves_the_diagnostic_at_the_root() {
     ] {
         assert_semantic_stop(source, span, "TYPE_MISMATCH", "+", "");
     }
-    // Absent context member is MISSING_FIELD.
-    assert_semantic_stop(
-        "[{a:1}.missing, 2]",
-        "{a:1}.missing",
-        "MISSING_FIELD",
-        ".",
-        "",
-    );
+    let program = compile("[{a:1}.missing, 2]").unwrap();
+    let outcome = program.evaluate().unwrap();
+    let EvaluationOutcome::Value(value) = outcome else {
+        panic!("{outcome:?}");
+    };
+    assert_eq!(value.to_json(usize::MAX).unwrap(), b"[null,2]");
+    let value = program.evaluate_value().unwrap();
+    assert_eq!(value.to_json(usize::MAX).unwrap(), b"[null,2]");
+    assert_semantic_stop(r#"[1 + "", 2]"#, r#"1 + """#, "TYPE_MISMATCH", "+", "");
     // FEEL 2.6 requires distinct keys in the reached context. Duplicate keys cause an ordinary
     // evaluation error.
     assert_semantic_stop("{a:1, a:2}", "a", "DUPLICATE_KEY", "a", "");
