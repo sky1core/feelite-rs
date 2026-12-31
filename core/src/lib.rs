@@ -9,6 +9,7 @@ mod environment;
 mod eval;
 mod evaluation_context;
 mod expression;
+mod expression_parser;
 mod host_callbacks;
 mod host_shapes;
 mod iteration;
@@ -46,6 +47,7 @@ pub use expression::{
     Argument, BinaryOperator, Call, CalledFunction, ContextLiteral, ContextLiteralEntry,
     Expression, ExpressionKind, IterationKind, ListLiteral,
 };
+pub use expression_parser::ExpressionParser;
 pub use host_callbacks::{
     HostCallReport, HostCallback, HostFunction, HostIssue, HostRegistrationError,
 };

@@ -95,7 +95,7 @@ def parser_body(raw, cursor, domain):
         raise ValueError("Expected the opaque parser in the atom probe")
     matches(raw, cursor, parser + ".bump")
     types = ("host_callbacks.ValidHostFunction", "host_shapes.Shape", "syntax.parser.LocalScope",
-             "syntax.parser.ExpressionStop", "syntax.parser.FilterItems")
+             "syntax.parser.ExpressionStop", "syntax.parser.FilterItems", "syntax.parser.ParseExtent")
     out = [copied(cursor, name, get(cursor, name)) for name in types]
     for name in ("syntax.token.TokenKind", "syntax.token.Token", "syntax.token.CompileTokens",
                  parser, "syntax.token.CompileTokens.read", parser + ".peek", parser + ".current",
@@ -639,10 +639,13 @@ def link(root, path):
             return copied(src, name, get(src, name))
         pos = parts.index(copy(cursor, "syntax.token.CompileTokens.read"))
         parts[pos:pos + 1] = read_body(cursor, probe("ReadProbe"))
-        filter_items = "syntax.parser.FilterItems"
-        if get(cursor, filter_items) != "axiom " + filter_items + " : Type":
-            raise ValueError("Expected opaque filter state")
-        parts[parts.index(copy(cursor, filter_items))] = copy(probe("DeclaredProbe"), filter_items)
+        declared = probe("DeclaredProbe")
+        for state in ("syntax.parser.FilterItems", "syntax.parser.ParseExtent"):
+            if get(cursor, state) != "axiom " + state + " : Type":
+                raise ValueError("Expected opaque parser state: " + state)
+            if not get(declared, state).startswith("inductive "):
+                raise ValueError("Missing parser state definition: " + state)
+            parts[parts.index(copy(cursor, state))] = copy(declared, state)
         parts[0] = header("LiteralCalls\nimport OutcomeCalls\nimport PrepareInputProbe", "AtomExtract")
         parts.insert(1, copy(probe("OptionsProbe"), "compile_options.MAX_SOURCE_BYTES"))
         for key in ("host_callbacks.ValidHostFunction", "host_shapes.Shape"):

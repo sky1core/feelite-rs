@@ -36,7 +36,7 @@ theorem fixtures_exist : FixturesExist := by
     membership_group := none, first_top_function := none,
     declarations := Slice.from [⟨toStr "x"⟩, ⟨toStr "y"⟩] hd,
     shapes := Slice.from [] (by simp), callbacks := Slice.from [] (by simp),
-    filter_items := .Outside }
+    filter_items := .Outside, extent := .Whole }
   refine ⟨p, rfl, ?_, rfl, ?_, fixed_depth p⟩
   · exact Slice.from_val _ _
   · exact Slice.from_val _ _

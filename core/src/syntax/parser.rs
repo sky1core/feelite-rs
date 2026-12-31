@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 mod entry;
+pub(super) mod prefix;
+
+pub(crate) use prefix::PrefixReader;
 
 use super::{ast::*, forms::NamedForms, names::*, token::*};
 use crate::{
@@ -201,6 +204,12 @@ struct Parser<'a> {
     shapes: &'a [crate::Shape],
     callbacks: &'a [crate::host_callbacks::ValidHostFunction],
     filter_items: FilterItems,
+    extent: ParseExtent,
+}
+
+enum ParseExtent {
+    Whole,
+    Prefix,
 }
 
 #[derive(Clone, Copy)]
@@ -839,6 +848,17 @@ impl<'a> Parser<'a> {
         }
     }
 
+    fn at_outer_prefix(&self) -> bool {
+        matches!(
+            self,
+            Self {
+                extent: ParseExtent::Prefix,
+                expression_stop: None,
+                ..
+            }
+        )
+    }
+
     fn tail_action(&mut self, precedence: u8) -> Result<TailAction, Diagnostic> {
         let token = self.current();
         let infix = |operator, binding| {
@@ -862,7 +882,13 @@ impl<'a> Parser<'a> {
             TokenKind::Word("then" | "else" | "return" | "satisfies" | "between") => {
                 TailAction::Stop
             }
-            TokenKind::Word(s) if keyword(s) => return Err(self.unexpected_token(token)),
+            TokenKind::Word(s) if keyword(s) => {
+                if self.at_outer_prefix() {
+                    TailAction::Stop
+                } else {
+                    return Err(self.unexpected_token(token));
+                }
+            }
             _ => TailAction::Stop,
         })
     }
@@ -934,8 +960,9 @@ impl<'a> Parser<'a> {
         {
             return Err(FunctionRestriction::ReturnedDeclaration.diagnostic(name.span));
         }
-        if matches!(self.current().kind, TokenKind::Word(word) if !keyword(word) || matches!(word, "true" | "false" | "null"))
-            || matches!(self.current().kind, TokenKind::Number(_))
+        if (matches!(self.current().kind, TokenKind::Word(word) if !keyword(word) || matches!(word, "true" | "false" | "null"))
+            || matches!(self.current().kind, TokenKind::Number(_)))
+            && !self.at_outer_prefix()
         {
             let token = self.current();
             return Err(self.unexpected_token(token));
@@ -994,8 +1021,9 @@ impl<'a> Parser<'a> {
         }
         let source_type = source_type.ok_or_else(|| excluded(span))?;
 
-        if matches!(suffix.kind, TokenKind::Number(_))
-            || matches!(suffix.kind, TokenKind::Word(word) if !keyword(word) || matches!(word,"true" | "false" | "null"))
+        if !self.at_outer_prefix()
+            && (matches!(suffix.kind, TokenKind::Number(_))
+                || matches!(suffix.kind, TokenKind::Word(word) if !keyword(word) || matches!(word,"true" | "false" | "null")))
         {
             return Err(excluded(span));
         }
@@ -1216,6 +1244,7 @@ pub(crate) fn parse_declared<'a>(
         shapes,
         callbacks,
         filter_items: FilterItems::Outside,
+        extent: ParseExtent::Whole,
     };
     let root = parser.expression()?;
     let stop = parser.current();
@@ -1307,6 +1336,7 @@ mod comparison_bindings_kani {
             shapes,
             callbacks: &[],
             filter_items: FilterItems::Outside,
+            extent: ParseExtent::Whole,
         }
     }
 

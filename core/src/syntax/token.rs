@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+mod stream;
+
+pub(super) use stream::{EndMarker, StreamingLexer};
+
 use super::{ast::Op, names};
 use crate::{Diagnostic, Span, number::literal};
 #[cfg(verus_keep_ghost)]
@@ -15,6 +19,7 @@ fn forbidden_in_source_text(ch: char) -> bool {
     names::excluded_non_ascii(ch)
 }
 
+#[inline(always)]
 fn exponent_width(s: &str) -> Option<usize> {
     let tail = s.strip_prefix(['e', 'E'])?;
     let unsigned = tail.strip_prefix(['+', '-']).unwrap_or(tail);
@@ -180,6 +185,7 @@ struct QuotedError {
 /// Decode the payload of a token beginning with a double quote.
 ///
 /// The borrowed UTF-8 suffix determines the error byte frontier.
+#[inline(always)]
 fn decode_quoted(raw: &str) -> Result<(usize, String), QuotedError> {
     const ESCAPES: &[(char, char)] = &[
         ('"', '"'),
@@ -359,6 +365,7 @@ impl<'a> Lexer<'a> {
         self.offset += ch.len_utf8();
     }
 
+    #[inline(always)]
     fn skip_trivia(&mut self) -> Result<(), Diagnostic> {
         loop {
             let rest = &self.source[self.offset..];
@@ -412,6 +419,7 @@ impl<'a> Lexer<'a> {
         }
     }
 
+    #[inline(always)]
     fn next(&mut self, text: &mut Vec<String>) -> Result<Token<'a>, Diagnostic> {
         self.skip_trivia()?;
 

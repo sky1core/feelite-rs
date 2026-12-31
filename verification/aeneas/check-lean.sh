@@ -772,7 +772,7 @@ printf '%s  %s\n' \
     4d1aec1bac1adc22287baa9fa1922e31af476ebd70405f051bc53f39818d3282 IntervalRun.lean \
     e57a9452ab7713e84103a2db745184ffdfc40a55561e456a80e4830355627627 IntervalCursor.lean \
     04b4ead278b18a9b7751d741e082c8bb6b2521397c94a10fd1bfc869e2dd3543 IntervalRowValue.lean \
-    db3fb4f74dd0be786d01a45382514398fe5934cd7a0514d39627ad3f80e8928e regenerate-and-compare.sh \
+    eb5e28d706faf83e11ccdefceb1ab4729b7434feae5d5e4ab0e0024700620b48 regenerate-and-compare.sh \
     75b7ac42a2e820cbe6f966369bef85b99d50f5eae4da9a2c8a365f65721734b1 IntervalMachine.lean \
     f7129c8c28e474457a53d59dbbd0a15316940bdfdb187964a600a9914d974ad9 IntervalLiteralRun.lean \
     92e06477df1730b0c0ea01ae277990dd247542f985d6dd3db41817f0b894ac24 IntervalBuilder.lean \
@@ -843,12 +843,12 @@ printf '%s  %s\n' \
     cbed1d0b3134003467086ae3f80b7f973fe4de82de184c58a85694a61cbfa2a8 LiteralFinish.lean \
     137570925792de2bf754175afc931e53804a021972a63c6dff74b4af6b453580 LiteralSequence.lean \
     c13b3a7e979c720c963d8f26f493207110a0dbb640c5232cf68e9654beac9f30 LiteralDecision.lean \
-    fc00500545f15bc44840c7ef8bc8c759e68f9d1bfbe14ccf51732ee3acc899ae extracted/AtomCalls.lean \
+    6b2af4ae5f022a26c0a26b1edecb83c0d75e5202f05187e4b27d8c9b2448e54a extracted/AtomCalls.lean \
     13f2eb30b9d1c413fcdddcbc56683faad530c516c3baa0c1b476c1e3bdc8a023 LiteralAtom.lean \
     7204165df62584aa93d8ea89f9bacc5bcb482ad1af8a10313ff764fb353eb074 LiteralSpelling.lean \
     17b4046678b584ceb57ef95d03cc7bec3c435fa5f0b3d3e4c09435a2966be225 LiteralSource.lean \
     5f48b6c1bf562a8352557a7bc5ce8cbf60990a821bda24a8d14e4cc7d586a271 prepare-literal-llbc.py \
-    e14506c0e81922c55818d2ee2f377de1a2f12678448ba8fe447b7eb73f708754 prepare-literal.py \
+    68ae1dc374efc18d021c81afef681cd2a00c00fed713a672f72ec2a2103349a3 prepare-literal.py \
     6b1a42a7b8fa957a9552c3c71899cc9953819bee48dd61308f24c915f1d21381 AxiomsArithmeticLiteral.txt \
     235c3f32801a093aa4c0abad9e329da0219c1fbcf615ca4832c4aa90e2c52f70 NumericDispatch.lean \
     b5e954576b96f08b2873687ff43f068287ae48aca73b639a130592a917766e91 OrderingNumbers.lean \
@@ -960,7 +960,7 @@ printf '%s  %s\n' \
     69d87dfaa04dee2f99b92e9cfbecf66e68ebe4da242c56fed9a42555a0b124fa ComparedSource.lean \
     65a52ea0974aee4fda6713ef348b3948d02fc823215508663c87c9726c8391a6 ComparisonBindings.lean \
     fbb4332b06dce879ddd000f1f8f8267cc752e3174a6e8798db419c5e68039d7c ComparisonFrames.lean \
-    d91b203b2f3c26fd9124304f88060ca983e855540950e565a9e85a38816528e3 ComparisonInput.lean \
+    74d11a635d3d2f25b0de5f3f80d8d1b5792ebb20b529f5f7741e4cb6cd51cc85 ComparisonInput.lean \
     aafa8deeff63632da56526a9f2886db604a187babb8e135d8a8c465d1cdbdc6a ComparisonLine.lean \
     a5ddea7216320a9f57880f6766a6c8bcad1f3bf6f32f10f23fdaf597dec1e61e ComparisonOperator.lean \
     7cc4d17c6d5e73aab821f89bf8f8ccd373041a3ae7fd733e9d8eb4b639672f61 ComparisonPair.lean \
@@ -985,12 +985,12 @@ printf '%s  %s\n' \
     359dc79800b304dd74702ac5291650a4337b8fa08277f5363ba0073bd21169bc IdentifierStart.lean \
     5da80729752b80b9ffa3d4bd97ae5b4c9555fff993d3dff8979a472e0a367301 InputLookupIndex.lean \
     4a01b0243de3c876459e61144c257a8b155792c34b7100bde67baa75a7a9bf7a LexerStart.lean \
-    0f3299209fa83eb9f946be869986198c00ffd82f31eccac3d7723a68328059bc extracted/ParserCalls.lean \
+    f8fcfb71a028842f5d8893e814437da2a8a959b6d3be9cb6726eab483480e40c extracted/ParserCalls.lean \
     69e775deb87dac6fbc505f2554c3f6d1958c389fa00a89fe579f731cd95c25c2 extracted/PlainCalls.lean \
     b0a2cb26568a07ec16f895ead077beb3424add2ac73672cb2688fc0f9f187109 extracted/ReferenceCalls.lean \
     7289742c45243590295870d600f25176468170b23ce492a053e40ad599a9acab TokenTrace.lean \
     640ce5218c70acaff297567853c04a41795c0ceee6a5d7dec95cba23170cae3d UnicodeSource.lean \
-    db9372f59b7102cf52dcf64c3d44757b458248c9c561b458f84dec85f1830c64 prepare-parser-llbc.py \
+    ec269393336739b26f4b64282d045f71ca90c5ae0e72f2220528b664ebf31169 prepare-parser-llbc.py \
     841c1ecb638ca918e621441f5d8c3ad47aeac8f6ee7de4e3a2f5e9ed2d604865 syntax_llbc.py \
     1dd7e628722e8d8eb79723f152f77e851502219c56823a296a2b9e07a4fdd245 extracted/FailureConversions.lean \
     c550a46674722548add6abdd933e5bfdd242fc8275b3696e746f8f4f0655bf0e prepare-failure-conversions.py \
@@ -1296,12 +1296,12 @@ printf '%s  %s\n' \
     a288371014ec836fed7df29588bf189d6f76093c6aad9d8cfd84001b049ce04e DecimalOrderProof.lean \
     baf91ff319170bea8b0f4a4bbef6250e1f3733c9493416fc75c08c69c8572199 numeric-order-external.py \
     d42e6100451e4016a401e54f5e50d5ceb6797b6dc547437468cb4408a242f906 extracted/ComparisonInfixProbe/TypesExternal.lean \
-    7932e1eb73fcc237fa9392b4ba0887ad0625ca2804d9581d03b086ed8c973ee2 extracted/ComparisonInfixProbe/Types.lean \
+    5f51845f41949fe39faa45835f8899bcb3d01fa9c18b9d4a9b0480f2a328edc3 extracted/ComparisonInfixProbe/Types.lean \
     26f77d30f45825115c212fbb7613fe2146f64a64af364fede7255e72465c57e4 extracted/ComparisonInfixProbe/FunsExternal.lean \
-    19e1e7cdc4c7dbb5b800cf121a5d2ad66e7664e323c751e8dcb95a378f3e4bcc extracted/ComparisonInfixProbe/Funs.lean \
+    e980d902502d9fde33b8424018ab8c7d91de38fffbd942ba728c1b5f8d063d81 extracted/ComparisonInfixProbe/Funs.lean \
     95d1d2187ff420128a86fe79460f2b81a1bc13cae8fff85322a7c22e3603ba40 ComparisonParseSpec.lean \
     2ad5974418f60697ce1bbecfc606b096ed5a5776dbbacb994ce7a36788d70835 ComparisonParseHostSpec.lean \
-    6b258d6e40256ce65ba5b11342732015ae6ffe3b55029ad304afb8fb16a53aca ComparisonParseHost.lean \
+    ab4e0b581b2d745d781b440f2a1cef0dc8c8df206480d24c2986727c7e879eb2 ComparisonParseHost.lean \
     5affa56a4371c88c96ee6adc847ed6dad9fb9e0757d1e45bb8a14948090b4ace ComparisonParseActions.lean \
     5c5c9b72b33b73c2aef312f48d0cdc9596d9037931229ed1516a450389154f91 ComparisonParseNode.lean \
     a1858b06d5b285800e2c9836319a8e57133eca482377e49c61d12a4b295bbb72 ComparisonParseProof.lean \

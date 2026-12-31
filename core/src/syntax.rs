@@ -16,7 +16,7 @@ pub(crate) use names::{
     RelationBuiltin, ScalarBuiltin, StringBuiltin, TranscendentalBuiltin, identifier, name_char,
     reserved_definition, valid_declaration_name, valid_raw_identifier,
 };
-pub(crate) use parser::parse_declared;
+pub(crate) use parser::{PrefixReader, parse_declared};
 pub(crate) use token::CompileTokens;
 
 /// Returns whether `text` has the form of an identifier: a nonempty name in

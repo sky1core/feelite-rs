@@ -68,6 +68,18 @@ pub struct ParsedExpression {
 }
 
 impl ParsedExpression {
+    pub(crate) fn from_reader(
+        root: syntax::Expr,
+        environment: &Environment,
+        source: Arc<SourceRecord>,
+    ) -> Self {
+        Self {
+            root,
+            environment: Some(environment.clone()),
+            source,
+        }
+    }
+
     pub fn expression(&self) -> Expression<'_> {
         let callbacks = match &self.environment {
             Some(env) => env.callbacks.as_ref(),

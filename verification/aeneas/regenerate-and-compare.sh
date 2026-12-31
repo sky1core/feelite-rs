@@ -1976,6 +1976,7 @@ launch FlowProbe 0 feelite \
 launch DeclaredProbe 0 feelite \
     --no-dedup-serialized-ast --start-from crate::syntax::parser::parse_declared --opaque crate \
     --include crate::syntax::parser::Parser --include crate::syntax::parser::FilterItems \
+    --include crate::syntax::parser::ParseExtent \
     --include crate::syntax::token::CompileTokens --include crate::syntax::token::Token \
     --include crate::syntax::token::TokenKind --include crate::syntax::ast::Op \
     --include crate::diagnostic::Span --include crate::syntax::parser::parse_declared
@@ -2026,6 +2027,7 @@ launch ComparisonInfixProbe 0 feelite \
     --start-from crate::syntax::parser::Parser::infix_tail \
     --start-from crate::syntax::parser::Parser::tail_action \
     --start-from crate::syntax::parser::Parser::leaf \
+    --include crate::syntax::parser::_::at_outer_prefix \
     --opaque crate::host_callbacks::ValidHostFunction \
     --opaque crate::host_shapes::Shape \
     --opaque crate::syntax::parser::_::unexpected_token \

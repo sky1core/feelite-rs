@@ -23,7 +23,7 @@ open AtomExtract.«syntax».parser (LocalScope)
 def initial (s : Str) (table : CompileTokens) (names : Slice Key) (shapes : Slice AtomExtract.host_shapes.Shape)
     (callbacks : Slice ValidHostFunction) : Parser :=
   ⟨s, table, 0#usize, Vec.new LocalScope, Vec.new LocalScope, none, true, none, none, none,
-    names, shapes, callbacks, .Outside⟩
+    names, shapes, callbacks, .Outside, .Whole⟩
 
 variable {s : Str} {table : CompileTokens} {names : Slice Key} {shapes : Slice AtomExtract.host_shapes.Shape}
   {callbacks : Slice ValidHostFunction} {q : Parser} {e : Expr} {d : Diagnostic} {ending : Span}

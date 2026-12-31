@@ -99,7 +99,7 @@ def plain(c):
 
 def parse_declared(c):
     seq = statements(function(c, "parse_declared"))
-    parsed, _ = branches(seq[52])
+    parsed, _ = branches(seq[55])
     call(c, parsed[11], "feelite::syntax::parser::current")
     test = parsed[16]
     _, _, labels = cases(c, test, "feelite::syntax::token::TokenKind")
