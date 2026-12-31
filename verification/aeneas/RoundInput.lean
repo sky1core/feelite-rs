@@ -145,24 +145,22 @@ theorem argumentFromWords : Checks.argumentFromWords :=
   fun text c => argument text (IntegerBoundary.contracts c)
 
 def Checks.null_argument : Prop :=
-  Text → ∀ (slots : feelite.number.WideSlots) (m : RoundingMode) (s : DecimalScale) (op : Str) (x : Option Number)
+  ∀ (slots : feelite.number.WideSlots) (m : RoundingMode) (s : DecimalScale) (op : Str) (x : Option Number)
       (y : Option (Option Number)) (span : Span),
     check_numeric_arguments span op (arity m) (ScalarRound.inputs x y) = .ok (.Ok ()) →
     x = none ∨ y = some none →
-    let failure := numeric span op (toStr "INVALID_ARGUMENT")
-      (toStr "this numeric argument does not accept null")
     evaluate slots s (builtin m) op (ScalarRound.inputs x y) span =
       match y with
       | some (some b) => do
         let projected ← integer_argument span op (.Number b)
         match projected with
         | .Err err => .ok (.Err err, slots)
-        | .Ok _ => .ok (.Err failure, slots)
-      | _ => .ok (.Err failure, slots)
+        | .Ok _ => .ok (.Ok .Null, slots)
+      | _ => .ok (.Ok .Null, slots)
 
 theorem null_argument : Checks.null_argument := by
-  intro text slots m s op x y span h absent
-  have call := ScalarRound.null_argument text slots m s op x y span h absent
+  intro slots m s op x y span h absent
+  have call := ScalarRound.null_argument slots m s op x y span h absent
   cases y with
   | none => simpa only [readScale, Std.bind_ok] using call
   | some y =>

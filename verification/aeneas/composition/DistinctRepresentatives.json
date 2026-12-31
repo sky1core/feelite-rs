@@ -36,6 +36,7 @@
     "Feelite.DistinctRepresentatives.context_key_reorder",
     "Feelite.DistinctRepresentatives.equivalent_pair_keeps_first",
     "Feelite.DistinctRepresentatives.evaluated",
+    "Feelite.DistinctRepresentatives.null_argument",
     "Feelite.DistinctRepresentatives.one_original_for_each_class",
     "Feelite.DistinctRepresentatives.select_iff",
     "Feelite.DistinctRepresentatives.source_order",

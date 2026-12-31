@@ -1,56 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 import json
 from pathlib import Path
-import re
 import sys
 
-from syntax_llbc import fresh_ids, function_items, name, nodes, reject, require, statements, variants
-
-
-def restore_call(c, call, mir):
-    match, = re.findall(
-        r"^fn eval::builtin_list::evaluate::\{closure#0\}\(.*"
-        r"fn\(\(\)\) -> std::result::Result<&'\?(\d+) \[value::Value\], eval::failure::EvaluationFailure> "
-        r"upvar_tys=\(&'\?\d+ diagnostic::Span, &'\?\d+ str, &'\?(\d+) \[value::Value\]\)\}\) "
-        r"-> std::result::Result<&'\?(\d+) \[value::Value\], eval::failure::EvaluationFailure> \{$",
-        mir, re.M)
-    output, captured, result = match
-    edges = set(re.findall(r"^\| '\?(\d+): '\?(\d+) due to BoringNoLocation at All\(", mir, re.M))
-    (parent, child), = re.findall(r"^\| where '\?(\d+): '\?(\d+)$", mir, re.M)
-    before, after = mir.split("| Free Region Constraints\n")
-    require(before and after.startswith(f"| where '?{parent}: '?{child}\n|\nfn "), "count read constraint")
-    for a, b in ((parent, captured), (child, output), (child, result)):
-        require((a, b) in edges and (b, a) in edges, "count read lifetimes")
-
-    signature = call["signature"]
-    env, unit = signature["inputs"]
-    receiver, closure, access = env["Untagged"]["Ref"]
-    identity = closure["Untagged"]["Adt"]
-    record = c["type_decls"][identity["id"]]
-    args = record["kind"]["Struct"]
-    outer = signature["output"]["Untagged"]["Adt"]
-    returned, _ = outer["generics"]["types"]
-    require(len(args) == 3 and record["item_meta"]["name"][-1] == {"Builtin": ["Closure", 0]}
-            and name(record) == "feelite::eval::builtin_list::evaluate"
-            and name(c["type_decls"][outer["id"]]) == "core::result::Result"
-            and signature["abi"] == "RustCall" and access == "Shared"
-            and unit["Untagged"]["Adt"]["builtin"] == "Tuple"
-            and not unit["Untagged"]["Adt"]["generics"]["types"], "count reader")
-
-    def lifetime(ty):
-        region, data, mode = ty["Untagged"]["Ref"]
-        item, _ = data["Untagged"]["Slice"]
-        require(mode == "Shared" and name(c["type_decls"][item["Untagged"]["Adt"]["id"]])
-                == "feelite::value::Value", "borrowed values")
-        return region
-
-    source, target = lifetime(args[2]["ty"]), lifetime(returned)
-    regions = identity["generics"]["regions"]
-    require(regions == [{"Var": {"Free": i}} for i in range(8)] and receiver == {"Var": {"Free": 8}}
-            and source == regions[7] and target == regions[4] and
-            [b["skip_binder"] for b in call["generics"]["outlives"]] == [[r, receiver] for r in regions],
-            "count reader inputs")
-    call["generics"]["outlives"].append({"regions": [], "outlives": [], "skip_binder": [source, target]})
+from syntax_llbc import declared, name, nodes, reject, require, statements, variants
 
 
 def drop_uncalled(c, path, method):
@@ -71,19 +24,21 @@ def drop_uncalled(c, path, method):
             item["methods"][slot] = None
 
 
-def prepare(c, mir):
-    def function(path):
-        f, = (f for f in c["fun_decls"] if f and name(f) == "feelite::" + path)
-        return f
-
-    restore_call(c, function("eval::builtin_list::evaluate::call"), mir)
-    fs = c["fun_decls"]
-    evaluate, = (f for f in fs if f and name(f) == "feelite::eval::builtin_list::evaluate"
-                 and f["signature"]["inputs"])
+def prepare(c):
+    evaluate = declared(c, "fun_decls", "eval::builtin_list::evaluate")
     arms, = (s["kind"]["Switch"] for s in statements(evaluate) if "Switch" in s["kind"])
     target, enum, labels = variants(c, arms["data"], "feelite::syntax::names::ListBuiltin")
+    pair, field = target["kind"]["Projection"]
     slots = evaluate["body"]["Structured"]["locals"]["locals"]
-    require(slots[2]["name"] == "operation" and target["kind"] == {"Local": 2}
+    pair_assign, = (s["kind"]["Assign"][1] for s in statements(evaluate)
+                    if "Assign" in s["kind"] and s["kind"]["Assign"][0] == pair)
+    operation, arguments = pair_assign["Aggregate"][1]
+    sources = tuple(next(s["kind"]["Assign"][1]["Use"][0]["Copy"][0]["kind"]
+                         for s in statements(evaluate) if "Assign" in s["kind"] and
+                         s["kind"]["Assign"][0] == value["Move"])
+                    for value in (operation, arguments))
+    require(field == {"Field": [None, 0]} and sources == ({"Local": 2}, {"Local": 5})
+            and slots[2]["name"] == "operation" and slots[5]["name"] == "args"
             and arms["data"]["fallback"] is None,
             "list builtin match")
     require(len(arms["data"]["branches"]) == len(labels), "list operation coverage")
@@ -102,17 +57,10 @@ def prepare(c, mir):
         if i != count:
             reject(branch["statements"])
     drop_uncalled(c, "core::iter::traits::iterator::Iterator", "cloned")
-    view = function("value::as_slice")
-    read = function("eval::builtin_collection::require_list")
-    wrapper = function("value::call_once")
-    instance = c["trait_impls"][wrapper["src"]["TraitImpl"]["impl_ref"]["id"]]
-    function_items(c, [(read, {view["def_id"]: 1})], fresh_ids(c), projection=view["def_id"],
-                   scope=([read, wrapper], [instance]))
 
 
 if __name__ == "__main__":
     raw = json.loads(Path(sys.argv[1]).read_bytes())
     require(not raw["has_errors"], "Charon errors")
-    mir, = (Path(sys.argv[1]).parent / "mir").glob("feelite.eval-builtin_list-evaluate-{closure#0}.*.nll.*.mir")
-    prepare(raw["translated"], mir.read_text())
+    prepare(raw["translated"])
     Path(sys.argv[2]).write_text(json.dumps(raw))

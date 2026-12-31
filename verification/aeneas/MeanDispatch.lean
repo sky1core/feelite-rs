@@ -102,7 +102,8 @@ def Dispatch (kind : NumericAggregate) (compute : SumDispatch.Calculation) : Pro
     eval_builtin_values s span (.Regular (.Aggregate (.Numeric kind))) op args =
       match SumArguments.request span op args with
       | .Err e => .ok (.Err e, s)
-      | .Ok xs => do
+      | .Ok none => SumDispatch.account s span op args.values (fun state => .ok (.Ok .Null, state))
+      | .Ok (some xs) => do
         let units ← SumDispatch.cost args.values
         let (paid, t) ← PowerBudgetExtract.eval.account_data s span op units
         match paid with

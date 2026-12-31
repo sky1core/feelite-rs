@@ -118,16 +118,15 @@ def Input : ScalarSingle.Function → Number → Prop
   | .absolute, a => SignClassified a
 
 def Checks.nulls : Prop :=
-  Text → NumericBinding.Library → Positional →
+  NumericBinding.Library → Positional →
   ∀ (slots : WideSlots) (s : DecimalScale) (span : Span) (op : Str) (f : ScalarSingle.Function),
     ProgramRound.PreparedUnchanged slots s span (builtin f) op (single .Null)
-      (.Err (numeric span op (toStr "INVALID_ARGUMENT")
-        (toStr "this numeric argument does not accept null")))
+      (.Ok .Null)
 
 theorem nulls : Checks.nulls := by
-  intro text binding pos slots s span op f
+  intro binding pos slots s span op f
   exact ⟨_, RoundInput.bindSingle pos span op (builtin f) .Null,
-    ScalarSingle.null_argument text slots f s op span
+    ScalarSingle.null_argument slots f s op span
       (NumericBinding.single binding span op none)⟩
 
 def Calculated (f : ScalarSingle.Function) (q : ℚ) (span : Span) (op : Str)

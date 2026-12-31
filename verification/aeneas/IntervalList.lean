@@ -40,34 +40,28 @@ theorem open_numbers (site : IterationSite) (last : Span) (operation : Str)
             .ok (.Err failure)
           else
             let lb ← ListBuilder.new
-            .ok (.Ok ⟨.Inclusive lo hi, .List lb⟩)) := by
-  unfold open_iteration
-  simp only [endpoint_number, Std.bind_ok, core.result.Result.Insts.CoreOpsTry.branch, kind, Cursor.inclusive]
-  conv =>
-    lhs
-    change Std.bind (endpoint_number last operation (.Number b)) _
-    rw [show endpoint_number last operation (.Number b) = .ok (.Ok b) from rfl, Std.bind_ok]
-  simp only [Std.bind_ok]
+            .ok (.Ok (some ⟨.Inclusive lo hi, .List lb⟩))) := by
+  simp only [open_iteration, endpoint_number, Std.uncurry_apply_pair, Std.bind_ok, kind, Cursor.inclusive,
+    core.result.Result.Insts.CoreOpsTry.branch, core.option.Option.map,
+    open_iteration.closure.Insts.CoreOpsFunctionFnOnceTupleNumberResultI64EvaluationFailure.call_once,
+    open_iteration.closure_1.Insts.CoreOpsFunctionFnOnceTupleNumberResultI64EvaluationFailure.call_once,
+    LinearIntervalExtract.core.option.OptionResult.transpose, bind_tc_eq, Std.bind_assoc]
   congr 1
   funext left
   cases left with
   | Err e =>
-    dsimp only
     simp only [Std.bind_ok, core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
       core.convert.FromSame.from, bind_tc_ok]
   | Ok lo =>
-    dsimp only
     simp only [Std.bind_ok]
     congr 1
     funext right
     cases right with
     | Err e =>
-      dsimp only
       simp only [Std.bind_ok, core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
         core.convert.FromSame.from, bind_tc_ok]
-    | Ok hi =>
-      dsimp only
-      simp only [Std.bind_ok]
+    | Ok hi => simp only [Std.bind_ok]
+
 
 theorem open_ascending (point : IterationSite) (last : Span) (operation : Str)
     (a b : feelite.number.Number) (lo hi : I64) (out : ListBuilder)
@@ -76,7 +70,7 @@ theorem open_ascending (point : IterationSite) (last : Span) (operation : Str)
     (right : LinearIntervalExtract.eval.iteration_endpoint last operation b = .ok (.Ok hi))
     (ascending : lo.val ≤ hi.val) (empty : ListBuilder.new = .ok out) :
     open_iteration point operation (.Number a) (some (last, .Number b)) =
-      .ok (.Ok ⟨.Inclusive lo hi, .List out⟩) := by
+      .ok (.Ok (some ⟨.Inclusive lo hi, .List out⟩)) := by
   have order : ¬ lo > hi := not_lt.mpr ascending
   simp only [open_numbers point last operation a b kind, left, right, Std.bind_ok, ite_eq_right order, empty]
 

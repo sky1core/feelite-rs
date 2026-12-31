@@ -343,7 +343,8 @@ def index_dependencies(source, here):
              "(self : Option T) (default : U) (f : F) : Result U", ": Option T → U → F → Result U")):
         old = declaration(ref, key)
         actual = declaration(source, key)
-        if compact(actual) != once(compact(old.partition(":=")[0]), args, arrow).replace("def ", "axiom ", 1):
+        expected = once(compact(old.partition(":=")[0]), args, arrow).replace("def ", "axiom ", 1)
+        if compact(actual) not in (expected, compact(old)):
             raise ValueError("Different index option operation " + key)
         source = once(source, definition(source, key) + "\n\n", "")
         names[key] = target + "." + key

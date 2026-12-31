@@ -401,7 +401,7 @@ def Checks.delivered : Prop :=
             (ResultOf out span op state)) ∧
         ∀ (a b : Evaluation) (args : BuiltinArguments) (units : Usize),
           SumArguments.Backing → Transpose →
-          SumArguments.request span op args = .Ok s → cost args.values = .ok units →
+          SumArguments.request span op args = .Ok (some s) → cost args.values = .ok units →
           PowerBudgetExtract.eval.account_data a span op units = .ok (.Ok (), b) →
           Run (SelectedCloneReturns out)
             (eval_builtin_values a span (.Regular (.Aggregate (.Numeric .Mode))) op args)

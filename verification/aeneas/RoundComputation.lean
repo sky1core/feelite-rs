@@ -85,14 +85,13 @@ def Nulls : Prop :=
     (∀ b, y = some (some b) → IsNarrow b ∨ WideReads) →
     let run := PreparedUnchanged slots s span (builtin m) op (ScalarRound.inputs x y)
     (Fractional y → run (.Err (.SubsetStop (diagnostic span op)))) ∧
-    (¬ Fractional y → run (.Err (PowerDiagnostics.numeric span op (toStr "INVALID_ARGUMENT")
-      (toStr "this numeric argument does not accept null"))))
+    (¬ Fractional y → run (.Ok .Null))
 
 def Checks.nulls : Prop := Text → NumericBinding.Library → feelite.Feelite.IntegerProjectionPremises.Contracts → Positional → Nulls
 
 theorem nulls : Checks.nulls := by
   intro text binding integers pos slots span op m s x y valid absent reads
-  have rejected := RoundInput.null_argument text slots m s op x y span
+  have rejected := RoundInput.null_argument slots m s op x y span
     (admitted binding span op m x y valid) absent
   cases y with
   | none =>

@@ -11,25 +11,6 @@ pub(super) fn failure(span: Span, name: &str, message: &str) -> EvaluationFailur
     )
 }
 
-pub(super) fn require_list<'a>(
-    span: Span,
-    name: &str,
-    value: &'a Value,
-) -> EvaluationResult<&'a [Value]> {
-    require_list_collection(span, name, value).map(Collection::as_slice)
-}
-
-pub(super) fn require_list_collection<'a>(
-    span: Span,
-    name: &str,
-    value: &'a Value,
-) -> EvaluationResult<&'a Collection<Value>> {
-    match value {
-        Value::List(list) => Ok(list),
-        _ => Err(failure(span, name, "a list value is required")),
-    }
-}
-
 pub(super) struct ListBuilder {
     values: Vec<Value>,
     logical_size: iteration_output::Size,
@@ -83,10 +64,11 @@ pub(super) fn concatenate(
     let mut layout = ValueLayout::empty();
     let mut count = 0usize;
     for value in args {
-        if let Value::List(list) = value {
-            count = count.saturating_add(list.as_slice().len());
-            layout.extend_list(list);
-        }
+        let Value::List(list) = value else {
+            return Ok(Value::Null);
+        };
+        count = count.saturating_add(list.as_slice().len());
+        layout.extend_list(list);
     }
     state.list_from(span, name, count, || {
         let mut rows = Vec::with_capacity(count);
@@ -102,20 +84,15 @@ pub(super) fn relation(
     span: Span,
     args: &[Value],
 ) -> EvaluationResult<Value> {
-    match relation {
-        CR::Contains => {
-            let items = require_list(span, name, &args[0])?;
-            Ok(Value::Boolean(builtin_collection_equal::contains(
-                items, &args[1],
-            )))
+    match (relation, args) {
+        (CR::Contains, [Value::List(list), needle]) => Ok(Value::Boolean(
+            builtin_collection_equal::contains(list.as_slice(), needle),
+        )),
+        (CR::IndexOf, [Value::List(list), needle]) => {
+            index_of(state, span, name, list.as_slice(), needle)
         }
-        CR::IndexOf => {
-            let items = require_list(span, name, &args[0])?;
-            index_of(state, span, name, items, &args[1])
-        }
-        CR::Is => Ok(Value::Boolean(builtin_collection_equal::identical(
-            &args[0], &args[1],
-        ))),
+        (CR::Is, [a, b]) => Ok(Value::Boolean(builtin_collection_equal::identical(a, b))),
+        _ => Ok(Value::Null),
     }
 }
 
@@ -127,15 +104,7 @@ pub(super) fn range_relation(
 ) -> EvaluationResult<Value> {
     let (a, b) = (&args[0], &args[1]);
     if matches!(a, Value::Null) || matches!(b, Value::Null) {
-        return Err(semantic_stop(
-            Diagnostic::new(
-                span,
-                "INVALID_ARGUMENT",
-                "range relationships require nonnull arguments",
-            )
-            .at_operation(name)
-            .with_cause("DMN-1.6/Table79"),
-        ));
+        return Ok(Value::Null);
     }
     match relation {
         R::Coincides => Ok(Value::Boolean(builtin_collection_equal::scalar_identical(
@@ -167,9 +136,12 @@ pub(super) fn distinct_rows(
     state: &mut Evaluation<'_>,
     span: Span,
     name: &str,
-    args: &[Value],
+    args: BuiltinArguments<'_>,
 ) -> EvaluationResult<Value> {
-    let rows = builtin_collection_equal::distinct(list_items(args))
+    if args.kinds.contains(crate::ValueKind::Null) {
+        return Ok(Value::Null);
+    }
+    let rows = builtin_collection_equal::distinct(list_items(args.values))
         .cloned()
         .collect();
     state.list(span, name, rows)

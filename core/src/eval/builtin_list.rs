@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 use super::{
     builtin_binding::IntegerSlots,
-    builtin_collection::{ListBuilder, failure, require_list},
+    builtin_collection::{ListBuilder, failure},
     *,
 };
 use crate::syntax::{BooleanListBuiltin, ListBuiltin as L};
@@ -52,9 +52,13 @@ pub(super) fn sublist_rows<'a>(
     name: &str,
     args: &'a [Value],
     integers: &IntegerSlots,
-) -> EvaluationResult<&'a [Value]> {
-    let list = require_list(span, name, &args[0])?;
-    sublist(span, name, list, integers)
+) -> EvaluationResult<Option<&'a [Value]>> {
+    let ([Value::List(list), Value::Number(_)]
+    | [Value::List(list), Value::Number(_), Value::Number(_)]) = args
+    else {
+        return Ok(None);
+    };
+    sublist(span, name, list.as_slice(), integers).map(Some)
 }
 
 fn sublist<'a>(
@@ -90,16 +94,12 @@ pub(super) fn evaluate(
     args: &[Value],
     integer: Option<i64>,
 ) -> EvaluationResult<Value> {
-    let list = || require_list(span, name, &args[0]);
-    match operation {
-        L::Count => {
-            let list = list()?;
-
-            Ok(count(list))
-        }
-        L::Sublist => state.list(span, name, args.to_vec()),
-        L::Append | L::InsertBefore => {
-            let list = list()?;
+    match (operation, args) {
+        (L::Count, [Value::List(list)]) => Ok(count(list.as_slice())),
+        (L::Sublist, _) => state.list(span, name, args.to_vec()),
+        (L::Append, [Value::List(list), ..])
+        | (L::InsertBefore, [Value::List(list), Value::Number(_), _]) => {
+            let list = list.as_slice();
             let len = list.len();
             let (at, extra) = if operation == L::Append {
                 (len, &args[1..])
@@ -112,8 +112,8 @@ pub(super) fn evaluate(
             let (before, after) = list.split_at(at);
             state.list(span, name, [before, extra, after].concat())
         }
-        L::Remove => {
-            let list = list()?;
+        (L::Remove, [Value::List(list), Value::Number(_)]) => {
+            let list = list.as_slice();
             let at = position(span, name, integer, list.len())?;
             state.list(
                 span,
@@ -121,31 +121,27 @@ pub(super) fn evaluate(
                 list[..at].iter().chain(&list[at + 1..]).cloned().collect(),
             )
         }
-        L::Replace => {
-            let list = list()?;
+        (L::Replace, [Value::List(list), Value::Number(_), value]) => {
+            let list = list.as_slice();
             let at = position(span, name, integer, list.len())?;
             state.list(
                 span,
                 name,
                 list[..at]
                     .iter()
-                    .chain([&args[2]])
+                    .chain([value])
                     .chain(&list[at + 1..])
                     .cloned()
                     .collect(),
             )
         }
-        L::Reverse => {
-            let list = list()?;
-
-            state.list(span, name, list.iter().rev().cloned().collect())
+        (L::Reverse, [Value::List(list)]) => {
+            state.list(span, name, list.as_slice().iter().rev().cloned().collect())
         }
-        L::Flatten => {
-            let rows = list()?;
-            let layout = args[0].layout();
-
-            flatten(state, span, name, rows, layout.height)
+        (L::Flatten, [Value::List(list)]) => {
+            flatten(state, span, name, list.as_slice(), args[0].layout().height)
         }
+        _ => Ok(Value::Null),
     }
 }
 

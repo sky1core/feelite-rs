@@ -238,8 +238,15 @@ fn eval_builtin_values(
         Builtin::BooleanList(mode) => {
             let input = builtin_binding::bind_boolean(span, operation, args)?;
 
-            account_data(state, span, operation, data_units(input.len(), 0))?;
-            return Ok(builtin_list::evaluate_boolean(input, mode));
+            account_data(
+                state,
+                span,
+                operation,
+                data_units(input.map_or(0, <[Value]>::len), 0),
+            )?;
+            return Ok(input.map_or(Value::Null, |items| {
+                builtin_list::evaluate_boolean(items, mode)
+            }));
         }
         Builtin::Regular(builtin) => builtin,
     };
@@ -251,7 +258,10 @@ fn eval_builtin_values(
         ListBuiltin as List, RegularBuiltin,
     };
     if let RegularBuiltin::Collection(C::List(List::Sublist)) = builtin {
-        values = builtin_list::sublist_rows(span, operation, values, &integers)?;
+        let Some(rows) = builtin_list::sublist_rows(span, operation, values, &integers)? else {
+            return Ok(Value::Null);
+        };
+        values = rows;
     }
     let read = match builtin {
         RegularBuiltin::Scalar(_)
@@ -309,7 +319,7 @@ fn eval_builtin_values(
         RegularBuiltin::Collection(C::BulkList(bulk)) => match bulk {
             Bulk::Concatenate => builtin_collection::concatenate(state, span, operation, values),
             Bulk::Distinct | Bulk::Union => {
-                builtin_collection::distinct_rows(state, span, operation, values)
+                builtin_collection::distinct_rows(state, span, operation, args)
             }
         },
         RegularBuiltin::Collection(C::CollectionRelation(relation)) => {
@@ -330,7 +340,10 @@ fn eval_builtin_values(
         RegularBuiltin::Aggregate(aggregate) => {
             let bound = builtin_aggregate::inputs(aggregate, span, args, operation)?;
             account_data(state, span, operation, content_units(args.values))?;
-            builtin_aggregate::evaluate(state, bound, span, operation)
+            match bound {
+                Some(bound) => builtin_aggregate::evaluate(state, bound, span, operation),
+                None => Ok(Value::Null),
+            }
         }
     }
 }

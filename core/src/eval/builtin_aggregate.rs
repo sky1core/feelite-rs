@@ -47,19 +47,27 @@ pub(super) fn inputs<'a>(
     span: Span,
     args: BuiltinArguments<'a>,
     name: &str,
-) -> EvaluationResult<BoundAggregate<'a>> {
+) -> EvaluationResult<Option<BoundAggregate<'a>>> {
     let domain = match operation {
         Aggregate::Numeric(_) => ItemDomain::Number,
         Aggregate::Extremum(_) => ItemDomain::Comparable,
     };
-    let (values, kinds) = builtin_binding::call_items(span, name, args, domain)?;
+    let Some((values, kinds)) = builtin_binding::call_items(span, name, args, domain)? else {
+        return Ok(None);
+    };
     let only = |kind| kinds.fits(Kinds::of(kind));
-    let refused = || builtin_binding::refused_items(span, name, args, kinds, domain);
-    Ok(match operation {
+    let refused = || {
+        if domain.takes(kinds) {
+            Ok(None)
+        } else {
+            Err(builtin_binding::item_type_error(span, name, args, domain))
+        }
+    };
+    Ok(Some(match operation {
         Aggregate::Numeric(numeric) if only(ValueKind::Number) => {
             BoundAggregate::Numeric(numeric, values)
         }
-        Aggregate::Numeric(_) => return Err(refused()),
+        Aggregate::Numeric(_) => return refused(),
         Aggregate::Extremum(direction) => match values.split_first() {
             None => BoundAggregate::EmptyExtremum,
             Some((Value::Number(first), tail)) if only(ValueKind::Number) => {
@@ -68,9 +76,9 @@ pub(super) fn inputs<'a>(
             Some((Value::String(first), tail)) if only(ValueKind::String) => {
                 BoundAggregate::StringExtremum(direction, first, tail)
             }
-            Some(_) => return Err(refused()),
+            Some(_) => return refused(),
         },
-    })
+    }))
 }
 
 pub(super) fn evaluate(

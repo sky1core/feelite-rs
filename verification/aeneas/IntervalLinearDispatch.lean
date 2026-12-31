@@ -116,7 +116,7 @@ theorem first
     (right : LinearIntervalExtract.eval.iteration_endpoint last operation b = .ok (.Ok hi))
     (order : lo.val ≤ hi.val) (low : -(10 ^ 18 : Int) < lo.val) (high : hi.val < 10 ^ 18) :
     ∃ row item queued next,
-      open_iteration point operation (.Number a) (some (last, .Number b)) = .ok (.Ok row) ∧
+      open_iteration point operation (.Number a) (some (last, .Number b)) = .ok (.Ok (some row)) ∧
       row.next = .ok (some (.Number item), queued) ∧ IntervalCursor.Encodes item lo.val ∧ IntervalCursor.Exact item lo ∧
       queued.cursor = .Inclusive next hi ∧ next.val = lo.val + 1 ∧
       queued.result = .List IntervalBuilder.empty := by
@@ -174,7 +174,11 @@ def Checks.dispatch : Prop :=
       | .Err e =>
         step_outlined.with_labels operation s p m site (.BeginIteration dest sourceOperand id) =
           .ok (.Err e, s, afterEnd)
-      | .Ok row =>
+      | .Ok none =>
+        step_outlined.with_labels operation s p m site (.BeginIteration dest sourceOperand id) = (do
+          let written ← afterEnd.write dest .Null
+          .ok (.Ok (), s, {written with pc := point.done}))
+      | .Ok (some row) =>
         ∃ (lo hi next : I64) (n : Number) (queued : Iteration) (bound : Machine) (rows : alloc.vec.Vec Iteration),
           row.cursor = .Inclusive lo hi ∧ IntervalCursor.Encodes n lo.val ∧ IntervalCursor.Exact n lo ∧
           next.val = lo.val + 1 ∧ queued.cursor = .Inclusive next hi ∧ queued.result = row.result ∧
@@ -198,25 +202,28 @@ theorem dispatch : Checks.dispatch := by
   | Err e =>
     exact begin_open_refused_labels s p m afterSource afterEnd site point dest id sourceOperand a _
       e slot sourceRead endpoints operation ran
-  | Ok row =>
-    have initialized : ∃ lo hi, row = ⟨.Inclusive lo hi, .List IntervalBuilder.empty⟩ ∧
-        IntervalEndpoints.permitted lo.val ∧ IntervalEndpoints.permitted hi.val ∧ lo.val ≤ hi.val := by
-      cases a <;> cases b <;> simp only [IntervalEndpoints.Opened, reduceCtorEq] at spec
-      rcases spec with ⟨_, _, impossible⟩ | ⟨_, _, _, _, impossible⟩ | ⟨lo, hi, left, right, out⟩
-      · contradiction
-      · contradiction
-      · rcases out with ⟨_, impossible⟩ | ⟨asc, eq⟩
-        · contradiction
-        · exact ⟨lo, hi, core.result.Result.Ok.inj eq, left.2, right.2, asc⟩
-    obtain ⟨lo, hi, rowEq, loBound, hiBound, ascending⟩ := initialized
-    have position : row.cursor = .Inclusive lo hi := by rw [rowEq]
-    obtain ⟨n, queued, next, encodes, built, bumped, atNext, same, readNext⟩ :=
-      IntervalCursor.advance abs row lo hi position loBound.1 hiBound.2 ascending
-    obtain ⟨bound, rows, write, pushed⟩ := install (.Number n) queued
-    exact ⟨lo, hi, next, n, queued, bound, rows, position, encodes,
-      IntervalCursor.exact_value abs lo n built, bumped, atNext, same, write, pushed,
-      begin_firstRow_labels s p m afterSource afterEnd bound site point dest id sourceOperand a (.Number n)
-        _ row queued rows slot sourceRead endpoints operation ran readNext write pushed⟩
+  | Ok opened =>
+    cases opened with
+    | none =>
+      exact begin_null_labels s p m afterSource afterEnd site point dest id sourceOperand a _
+        slot sourceRead endpoints operation ran
+    | some row =>
+      have initialized : ∃ lo hi, row = ⟨.Inclusive lo hi, .List IntervalBuilder.empty⟩ ∧
+          IntervalEndpoints.permitted lo.val ∧ IntervalEndpoints.permitted hi.val ∧ lo.val ≤ hi.val := by
+        cases a <;> cases b <;>
+          simp only [IntervalEndpoints.Opened, core.result.Result.Ok.injEq, reduceCtorEq,
+            and_false, exists_false, false_or, or_false] at spec
+        obtain ⟨lo, hi, left, right, asc, eq⟩ := spec
+        exact ⟨lo, hi, by simpa only [Option.some.injEq] using eq, left.2, right.2, asc⟩
+      obtain ⟨lo, hi, rowEq, loBound, hiBound, ascending⟩ := initialized
+      have position : row.cursor = .Inclusive lo hi := by rw [rowEq]
+      obtain ⟨n, queued, next, encodes, built, bumped, atNext, same, readNext⟩ :=
+        IntervalCursor.advance abs row lo hi position loBound.1 hiBound.2 ascending
+      obtain ⟨bound, rows, write, pushed⟩ := install (.Number n) queued
+      exact ⟨lo, hi, next, n, queued, bound, rows, position, encodes,
+        IntervalCursor.exact_value abs lo n built, bumped, atNext, same, write, pushed,
+        begin_firstRow_labels s p m afterSource afterEnd bound site point dest id sourceOperand a (.Number n)
+          _ row queued rows slot sourceRead endpoints operation ran readNext write pushed⟩
 
 def Checks.dispatchFromWords : Prop :=
   ∀ (_text : PowerDiagnostics.Text) (_calls : IntegerBoundary.Calls)
@@ -237,7 +244,11 @@ def Checks.dispatchFromWords : Prop :=
       | .Err e =>
         step_outlined.with_labels operation s p m site (.BeginIteration dest sourceOperand id) =
           .ok (.Err e, s, afterEnd)
-      | .Ok row =>
+      | .Ok none =>
+        step_outlined.with_labels operation s p m site (.BeginIteration dest sourceOperand id) = (do
+          let written ← afterEnd.write dest .Null
+          .ok (.Ok (), s, {written with pc := point.done}))
+      | .Ok (some row) =>
         ∃ (lo hi next : I64) (n : Number) (queued : Iteration) (bound : Machine) (rows : alloc.vec.Vec Iteration),
           row.cursor = .Inclusive lo hi ∧ IntervalCursor.Encodes n lo.val ∧ IntervalCursor.Exact n lo ∧
           next.val = lo.val + 1 ∧ queued.cursor = .Inclusive next hi ∧ queued.result = row.result ∧

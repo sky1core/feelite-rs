@@ -158,9 +158,8 @@ fn nonnumeric_iteration_endpoints_report_a_type_error() {
         ("1..[3]", "[3]"),
         ("[1]..[3]", "[1]"),
         ("\"a\"..3", "\"a\""),
-        ("null..3", "null"),
-        ("1..null", "null"),
-        ("1.5..null", "null"),
+        (r#"null.."a""#, r#""a""#),
+        (r#""a"..null"#, r#""a""#),
         ("true..3", "true"),
     ] {
         let diagnostic = diagnose(endpoints, refused);
@@ -170,6 +169,20 @@ fn nonnumeric_iteration_endpoints_report_a_type_error() {
         assert_eq!(diagnostic.cause, expected.cause, "{endpoints}");
         assert_eq!(diagnostic.source_id(), expected.source_id(), "{endpoints}");
     }
+
+    for endpoints in ["null..3", "1..null"] {
+        let program = feelite::compile(&format!("for i in {endpoints} return i")).unwrap();
+        evaluation_outcomes::assert_value(&program, None, |value| assert!(value.is_null()));
+    }
+
+    let program = feelite::compile("for i in 1.5..null return i").unwrap();
+    evaluation_outcomes::assert_outcome(&program, None, |outcome| {
+        assert!(
+            matches!(outcome, feelite::EvaluationOutcome::Invalid { error, .. }
+                if error.code == "SUBSET_UNSUPPORTED" && error.operation.as_ref() == "for"),
+            "{outcome:?}"
+        );
+    });
 
     let program = feelite::compile("for i in 1..3 return i").unwrap();
     evaluation_outcomes::assert_value(&program, None, |value| {

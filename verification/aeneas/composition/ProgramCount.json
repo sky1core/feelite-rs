@@ -83,8 +83,6 @@
       "StackExtract.eval.builtin_binding.conforms",
       "StackExtract.eval.builtin_binding.match_candidates",
       "StackExtract.eval.builtin_binding.validate_call",
-      "StackExtract.eval.builtin_collection.require_list",
-      "StackExtract.eval.builtin_collection.require_list_collection",
       "StackExtract.eval.builtin_list.evaluate",
       "StackExtract.eval.eval_builtin_values",
       "StackExtract.eval.eval_host",

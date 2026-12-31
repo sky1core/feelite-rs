@@ -66,13 +66,7 @@ pub(super) fn scalar(
                     Value::Null,
                     Value::String(_) | Value::Null,
                     Value::String(_) | Value::Null,
-                ] => {
-                    return Err(invalid_number(
-                        span,
-                        op,
-                        "number conversion does not accept null",
-                    ));
-                }
+                ] => return Ok(Value::Null),
                 _ => {
                     let domain = |v: &Value| {
                         matches!(v, Value::Null | Value::String(_))

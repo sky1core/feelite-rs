@@ -12,8 +12,6 @@ open PowerBudgetExtract.eval.state (Evaluation)
 open StackExtract.eval (eval_builtin_values)
 open StackExtract.eval.builtin_binding (IntegerSlots)
 open StackExtract.eval.builtin_list (evaluate)
-open StackExtract.eval.builtin_collection (require_list require_list_collection)
-open StackExtract.Tuple.Insts (CoreOpsFunctionFnOnceTupleShared0CollectionShared0Slice)
 open CountBinding (args)
 open PublicClassificationSpecIndependent (Publishable)
 
@@ -55,12 +53,9 @@ private theorem measured (lib : Library) (state : Evaluation) (span : Span) (op 
     rfl
   have view : StackExtract.value.Collection.as_slice xs = .ok (rows xs) := by
     simp only [StackExtract.value.Collection.as_slice, lib.backing xs, Std.bind_ok, rows]
-  simp only [evaluate,
-    evaluate.closure.Insts.CoreOpsFunctionFnTupleResultShared4SliceValueEvaluationFailure.call,
-    Std.uncurry_apply_pair, Std.bind_ok, first, require_list, require_list_collection,
-    core.result.Result.map,
-    CoreOpsFunctionFnOnceTupleShared0CollectionShared0Slice.call_once,
-    view, bind_tc_ok, core.result.Result.Insts.CoreOpsTry.branch, h]
+  have length : Slice.len (args xs).values = 1#usize := rfl
+  simp only [evaluate, length, ↓reduceIte, first, Std.bind_ok, view, h]
+
 
 def Checks.run : Prop :=
   Library → ∀ (span : Span) (op : Str) (xs : Collection Value),

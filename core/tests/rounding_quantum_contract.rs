@@ -152,18 +152,21 @@ fn scalar_quantize_handles_zero_without_changing_the_scale_domain() {
 // Exact division requires a terminating quotient.
 #[test]
 fn scalar_function_domains_preserve_diagnostic_code_and_operation() {
+    for source in [
+        "floor(null)",
+        "ceiling(null)",
+        "round up(null)",
+        "round down(null)",
+        "round half up(null)",
+        "round half down(null)",
+        "decimal(null,1)",
+    ] {
+        assert!(
+            matches!(compile(source).unwrap().evaluate_value(), Ok(Value::Null)),
+            "{source}"
+        );
+    }
     for (source, name, code) in [
-        ("floor(null)", "floor", "INVALID_ARGUMENT"),
-        ("ceiling(null)", "ceiling", "INVALID_ARGUMENT"),
-        ("round up(null)", "round up", "INVALID_ARGUMENT"),
-        ("round down(null)", "round down", "INVALID_ARGUMENT"),
-        ("round half up(null)", "round half up", "INVALID_ARGUMENT"),
-        (
-            "round half down(null)",
-            "round half down",
-            "INVALID_ARGUMENT",
-        ),
-        ("decimal(null,1)", "decimal", "INVALID_ARGUMENT"),
         ("floor(1,0.5)", "floor", "SUBSET_UNSUPPORTED"),
         ("floor(1,6177)", "floor", "INVALID_ARGUMENT"),
         ("odd(1.5)", "odd", "INVALID_ARGUMENT"),

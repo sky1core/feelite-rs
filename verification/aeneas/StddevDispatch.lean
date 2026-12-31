@@ -88,7 +88,8 @@ def Checks.dispatch : Prop :=
     eval_builtin_values s span (.Regular (.Aggregate (.Numeric .Stddev))) op args =
       match SumArguments.request span op args with
       | .Err e => .ok (.Err e, s)
-      | .Ok xs => do
+      | .Ok none => SumDispatch.account s span op args.values (fun state => .ok (.Ok .Null, state))
+      | .Ok (some xs) => do
         let units ← cost args.values
         let (paid, t) ← PowerBudgetExtract.eval.account_data s span op units
         match paid with
@@ -114,21 +115,24 @@ theorem dispatch : Checks.dispatch := by
   cases SumArguments.request span op args with
   | Err _ => rfl
   | Ok xs =>
-    refine congrArg (Std.bind _) (funext fun units => ?_)
-    refine congrArg (Std.bind _) (funext fun ⟨paid, next⟩ => ?_)
-    cases paid with
-    | Err _ => rfl
-    | Ok paid =>
-      cases paid
-      let finish : Result (BoundarySpec.Outcome Value × Evaluation) := do
-        let (out, slots) ← compute next.wide_slots xs next.automatic_scale span op
-        .ok (out, { next with wide_slots := slots })
-      change (if xs.val.length = 0 then .ok (.Ok .Null, next) else finish) = finish
-      by_cases empty : xs.val.length = 0
-      · have short : xs.val.length < 2 := by omega
-        rw [ite_eq_left empty]
-        simp only [finish, compute, short, ↓reduceIte, Std.bind_ok, Std.uncurry_apply_pair]
-      · exact ite_eq_right empty
+    cases xs with
+    | none => rfl
+    | some xs =>
+      refine congrArg (Std.bind _) (funext fun units => ?_)
+      refine congrArg (Std.bind _) (funext fun ⟨paid, next⟩ => ?_)
+      cases paid with
+      | Err _ => rfl
+      | Ok paid =>
+        cases paid
+        let finish : Result (BoundarySpec.Outcome Value × Evaluation) := do
+          let (out, slots) ← compute next.wide_slots xs next.automatic_scale span op
+          .ok (out, { next with wide_slots := slots })
+        change (if xs.val.length = 0 then .ok (.Ok .Null, next) else finish) = finish
+        by_cases empty : xs.val.length = 0
+        · have short : xs.val.length < 2 := by omega
+          rw [ite_eq_left empty]
+          simp only [finish, compute, short, ↓reduceIte, Std.bind_ok, Std.uncurry_apply_pair]
+        · exact ite_eq_right empty
 
 def Checks.short : Prop :=
   ∀ state (s : Slice Value) span op,

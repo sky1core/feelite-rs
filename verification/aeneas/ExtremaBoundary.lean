@@ -293,7 +293,7 @@ def Checks.delivered : Prop :=
   PowerDiagnostics.Text → SumArguments.Backing → Transpose → ExtremaArguments.Split →
   ∀ (direction : Extremum) (s t : Evaluation) (span : Span) (op : Str)
     (args : BuiltinArguments) (bound : BoundAggregate) (units : Usize),
-    ExtremaArguments.request direction span op args = .Ok bound →
+    ExtremaArguments.request direction span op args = .Ok (some bound) →
     cost args.values = .ok units →
     PowerBudgetExtract.eval.account_data s span op units = .ok (.Ok (), t) → Ready bound →
     (∀ d first tail, bound = .NumberExtremum d first tail →

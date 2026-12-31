@@ -54,20 +54,20 @@ fn each_builtin_family_returns_its_value_and_names_itself_in_a_diagnostic() {
         ("odd(5)", b"true"),
         ("sqrt(9)", b"3"),
         ("mean([2,4])", b"3"),
+        ("string  length(null)", b"null"),
     ] {
         let value = crate::compile(source).unwrap().evaluate_value().unwrap();
         assert_eq!(value.to_json(usize::MAX).unwrap(), expected, "{source}");
     }
 
-    // String length requires a nonnull string (DMN 1.6 Table 75).
-    let crate::ValueEvaluationError::Diagnostic(error) = crate::compile("string  length(null)")
+    let crate::ValueEvaluationError::Diagnostic(error) = crate::compile("string  length(1)")
         .unwrap()
         .evaluate_value()
         .unwrap_err()
     else {
         panic!("expected a semantic error")
     };
-    assert_eq!(error.code, "INVALID_ARGUMENT");
+    assert_eq!(error.code, "TYPE_MISMATCH");
     assert_eq!(error.operation.as_ref(), "string length");
 }
 

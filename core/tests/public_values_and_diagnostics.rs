@@ -161,15 +161,21 @@ fn transcendental_domains_have_semantic_failures() {
         ("sqrt(-1)", "INVALID_ARGUMENT", "sqrt"),
         ("log(0)", "INVALID_ARGUMENT", "log"),
         ("log(-1)", "INVALID_ARGUMENT", "log"),
-        ("sqrt(null)", "INVALID_ARGUMENT", "sqrt"),
-        ("log(null)", "INVALID_ARGUMENT", "log"),
-        ("exp(null)", "INVALID_ARGUMENT", "exp"),
         ("exp(100)", "NUMBER_OVERFLOW", "exp"),
     ] {
         assert!(
             matches!(compile(source).unwrap().evaluate(),
             Ok(EvaluationOutcome::NullWithError(d))
                 if d.code == code && d.operation.as_ref() == operation),
+            "{source}"
+        );
+    }
+    for source in ["sqrt(null)", "log(null)", "exp(null)"] {
+        assert!(
+            matches!(
+                compile(source).unwrap().evaluate(),
+                Ok(EvaluationOutcome::Value(Value::Null))
+            ),
             "{source}"
         );
     }
@@ -256,6 +262,26 @@ fn get_entries_preserves_source_key_text() {
 }
 
 #[test]
+fn builtin_null_arguments_follow_type_checks_and_skip_value_checks() {
+    for source in ["abs(n: null)", "substring(null, 0)"] {
+        let outcome = compile(source).unwrap().evaluate().unwrap();
+        assert!(
+            matches!(outcome, EvaluationOutcome::Value(Value::Null)),
+            "{source}: {outcome:?}"
+        );
+    }
+    let outcome = compile(r#"substring(null, "x")"#)
+        .unwrap()
+        .evaluate()
+        .unwrap();
+    assert!(
+        matches!(&outcome, EvaluationOutcome::NullWithError(error)
+        if error.code == "TYPE_MISMATCH" && error.operation.as_ref() == "substring"),
+        "{outcome:?}"
+    );
+}
+
+#[test]
 fn builtin_failures_name_the_builtin_and_locate_the_call() {
     const CAUSE: &str = "DMN 1.6 Tables 75, 76, 81, 82";
     for (call, operation, code, message, cause) in [
@@ -264,27 +290,6 @@ fn builtin_failures_name_the_builtin_and_locate_the_call() {
             "insert before",
             "INVALID_ARGUMENT",
             "the requested position is zero or outside the input",
-            CAUSE,
-        ),
-        (
-            "string  length(null)",
-            "string length",
-            "INVALID_ARGUMENT",
-            "a string value is required",
-            CAUSE,
-        ),
-        (
-            "context  put({}, [null], 1)",
-            "context put",
-            "INVALID_ARGUMENT",
-            "every key path element must have string type",
-            CAUSE,
-        ),
-        (
-            "list  contains(null,1)",
-            "list contains",
-            "INVALID_ARGUMENT",
-            "a list value is required",
             CAUSE,
         ),
         (
@@ -337,6 +342,35 @@ fn builtin_failures_name_the_builtin_and_locate_the_call() {
             (d.span.start, d.span.end, d.span.line, d.span.column),
             (prefix.len(), prefix.len() + call.len(), 2, 10),
             "{source}"
+        );
+    }
+    for (call, sibling) in [
+        ("string  length(null)", r#"string  length(1 + "")"#),
+        (
+            "context  put({}, [null], 1)",
+            r#"context  put({}, [1 + ""], 1)"#,
+        ),
+        ("list  contains(null,1)", r#"list  contains(1 + "",1)"#),
+    ] {
+        let source = format!("{{a: 1,\n result: {call}}}.result");
+        let outcome = compile(&source).unwrap().evaluate().unwrap();
+        assert!(
+            matches!(outcome, EvaluationOutcome::Value(Value::Null)),
+            "{source}: {outcome:?}"
+        );
+
+        let source = format!("{{a: 1,\n result: {sibling}}}.result");
+        let expression = r#"1 + """#;
+        let start = source.find(expression).unwrap();
+        let outcome = compile(&source).unwrap().evaluate().unwrap();
+        let EvaluationOutcome::NullWithError(error) = outcome else {
+            panic!("{source}: {outcome:?}");
+        };
+        assert_eq!(error.code.as_ref(), "TYPE_MISMATCH");
+        assert_eq!(error.operation.as_ref(), "+");
+        assert_eq!(
+            error.span.start..error.span.end,
+            start..start + expression.len()
         );
     }
 }

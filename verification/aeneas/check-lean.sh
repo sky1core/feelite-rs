@@ -117,19 +117,19 @@ printf '%s  %s\n' \
     2dcf52c16b6b65b8298a6542ab9dcaedb358c365dcb73133d771a5288190fe72 BinaryArithmetic.lean \
     2e77cf9f983514230ebf0c881cc34ff3fe6109310878a54f253150db64daf19c extracted/BinaryCalls.lean \
     f8ca429d98d3869f0014a324ca6d9c2edc2fafd448c29066564a0e417c4ba353 BinaryDivision.lean \
-    aae1dc54fa35a553348fd867680f8e9db58f17cff0b1ecc709ed9b97c59478f9 link-scalar.py \
-    910756d53980a97424f732727d5ffe648ac9f8afbeff64caf4f235017f4af884 extracted/ScalarCalls.lean \
-    66a27108ec93f44cbead9501d4ee736dc458a6def3e7fd52a5c350fbdf371806 ScalarDivision.lean \
+    72608deb9389e04625d991c69da0cec3ddc412ed13440dbd97f496b7c0e0087d link-scalar.py \
+    8c17d98d07e2e3b6e28d6307f18bd6832134aff15148b2225b16a995491373d1 extracted/ScalarCalls.lean \
+    51bf90cbbdeb0b6b44fe77f30b9e8b260876f83bfaef919ff34671163bc8c540 ScalarDivision.lean \
     b3dfaf628ac1e75ce3184266a8181fe5b6cf178e07b9c833f0c359370fa163be extracted/ContentCalls.lean \
     5c1a1001d1f72078447130716605b316a05977a46bd37b538000619bbfa82ea8 AxiomsProgramSum.txt \
-    8fefddc6756c5284ff7f9ffe8e13774231a725588b1cbf7418f1dc461c11f6db SumCost.lean \
+    6187aac07ec6872cdc9b957d3302710685f3d30dd74a82749d86b2f90a2da8b6 SumCost.lean \
     0bbd962ce8e74190425fde7cace7f3802db722a54cd7db60656f283318780fa2 ProgramSum.lean \
-    90bb387ff93b6390571fbbbdd38c940262933593da040fe53fcd4719f40881da extracted/AggregateBoundaryCalls.lean \
-    03fefc306f79f02de4b8021804427cbcf0396ed6910c45d773ca67a1271b252f link_aggregate.py \
+    cbb0399aa855aa220ed9cb7dc0829999c33df9fa29a72beb80a612b9f10d0212 extracted/AggregateBoundaryCalls.lean \
+    c8f4aae60259772b694ef379ad6f2e2e9266326c00717ad86a114c538aa8d772 link_aggregate.py \
     26da401d73e329ee54a12dc9d7503a572670773d7b06a49756793de3691c80e2 AxiomsSumDispatch.txt \
-    1736a88f263ebea52a43b6f065b769906707247df114a01a93d0af1e41a75de7 SumArguments.lean \
+    211a501d5c4d5ed3a08cfb9fc91e33a095d08b739a1e52da34cad0cb70c99634 SumArguments.lean \
     7f88b7a1c5ac304779410ded9a51592e8f782400f821dc062f897804256af8b3 AggregateContracts.lean \
-    f841831653d68c89f54cac73f368c2be59e4d3a6ba5968369c0d366b0466980e SumBoundary.lean \
+    60e5491fe6083b8b2266121bebb42bd9c96fc2e701afc87c159e81fbc9114a27 SumBoundary.lean \
     6f1b8eb827706bfbdbfd394eea2f0e22cb2cd9d5644a8d53fcbfd466f7719ce3 SumFinish.lean \
     0cbf08a66b786aa5fd3f1173c73f96dff7ae49ab37996049a031b56355ceed46 SumLink.lean \
     3b519c07cac909dbe150dc570713e849319b471f855d160e0ff2f4082c09df46 SumReader.lean \
@@ -139,12 +139,12 @@ printf '%s  %s\n' \
     6a9b6e312fc2cc1d798cf55d8f51e2276a420aec03d2aa8faa1436c6edb253ee AxiomsSumResult.txt \
     8b6c7f2fb8fa4cf8284be338f243bb5930f6e33378c104a4c5c29abfd11ef1a3 AxiomsMeanDispatch.txt \
     9e205566240f6c7fde7963e7d3d74525a139179a92b0f8c71d782289a5e790ce AxiomsMeanDelivery.txt \
-    6a0b992ad52d9720522cf1aafe76c20e572a82128e64e688b38c44c66c06a556 MeanDelivery.lean \
+    e6f78036249eeb7f6b057add2376b9d95d96001017db2dba3862aeb81e209365 MeanDelivery.lean \
     1d4fc44cd0ddb279f3bf8757a41d5d991678c3397aec1d71cb58975895b43aca MeanOutcome.lean \
     83f105f11471f10447c62ab3acfb093c15985dedea60c51146caaa128c9087f8 extracted/MedianSortCalls.lean \
     7c63bf6db13b23941479afa9eb588887b0da71430ba0b1760c8d54e6e528023e prepare-median-sort.py \
     475192f9b055ec80718868c264146b38a1b5f0fac3b23015a78d05df93edf677 AxiomsModeBoundary.txt \
-    40cf1111107fc7a440ffadd0cf2c306d1551b0e81109728439b09df7bb0de151 ModeBoundary.lean \
+    5d5737981bc754643d4e84d010dfbf57015bc6b38b26511c350363de26dffb23 ModeBoundary.lean \
     7c29fa1180cb5a7d26b3e0aaf7bb3adee82ffb73e491509f0cdb66da17bdf08a ModeLayout.lean \
     ef84784e316dd7b19d6e7f601c42cadf9f8342c01529f163783f2af688267b4a ModeReader.lean \
     3beb40e0419738dfd27a4f27d7426a20da3625e790905062c7f1e93d7e7fc072 ModeRuns.lean \
@@ -153,7 +153,7 @@ printf '%s  %s\n' \
     69e85b0ed12409195f2e39453ad866117c32e66e303cc9aeff9de417a2429a6d AxiomsOrderEvaluation.txt \
     e309cf671bf1b17936a6b3ea710845699b9ee6c94f1aaad5ef9c41bc26ff208b OrderEvaluation.lean \
     acf5d20ab4bd3563b482db9e6e042b7b651fe45b8e5f1daed5e1f0eb52851ac1 RankEvaluation.lean \
-    0f61535b55599355af233dc14f3e36e58842fd488b8fcb1ced297227ba0342d5 RankPair.lean \
+    595dcf9fb0305fdd1cf98151ce002399d3d3fca81ef891aa37c84c3ebce716da RankPair.lean \
     07e8fa3a13410bda0bc4d78f3fef6409d5ecbc43c67b3ea0a4c866d0a1a267e7 RankPublication.lean \
     d95226c252342a6f4c49ec15fe0f514fdc6df19f7a258f606da7b13da7f114ee MedianReader.lean \
     200f018e47f809c40bb42e6c3a720997ee9e3afd701334712a60f678b1b8ccd6 MedianSelection.lean \
@@ -171,7 +171,7 @@ printf '%s  %s\n' \
     e1529bf389307a6b10f088d9506c8ab924ffd93a9b96aa1e99787c10081df5ae AxiomsSingleProduct.txt \
     91c66043d3dfb5b682fc05ed537ec1b46ce51a5e592c8a22d6bdc5034ddca58e AxiomsProductResult.txt \
     2eaa556d47f4186c00d68a367582ac490b1d4037ce32eb0f202dffe8b4048712 ProductResult.lean \
-    4e68293bb2e8dc07caf173544eff88d7936b3060aa5bc41a460192fa5f86d423 ProductBoundary.lean \
+    a43dfdbfc714df640776b822fa456e738ad1c3372e2779944abebd045aa604c9 ProductBoundary.lean \
     47585f603199e82a658d0f3aef74da6f3ba5f6be34dd424c64bb40de71e0ccb7 ProductReader.lean \
     0b6af6d47f93a95970543d5aae367035311aa995aef8d21a4675116a96403ac0 AxiomsStddevDispatch.txt \
     43b9eb5bf4c0bd3a613712a75a9267bded5821c2a6570934df1ebad463749946 AxiomsStddevBoundary.txt \
@@ -179,19 +179,19 @@ printf '%s  %s\n' \
     5a72c8f0799c25e4a10b60ec42c35a7e96916750b22a72998ed673f745eaeb97 AxiomsSingleStddev.txt \
     34ad368ae4de934f8a11070352eab8b0751c888842ab4284cd7ca5425bfbb300 AxiomsStddevEvaluation.txt \
     e4d0ec79fd39047b2b938ce9f3f1b7651c8bf4bad9d8847e28121c1ffdcd459e StddevEvaluation.lean \
-    b803a50c0c3273e001bfce194737a1e208e80434a94335103a3547e560df30a3 StddevBoundary.lean \
+    daeff591d3bdaa69558e0351766c7ec3a1dd536817887c1c52be85cf3b0605ce StddevBoundary.lean \
     be95f290502829ea61630daf8e96e6faef44be1b106d26a0092820406f89e841 VariancePlan.lean \
     3f75d44230dec8e26defeab8253af25f6195410a12b220d68bffefc425d99776 AxiomsRankDispatch.txt \
-    45ca2daaf2f2b32bf13069dd9a07d67ede80ad61b93c719c3792688101005f3a ExtremaArguments.lean \
+    744982de249649fc7543b0731a3a08261808d7fd0e7dac6897c68d358044f604 ExtremaArguments.lean \
     6b663389abff19de29fc8019c4dedcf31b696a45f42da1f530ceb2a8f8ee5d9f AxiomsExtremaBoundary.txt \
-    ded9273478ed26a3c6c01382d990d87488db205aed58d39a7d80f07a672fdc0a ExtremaBoundary.lean \
+    60c4f11aa212e960b4c18fef704e9c7158e5425da1a909ba5b1473931d3a6a19 ExtremaBoundary.lean \
     8062ea4294c5d38c80d9d51db6d19edb8f352df21dd74dc842d369846070cf02 ExtremumChoice.lean \
     1d596c38ff6ca6cbec27d85be205a6071d57e69b3ac5a05530d7d3a8d8f85a7b prepare-extremum-llbc.py \
-    d757ee0683c2b15dac12ef71520471567a6c784abefd379b6b34cdcd23bd6c34 RankDispatch.lean \
-    e4e109635a7b21d750b6d651ea5c307b69b2b7f507ad30d658361a19e55ec429 StddevDispatch.lean \
+    cee24de5dbd79a15dc3cb76f929054af62ac8a5ae714108cd702922b9e546138 RankDispatch.lean \
+    c2391e3cd31871bb5ab4a3b24eb6d85073337ddeb4c572fa1b35b9727415ee4b StddevDispatch.lean \
     ad04786e999fd8b4ff66868caa01d5a73c17f4ef5c228b36cb6579a3c8dc3ae1 ProductDispatch.lean \
-    086475cab3b07f070fc1626ff65bc566914c8810b671c2251cdee63b8b272943 MeanDispatch.lean \
-    9f58669fd1766573fda521759887a5a1dc8118fdf03e8802ac909a7344988d7e SumDispatch.lean \
+    73dcd7327c438029c0c8434c6ea84f99b7078844d15da7732abc1614278d4dea MeanDispatch.lean \
+    1b22fd9e262f313e699ea6d6edc0a8c2a4a05981fbd958e54118cab829a64014 SumDispatch.lean \
     48b93ffa188172eb801750b3197fc09c91be8e9ad35bc5e34f7cc57f25b6ef5d AxiomsProgramEquality.txt \
     de46329ac14f4cdd3041f81c64d5b815f68431ca3b6c3777e7c101cf2cebf3cb ProgramEquality.lean \
     5349a03d95655e060a009807054dc9046c96469b92c509770572bb86738f5cc1 AxiomsEqualityBoundary.txt \
@@ -203,16 +203,16 @@ printf '%s  %s\n' \
     612bbb2aec4a8085c8123f683565c5a26b9c4827d9e23ada8d3f374a9f3edbb1 AxiomsEqualityDispatch.txt \
     ea464837e7c1df80e338e0d8bd525945ed865d4129321fb46a7eaf9870731d6b EqualityDispatch.lean \
     d5d5e6946eb441c479457d5374b8a9b07d5e78b6afef46c624b13b3c39ba8012 CountBinding.lean \
-    26e4c489259eaae08d46de64153b2bdf93b56435680f54aa5448cceb64514220 CountDispatch.lean \
-    e761842c4f822029149fb3715d0d2f040643a323144bc817d5a11e7bfded5c19 prepare-count-list.py \
-    8cef510950ffad40d8ce38b17ad44df698a83846c906783c997f98a31556212c extracted/CountFrameCalls.lean \
-    ec2300096be5316c29c4d1679fc2738b1d40b0dedeb561090be780ebd7a7b741 AxiomsProgramCount.txt \
+    f4b4b9d898bca3b834504876b7d9d9ea0e5303e77f85b48dd2bef7eb72dfec12 CountDispatch.lean \
+    5960a34e869d44c50471abcb522f1b22f2156eca69281983491a4bd42648bdf3 prepare-count-list.py \
+    168ab807f7b3fc359732c8c9fbe169907db1bb0b6c1a45b667d7c280c2990743 extracted/CountFrameCalls.lean \
+    c73af59949c706e32f2b7c0cf55df9ce401ca2c30adeaa381afbcff4fbfa33d9 AxiomsProgramCount.txt \
     8a2ef58fa1c43b7a5866e5c949634b492823c8d23ec839cf96dd7ca2c2325ec5 AxiomsProgramString.txt \
     4151ad9b703d9a18d845269ded9625d1efe2a308cc0758cbc981b1e5e74240ee AxiomsProgramStringNamed.txt \
     f0b848766f46e993b865ac94bdceac5937f8826657d05355ba8aeea7d5675270 AxiomsProgramSingle.txt \
     624ff9f9a989c91bf96fde082614116a36ae5d2ec238e1813a42649c6e48987a AxiomsScalarSingle.txt \
     345fe03470e4fb7843e29a5e8d8fa443f82c7460b4895507c1072a907dfd0cd9 AxiomsRootDispatch.txt \
-    865112f3720bad27a4004a0b7bb4b1f7a774c63f4e33c7c254689188862d8c62 RootDispatch.lean \
+    13b947eb3e5b779233bd9d8122a17cac518137144c510e88739c56021958d4ee RootDispatch.lean \
     85513e6ae3512cabbc359e7d98ba2895ffab6757dcec7bac932b359a1178e801 prepare-transcendental.py \
     1c91aecfa1248fe7fcc36abcf7d85951a8a5e282b8b2ca95a7b877ae14bec9be AxiomsRootEvaluation.txt \
     4ad85455d5b64fda870845236913e7a1014ff27e9c00addb097179ccc06dd8c6 AxiomsExpLogDispatch.txt \
@@ -220,11 +220,11 @@ printf '%s  %s\n' \
     7c99868e2f53d8185e7096e3c86bce7a936336c33b5cb9b8d4c608270d4c876a AxiomsExpLogEvaluation.txt \
     dc4c0bcfb77c9b41d5c2af14496ba1c016b2effbc39fa0f3866c1ccbf6775174 ExpLogBoundary.lean \
     deb05213b98a68570ea45827c20b85247735a876850720c1d7adb5fa9db9b47e ExpLogDispatch.lean \
-    c92a615c4a6c907e9a2d94974c48df877b517b4c11e1365e7fa6cb5ad445d7d9 ScalarSingle.lean \
-    f31cfa6eef81219d6a32af87f2e4c187b2dced61aa3c0ca55aa1a4d9ae4bfd8a SingleComputation.lean \
+    aba1513bb4f3a26e868491d45f8e4eedf0225baaca1fd1a73b157b6b36c1bd27 ScalarSingle.lean \
+    1309c512c9987bfe18f603842c7377cf199f5f368ecc6c4c742686eacc811039 SingleComputation.lean \
     3c09fcd1d019341cebfa9b7c558e8ccd4a13a6ab85ba7c6e4d61802c0e147373 AxiomsProgramRound.txt \
     7b777a415ece77e0caed7c62acd901845633d41f77d3bbe8ceab970e51293d1d AxiomsScalarRound.txt \
-    d6811334ede34156f71b7782232e86d1d6639219a7dd86eb5c71017bbd304213 RoundComputation.lean \
+    b8aa7bd057d82aa464a3a4d53fee8c532f914484fd0a0e52ed63130d8d6383cf RoundComputation.lean \
     178b789abb29f1be6be9da0221a3a0c2fb08d77774c68013441267d4b8a456b1 AxiomsRoundInput.txt \
     a344db14d37201e40f0e088499b2777c35d347cef74ac14208f3d9d772b3cfbd AxiomsIntervalRows.txt \
     486e0921328f82c000a49001185946c9d568f78a19c09df9290cbf3f4a5f4cf9 AxiomsIntervalProgram.txt \
@@ -232,12 +232,12 @@ printf '%s  %s\n' \
     73d4698ccd0f46ee5b953d04d4af3a778c92a4dd4ec4f1dee9978c6ba9f2aca5 IntegerProjection.lean \
     54a9eb397cfd900add1efbc82a6d9b7405de4406e39f5c93b4e206aedcfee224 AxiomsSlotBinding.txt \
     f876a661f0674a4aa7dc81a619659dd36e534717ec3a9fc52b12387b00b81726 SlotBinding.lean \
-    78f468d2d8e59687c1dbfeeaabe6c2c9209b78f780471295a9fd20674fb326a1 RoundInput.lean \
-    1a7614410c1390d84c635ac7217b6704198be01a102f4c77f739bdac9158228c ScalarRound.lean \
+    ac77a764e47e5d8ef661e7814ed8fcf8476613b86b1197d1808bd3951506acb9 RoundInput.lean \
+    a5b20944a90494119cee01ce7b1271cca7fa0a5223b9bd5e5a81bee2c6acb6d6 ScalarRound.lean \
     208975054c909c92f316e450362979c7e6e00f62a8eac709e37d762934f5b9d9 AxiomsScalarModulo.txt \
     2babe948c65b42906d3ad22e9f61e9f421bf4f623cf4051dbfe552f7142c9369 NumericBinding.lean \
     65d58f86ea54e8bd533dcac602d9137c517ec103f6b6a836feaedd0041b0ccc0 extracted/NumericBindingCalls.lean \
-    b1a2794c5da6dfe929618dbcdcb8fadbbcaedc46608c6c195ef56b2015e10414 ScalarModulo.lean \
+    94b20e69261b34527def1e416feb39ebdfa5e104ce4da2f5c6058b35e9c0e958 ScalarModulo.lean \
     fea1ad90d7aeae6b4d39140b98468b970b579880e79bc0362167a48620a61927 AxiomsScalarDivision.txt \
     942b01c52567f95bb92f0dc4f0119f61115376ab168db659301ba3e6bc173453 BinaryNumbers.lean \
     09ebb677a13f2175a3c3a49911d060655b6180d335a0dd699df1a62f90712629 BinaryText.lean \
@@ -257,10 +257,10 @@ printf '%s  %s\n' \
     70a2332b69047caed1f3095adca4adb051c41fde0bfa93e65cbc6cb9663ac670 DiagnosticText.lean \
     ba109a425be37ff4e2b76be0936d36de0e077800f0ebbbefc8c7292645b39570 IterationRejection.lean \
     3d7f254932c01b974a04730a9419a3b863af195133a7957e599f571be403d6ec AxiomsIterationRejection.txt \
-    ff1b2291a75b180dc687e62e95ded8d974a7429b13a62c0f91b4a8649bb46793 extracted/IterationProbe.lean \
+    14b03a99ab3078fce677109cb61edc36f1a610607b4d61ebc5b42fb5778556da extracted/IterationProbe.lean \
     c0586abcb2d0845c54ea7cde42ac4a7e6de581418dbef003d63be2802f7f9d03 IterationNumber.lean \
-    d1ed24d61b79f2c1ce025fef2a95ae5f24560af7d8e071c1c421e61a9448d13b IterationCursor.lean \
-    0201bc292b147e3f98bef5d3e3a465a3ff85f6569c694d057a9b96a5970715a6 AxiomsIterationCursor.txt \
+    4ac331c43ef61ec6e506a8a072bc240c19ea3eacf5118f1a9588a3f3b6d7f72e IterationCursor.lean \
+    39f15e13b38ed99ebd3605e7433c8f7f57d6bf04b4c5f19725356e7ba2c502c4 AxiomsIterationCursor.txt \
     f938001e6087c8f011a9811eff6e72481e8dab1dcb010927ea93f1de1cce2b4d link-value-model.py \
     aca4527a6c201ed31ea1d17f88a3d7f026abbefe9b66d0020034090617fc3a52 extracted/PrepareInputProbe.lean \
     c560e75ac38444e8fa7ec69b1fdc9eb4d99f19f62179b90e335f9b483dce839b PreparedInputCalls.lean \
@@ -275,7 +275,7 @@ printf '%s  %s\n' \
     015b479382b263f2b6f34707d450ba5960b9fa5faa6fbb3e67e2a83173de7751 AxiomsAggregateOutcomes.txt \
     78b28d50c7c244f3a726eaf8a07d5c55ace6627b6510ee4cbdefd7be3ddef4dc AxiomsContextEquality.txt \
     9b04fe27bb9eb87217add4fe24b94eb8ad72fa1e5306c21598de3194e9174c23 AxiomsDecimalStoredNumber.txt \
-    a97805d6a8dcaef7dc17c30e9d481a4ed48b7b5275d2322d87d0ce25b51b3df5 AxiomsDistinctRepresentatives.txt \
+    229c6af88d32baf97a8b22dc7f0b55307a78a0b7f75928de48facbe8b886c997 AxiomsDistinctRepresentatives.txt \
     448936612627bcbc332964e04542f84d863e0a2d61892b05ae278be8a7c2000c AxiomsDistinctScalars.txt \
     b9d674097097a2aa546f62ff5905ef9b7762f7b536526527b753131d0cad21c9 BoundaryResults.lean \
     606750c7041010c9b627c48a08a61b4c51cfb31e15b445f6ec269bd7443281c0 ContextComparison.lean \
@@ -283,7 +283,7 @@ printf '%s  %s\n' \
     407d34070f4e6909b4e3df0e6988b8a6ec90a136614cf53caa59c08cdd2d5328 ContextKeys.lean \
     b368e6a3644b8a28ec22229fc8278d32e9cae15af36f35b4c4f942f9ac3f41da DecimalStoredNumber.lean \
     b4a139cc83834de3bca63a5407b023922e87d75edcebcc3a8a6bbcee6750d98d DistinctOrder.lean \
-    5003e6a11dafd552609590fd47cd5bf49d7984da67a8cd7d55a6a505ac8535b4 DistinctRepresentatives.lean \
+    a601b20abfa272e40dc4379d7fe03175ba663981e22594740d3cc22034cfdfdf DistinctRepresentatives.lean \
     1debf4994a1394972b20cfecd2eea5e86a405ebc0d1e39900054dabf1b5eab23 DistinctRows.lean \
     aa58b06baec4015d339c26b6ed92946335255cb1f7dc761174fe74968d2c7f2b DistinctScalars.lean \
     b7e93963f6580c365b79dc134d29e3984b0d04def3ba7896272a89e385932ddd DistinctTraversal.lean \
@@ -694,10 +694,10 @@ printf '%s  %s\n' \
     ac47e5277e77fab9ff8566abb9285bf184ecb1e9c0ed2ea06da0a331b1c6ec21 RoundingStorage.lean \
     5a62f5f1078bbf535e4f55278a47fec16c899fd7669044741bf4be7e033e02e2 AxiomsRoundingStorage.txt \
     e7e9f792cc73bf920f30ba3c89dfd443b5e6cec0cac7ff44217535a9dae46d8e prepare-expression-stack.py \
-    fe2703eb40961338b94c1d0bd997b02cdda51a042aeb6c56b5915054d21e602c prepare-expression.py \
-    3449c99e7eb5578888e612f664d3c7a921e4778b14103c27a9ec37c6ae53c422 extracted/LinearModel.lean \
-    2c00a526cf9a53d8200e5d1e0bc8dfa0cd0fab1277b633a78f13080567155d73 extracted/LinearArithmetic.lean \
-    6e2be46bab2eabd7bd6425bea55b77e6431d9220e96df013213ddbc31ac98301 extracted/LinearDecimal.lean \
+    5e708b9fc78aff87ba2a774f011d32516e8dc0eede8494b3354f7e13c39a45f9 prepare-expression.py \
+    4d2aa7348ea4d585eedeb8cded44f972849403570fe276a871cb60c3ccab0608 extracted/LinearModel.lean \
+    429aea03192a8386903c0fd79464f4d9b3d288a502a813611face5be25dc5d15 extracted/LinearArithmetic.lean \
+    6eb60a648e7db420388f0480eef050ec4c35e43ed985eb6c6615bf31b141808a extracted/LinearDecimal.lean \
     8854513e3bc0de3bcdbac90c1f4ab18aea9ea17ba103e6b0c36da93c98216c32 ArithmeticInstructions.lean \
     ca256ff94d4ad3e267b7b3496539400c57e3eaf7ec2db8deb89e06e75ed59837 ArithmeticLowering.lean \
     78a37e05c2bba2fbf29fdf3a36ddaea1167f0f70e87b33c528cc2786e864d58d ArithmeticRun.lean \
@@ -716,14 +716,14 @@ printf '%s  %s\n' \
     c20d781847939de52ef90627cb94c6d17b0a5833866ad9d70df3100d757e85c1 DecimalContext.lean \
     0333618e16a5ca8492533bca347a7730a992a808d2b7f7a412259ac7c75c45bb DecimalCompilerLink.lean \
     6c2f5413bb883ce6beffafe538bacfafa574fa0e252a05e98b4f4b3e61cd5ce7 prepare-arithmetic-families.py \
-    5513b188f801877de85ef4d5b9023e82f30e17e2e4eeabfb874f07cf21798bb2 extracted/LinearExact.lean \
-    c2131ac97fe872da6a6bf4590316567822956911ceb3b73dd4a94ad4447604e8 extracted/LinearScalar.lean \
+    c0ffc3576f8d6dca7c84fcf992eedc56d44c478e23164078c858c27f21885f7e extracted/LinearExact.lean \
+    b0ad7b145eac526f38af8ef97e51a02f025ca1c0473619106ec7fdb661132785 extracted/LinearScalar.lean \
     6ee7360a8630e51f2b121f39c3f3c22ef0132d9802f0f9e8fa85bd15e0a496be prepare-scalar-program.py \
     d2f0cfe0d3aae93b6bbe30211dea9d8590b7af8c99ecfcc0bc56219d9bee7fc7 ScalarCallBindings.lean \
-    a03e71b9e228327f52485c56baf6a4b566ee50884dc89fa4d6c043eda309292d extracted/ScalarBuiltinCalls.lean \
+    43a2a5571f68dc259572ed7fff9646a0b5eb04a349cbe3f224798090641e9acf extracted/ScalarBuiltinCalls.lean \
     d9f12caa4a7cbd42305996872b4906e8806632e46e35474e08ac94f2bfc865a7 ScalarCallPublic.lean \
     ccd6306349fdb4acfd4ac81a3b8bd2abd3c6868443435ef840f15b77e9e08a3a ScalarPairPublic.lean \
-    962baa6e5006e0dfa50351b60b77f55e73c4ec5d9834c03ec27957debfeb665f LinearScalarEvaluation.lean \
+    c8fc608049bf8b78dc37875de4854c5aa843ca9ca0521b7d5327853413c0c414 LinearScalarEvaluation.lean \
     9c29da3cc78168c9a390bedf18ac271ef7f4333512a1322107f5614b1f075649 LinearProgramModulo.lean \
     09461e305094b4b704229bd53eb25e96a25ca9cc86f47e83935f26a828386186 LinearProgramSingle.lean \
     fef798cafd050447e6479f7148153f00aa228586df9e20af79a6d7d9779e9fce LinearProgramRound.lean \
@@ -732,13 +732,13 @@ printf '%s  %s\n' \
     955ea4d2951526d5de6fc14809fbb0f3fa35a9705935fc8300c55f1334d83fd0 CProgramEntry.lean \
     d5397370bdee9b81d29d410e12b0286036b8cf4fb1c2aa25624c53b22a4eef79 LinearProgramTranscendental.lean \
     5e5f7ae2d585e1a821b4554fcf118cdb8692904fb7f9e5cdd81d84e58d7d8e06 PublicClassificationDigits.lean \
-    e8bcff95243027c8afacc17229368cab443ba71eb7867febb7f65007ae9dd494 extracted/LinearCount.lean \
+    bf52e77b0dd12f33108bd1798afaae6c558e8871bc92bd8309690913f9e75cb4 extracted/LinearCount.lean \
     5cd798651f5b171d07c381f675cf7ca3bf69b13f5f961cbc2086244a130c80c2 CountLowering.lean \
     7351e95851925d30bfcdd5ee2481e2fd79506d09bf9f4bfbf08b92fb593d0b5d CountInstructions.lean \
     c4ab800ae872b1b91432968b794f57b52f9465c20ea48ed6a97784621033dff3 CountRun.lean \
     a076f895053ce35695cc528f20d92e95208bfcb25003bc7229a943503a08934a LinearProgramCount.lean \
     7a14b69c461a3ad633946e4a3a765732fb1ac3ad28924e9ef96d3ba7db3bc79c prepare-count.py \
-    932de6173571986ad00d7ef41107f537c9ebfb6db1d4da606de6f9eaf1585fda extracted/LinearString.lean \
+    aef3f2aaddc44acd254f80bab8a7d721d8fe703980b4f7f60f716fbe255638f6 extracted/LinearString.lean \
     fe2edf86d802719d5e174d2d136362da7b1ab41c22ce74ffa33de6f2e705ce4e CallInstructions.lean \
     60417e666829570521e565587930154db720bf9e0b7913ef41a2deb44a6e1d9f CallLiteralLowering.lean \
     7cf1bf0fa80e5696ac609f735731f42b920cfd065fdf9c292f398518fe6d7de3 CallExecution.lean \
@@ -751,7 +751,7 @@ printf '%s  %s\n' \
     755e4c3f8efb4ff77615094067db448db822592e5524987b8771c63ef322cf6e ConversionCallInstruction.lean \
     52094e8a00e7ea0a8abda7bcdde64faec61314deb10114b7a2cc51e5754bab90 ConversionCallLowering.lean \
     137d576fb0f07eda916a2f3121f5e88e8758711c32a07e585310d07770b93eec ConversionCallRun.lean \
-    c51fcb71d4d1069238c362c789ba2e042df8fcbac16480e66b9f4d825a7e1066 extracted/LinearStringNamed.lean \
+    ff9ef78c344edb5081f5e534fefef3fe3d6eefc6c5fc65707af0baec0dbfc685 extracted/LinearStringNamed.lean \
     505bb7dc22e0831d5100c9636349818381fcff3900269b9dde725fa38fac48ee ConversionCallNamedFacts.lean \
     22f8d1e698c4104ad26711d704ad371dbae9b82526448b2fbfd95618fdfb124f ConversionCallNamedInstruction.lean \
     f5947a65064a21dab1e64ad43f129fc57587c0587dd7452334443fc486a6ce37 ConversionCallStop.lean \
@@ -759,30 +759,30 @@ printf '%s  %s\n' \
     bea904d656a436c82261a15de3e80a79f54106d74d97e50848fdce7b30dab313 prepare-string-program.py \
     053207236166241462ab4eef98b2b6df07d10903d97f6118044ebcdcb4932839 prepare-call-proofs.py \
     78401325f608748f94897bcb276c9ee9d976c94bd244506880aa4ccc725db5db prepare-call-boundaries.py \
-    b2126c81cbcc2b1b6a63202bc4c7d89ea7c1fd9634ab79d22b5ac6e0df1d89a6 extracted/LinearAggregate.lean \
+    bf3987676b24b3a3fff6894e884772fac4349bfe320cbb203ce3c008f9080e7e extracted/LinearAggregate.lean \
     25d21866e41890ec001d52c090a6ee1bd52644e8093d7799baa26d9c9983f494 prepare-aggregate-proofs.py \
     2e640859da83eebecc8f41c969370f81ad545cf4b9cdf429816a08ede201bbd4 AggregateRun.lean \
     8ffb1b814f2308c925d5538693b5cd9ea3fc2cd9659c755a1b3f80a6bc8a46be AggregatePublic.lean \
     c83882c73f8be256984d9a7538b27db8cb0d4b2b3d4397c91b356a626e9a62f2 AggregateSum.lean \
     0eb5c56c041087c180adcc81b38856919c832dfdf5c411b9631ede58a9f7aa32 AggregateRank.lean \
-    f9758f5221be6ecda235724f97f1e454843dfd75573dca9bca5112063c96ef04 extracted/LinearInterval.lean \
-    9a2f4cb798606a8a4a1792bd73e265779da0bf184d4d59703dc2b252ff89c5e9 extracted/LinearIndex.lean \
-    554e63e5b5673fe06b3f5989db59ee4f61eb717549604ee2e2c5d605fcd133db IntervalInstructions.lean \
+    95f67c436d6e0847f604fe6a0ffcf4de365995eedd33b223a0ac060540c56a06 extracted/LinearInterval.lean \
+    4668b7f6901e3f0db0fd7a37257adaa232cb65fd4f137f63a2b20c62c27994c1 extracted/LinearIndex.lean \
+    d38592555bc58f924f94bd9123cee4850a977e8b88b6901485968f0e66afefd7 IntervalInstructions.lean \
     0c61d26e36e1a8a4be94d88a5e0bb49191891cb748093456aafdcf33eaf176a4 IntervalLowering.lean \
     4d1aec1bac1adc22287baa9fa1922e31af476ebd70405f051bc53f39818d3282 IntervalRun.lean \
     e57a9452ab7713e84103a2db745184ffdfc40a55561e456a80e4830355627627 IntervalCursor.lean \
     04b4ead278b18a9b7751d741e082c8bb6b2521397c94a10fd1bfc869e2dd3543 IntervalRowValue.lean \
-    eb5e28d706faf83e11ccdefceb1ab4729b7434feae5d5e4ab0e0024700620b48 regenerate-and-compare.sh \
+    f777abd5bb173c473b1a204e98b38f0d49cc1f0833208bce1542b6e3db1fb943 regenerate-and-compare.sh \
     75b7ac42a2e820cbe6f966369bef85b99d50f5eae4da9a2c8a365f65721734b1 IntervalMachine.lean \
     f7129c8c28e474457a53d59dbbd0a15316940bdfdb187964a600a9914d974ad9 IntervalLiteralRun.lean \
     92e06477df1730b0c0ea01ae277990dd247542f985d6dd3db41817f0b894ac24 IntervalBuilder.lean \
-    6149b245670f4e1bcf351857075cc63832c3f628ed1748c2bd53005ed0e2df6b IntervalEndpoints.lean \
-    e94c2d448d12efdc752247c1f0c77a145694bd3b48d4de04d385d43d93e511fc IntervalLinearDispatch.lean \
+    6bd1910c1f4393b65b9ff833c27963c2ae0d38961e48d75141bb6cf7d8e9bd28 IntervalEndpoints.lean \
+    fffb42a72d5c38e0091a83c514b8cfeb63ec56e6784df0d6e6687b1dcadad6cf IntervalLinearDispatch.lean \
     fdb1565e13b6811b0396445cee868e1dff5332e1cfb240edfcdd9550f9faf8c5 IntervalLinearRows.lean \
     f7fe074441ba4e7d01510b9e94889336762fb7aa6621641a766def94c234c3ff IntervalLinearLoop.lean \
     380370dc7fba3f23762c558f5a91548983050b054e453ee1bf920b096e6bf5d5 IntervalLinearProgram.lean \
-    af946203d4bf5c38db347122023a53d9189e4f574670b8b55bcb9b21cc9ead75 prepare-interval.py \
-    99091f9f61585383a73be2443cb9f52c538cd67123c6e14f63dfd1958f623c36 IntervalList.lean \
+    7fae14b04312aa7d79ad20f1eec17fc42674ee12527a71aeab5d58842f31e8a8 prepare-interval.py \
+    9388964ca4d299636306eed542ab71d82d1e68092f9f934f9f0cd50e57a0b301 IntervalList.lean \
     578e65855b7ca045e8ef9e2a60b6adb5b49a0ae24e90a7433583ab048dea8172 IndexInstructions.lean \
     d7890740de083f0415638d52ee849af8fe3122b60ed523024973123a07eab0cb IndexLiteralRun.lean \
     231e974f2a652441637e7c7fd507f45e55363352ef0d61d8256283b5532cfe4d IndexCollection.lean \
@@ -792,7 +792,7 @@ printf '%s  %s\n' \
     4d3aa61edb33984d246f3b7bab81e0ce06f2206ab48b72affa0bd2c4b6825ead IndexPreparedRun.lean \
     edde4653f6cd72222b12b618c0878268ce3dbd7165b818cf41bbaa7f2e03d61c IndexPublic.lean \
     3637a353ea3563ed49115f0fbaa51ad5082ebfd36937b9f28024262bd9219ab5 prepare-index-public.py \
-    b92ed42a4b96251f4ef3044abd086e2323ebaf1ec0a3a14e04f548a51c73ae3e extracted/LinearOrdering.lean \
+    67aea477607c60f83c1550857bbc84dbd8e50b0909d360533473b93fd605fc1f extracted/LinearOrdering.lean \
     e87b28d39149aaea3d7124ef04ed3349e35f3f82cc19e813e1af2c0a33289737 prepare-ordering.py \
     6a56fd74621446e4a8dfdf918e75e23135e618368bff9143f4926a853dd804a1 OrderingRegisters.lean \
     f8336e4efac2609a485ac0932be5ff53fe0f466121cab2bbbe725a6611579499 OrderingInstructions.lean \
@@ -802,8 +802,8 @@ printf '%s  %s\n' \
     d7354745ba5370ae8ecedb7b842966f3006aacbf6e0c51b74590768e766a8747 extracted/ProgramEvaluation.lean \
     d73f1b1ee22402129916d7ee4025d85a2762c3e8f12eb3149a67133fada6d5f8 extracted/LinearCompileCalls.lean \
     54ef0a7d4e194cdf3ee10e2a06288136449219ff887274037325e39afeda8220 link-linear-program.py \
-    70d82436adb2385d18bfc15827db900406eda6e5a8975a95db19e58809ef63db link-linear-model.py \
-    6e96883be30c3ed017f51d4496604a2f58a1c1f86eb67fd419ffd90c6e2ecdba prepare-linear-llbc.py \
+    03667d69d79c68a92be0e430961da2054a67e4686f0ff27edb60e86d03f2469f link-linear-model.py \
+    a770f0efd98b97f745066716bd9fa9bc05f740ea5ef449119831639d33dc2c8e prepare-linear-llbc.py \
     156dc7554faad986f902dd4874814457ae2d21336c8afaf387b1e2d53f5f5ee0 ExactStack.lean \
     9974a0dd1aaa8220a9b313d28e3230b3c7a42b264fff1d604784f6128a38a370 ExactEntry.lean \
     e08de89e724e45b547e6c05eab1454582753b38fcc463bad37e22c84c6021e9a ExactDiagnostic.lean \
@@ -991,7 +991,7 @@ printf '%s  %s\n' \
     7289742c45243590295870d600f25176468170b23ce492a053e40ad599a9acab TokenTrace.lean \
     640ce5218c70acaff297567853c04a41795c0ceee6a5d7dec95cba23170cae3d UnicodeSource.lean \
     ec269393336739b26f4b64282d045f71ca90c5ae0e72f2220528b664ebf31169 prepare-parser-llbc.py \
-    841c1ecb638ca918e621441f5d8c3ad47aeac8f6ee7de4e3a2f5e9ed2d604865 syntax_llbc.py \
+    d4f1bb2b949e2339e06469bcc3292dd30c70d0ff097949bd5fd1d9d4776852ac syntax_llbc.py \
     1dd7e628722e8d8eb79723f152f77e851502219c56823a296a2b9e07a4fdd245 extracted/FailureConversions.lean \
     c550a46674722548add6abdd933e5bfdd242fc8275b3696e746f8f4f0655bf0e prepare-failure-conversions.py \
     ab6590778e5a4fed03f0106191a92b2ad668355a90318e25a8c605cf21bac535 link-failure-conversions.py \
@@ -1098,7 +1098,7 @@ printf '%s  %s\n' \
     37056238fa623f497212ad39fcac9edbfb42d27f82e90e257ac1ec6d1fb76698 composition/DeclaredComparison.json \
     bca3fdb74da8ab5d9b7f70e146843bb4bbf0b80a6a6774b30a7909a18d96a1f6 composition/DeviationPrecision.json \
     895944cecf53373536fc4ad17c708cc2294a0d0aea73f5ee0fc5110cbb7a5ade composition/DigitStorage.json \
-    c9a38d57c7cf473cddc6b46def2461dcc6596ca145a3406bc0b601fe5d1200a1 composition/DistinctRepresentatives.json \
+    8528d197767f7be6e5fea7c6f552b3e1ce5ef7f884f7a46cd7123f6894541ffc composition/DistinctRepresentatives.json \
     f6ae54fc26d1cd07258f945719ee46bd55ea588f9b718833c8178f0de6fe7dd4 composition/DistinctScalars.json \
     f1eb75a81e7d7d3c101f1eef63dc9de77550b480acb7eea4e98f2b55b43a5c2b composition/DivisionCombine.json \
     bc968f7984cab1f2fa11f593651fc9d0d8b439490c47e7ba8904890b63baaebe composition/DivisionExchange.json \
@@ -1124,7 +1124,7 @@ printf '%s  %s\n' \
     a134e0fae5a35a07ebbfa24199fb85f6e69cbb32f90e6a0986ef5810ce29e449 composition/ExpLogShared.json \
     6de9a30b04768240eeba1685e52d4784c32b5cf7ef83b57bfd9e37f0222d3ed9 composition/ExpandedOutput.json \
     a7e2bafa5236f213d48588b523d4cc311d16b0f0cf6b2702fd987982b199626a composition/ExpandedSum.json \
-    784654154a3870dc70917141de9bdba2c4f977b509d4ea5764c1363c59a82ec4 composition/ExtremaBoundary.json \
+    03513bcf5d59b13891a8c3f852ae487e99c0a5ca64f539f9a1a8216112b808a0 composition/ExtremaBoundary.json \
     d2479f802b8e282639b71f58f93b0ec9e5cad30f2067743015376235bb5ddc30 composition/FinitePrecision.json \
     ce803dd48807746848042866d68f65be61a052e927d7c5ff8cf1a8a104f851b5 composition/Identifier.json \
     199937c65d43ef2351382c64bcbb1cee676250fafe5d3750c3c36f46207de69f composition/IndexLinear.json \
@@ -1134,7 +1134,7 @@ printf '%s  %s\n' \
     f118659cc8cbfcaee34fe266c07fc02bbaad8f575eb469c76c849930fa6d7eb0 composition/IntegerValues.json \
     8da6e8e5cae9f78883249a03e786582d1045456f5808a13613d64cd458aab610 composition/IntervalProgram.json \
     e462b82be1df9e61959767bd2fc4a3e9dfe5727558ecf7dbb9506cfa63da83f1 composition/IntervalRows.json \
-    fc8731abaa0524f8f89831eb6393ad79988dba817e644aea667675d42e678ae5 composition/IterationCursor.json \
+    5088997f6aaaab710dd9aaa144790afdffe3f59a2d5e78b4be01484e6f09c8f4 composition/IterationCursor.json \
     742e1bc1d09dea1255e48aefb6bd01c3dbd260c72717c5cb0055d35e48f6986a composition/IterationRejection.json \
     658ae2d4866d0252db747d31b63e9f45f84745e3fd4cb93083eb92d194cd2728 composition/JsonNested.json \
     fdb836c876291e90d4a23ed6fce0d42c154dbe0a6c6135c74789d6b8563a8018 composition/JsonPublic.json \
@@ -1143,16 +1143,16 @@ printf '%s  %s\n' \
     fbefe2c1333b048f1bf3c60b2560e8558ba8da90e5fbb985a11802f030ba240d composition/LimbTraversal.json \
     c931bebc03c2c01a8be1f1597f429bcde0b66a4229eb82ad28d8c3b1696e865b composition/LinkedArithmetic.json \
     11e9ff3a1d07fed9e1d371eafb49a3f5642f48833f28df7bb4f13944b9a5326e composition/MeanBoundary.json \
-    5929dab3d5a82c1b73d9462bdbb7022ab379d62127987eb9e847a0c9852c1ef0 composition/MeanDelivery.json \
-    e02c67b0b7425bf157a82e073baf753552892a924a6b7dde637ad2719eddcc5d composition/MeanDispatch.json \
+    482acd771b3e9c13580ce8baaa4f60044746836d852c3ea67c9d8733415eca93 composition/MeanDelivery.json \
+    43cab9cee0a7b17f2e58a8483463246266e8edaf08be4e987f12aa52127c4d7a composition/MeanDispatch.json \
     525aafcc6dfcd5ba5822faf4152fe00df3400f0166c0af2fc876813a25f3c0af composition/MeanFinish.json \
     d98ce85931bd6a8311d39e79459cac07dfa5c53c21357953a4709d09ca1a9196 composition/MeanFromWords.json \
     44125d9644806b4119db289566c13de1fb23bd657f4ccbde4e6d6a6470749ee3 composition/MeanGrouping.json \
     2f93784a2c59442b4e20077b326f2908f77af87419f0801869c2db1058c90bfd composition/MeanPrecision.json \
-    07e30a595dca098b9eff21c290f67d3bd367724166cff65ee2fa2d58b96d8295 composition/MeanResult.json \
+    9ad8718e149f3a4102b1f82afc493b1c0268da4b889cb1bd61d5222dcee85d26 composition/MeanResult.json \
     b73ca1b39b5ba9c76c338a0a55b8661305aa23e8e03516daea06f1eb143350de composition/MedianOrder.json \
     aad9dce4af81dbbad6a2823d80598ad11d90f94848662fe176af8b33c81a8a98 composition/MedianPair.json \
-    39bba910b6ecf5177670795a8665f9c2d78e04f48cc282388d71a9b958e8c396 composition/ModeBoundary.json \
+    b0dd47e42562939f2546198512316a4793e227751d9af60e55c05ded29d4a003 composition/ModeBoundary.json \
     f1eb75a81e7d7d3c101f1eef63dc9de77550b480acb7eea4e98f2b55b43a5c2b composition/ModuloCombine.json \
     b308c967c5251fb200585393a1b9502942ae36cb58458366c550f262b5a38b86 composition/ModuloMultiply.json \
     cc559c08727eb341d6ccd902c07655ee44cdcf31328686b2f9fe9d1f4a1b44a9 composition/ModuloMultiplyValue.json \
@@ -1168,7 +1168,7 @@ printf '%s  %s\n' \
     d5507be439c1657e45d0a03382bf7370c03df68ce44dbe5fef24bc8a234a16ca composition/NumberDomainMultiplyValue.json \
     54a7f213bc4f7db9fc2a768fd4b6bdc40b7e83fc6d12265f794cab866814c83c composition/NumericToken.json \
     e77cdf483915278896d5971320f6d30478fa73fcefbc5cb4e48fc32a3cd64416 composition/OperatorOperands.json \
-    59509c99858ec4b9f49f1312183a9bca251b91f5214a3f969304ff239ac16591 composition/OrderEvaluation.json \
+    f1ce3c63e35e29fca6953161e3dc24a0f2ae2369e16dc9b529d5b8ea415d76ab composition/OrderEvaluation.json \
     c5baab08680b274d98aafe19c27c72470cb9b0192ba588d6761acbce6bee7f79 composition/OrderedTraversal.json \
     d18c0f9b235a6858f30708209562d31cbb3d499ed539a93b3360f0f101555cbb composition/OrderingAnswers.json \
     ab35f18c59b82aba54feab4d0dafbcde9350bb18b3b9af7666dd57af70e74449 composition/OrderingResult.json \
@@ -1194,11 +1194,11 @@ printf '%s  %s\n' \
     1553a24d93fbd08c5b968558628cf8ce3009806faac7e0a9c926b7c5fe8ed9ab composition/PowerSubtract.json \
     e62ed169766ad16c63e292f9f0359db15b81ac2d4d2fb3c1a53bbc1d019c12c2 composition/PowerWriterClassification.json \
     566a112eb003265c756f264e99502d63b8ee947b4627313b575dbd5197ce9f58 composition/PreparedInput.json \
-    c28214052fbd33440d1a54a5e4a6c8b7807b9a45b77c64a80afead12c70a9262 composition/ProductBoundary.json \
-    10d9d204fd1423daa4fef59f44ebc6d602082970ff3acbf96b3498042858ab7c composition/ProductDispatch.json \
+    bb9b74c33a2689560588a3c47c9bacb977193b03ee13c48cf5cdf62a25215267 composition/ProductBoundary.json \
+    50260271922ef57a78cf593eb8bec756eceef0a9fb6ec139dd4c5b6e0cd970fe composition/ProductDispatch.json \
     1a22562cc0e56c2955f8c1e410670358375011a165747e8ff322f1aea9e9c84e composition/ProductReader.json \
-    ef055afeb1031893f3e5e12d28d990fe98de691be86689b27581f2d09716d7b6 composition/ProductResult.json \
-    228a37aff666e97b434ed097fc95d2c4cc85f7f4266437e8168ad3c7c713ac02 composition/ProgramCount.json \
+    de2bb1c85893356b567d31055c69e5d753fa8b72272192372788ff8764fb6efc composition/ProductResult.json \
+    fd878fb35f82f80f8b2a97c59224ef56cdb40cb40b24c966e4e131fd5e36edd6 composition/ProgramCount.json \
     ec3c94019bfc5cd6f4e055b13c18bcb6a115c9af30d31ca57ce22c54bfcb4282 composition/ProgramEquality.json \
     c7be003989c3a711b7678469568316d7bd4fbd9a62d9bb6a3a6958cc3dd63d8d composition/ProgramExact.json \
     890a6f7ac277691dbd5e25c42b8f5522201e6556c4e2bca73df096d1ea66316a composition/ProgramEvaluator.json \
@@ -1206,19 +1206,19 @@ printf '%s  %s\n' \
     115d3a41c76be61bd503591767e8c6d2b63cdf7674a6b1daaa51a88926846a79 composition/ProgramSingle.json \
     516a3d46437617c7f456e418e7535f5dafcf06f8289ecc42a5ee8f9099ab2926 composition/ProgramString.json \
     580dbc3f4b78653ce237e706748eddfd0a3596a13a887e7ebd929451ed9487d9 composition/ProgramStringNamed.json \
-    527c38177cde054e6fd52a7ac8bb9ef6c44217830a94a970037947d6fa0cf2b8 composition/ProgramSum.json \
+    a7814b8bebbf94d7ac273b9ba88d0f327c3656a4ef0081db92aa6d5a35f0a3d3 composition/ProgramSum.json \
     56177a5a8788fd37b50952244d4ec3ff7148ad6a2e5bf133266360c484902ae0 composition/PublicAggregates.json \
     382e5d6e65ffe71a0a7702121b448e51f091464acb562e87d154b93b25f1674e composition/PublicDeviation.json \
     4b717e96f04b2a3d9f104d8dcf45b85bb6058a201dde6f48686381194f5c5a1a composition/PublicSum.json \
     cda6caea54ff6b7c619a701626fe444d4207575912a7bd3285c32285bb2ad43b composition/QuantizePrecision.json \
     f90b17fc1e2b293c021dddeb047418be16a15fc206eb8f07d0d48bc7450606a8 composition/QuantizeWords.json \
-    dbf0828d66c1156b7d6b1ef1c4c96c64fab29276f778f1945d34dd4af50b804f composition/RankDispatch.json \
+    7b16852c7f1f8c4d8b5b98616f066763bf5952559b6a2d3a99631a19851ccb04 composition/RankDispatch.json \
     c52fb43e4ad7762578bb8113b93a3d47834dff5acf40006e84aa6205e2d43d46 composition/RemainderPrecision.json \
     11c91b5dbf65f46838bec8e7b54433d0389353416b6eb81913f4d3a25f90a53f composition/RenderCharge.json \
     69c3bb2ba3dfa9aa373cdf7911a27849a4f780df9f18fca597b430b836009a8d composition/RenderDispatch.json \
     ed5b0e4de6462b6086e192454292bbbfd453b13ee99be7cb97ffc3e39fa72711 composition/RenderValue.json \
     04a7c0b77d44542cf2a0c0e1de5f8db399dc82eb8fe6788d2e3236340f536966 composition/RepeatedSample.json \
-    6b312b4f0af729930966c7aeee917b29f05b5f99e74233ce31c3a7e4deb1398a composition/RootDispatch.json \
+    03657dd0a3c6defeb489e091c15ae8976fb9516f64c6a9e3ac49b56f01941cc1 composition/RootDispatch.json \
     ea87169f63066dec93d5d5f05576c3b2b5567b9cd1ca8f7e1b9ef849700f09c2 composition/RootEvaluation.json \
     cb43bebfafdd907ef802cba1b344903b9ab80d0d15ea9627707a3d8345269fc6 composition/RootKernelCalls.json \
     26e210eb29932c81bb0266e3d717082e23ff5c610148c13a67807e56067efd34 composition/RootMidpoint.json \
@@ -1245,16 +1245,16 @@ printf '%s  %s\n' \
     b01bb7aa2fabc30197e708466e570af2a06e9105fc101fcd555fe9974ecf40eb composition/SignedTraversal.json \
     c8e4d145c1e782f6e3a50d8c9865bd2a6d3328103c290a43e3a58dc2c9a7bbe4 composition/SingleAggregate.json \
     831394bd36a5322123008f4c7de96f26da0726711565180d5a672bf9289f0d6b composition/SingleMean.json \
-    a358e04bc0a23166c4df5ac63528ee77d90b51ff297f862b30cc8663aab34bf2 composition/SingleProduct.json \
+    34b46c873279d5a8966a3237a5bbe74a23706a72174fa791cd6c97f875841590 composition/SingleProduct.json \
     bbacd7296fab677a6ecdb2dfb2a1c03fb5a532463d05fd51fd76629da6625959 composition/SingleStddev.json \
     c06f9533988b2af459e05129c9f1fd3d58aeb6f8c8d562ca343893a0e4a05a77 composition/SlotBinding.json \
     817c0936f84ddacd37fdeb582ed702fbfc67ae2ca87156d8fb69cccd9549df1f composition/SlotHasherReturns.json \
-    8d7f5317c99a2acd0ebfd40118650fce9ce4dafcf3548bde9f00965f3269d4ca composition/StddevBoundary.json \
-    3ceb3f3e1205c86ecb070524b02b3e05d535accece54c8d05bf907a57b7d9473 composition/StddevDispatch.json \
-    b65cc6c2dc388e4df54df32fdcdd08ebd0f43e882910e0e515661dd2c98348ad composition/StddevEvaluation.json \
+    2df435fbd20c02366ac2fd0e58026a71b23fc725dc2fecf318ad815fe306c0c6 composition/StddevBoundary.json \
+    27e01039f98f2f6d7130076972d55aebc4e333b86fbba3ebf94708666f2ee13f composition/StddevDispatch.json \
+    7b5a62b4af67420b7a583e9bc31bc5a2ed29cc820a291f7ef4acc9257ddc93ce composition/StddevEvaluation.json \
     a34fae789eb0fab2d444f18594e197176309ea11defd23e753d690d9211e1510 composition/StoredRoot.json \
-    5934a2380dd69894e8422ce3ca7a4b4e450cf3d60c39aa08989de6cb0431ff92 composition/SumDispatch.json \
-    b8cf6187c70b2fe0079dfc94a1a21ad3ac0be7bcfe69ba783eb05cc0ec193dc7 composition/SumResult.json \
+    5d5d0730f2bbf7906c2ed0ce403b8e733b208d5876eab472f1a49bd14baab0e0 composition/SumDispatch.json \
+    9a52b9364e81e1a81d88e627ee0f15373aea77e38235a4b3de80b65dcd5a98d5 composition/SumResult.json \
     c77c15582211f014bf5a7938f59a1ac2cec2395daaf6c7fbf3964beae483bcd3 composition/IntegerProjectionEndpointAgreement.json \
     0f73b04f0cbb3c6f21e9e0e9d55ac5dd6adbb44999f59eba36bde65c6eb01713 composition/TranscendentalCaller.json \
     e10f0668d17bfac24f820751e2119682d8ae45fa34f622932721a8cb83559113 composition/TranscendentalEquality.json \
@@ -1721,7 +1721,7 @@ printf '%s  %s\n' \
     990de0720198ee21f28deb40e2ea6beb2532844f8c7eb031fefceb52b6102243 BandFolding.lean \
     50516e116ac8c87f7f8c1a1a3c81c705ba2a88e73cae3c3b1a10ac5c74f0a7f4 BandMerge.lean \
     d5ef9c005c404a83639c191ff5f90bb029a3255a90397f3ab22acddab7f73ffa AxiomsBandMerge.txt \
-    366c186f34e9d4fc4877ee3cbb6c01b51f730fc31f3625e07064239d5b8cb191 prepare-band-length.py \
+    13fd5bdea2dc4206a3b2d6a16346a626fc99f3e7db002f8a3d85a611f4858ebb prepare-band-length.py \
     06f5ef650c3c07f0c569d28f6c3907d143baf4957715495a54ce5e8dcd98e57d link-band-split.py \
     4f137581d21455c8df85f83ff50353d695e5241610116a1ad9342860b9222c8a BandIterator.lean \
     b57f95a3b0da389e1095db3433b09329a1cfd9e1f2eca95e373489086b520721 extracted/BandSplitProbe.lean \
@@ -2818,7 +2818,8 @@ check_composition DistinctRepresentatives DistinctRepresentatives \
     Feelite.DistinctRepresentatives.cmp_total Feelite.DistinctRepresentatives.cmp_strict_trans \
     Feelite.DistinctRepresentatives.cmp_antisymm_classes Feelite.DistinctRepresentatives.select_iff \
     Feelite.DistinctRepresentatives.source_order Feelite.DistinctRepresentatives.one_original_for_each_class \
-    Feelite.DistinctRepresentatives.evaluated Feelite.DistinctRepresentatives.context_key_reorder
+    Feelite.DistinctRepresentatives.evaluated Feelite.DistinctRepresentatives.null_argument \
+    Feelite.DistinctRepresentatives.context_key_reorder
 check_composition DistinctScalars DistinctScalars \
     Feelite.DistinctScalars.numeric Feelite.DistinctScalars.ticks Feelite.DistinctScalars.index_number \
     Feelite.DistinctScalars.numeric_identity Feelite.DistinctScalars.booleans Feelite.DistinctScalars.text
@@ -3168,7 +3169,8 @@ check_composition IterationCursor IterationCursor \
     Feelite.IterationCursor.advance Feelite.IterationCursor.remaining_rows \
     Feelite.IterationCursor.inclusive Feelite.IterationCursor.converted \
     Feelite.IterationCursor.unsupported Feelite.IterationCursor.all_rows \
-    Feelite.IterationCursor.opens_iff
+    Feelite.IterationCursor.opens_iff Feelite.IterationCursor.open_null \
+    Feelite.IterationCursor.open_null_left Feelite.IterationCursor.open_null_right
 check_composition IterationRejection IterationRejection \
     Feelite.IterationRejection.satisfiable Feelite.IterationRejection.subset \
     Feelite.IterationRejection.endpoint Feelite.IterationRejection.rejected_iff

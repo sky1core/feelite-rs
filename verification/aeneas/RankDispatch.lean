@@ -49,7 +49,8 @@ def Checks.modes : Prop :=
     eval_builtin_values s span (.Regular (.Aggregate (.Numeric .Mode))) op args =
       match (generalizing := false) SumArguments.request span op args with
       | .Err e => .ok (.Err e, s)
-      | .Ok xs => SumDispatch.account s span op args.values (fun state => mostFrequent state xs span op)
+      | .Ok none => SumDispatch.account s span op args.values (fun state => .ok (.Ok .Null, state))
+      | .Ok (some xs) => SumDispatch.account s span op args.values (fun state => mostFrequent state xs span op)
 
 theorem modes : Checks.modes := by
   intro text access lib s span op args
@@ -58,7 +59,9 @@ theorem modes : Checks.modes := by
     (by rw [SumArguments.numericBinding text access]; cases SumArguments.request span op args <;> rfl)
     (fun xs state => modeSelection state xs span op)
   rw [actual]
-  cases SumArguments.request span op args <;> rfl
+  cases SumArguments.request span op args with
+  | Err _ => rfl
+  | Ok chosen => cases chosen <;> rfl
 
 noncomputable def select (state : Evaluation) (bound : BoundAggregate) (span : Span) (op : Str) :
     Result (Outcome Value × Evaluation) := do
@@ -81,16 +84,23 @@ def Checks.extrema : Prop :=
     eval_builtin_values s span (.Regular (.Aggregate (.Extremum direction))) op args =
       match (generalizing := false) ExtremaArguments.request direction span op args with
       | .Err e => .ok (.Err e, s)
-      | .Ok x => SumDispatch.account s span op args.values (fun state => select state x span op)
+      | .Ok none => SumDispatch.account s span op args.values (fun state => .ok (.Ok .Null, state))
+      | .Ok (some x) => SumDispatch.account s span op args.values (fun state => select state x span op)
 
 theorem extrema : Checks.extrema := by
   intro text access lib split direction s span op args
   have actual := SumDispatch.route (.Extremum direction) s span op args (ExtremaArguments.request direction span op args)
     id (fun x state => select state x span op) lib
-    (by rw [ExtremaArguments.binding text access split]; cases ExtremaArguments.request direction span op args <;> rfl)
+    (by
+      rw [ExtremaArguments.binding text access split]
+      cases ExtremaArguments.request direction span op args with
+      | Err _ => rfl
+      | Ok chosen => cases chosen <;> rfl)
     (by intro x state; cases x <;> rfl)
   rw [actual]
-  cases ExtremaArguments.request direction span op args <;> rfl
+  cases ExtremaArguments.request direction span op args with
+  | Err _ => rfl
+  | Ok chosen => cases chosen <;> rfl
 
 def Checks.middle : Prop :=
   SumDispatch.Dispatch .Median MeanDispatch.median ∧ MeanDispatch.middle_selectionOdd

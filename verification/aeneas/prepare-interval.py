@@ -106,7 +106,7 @@ def observations(here, out):
 def boundary_instructions(here, out):
     instructions = (here / "IntervalInstructions.lean").read_text()
     blocks = []
-    for name in ("begin_firstRow", "begin_open_refused"):
+    for name in ("begin_firstRow", "begin_open_refused", "begin_null"):
         start = instructions.index(f"theorem {name} ")
         block = instructions[start:instructions.index("\n\n", start)]
         block = once(block, f"theorem {name} ", f"theorem {name}_labels ")

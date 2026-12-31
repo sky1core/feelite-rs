@@ -7,7 +7,7 @@ import json
 import sys
 from pathlib import Path
 
-from syntax_llbc import clone, name, number_items
+from syntax_llbc import boolean_list_length, clone, name, number_items
 
 
 def walk(value):
@@ -315,8 +315,10 @@ def builtin_caller(crate, functions, length, ids, aggregate, count=False):
                 raise ValueError("Unmatched scalar case")
             if keep[key].isdisjoint(labels):
                 block = branch["statements"]
-                if block:
-                    block[:] = [dict(block[0], kind="UndefinedBehavior")]
+                rejected = dict(block[0], kind="UndefinedBehavior") if block else {
+                    "span": branch["span"], "id": next(ids), "kind": "UndefinedBehavior", "comments_before": [],
+                }
+                block[:] = [rejected]
 
     def function(key):
         item, = (f for f in functions if f and
@@ -329,6 +331,8 @@ def builtin_caller(crate, functions, length, ids, aggregate, count=False):
         raise ValueError("Unexpected integer-slot receiver")
     selected = [bind, function("builtin_binding::validate_call"), function("eval_builtin_values")]
     if aggregate:
+        boolean_list_length(crate["translated"], selected[-1], ids)
+
         def function_body(key):
             entry, = (f for f in functions if f and
                       f["item_meta"]["name"] == path("feelite::eval::" + key))
@@ -493,7 +497,7 @@ def restore_variant(crate, functions, body, variant, source):
             root, field = base, None
         else:
             root, field = base["kind"]["Projection"]
-        expected_field = {"values": None, "args": {"Field": [None, 0]}, "scalar": {"Field": [None, 1]}}[source]
+        expected_field = {"values": None, "args": {"Field": [None, 0]}, "scalar": {"Field": [None, 1]}, "count": {"Field": [None, 1]}}[source]
         if (ref["kind"] != "Shared" or deref != "Deref" or md != "PtrMetadata" or metadata != base or
                 field != expected_field or moved != {"Move": tmp} or
                 base["ty"]["Untagged"]["Ref"][1:] != [{"Untagged": {"Slice": [value, None]}}, "Shared"] or
@@ -501,7 +505,7 @@ def restore_variant(crate, functions, body, variant, source):
                 seq[i - 1]["kind"] != {"StorageLive": local(place)}):
             raise ValueError("Expected a shared index of the matched argument slice")
         idx = root["kind"]["Local"]
-        if source == "scalar" or (source == "values" and idx != 1):
+        if source in ("scalar", "count") or (source == "values" and idx != 1):
             local(root)
         elif idx != (1 if source == "values" else 3) or writes[idx] or starts[idx]:
             raise ValueError("Unexpected aggregate input")
@@ -536,6 +540,14 @@ def restore_variant(crate, functions, body, variant, source):
                         updated[at] = {known[local(obj)]: obj}
                 for n, child in enumerate(switch["branches"]):
                     count += visit(child, known, checked | updated.get(n, {}))
+                if source == "scalar" and updated:
+                    (matched, fields), = updated.items()
+                    branches = switch["branches"]
+                    if (not branches[matched]["statements"] and
+                            all(child["statements"] and
+                                "Panic" in child["statements"][-1]["kind"]
+                                for n, child in enumerate(branches) if n != matched)):
+                        checked.update(fields)
             elif "Call" in q:
                 token = access(seq, i)
                 if token is not None:
@@ -587,6 +599,15 @@ elif source.name == "WidthProbe.llbc":
     width(functions, length, ids)
 elif source.name in ("ScalarCaller.llbc", "AggregateCaller.llbc", "CountCaller.llbc"):
     builtin_caller(crate, functions, length, ids, source.name == "AggregateCaller.llbc", source.name == "CountCaller.llbc")
+elif source.name == "CountList.llbc":
+    function, = (f for f in functions if f and
+                 f["item_meta"]["name"] == path("feelite::eval::builtin_list::evaluate"))
+    body = function["body"]["Structured"]
+    lengths = list(metadata(body))
+    if len(lengths) != 1:
+        raise ValueError("Expected the singleton count pattern")
+    patterns(body, lengths, length, ids)
+    restore_variant(crate, functions, body, "List", "count")
 elif source.name == "ScalarProbe.llbc":
     scalar(crate, functions, length, ids)
 else:

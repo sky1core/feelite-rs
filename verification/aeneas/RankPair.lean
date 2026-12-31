@@ -98,7 +98,7 @@ theorem select (c : ProgramSum.Contracts) (filter : SumReader.Filter)
     (kind : Aggregate) (ready : Ready kind) (s : Evaluation)
     (span : Span) (op : Str) (a : Number) (ns : List Number) (values : Slice Value)
     (nums : SumReader.Numbers values (a :: ns))
-    (bound : SumArguments.request span op ⟨values, 4#u8, none⟩ = .Ok values)
+    (bound : SumArguments.request span op ⟨values, 4#u8, none⟩ = .Ok (some values))
     (cost : SumDispatch.cost values = .ok 0#usize)
     (sortReads : SortReads kind)
     (reads : (∀ n ∈ a :: ns, IsNarrow n) ∨ WideReads ∧ WideCopyValue) :
@@ -111,7 +111,7 @@ theorem select (c : ProgramSum.Contracts) (filter : SumReader.Filter)
   | extrema d eq cmp split =>
     let tail := ExtremaArguments.rest values
     have row : tail.val = ns.map Value.Number := by simp [tail, ExtremaArguments.rest, content]
-    have request : ExtremaArguments.request d span op args = .Ok (.NumberExtremum d a tail) := by
+    have request : ExtremaArguments.request d span op args = .Ok (some (.NumberExtremum d a tail)) := by
       cases ns <;>
         simp only [ExtremaArguments.request, SumArguments.elements, args, content, List.map_nil, List.map_cons,
           SumArguments.ordinary, Option.isSome_none, Bool.false_eq_true, ↓reduceIte, List.head?_cons] <;> rfl

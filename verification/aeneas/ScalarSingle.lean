@@ -84,8 +84,7 @@ def Checks.dispatch : Prop :=
       | .Ok _ =>
         match x with
         | some a => applyCall slots f span op a
-        | none => failedWithSlots slots (issue span op (toStr "INVALID_ARGUMENT")
-            (toStr "this numeric argument does not accept null")))
+        | none => .ok (.Ok .Null, slots))
 
 theorem dispatch : Checks.dispatch := by
   intro slots f s op x span
@@ -97,30 +96,25 @@ theorem dispatch : Checks.dispatch := by
       ScalarArguments.size, ↓reduceIte, ScalarArguments.first]
     congr 1
     funext checked
-    cases checked with
-    | Err failure =>
-      simp only [core.result.Result.Insts.CoreOpsTry.branch,
+    cases checked <;> cases x <;>
+      simp [core.result.Result.Insts.CoreOpsTry.branch,
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-        core.convert.FromSame.from, bind_tc_ok, Std.bind_ok]
-    | Ok accepted =>
-      cases x <;>
-        simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, inject, mapped, applyCall]
-      all_goals first | rfl | (
-        congr 1
-        funext raw
-        cases raw <;> simp only [Std.bind_ok])
+        core.convert.FromSame.from, inject, mapped, applyCall]
+  all_goals
+    congr 1
+    funext raw
+    cases raw <;> simp only [Std.bind_ok]
 
 def Checks.null_argument : Prop :=
-  Text → ∀ (slots : WideSlots) (f : Function) (s : DecimalScale) (op : Str) (span : Span),
+  ∀ (slots : WideSlots) (f : Function) (s : DecimalScale) (op : Str) (span : Span),
     check_numeric_arguments span op .One (single .Null) = .ok (.Ok ()) →
     evaluate slots s (builtin f) op (single .Null) span =
-      .ok (.Err (numeric span op (toStr "INVALID_ARGUMENT")
-        (toStr "this numeric argument does not accept null")), slots)
+      .ok (.Ok .Null, slots)
 
 theorem null_argument : Checks.null_argument := by
-  intro text slots f s op span ok
+  intro slots f s op span ok
   have call := dispatch slots f s op none span
-  simp only [inject, ok, Std.bind_ok, failedWithSlots, ScalarPair.issue text] at call
+  simp only [inject, ok, Std.bind_ok] at call
   exact call
 
 open feelite.Feelite

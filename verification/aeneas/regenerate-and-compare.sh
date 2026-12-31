@@ -166,12 +166,8 @@ probe() (
     mkdir "$models" || fail "Cannot isolate regenerated models for $name"
     export FEELITE_REGENERATION_MODELS="$models"
     mkdir "$seen" && ln -s "$dir" "$seen/$name" || fail "Cannot create the directory of visible outputs: $seen"
-    if [[ "$name" == RootCallerProbe || "$name" == AggregateCaller || "$name" == HostProbe || "$name" == CountList || "$name" == LinearIndex ]]; then
+    if [[ "$name" == RootCallerProbe || "$name" == AggregateCaller || "$name" == HostProbe || "$name" == LinearIndex ]]; then
         local mir_function=median_pair
-        if [[ "$name" == CountList ]]; then
-            mir_function='builtin_list::evaluate'
-            export CARGO_INCREMENTAL=0
-        fi
         if [[ "$name" == AggregateCaller ]]; then mir_function='builtin_aggregate::product|builtin_aggregate::aggregate_sum'; fi
         if [[ "$name" == HostProbe ]]; then mir_function=eval_host; fi
         if [[ "$name" == LinearIndex ]]; then mir_function=finish_filter_index; fi
@@ -324,7 +320,10 @@ probe() (
     elif [[ "$name" == CountList ]]; then
         mkdir "$dir/selected" || fail 'Cannot prepare list evaluation'
         model="$dir/selected/$name.llbc"
-        python3 -B "$here/prepare-count-list.py" "$dir/$name.llbc" "$model" ||
+        intermediate="$dir/count-branch/$name.llbc"
+        mkdir "$dir/count-branch" || fail 'Cannot isolate count branch'
+        python3 -B "$here/prepare-count-list.py" "$dir/$name.llbc" "$intermediate" &&
+            python3 -B "$here/prepare-band-length.py" "$intermediate" "$model" ||
             fail 'Cannot select list access for count'
     elif [[ "$name" == JsonProbe ]]; then
         mkdir "$dir/selected" || fail 'Cannot prepare JSON encoding'
@@ -1486,6 +1485,7 @@ launch SlotHasherProbe 0 feelite \
     --start-from '{impl core::default::Default for crate::slot_map::SlotHasher}' \
     --start-from '{impl core::hash::Hasher for crate::slot_map::SlotHasher}'
 launch IterationProbe 0 feelite --start-from crate::eval::source_eval::Iteration::next \
+    --include core::option::_::transpose \
     --start-from crate::eval::source_eval::open_iteration \
     --opaque crate::iteration::_::next \
     --opaque crate::iteration::ListCursor \
@@ -1671,8 +1671,6 @@ launch CountList 0 feelite \
     --start-from crate::eval::builtin_list::evaluate \
     --no-dedup-serialized-ast --opaque crate \
     --include crate::eval::builtin_list::evaluate \
-    --include crate::eval::builtin_collection::require_list \
-    --include crate::eval::builtin_collection::require_list_collection \
     --include crate::value::Value \
     --include crate::value::Collection \
     --include crate::value::_::as_slice \
@@ -1688,6 +1686,7 @@ linear_args=(
     --no-dedup-serialized-ast --opaque crate \
     --include crate::eval::source_eval --include crate::eval::linear \
     --include crate::eval::eval_builtin_values --include crate::eval::BuiltinArguments \
+    --include core::slice::_::_::call_once --include core::option::_::map_or --include core::option::_::transpose \
     --include crate::eval::ReadScope --include crate::eval::Rows \
     --include crate::eval::builtin_binding::IntegerSlots --include crate::syntax::names \
     --include crate::syntax::ast --opaque crate::syntax::ast::ContextEntry \
@@ -1817,15 +1816,16 @@ launch ContentProbe 0 feelite \
     --include crate::value::_::EMPTY --include crate::number::LOGICAL_NUMBER_BYTES \
     --include crate::number::render_segments::DigitDomain
 launch AggregateCaller 0 feelite "${caller_args[@]}" \
+    --include core::slice::_::_::call_once \
     --include crate::syntax::names::Aggregate --include crate::syntax::names::NumericAggregate \
     --include crate::eval::builtin_aggregate::BoundAggregate \
     --include crate::eval::builtin_aggregate::inputs \
-    --include crate::eval::builtin_binding::call_items --include crate::eval::builtin_binding::refused_items \
+    --include crate::eval::builtin_binding::call_items --include crate::eval::builtin_binding::item_type_error \
     --include crate::eval::builtin_binding::unwrapped_kinds --include crate::eval::builtin_binding::unwrap_refused \
     --include crate::eval::builtin_binding::kinds_mismatch \
     --include crate::eval::builtin_binding::ItemDomain --include crate::eval::builtin_binding::_::takes \
     --include crate::eval::failure::arity_error --include crate::eval::failure::type_error \
-    --include crate::eval::builtin_collection::failure --include crate::value::ValueKind \
+    --include crate::value::ValueKind \
     --include crate::value::_::of --include crate::value::_::nullable --include crate::value::_::fits \
     --include crate::value::_::union --include crate::value::_::kind --include crate::value::_::as_list \
     --include crate::value::ValueLayout --include crate::eval::numeric::NUMERIC_CAUSE \

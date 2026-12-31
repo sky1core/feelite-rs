@@ -183,7 +183,7 @@ fn arguments_are_evaluated_as_written_and_bound_by_name() {
         (
             r#"substring(length: t(1), string: t("abc"))"#,
             r#"1 "abc""#,
-            "null+INVALID_ARGUMENT",
+            "null",
         ),
         ("count(list: t(5))", "5", "invalid+SUBSET_UNSUPPORTED"),
         // Names are judged at compile, also where nothing would run.

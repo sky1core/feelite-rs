@@ -7,7 +7,7 @@ from itertools import count
 import json
 from pathlib import Path
 
-from syntax_llbc import declared, name, nodes, reject, statements
+from syntax_llbc import boolean_list_length, declared, name, nodes, reject, statements
 
 
 def require(condition, part):
@@ -347,6 +347,7 @@ def prepare(crate, instructions, targets, expressions, operations, cloned_values
                    if fn and name(fn) == "feelite::" + method and isinstance(fn["body"], dict)
                    and any(enum_switches(fn, ty, False)))
             select(crate, fn, path, kept=kept)
+    boolean_list_length(crate, function("eval::eval_builtin_values"), fresh)
     lift_run(crate, function("eval::source_eval::run"), fresh)
     empty_deferred_bodies(crate, function("eval::linear::lower"), fresh)
 

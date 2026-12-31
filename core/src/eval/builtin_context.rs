@@ -28,56 +28,44 @@ pub(super) fn evaluate(
     span: Span,
     args: &[Value],
 ) -> EvaluationResult<Value> {
-    // Collection binding checks arity and types; null is checked here.
     match operation {
         ContextBuiltin::GetValue => {
             let Value::Context(_) = &args[0] else {
-                return Err(invalid(
-                    span,
-                    name,
-                    "the context argument does not accept null",
-                ));
+                return Ok(Value::Null);
             };
             let Value::String(key) = &args[1] else {
-                return Err(invalid(span, name, "a nonnull key is required"));
+                return Ok(Value::Null);
             };
             Ok(args[0].get(key).cloned().unwrap_or(Value::Null))
         }
         ContextBuiltin::GetEntries => {
             let Value::Context(context) = &args[0] else {
-                return Err(invalid(
-                    span,
-                    name,
-                    "the context argument does not accept null",
-                ));
+                return Ok(Value::Null);
             };
             get_entries(state, span, name, context.as_slice())
         }
         ContextBuiltin::FromEntries => {
             let Value::List(entries) = &args[0] else {
-                return Err(invalid(span, name, "a list value is required"));
+                return Ok(Value::Null);
             };
+            if entries.layout().child_kinds.contains(ValueKind::Null) {
+                return Ok(Value::Null);
+            }
             from_entries(state, name, span, entries.as_slice())
         }
         ContextBuiltin::Put => {
-            let (root, keys) = put_input(&args[0], &args[1], span, name)?;
+            let Some((root, keys)) = put_input(&args[0], &args[1], span, name)? else {
+                return Ok(Value::Null);
+            };
             put(state, name, span, root, keys, &args[2])
         }
         ContextBuiltin::Merge => {
             let Value::List(contexts) = &args[0] else {
-                return Err(invalid(span, name, "a list value is required"));
+                return Ok(Value::Null);
             };
             let outer = contexts.as_slice();
-            let layout = contexts.layout();
-            if !layout
-                .child_kinds
-                .fits(crate::value::Kinds::of(crate::ValueKind::Context))
-            {
-                return Err(invalid(
-                    span,
-                    name,
-                    "the input list contains a non-context value",
-                ));
+            if contexts.layout().child_kinds.contains(ValueKind::Null) {
+                return Ok(Value::Null);
             }
             merge(state, span, name, outer)
         }
@@ -122,13 +110,6 @@ fn from_entries(
     let mut keys = BTreeSet::<&str>::default();
     let mut output = Vec::with_capacity(rows.len());
     for input in rows {
-        if input.kind() != ValueKind::Context {
-            return Err(invalid(
-                span,
-                name,
-                "an entry record must have context type",
-            ));
-        }
         let (Some(Value::String(key)), Some(value)) =
             (input.get(ENTRY_KEY_FIELD), input.get(ENTRY_VALUE_FIELD))
         else {
@@ -211,7 +192,7 @@ fn with_entry(
 
 struct PutPath<'a> {
     prefix: &'a [Value],
-    last: &'a Value,
+    last: &'a Arc<str>,
 }
 
 fn put_input<'a>(
@@ -219,21 +200,21 @@ fn put_input<'a>(
     keys: &'a Value,
     span: Span,
     name: &str,
-) -> EvaluationResult<(&'a Collection<Entry>, PutPath<'a>)> {
+) -> EvaluationResult<Option<(&'a Collection<Entry>, PutPath<'a>)>> {
     let Value::Context(root) = context else {
-        return Err(invalid(span, name, "a context value is required"));
+        return Ok(None);
     };
-    if matches!(keys, Value::String(_)) {
-        return Ok((
+    if let Value::String(key) = keys {
+        return Ok(Some((
             root,
             PutPath {
                 prefix: &[],
-                last: keys,
+                last: key,
             },
-        ));
+        )));
     }
     let Value::List(keys) = keys else {
-        return Err(invalid(span, name, "a nonnull key or key path is required"));
+        return Ok(None);
     };
     let Some((last, prefix)) = keys.as_slice().split_last() else {
         return Err(invalid(
@@ -242,7 +223,13 @@ fn put_input<'a>(
             "a key path needs at least one list element",
         ));
     };
-    Ok((root, PutPath { prefix, last }))
+    let Value::String(last) = last else {
+        return Ok(None);
+    };
+    if keys.layout().child_kinds.contains(ValueKind::Null) {
+        return Ok(None);
+    }
+    Ok(Some((root, PutPath { prefix, last })))
 }
 
 fn put(
@@ -253,10 +240,10 @@ fn put(
     keys: PutPath<'_>,
     value: &Value,
 ) -> EvaluationResult<Value> {
-    let PutPath { prefix, last } = keys;
+    let PutPath { mut prefix, last } = keys;
     let mut spine = Vec::with_capacity(prefix.len().min(context.layout().height));
     let mut reads = RowReads::default();
-    for selector in prefix {
+    while let [Value::String(selector), rest @ ..] = prefix {
         let key = put_path_key(state, &mut reads, selector, span, name)?;
         let rows = context.as_slice();
         reads.lookup(state, span, name, rows, key)?;
@@ -265,6 +252,7 @@ fn put(
         let child = path_context(&rows[index].value, span, name)?;
         spine.push((context, index));
         context = child;
+        prefix = rest;
     }
     let key = put_path_key(state, &mut reads, last, span, name)?;
     let rows = context.as_slice();
@@ -301,21 +289,12 @@ fn path_context<'a>(
 fn put_path_key<'a>(
     state: &mut Evaluation<'_>,
     reads: &mut RowReads,
-    value: &'a Value,
+    key: &'a Arc<str>,
     span: Span,
     name: &str,
 ) -> EvaluationResult<&'a Arc<str>> {
-    match value {
-        Value::String(key) => {
-            reads.visit(state, span, name, 0, key.len() as u128)?;
-            validated_context_key(name, span, key)
-        }
-        _ => Err(invalid(
-            span,
-            name,
-            "every key path element must have string type",
-        )),
-    }
+    reads.visit(state, span, name, 0, key.len() as u128)?;
+    validated_context_key(name, span, key)
 }
 
 fn merge(

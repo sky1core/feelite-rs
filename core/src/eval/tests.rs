@@ -733,6 +733,10 @@ fn index_projection_preserves_the_original_signed_input_domain() {
         .map_err(FailureDiagnostic::into_diagnostic)
         .expect_err("2^192 / 10 is not an integer");
     assert_eq!(fractional.code, "SUBSET_UNSUPPORTED");
+    assert!(matches!(
+        crate::compile("sublist([1],null)").unwrap().evaluate(),
+        Ok(crate::EvaluationOutcome::Value(Value::Null))
+    ));
 }
 
 pub(super) fn source_span(source: &str) -> Span {

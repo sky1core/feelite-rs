@@ -641,7 +641,7 @@ def generate():
     add("[-null,not([true])]", ("SUBSET_UNSUPPORTED", ()), kind="INVALID")
     for source in ["floor(null)", "ceiling(null)", "round up(null)", "round down(null)",
                    'substring("abc",1,null)', "sublist([1,2],1,null)"]:
-        add(source, "INVALID_ARGUMENT", kind=SEMANTIC_ERROR)
+        add(source, None)
     digits = "10." + "0"*38
     for source in [f"-{digits}", f"- {digits}", f"-({digits})", f"0 -{digits}"]:
         add(source, -10)

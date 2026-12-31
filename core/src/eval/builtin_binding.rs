@@ -153,7 +153,7 @@ pub(super) enum ItemDomain {
 
 impl ItemDomain {
     /// Whether items of these kinds, apart from null, belong to the domain.
-    fn takes(self, kinds: Kinds) -> bool {
+    pub(super) fn takes(self, kinds: Kinds) -> bool {
         let only = |kind| kinds.fits(Kinds::nullable(kind));
         match self {
             Self::Boolean => only(ValueKind::Boolean),
@@ -169,35 +169,28 @@ pub(super) fn call_items<'a>(
     name: &str,
     args: BuiltinArguments<'a>,
     domain: ItemDomain,
-) -> EvaluationResult<(&'a [Value], Kinds)> {
+) -> EvaluationResult<Option<(&'a [Value], Kinds)>> {
     match args.values {
         [] => Err(arity_error(span, name)),
-        [Value::Null] => Err(builtin_collection::failure(
-            span,
-            name,
-            "a list value is required",
-        )),
-        [Value::List(list)] => Ok((list.as_slice(), list.layout().child_kinds)),
+        [Value::Null] => Ok(None),
+        [Value::List(list)] => Ok(Some((list.as_slice(), list.layout().child_kinds))),
         _ if args.form.is_some() => Err(if domain.takes(args.kinds) {
             list_required(span, name)
         } else {
             kinds_mismatch(span, name)
         }),
-        values => Ok((values, args.kinds)),
+        values => Ok(Some((values, args.kinds))),
     }
 }
 
 /// The error for a call whose items the function does not take.
-pub(super) fn refused_items(
+pub(super) fn item_type_error(
     span: Span,
     name: &str,
     args: BuiltinArguments<'_>,
-    kinds: Kinds,
     domain: ItemDomain,
 ) -> EvaluationFailure {
-    if domain.takes(kinds) {
-        builtin_collection::failure(span, name, "the function does not take a null item")
-    } else if domain.takes(unwrapped_kinds(args.values)) {
+    if domain.takes(unwrapped_kinds(args.values)) {
         unwrap_refused(span, name)
     } else {
         kinds_mismatch(span, name)
@@ -231,12 +224,15 @@ pub(super) fn bind_boolean<'a>(
     span: Span,
     name: &str,
     args: BuiltinArguments<'a>,
-) -> EvaluationResult<&'a [Value]> {
-    let (items, kinds) = call_items(span, name, args, ItemDomain::Boolean)?;
-    if kinds.fits(Kinds::nullable(ValueKind::Boolean)) {
-        Ok(items)
+) -> EvaluationResult<Option<&'a [Value]>> {
+    let domain = ItemDomain::Boolean;
+    let Some((items, kinds)) = call_items(span, name, args, domain)? else {
+        return Ok(None);
+    };
+    if domain.takes(kinds) {
+        Ok(Some(items))
     } else {
-        Err(refused_items(span, name, args, kinds, ItemDomain::Boolean))
+        Err(item_type_error(span, name, args, domain))
     }
 }
 
@@ -281,12 +277,6 @@ fn check_collection_arguments(
                 ArgumentMatch::Arity
             } else if !args.kinds.fits(Kinds::nullable(ValueKind::List)) {
                 ArgumentMatch::Wrapped
-            } else if args.kinds.contains(ValueKind::Null) {
-                return Err(builtin_collection::failure(
-                    span,
-                    name,
-                    "a list value is required",
-                ));
             } else {
                 ArgumentMatch::Accepted
             }
@@ -378,6 +368,9 @@ mod tests {
         for (source, expected) in [
             ("append([1])", &b"[1]"[..]),
             ("append([1],[2],null)", &b"[1,[2],null]"[..]),
+            ("append(null,1)", &b"null"[..]),
+            ("all(null)", &b"null"[..]),
+            ("any(null)", &b"null"[..]),
             ("all([])", &b"true"[..]),
             ("any([])", &b"false"[..]),
         ] {
@@ -386,12 +379,9 @@ mod tests {
         }
         for (source, expected) in [
             ("append()", "INVALID_ARITY"),
-            ("append(null,1)", "INVALID_ARGUMENT"),
             ("append(1,2)", "SUBSET_UNSUPPORTED"),
             ("all()", "INVALID_ARITY"),
-            ("all(null)", "INVALID_ARGUMENT"),
             ("any()", "INVALID_ARITY"),
-            ("any(null)", "INVALID_ARGUMENT"),
         ] {
             let crate::ValueEvaluationError::Diagnostic(diagnostic) = crate::compile(source)
                 .unwrap()

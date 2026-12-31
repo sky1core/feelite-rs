@@ -68,11 +68,6 @@ fn each_construct_is_named_and_located() {
         ("1 + «abs(\"a\")»", "TYPE_MISMATCH", "abs"),
         ("1 + «abs()»", "INVALID_ARITY", "abs"),
         (
-            "1 + «string  length(null)»",
-            "INVALID_ARGUMENT",
-            "string length",
-        ),
-        (
             "1 + «string/**/length(1)»",
             "TYPE_MISMATCH",
             "string length",
@@ -89,21 +84,17 @@ fn each_construct_is_named_and_located() {
             "TYPE_MISMATCH",
             "+",
         ),
-        ("[for x in «null» return x]", "TYPE_MISMATCH", "for"),
         ("[for x in «(5)» return x]", "SUBSET_UNSUPPORTED", "for"),
-        ("[some x in «null» satisfies x]", "TYPE_MISMATCH", "some"),
         (
             "[some x in «1 + 1» satisfies x]",
             "SUBSET_UNSUPPORTED",
             "some",
         ),
-        ("[every x in «null» satisfies x]", "TYPE_MISMATCH", "every"),
         (
             "[every x in «{}» satisfies x]",
             "SUBSET_UNSUPPORTED",
             "every",
         ),
-        ("[for x in «null»..2 return x]", "TYPE_MISMATCH", "for"),
         ("[for x in 1..«\"a\"» return x]", "TYPE_MISMATCH", "for"),
         ("[for x in 0.5..«\"a\"» return x]", "TYPE_MISMATCH", "for"),
         (
@@ -140,15 +131,36 @@ fn each_construct_is_named_and_located() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
-    for (source, sibling) in [
-        ("[{a: 1}.b]", r#"[«1 + ""»]"#),
-        ("[null.b]", r#"[«1 + ""»]"#),
+    for (source, sibling, expected) in [
+        ("[{a: 1}.b]", r#"[«1 + ""»]"#, b"[null]".as_slice()),
+        ("[null.b]", r#"[«1 + ""»]"#, b"[null]"),
+        ("1 + string  length(null)", r#"1 + «(1 + "")»"#, b"null"),
+        (
+            "[for x in null return x]",
+            r#"[for x in «(1 + "")» return x]"#,
+            b"[null]",
+        ),
+        (
+            "[some x in null satisfies x]",
+            r#"[some x in «(1 + "")» satisfies x]"#,
+            b"[null]",
+        ),
+        (
+            "[every x in null satisfies x]",
+            r#"[every x in «(1 + "")» satisfies x]"#,
+            b"[null]",
+        ),
+        (
+            "[for x in null..2 return x]",
+            r#"[for x in «(1 + "")»..2 return x]"#,
+            b"[null]",
+        ),
     ] {
         let outcome = environment.compile(source).unwrap().evaluate().unwrap();
         let EvaluationOutcome::Value(value) = outcome else {
             panic!("{source}: {outcome:?}");
         };
-        assert_eq!(value.to_json(usize::MAX).unwrap(), b"[null]", "{source}");
+        assert_eq!(value.to_json(usize::MAX).unwrap(), expected, "{source}");
         let (error, range) = located(&environment, sibling);
         assert_eq!(
             (

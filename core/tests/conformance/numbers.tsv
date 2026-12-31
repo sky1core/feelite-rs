@@ -1,12 +1,12 @@
 	"min(1,1)"	=1
 	"min(1)"	=1
 	"min(1,1,1)"	=1
-	"min(null)"	!INVALID_ARGUMENT 0..9 min
-	"min([null])"	!INVALID_ARGUMENT 0..11 min
-	"min([1,null])"	!INVALID_ARGUMENT 0..13 min
-	"min(1,null)"	!INVALID_ARGUMENT 0..11 min
-	"min(null,1)"	!INVALID_ARGUMENT 0..11 min
-	"min(list:null)"	!INVALID_ARGUMENT 0..14 min
+	"min(null)"	=null
+	"min([null])"	=null
+	"min([1,null])"	=null
+	"min(1,null)"	=null
+	"min(null,1)"	=null
+	"min(list:null)"	=null
 	"min(true)"	!TYPE_MISMATCH 0..9 min
 	"min([true])"	!TYPE_MISMATCH 0..11 min
 	"min([1,true])"	!TYPE_MISMATCH 0..13 min
@@ -69,7 +69,7 @@
 	"min([1,[null]])"	!TYPE_MISMATCH 0..15 min
 	"min(1,[null])"	!?SUBSET_UNSUPPORTED 0..13 min
 	"min([null],1)"	!?SUBSET_UNSUPPORTED 0..13 min
-	"min(list:[null])"	!INVALID_ARGUMENT 0..16 min
+	"min(list:[null])"	=null
 	"min([1])"	=1
 	"min([[1]])"	!?SUBSET_UNSUPPORTED 0..10 min
 	"min([1,[1]])"	!TYPE_MISMATCH 0..12 min
@@ -102,7 +102,7 @@
 	"min(list:{a:{b:1}})"	!TYPE_MISMATCH 0..19 min
 	"min(list:[\"a\"])"	="a"
 	"min(list:[false])"	!TYPE_MISMATCH 0..17 min
-	"min(list:[1,null])"	!INVALID_ARGUMENT 0..18 min
+	"min(list:[1,null])"	=null
 	"min([false,true,null])"	!TYPE_MISMATCH 0..22 min
 	"min([false,1])"	!TYPE_MISMATCH 0..14 min
 	"min([\"a\",\"a\\u0000\"])"	="a"
@@ -111,12 +111,12 @@
 	"max(1,1)"	=1
 	"max(1)"	=1
 	"max(1,1,1)"	=1
-	"max(null)"	!INVALID_ARGUMENT 0..9 max
-	"max([null])"	!INVALID_ARGUMENT 0..11 max
-	"max([1,null])"	!INVALID_ARGUMENT 0..13 max
-	"max(1,null)"	!INVALID_ARGUMENT 0..11 max
-	"max(null,1)"	!INVALID_ARGUMENT 0..11 max
-	"max(list:null)"	!INVALID_ARGUMENT 0..14 max
+	"max(null)"	=null
+	"max([null])"	=null
+	"max([1,null])"	=null
+	"max(1,null)"	=null
+	"max(null,1)"	=null
+	"max(list:null)"	=null
 	"max(true)"	!TYPE_MISMATCH 0..9 max
 	"max([true])"	!TYPE_MISMATCH 0..11 max
 	"max([1,true])"	!TYPE_MISMATCH 0..13 max
@@ -179,7 +179,7 @@
 	"max([1,[null]])"	!TYPE_MISMATCH 0..15 max
 	"max(1,[null])"	!?SUBSET_UNSUPPORTED 0..13 max
 	"max([null],1)"	!?SUBSET_UNSUPPORTED 0..13 max
-	"max(list:[null])"	!INVALID_ARGUMENT 0..16 max
+	"max(list:[null])"	=null
 	"max([1])"	=1
 	"max([[1]])"	!?SUBSET_UNSUPPORTED 0..10 max
 	"max([1,[1]])"	!TYPE_MISMATCH 0..12 max
@@ -212,7 +212,7 @@
 	"max(list:{a:{b:1}})"	!TYPE_MISMATCH 0..19 max
 	"max(list:[\"a\"])"	="a"
 	"max(list:[false])"	!TYPE_MISMATCH 0..17 max
-	"max(list:[1,null])"	!INVALID_ARGUMENT 0..18 max
+	"max(list:[1,null])"	=null
 	"max([false,true,null])"	!TYPE_MISMATCH 0..22 max
 	"max([false,1])"	!TYPE_MISMATCH 0..14 max
 	"max([\"a\",\"a\\u0000\"])"	="a\u0000"
@@ -221,12 +221,12 @@
 	"sum(1,1)"	=2
 	"sum(1)"	=1
 	"sum(1,1,1)"	=3
-	"sum(null)"	!INVALID_ARGUMENT 0..9 sum
-	"sum([null])"	!INVALID_ARGUMENT 0..11 sum
-	"sum([1,null])"	!INVALID_ARGUMENT 0..13 sum
-	"sum(1,null)"	!INVALID_ARGUMENT 0..11 sum
-	"sum(null,1)"	!INVALID_ARGUMENT 0..11 sum
-	"sum(list:null)"	!INVALID_ARGUMENT 0..14 sum
+	"sum(null)"	=null
+	"sum([null])"	=null
+	"sum([1,null])"	=null
+	"sum(1,null)"	=null
+	"sum(null,1)"	=null
+	"sum(list:null)"	=null
 	"sum(true)"	!TYPE_MISMATCH 0..9 sum
 	"sum([true])"	!TYPE_MISMATCH 0..11 sum
 	"sum([1,true])"	!TYPE_MISMATCH 0..13 sum
@@ -289,7 +289,7 @@
 	"sum([1,[null]])"	!TYPE_MISMATCH 0..15 sum
 	"sum(1,[null])"	!?SUBSET_UNSUPPORTED 0..13 sum
 	"sum([null],1)"	!?SUBSET_UNSUPPORTED 0..13 sum
-	"sum(list:[null])"	!INVALID_ARGUMENT 0..16 sum
+	"sum(list:[null])"	=null
 	"sum([1])"	=1
 	"sum([[1]])"	!?SUBSET_UNSUPPORTED 0..10 sum
 	"sum([1,[1]])"	!TYPE_MISMATCH 0..12 sum
@@ -322,7 +322,7 @@
 	"sum(list:{a:{b:1}})"	!TYPE_MISMATCH 0..19 sum
 	"sum(list:[\"a\"])"	!TYPE_MISMATCH 0..15 sum
 	"sum(list:[false])"	!TYPE_MISMATCH 0..17 sum
-	"sum(list:[1,null])"	!INVALID_ARGUMENT 0..18 sum
+	"sum(list:[1,null])"	=null
 	"sum([false,true,null])"	!TYPE_MISMATCH 0..22 sum
 	"sum([false,1])"	!TYPE_MISMATCH 0..14 sum
 	"sum([\"a\",\"a\\u0000\"])"	!TYPE_MISMATCH 0..20 sum
@@ -330,7 +330,7 @@
 	"sum(unknown:1)"	!!SUBSET_UNSUPPORTED 4..11
 	"all([null])"	=null
 	"all([true,null])"	=null
-	"all(list:null)"	!INVALID_ARGUMENT 0..14 all
+	"all(list:null)"	=null
 	"all([true])"	=true
 	"all([true,true])"	=true
 	"all(list:true)"	!?SUBSET_UNSUPPORTED 0..14 all
@@ -419,7 +419,7 @@
 	"all(unknown:1)"	!!SUBSET_UNSUPPORTED 4..11
 	"any([null])"	=null
 	"any([true,null])"	=true
-	"any(list:null)"	!INVALID_ARGUMENT 0..14 any
+	"any(list:null)"	=null
 	"any([true])"	=true
 	"any([true,true])"	=true
 	"any(list:true)"	!?SUBSET_UNSUPPORTED 0..14 any
@@ -511,12 +511,12 @@
 	"mean(1,1)"	=1
 	"mean(1)"	=1
 	"mean(1,1,1)"	=1
-	"mean(null)"	!INVALID_ARGUMENT 0..10 mean
-	"mean([null])"	!INVALID_ARGUMENT 0..12 mean
-	"mean([1,null])"	!INVALID_ARGUMENT 0..14 mean
-	"mean(1,null)"	!INVALID_ARGUMENT 0..12 mean
-	"mean(null,1)"	!INVALID_ARGUMENT 0..12 mean
-	"mean(list:null)"	!INVALID_ARGUMENT 0..15 mean
+	"mean(null)"	=null
+	"mean([null])"	=null
+	"mean([1,null])"	=null
+	"mean(1,null)"	=null
+	"mean(null,1)"	=null
+	"mean(list:null)"	=null
 	"mean(true)"	!TYPE_MISMATCH 0..10 mean
 	"mean([true])"	!TYPE_MISMATCH 0..12 mean
 	"mean([1,true])"	!TYPE_MISMATCH 0..14 mean
@@ -579,7 +579,7 @@
 	"mean([1,[null]])"	!TYPE_MISMATCH 0..16 mean
 	"mean(1,[null])"	!?SUBSET_UNSUPPORTED 0..14 mean
 	"mean([null],1)"	!?SUBSET_UNSUPPORTED 0..14 mean
-	"mean(list:[null])"	!INVALID_ARGUMENT 0..17 mean
+	"mean(list:[null])"	=null
 	"mean([1])"	=1
 	"mean([[1]])"	!?SUBSET_UNSUPPORTED 0..11 mean
 	"mean([1,[1]])"	!TYPE_MISMATCH 0..13 mean
@@ -612,7 +612,7 @@
 	"mean(list:{a:{b:1}})"	!TYPE_MISMATCH 0..20 mean
 	"mean(list:[\"a\"])"	!TYPE_MISMATCH 0..16 mean
 	"mean(list:[false])"	!TYPE_MISMATCH 0..18 mean
-	"mean(list:[1,null])"	!INVALID_ARGUMENT 0..19 mean
+	"mean(list:[1,null])"	=null
 	"mean([false,true,null])"	!TYPE_MISMATCH 0..23 mean
 	"mean([false,1])"	!TYPE_MISMATCH 0..15 mean
 	"mean([\"a\",\"a\\u0000\"])"	!TYPE_MISMATCH 0..21 mean
@@ -621,12 +621,12 @@
 	"median(1,1)"	=1
 	"median(1)"	=1
 	"median(1,1,1)"	=1
-	"median(null)"	!INVALID_ARGUMENT 0..12 median
-	"median([null])"	!INVALID_ARGUMENT 0..14 median
-	"median([1,null])"	!INVALID_ARGUMENT 0..16 median
-	"median(1,null)"	!INVALID_ARGUMENT 0..14 median
-	"median(null,1)"	!INVALID_ARGUMENT 0..14 median
-	"median(list:null)"	!INVALID_ARGUMENT 0..17 median
+	"median(null)"	=null
+	"median([null])"	=null
+	"median([1,null])"	=null
+	"median(1,null)"	=null
+	"median(null,1)"	=null
+	"median(list:null)"	=null
 	"median(true)"	!TYPE_MISMATCH 0..12 median
 	"median([true])"	!TYPE_MISMATCH 0..14 median
 	"median([1,true])"	!TYPE_MISMATCH 0..16 median
@@ -689,7 +689,7 @@
 	"median([1,[null]])"	!TYPE_MISMATCH 0..18 median
 	"median(1,[null])"	!?SUBSET_UNSUPPORTED 0..16 median
 	"median([null],1)"	!?SUBSET_UNSUPPORTED 0..16 median
-	"median(list:[null])"	!INVALID_ARGUMENT 0..19 median
+	"median(list:[null])"	=null
 	"median([1])"	=1
 	"median([[1]])"	!?SUBSET_UNSUPPORTED 0..13 median
 	"median([1,[1]])"	!TYPE_MISMATCH 0..15 median
@@ -722,7 +722,7 @@
 	"median(list:{a:{b:1}})"	!TYPE_MISMATCH 0..22 median
 	"median(list:[\"a\"])"	!TYPE_MISMATCH 0..18 median
 	"median(list:[false])"	!TYPE_MISMATCH 0..20 median
-	"median(list:[1,null])"	!INVALID_ARGUMENT 0..21 median
+	"median(list:[1,null])"	=null
 	"median([false,true,null])"	!TYPE_MISMATCH 0..25 median
 	"median([false,1])"	!TYPE_MISMATCH 0..17 median
 	"median([\"a\",\"a\\u0000\"])"	!TYPE_MISMATCH 0..23 median
@@ -731,12 +731,12 @@
 	"mode(1,1)"	=[1]
 	"mode(1)"	=[1]
 	"mode(1,1,1)"	=[1]
-	"mode(null)"	!INVALID_ARGUMENT 0..10 mode
-	"mode([null])"	!INVALID_ARGUMENT 0..12 mode
-	"mode([1,null])"	!INVALID_ARGUMENT 0..14 mode
-	"mode(1,null)"	!INVALID_ARGUMENT 0..12 mode
-	"mode(null,1)"	!INVALID_ARGUMENT 0..12 mode
-	"mode(list:null)"	!INVALID_ARGUMENT 0..15 mode
+	"mode(null)"	=null
+	"mode([null])"	=null
+	"mode([1,null])"	=null
+	"mode(1,null)"	=null
+	"mode(null,1)"	=null
+	"mode(list:null)"	=null
 	"mode(true)"	!TYPE_MISMATCH 0..10 mode
 	"mode([true])"	!TYPE_MISMATCH 0..12 mode
 	"mode([1,true])"	!TYPE_MISMATCH 0..14 mode
@@ -799,7 +799,7 @@
 	"mode([1,[null]])"	!TYPE_MISMATCH 0..16 mode
 	"mode(1,[null])"	!?SUBSET_UNSUPPORTED 0..14 mode
 	"mode([null],1)"	!?SUBSET_UNSUPPORTED 0..14 mode
-	"mode(list:[null])"	!INVALID_ARGUMENT 0..17 mode
+	"mode(list:[null])"	=null
 	"mode([1])"	=[1]
 	"mode([[1]])"	!?SUBSET_UNSUPPORTED 0..11 mode
 	"mode([1,[1]])"	!TYPE_MISMATCH 0..13 mode
@@ -832,7 +832,7 @@
 	"mode(list:{a:{b:1}})"	!TYPE_MISMATCH 0..20 mode
 	"mode(list:[\"a\"])"	!TYPE_MISMATCH 0..16 mode
 	"mode(list:[false])"	!TYPE_MISMATCH 0..18 mode
-	"mode(list:[1,null])"	!INVALID_ARGUMENT 0..19 mode
+	"mode(list:[1,null])"	=null
 	"mode([false,true,null])"	!TYPE_MISMATCH 0..23 mode
 	"mode([false,1])"	!TYPE_MISMATCH 0..15 mode
 	"mode([\"a\",\"a\\u0000\"])"	!TYPE_MISMATCH 0..21 mode
@@ -841,12 +841,12 @@
 	"product(1,1)"	=1
 	"product(1)"	=1
 	"product(1,1,1)"	=1
-	"product(null)"	!INVALID_ARGUMENT 0..13 product
-	"product([null])"	!INVALID_ARGUMENT 0..15 product
-	"product([1,null])"	!INVALID_ARGUMENT 0..17 product
-	"product(1,null)"	!INVALID_ARGUMENT 0..15 product
-	"product(null,1)"	!INVALID_ARGUMENT 0..15 product
-	"product(list:null)"	!INVALID_ARGUMENT 0..18 product
+	"product(null)"	=null
+	"product([null])"	=null
+	"product([1,null])"	=null
+	"product(1,null)"	=null
+	"product(null,1)"	=null
+	"product(list:null)"	=null
 	"product(true)"	!TYPE_MISMATCH 0..13 product
 	"product([true])"	!TYPE_MISMATCH 0..15 product
 	"product([1,true])"	!TYPE_MISMATCH 0..17 product
@@ -909,7 +909,7 @@
 	"product([1,[null]])"	!TYPE_MISMATCH 0..19 product
 	"product(1,[null])"	!?SUBSET_UNSUPPORTED 0..17 product
 	"product([null],1)"	!?SUBSET_UNSUPPORTED 0..17 product
-	"product(list:[null])"	!INVALID_ARGUMENT 0..20 product
+	"product(list:[null])"	=null
 	"product([1])"	=1
 	"product([[1]])"	!?SUBSET_UNSUPPORTED 0..14 product
 	"product([1,[1]])"	!TYPE_MISMATCH 0..16 product
@@ -942,7 +942,7 @@
 	"product(list:{a:{b:1}})"	!TYPE_MISMATCH 0..23 product
 	"product(list:[\"a\"])"	!TYPE_MISMATCH 0..19 product
 	"product(list:[false])"	!TYPE_MISMATCH 0..21 product
-	"product(list:[1,null])"	!INVALID_ARGUMENT 0..22 product
+	"product(list:[1,null])"	=null
 	"product([false,true,null])"	!TYPE_MISMATCH 0..26 product
 	"product([false,1])"	!TYPE_MISMATCH 0..18 product
 	"product([\"a\",\"a\\u0000\"])"	!TYPE_MISMATCH 0..24 product
@@ -951,12 +951,12 @@
 	"stddev(1,1)"	=0
 	"stddev(1)"	=null
 	"stddev(1,1,1)"	=0
-	"stddev(null)"	!INVALID_ARGUMENT 0..12 stddev
-	"stddev([null])"	!INVALID_ARGUMENT 0..14 stddev
-	"stddev([1,null])"	!INVALID_ARGUMENT 0..16 stddev
-	"stddev(1,null)"	!INVALID_ARGUMENT 0..14 stddev
-	"stddev(null,1)"	!INVALID_ARGUMENT 0..14 stddev
-	"stddev(list:null)"	!INVALID_ARGUMENT 0..17 stddev
+	"stddev(null)"	=null
+	"stddev([null])"	=null
+	"stddev([1,null])"	=null
+	"stddev(1,null)"	=null
+	"stddev(null,1)"	=null
+	"stddev(list:null)"	=null
 	"stddev(true)"	!TYPE_MISMATCH 0..12 stddev
 	"stddev([true])"	!TYPE_MISMATCH 0..14 stddev
 	"stddev([1,true])"	!TYPE_MISMATCH 0..16 stddev
@@ -1010,7 +1010,7 @@
 	"stddev([1,[null]])"	!TYPE_MISMATCH 0..18 stddev
 	"stddev(1,[null])"	!?SUBSET_UNSUPPORTED 0..16 stddev
 	"stddev([null],1)"	!?SUBSET_UNSUPPORTED 0..16 stddev
-	"stddev(list:[null])"	!INVALID_ARGUMENT 0..19 stddev
+	"stddev(list:[null])"	=null
 	"stddev([1])"	=null
 	"stddev([[1]])"	!?SUBSET_UNSUPPORTED 0..13 stddev
 	"stddev([1,[1]])"	!TYPE_MISMATCH 0..15 stddev
@@ -1043,7 +1043,7 @@
 	"stddev(list:{a:{b:1}})"	!TYPE_MISMATCH 0..22 stddev
 	"stddev(list:[\"a\"])"	!TYPE_MISMATCH 0..18 stddev
 	"stddev(list:[false])"	!TYPE_MISMATCH 0..20 stddev
-	"stddev(list:[1,null])"	!INVALID_ARGUMENT 0..21 stddev
+	"stddev(list:[1,null])"	=null
 	"stddev([false,true,null])"	!TYPE_MISMATCH 0..25 stddev
 	"stddev([false,1])"	!TYPE_MISMATCH 0..17 stddev
 	"stddev([\"a\",\"a\\u0000\"])"	!TYPE_MISMATCH 0..23 stddev
@@ -1053,7 +1053,7 @@
 	"decimal(1)"	!INVALID_ARITY 0..10 decimal
 	"decimal(1,1)"	=1
 	"decimal(1,1,1)"	!INVALID_ARITY 0..14 decimal
-	"decimal(null,1)"	!INVALID_ARGUMENT 0..15 decimal
+	"decimal(null,1)"	=null
 	"decimal(true,1)"	!TYPE_MISMATCH 0..15 decimal
 	"decimal(false,1)"	!TYPE_MISMATCH 0..16 decimal
 	"decimal(0,1)"	=0
@@ -1069,8 +1069,8 @@
 	"decimal([[1]],1)"	!TYPE_MISMATCH 0..16 decimal
 	"decimal([1,true],1)"	!TYPE_MISMATCH 0..19 decimal
 	"decimal({a:1},1)"	!TYPE_MISMATCH 0..16 decimal
-	"decimal(n:1)"	!INVALID_ARGUMENT 0..12 decimal
-	"decimal(1,null)"	!INVALID_ARGUMENT 0..15 decimal
+	"decimal(n:1)"	=null
+	"decimal(1,null)"	=null
 	"decimal(1,true)"	!TYPE_MISMATCH 0..15 decimal
 	"decimal(1,false)"	!TYPE_MISMATCH 0..16 decimal
 	"decimal(1,0)"	=1
@@ -1086,14 +1086,14 @@
 	"decimal(1,[[1]])"	!TYPE_MISMATCH 0..16 decimal
 	"decimal(1,[1,true])"	!TYPE_MISMATCH 0..19 decimal
 	"decimal(1,{a:1})"	!TYPE_MISMATCH 0..16 decimal
-	"decimal(scale:1)"	!INVALID_ARGUMENT 0..16 decimal
+	"decimal(scale:1)"	=null
 	"decimal(scale:1,n:1)"	=1
 	"decimal(unknown:1)"	!!SUBSET_UNSUPPORTED 8..15
 	"floor()"	!INVALID_ARITY 0..7 floor
 	"floor(1)"	=1
 	"floor(1,1)"	=1
 	"floor(1,1,1)"	!INVALID_ARITY 0..12 floor
-	"floor(null)"	!INVALID_ARGUMENT 0..11 floor
+	"floor(null)"	=null
 	"floor(true)"	!TYPE_MISMATCH 0..11 floor
 	"floor(false)"	!TYPE_MISMATCH 0..12 floor
 	"floor(0)"	=0
@@ -1110,7 +1110,7 @@
 	"floor([1,true])"	!TYPE_MISMATCH 0..15 floor
 	"floor({a:1})"	!TYPE_MISMATCH 0..12 floor
 	"floor(n:1)"	=1
-	"floor(null,1)"	!INVALID_ARGUMENT 0..13 floor
+	"floor(null,1)"	=null
 	"floor(true,1)"	!TYPE_MISMATCH 0..13 floor
 	"floor(false,1)"	!TYPE_MISMATCH 0..14 floor
 	"floor(0,1)"	=0
@@ -1126,7 +1126,7 @@
 	"floor([[1]],1)"	!TYPE_MISMATCH 0..14 floor
 	"floor([1,true],1)"	!TYPE_MISMATCH 0..17 floor
 	"floor({a:1},1)"	!TYPE_MISMATCH 0..14 floor
-	"floor(1,null)"	!INVALID_ARGUMENT 0..13 floor
+	"floor(1,null)"	=null
 	"floor(1,true)"	!TYPE_MISMATCH 0..13 floor
 	"floor(1,false)"	!TYPE_MISMATCH 0..14 floor
 	"floor(1,0)"	=1
@@ -1142,14 +1142,14 @@
 	"floor(1,[[1]])"	!TYPE_MISMATCH 0..14 floor
 	"floor(1,[1,true])"	!TYPE_MISMATCH 0..17 floor
 	"floor(1,{a:1})"	!TYPE_MISMATCH 0..14 floor
-	"floor(scale:1)"	!INVALID_ARGUMENT 0..14 floor
+	"floor(scale:1)"	=null
 	"floor(scale:1,n:1)"	=1
 	"floor(unknown:1)"	!!SUBSET_UNSUPPORTED 6..13
 	"ceiling()"	!INVALID_ARITY 0..9 ceiling
 	"ceiling(1)"	=1
 	"ceiling(1,1)"	=1
 	"ceiling(1,1,1)"	!INVALID_ARITY 0..14 ceiling
-	"ceiling(null)"	!INVALID_ARGUMENT 0..13 ceiling
+	"ceiling(null)"	=null
 	"ceiling(true)"	!TYPE_MISMATCH 0..13 ceiling
 	"ceiling(false)"	!TYPE_MISMATCH 0..14 ceiling
 	"ceiling(0)"	=0
@@ -1166,7 +1166,7 @@
 	"ceiling([1,true])"	!TYPE_MISMATCH 0..17 ceiling
 	"ceiling({a:1})"	!TYPE_MISMATCH 0..14 ceiling
 	"ceiling(n:1)"	=1
-	"ceiling(null,1)"	!INVALID_ARGUMENT 0..15 ceiling
+	"ceiling(null,1)"	=null
 	"ceiling(true,1)"	!TYPE_MISMATCH 0..15 ceiling
 	"ceiling(false,1)"	!TYPE_MISMATCH 0..16 ceiling
 	"ceiling(0,1)"	=0
@@ -1182,7 +1182,7 @@
 	"ceiling([[1]],1)"	!TYPE_MISMATCH 0..16 ceiling
 	"ceiling([1,true],1)"	!TYPE_MISMATCH 0..19 ceiling
 	"ceiling({a:1},1)"	!TYPE_MISMATCH 0..16 ceiling
-	"ceiling(1,null)"	!INVALID_ARGUMENT 0..15 ceiling
+	"ceiling(1,null)"	=null
 	"ceiling(1,true)"	!TYPE_MISMATCH 0..15 ceiling
 	"ceiling(1,false)"	!TYPE_MISMATCH 0..16 ceiling
 	"ceiling(1,0)"	=1
@@ -1198,14 +1198,14 @@
 	"ceiling(1,[[1]])"	!TYPE_MISMATCH 0..16 ceiling
 	"ceiling(1,[1,true])"	!TYPE_MISMATCH 0..19 ceiling
 	"ceiling(1,{a:1})"	!TYPE_MISMATCH 0..16 ceiling
-	"ceiling(scale:1)"	!INVALID_ARGUMENT 0..16 ceiling
+	"ceiling(scale:1)"	=null
 	"ceiling(scale:1,n:1)"	=1
 	"ceiling(unknown:1)"	!!SUBSET_UNSUPPORTED 8..15
 	"abs()"	!INVALID_ARITY 0..5 abs
 	"abs(1)"	=1
 	"abs(1,1)"	!INVALID_ARITY 0..8 abs
 	"abs(1,1,1)"	!INVALID_ARITY 0..10 abs
-	"abs(null)"	!INVALID_ARGUMENT 0..9 abs
+	"abs(null)"	=null
 	"abs(true)"	!TYPE_MISMATCH 0..9 abs
 	"abs(false)"	!TYPE_MISMATCH 0..10 abs
 	"abs(0)"	=0
@@ -1227,7 +1227,7 @@
 	"odd(1)"	=true
 	"odd(1,1)"	!INVALID_ARITY 0..8 odd
 	"odd(1,1,1)"	!INVALID_ARITY 0..10 odd
-	"odd(null)"	!INVALID_ARGUMENT 0..9 odd
+	"odd(null)"	=null
 	"odd(true)"	!TYPE_MISMATCH 0..9 odd
 	"odd(false)"	!TYPE_MISMATCH 0..10 odd
 	"odd(0)"	=false
@@ -1249,7 +1249,7 @@
 	"even(1)"	=false
 	"even(1,1)"	!INVALID_ARITY 0..9 even
 	"even(1,1,1)"	!INVALID_ARITY 0..11 even
-	"even(null)"	!INVALID_ARGUMENT 0..10 even
+	"even(null)"	=null
 	"even(true)"	!TYPE_MISMATCH 0..10 even
 	"even(false)"	!TYPE_MISMATCH 0..11 even
 	"even(0)"	=true
@@ -1271,7 +1271,7 @@
 	"modulo(1)"	!INVALID_ARITY 0..9 modulo
 	"modulo(1,1)"	=0
 	"modulo(1,1,1)"	!INVALID_ARITY 0..13 modulo
-	"modulo(null,1)"	!INVALID_ARGUMENT 0..14 modulo
+	"modulo(null,1)"	=null
 	"modulo(true,1)"	!TYPE_MISMATCH 0..14 modulo
 	"modulo(false,1)"	!TYPE_MISMATCH 0..15 modulo
 	"modulo(0,1)"	=0
@@ -1287,8 +1287,8 @@
 	"modulo([[1]],1)"	!TYPE_MISMATCH 0..15 modulo
 	"modulo([1,true],1)"	!TYPE_MISMATCH 0..18 modulo
 	"modulo({a:1},1)"	!TYPE_MISMATCH 0..15 modulo
-	"modulo(dividend:1)"	!INVALID_ARGUMENT 0..18 modulo
-	"modulo(1,null)"	!INVALID_ARGUMENT 0..14 modulo
+	"modulo(dividend:1)"	=null
+	"modulo(1,null)"	=null
 	"modulo(1,true)"	!TYPE_MISMATCH 0..14 modulo
 	"modulo(1,false)"	!TYPE_MISMATCH 0..15 modulo
 	"modulo(1,0)"	!DIVISION_BY_ZERO 0..11 modulo
@@ -1304,14 +1304,14 @@
 	"modulo(1,[[1]])"	!TYPE_MISMATCH 0..15 modulo
 	"modulo(1,[1,true])"	!TYPE_MISMATCH 0..18 modulo
 	"modulo(1,{a:1})"	!TYPE_MISMATCH 0..15 modulo
-	"modulo(divisor:1)"	!INVALID_ARGUMENT 0..17 modulo
+	"modulo(divisor:1)"	=null
 	"modulo(divisor:1,dividend:1)"	=0
 	"modulo(unknown:1)"	!!SUBSET_UNSUPPORTED 7..14
 	"sqrt()"	!INVALID_ARITY 0..6 sqrt
 	"sqrt(1)"	=1
 	"sqrt(1,1)"	!INVALID_ARITY 0..9 sqrt
 	"sqrt(1,1,1)"	!INVALID_ARITY 0..11 sqrt
-	"sqrt(null)"	!INVALID_ARGUMENT 0..10 sqrt
+	"sqrt(null)"	=null
 	"sqrt(true)"	!TYPE_MISMATCH 0..10 sqrt
 	"sqrt(false)"	!TYPE_MISMATCH 0..11 sqrt
 	"sqrt(0)"	=0
@@ -1330,7 +1330,7 @@
 	"log(1)"	=0
 	"log(1,1)"	!INVALID_ARITY 0..8 log
 	"log(1,1,1)"	!INVALID_ARITY 0..10 log
-	"log(null)"	!INVALID_ARGUMENT 0..9 log
+	"log(null)"	=null
 	"log(true)"	!TYPE_MISMATCH 0..9 log
 	"log(false)"	!TYPE_MISMATCH 0..10 log
 	"log(0)"	!INVALID_ARGUMENT 0..6 log
@@ -1347,7 +1347,7 @@
 	"exp()"	!INVALID_ARITY 0..5 exp
 	"exp(1,1)"	!INVALID_ARITY 0..8 exp
 	"exp(1,1,1)"	!INVALID_ARITY 0..10 exp
-	"exp(null)"	!INVALID_ARGUMENT 0..9 exp
+	"exp(null)"	=null
 	"exp(true)"	!TYPE_MISMATCH 0..9 exp
 	"exp(false)"	!TYPE_MISMATCH 0..10 exp
 	"exp(0)"	=1
@@ -1364,7 +1364,7 @@
 	"div(1)"	!INVALID_ARITY 0..6 div
 	"div(1,1)"	=1
 	"div(1,1,1)"	!INVALID_ARITY 0..10 div
-	"div(null,1)"	!INVALID_ARGUMENT 0..11 div
+	"div(null,1)"	=null
 	"div(true,1)"	!TYPE_MISMATCH 0..11 div
 	"div(false,1)"	!TYPE_MISMATCH 0..12 div
 	"div(0,1)"	=0
@@ -1380,7 +1380,7 @@
 	"div([[1]],1)"	!TYPE_MISMATCH 0..12 div
 	"div([1,true],1)"	!TYPE_MISMATCH 0..15 div
 	"div({a:1},1)"	!TYPE_MISMATCH 0..12 div
-	"div(1,null)"	!INVALID_ARGUMENT 0..11 div
+	"div(1,null)"	=null
 	"div(1,true)"	!TYPE_MISMATCH 0..11 div
 	"div(1,false)"	!TYPE_MISMATCH 0..12 div
 	"div(1,0)"	!DIVISION_BY_ZERO 0..8 div
@@ -1401,7 +1401,7 @@
 	"divround(1)"	!INVALID_ARITY 0..11 divround
 	"divround(1,1)"	=1
 	"divround(1,1,1)"	!INVALID_ARITY 0..15 divround
-	"divround(null,1)"	!INVALID_ARGUMENT 0..16 divround
+	"divround(null,1)"	=null
 	"divround(true,1)"	!TYPE_MISMATCH 0..16 divround
 	"divround(false,1)"	!TYPE_MISMATCH 0..17 divround
 	"divround(0,1)"	=0
@@ -1417,7 +1417,7 @@
 	"divround([[1]],1)"	!TYPE_MISMATCH 0..17 divround
 	"divround([1,true],1)"	!TYPE_MISMATCH 0..20 divround
 	"divround({a:1},1)"	!TYPE_MISMATCH 0..17 divround
-	"divround(1,null)"	!INVALID_ARGUMENT 0..16 divround
+	"divround(1,null)"	=null
 	"divround(1,true)"	!TYPE_MISMATCH 0..16 divround
 	"divround(1,false)"	!TYPE_MISMATCH 0..17 divround
 	"divround(1,0)"	!DIVISION_BY_ZERO 0..13 divround
@@ -1440,7 +1440,7 @@
 	"number(\"a\")"	!INVALID_ARGUMENT 0..11 number
 	"number([1,true])"	!TYPE_MISMATCH 0..16 number
 	"number(from:\"1.5\")"	=1.5
-	"number(null,\",\",\".\")"	!INVALID_ARGUMENT 0..20 number
+	"number(null,\",\",\".\")"	=null
 	"number(true,\",\",\".\")"	!TYPE_MISMATCH 0..20 number
 	"number(false,\",\",\".\")"	!TYPE_MISMATCH 0..21 number
 	"number(0,\",\",\".\")"	!TYPE_MISMATCH 0..17 number
@@ -1475,7 +1475,7 @@
 	"number(\"1,000.5\",[[1]],\".\")"	!TYPE_MISMATCH 0..27 number
 	"number(\"1,000.5\",[1,true],\".\")"	!TYPE_MISMATCH 0..30 number
 	"number(\"1,000.5\",{a:1},\".\")"	!TYPE_MISMATCH 0..27 number
-	"number(grouping separator:\",\")"	!INVALID_ARGUMENT 0..30 number
+	"number(grouping separator:\",\")"	=null
 	"number(\"1,000.5\",\",\",null)"	=1000.5
 	"number(\"1,000.5\",\",\",true)"	!TYPE_MISMATCH 0..26 number
 	"number(\"1,000.5\",\",\",false)"	!TYPE_MISMATCH 0..27 number
@@ -1493,7 +1493,7 @@
 	"number(\"1,000.5\",\",\",[[1]])"	!TYPE_MISMATCH 0..27 number
 	"number(\"1,000.5\",\",\",[1,true])"	!TYPE_MISMATCH 0..30 number
 	"number(\"1,000.5\",\",\",{a:1})"	!TYPE_MISMATCH 0..27 number
-	"number(decimal separator:\".\")"	!INVALID_ARGUMENT 0..29 number
+	"number(decimal separator:\".\")"	=null
 	"number(decimal separator:\".\",grouping separator:\",\",from:\"1,000.5\")"	=1000.5
 	"number(unknown:1)"	!!SUBSET_UNSUPPORTED 7..14
 	"string(1,1)"	!INVALID_ARITY 0..11 string
@@ -1504,7 +1504,7 @@
 	"round up(1)"	=1
 	"round up(1,1)"	=1
 	"round up(1,1,1)"	!INVALID_ARITY 0..15 round up
-	"round up(null)"	!INVALID_ARGUMENT 0..14 round up
+	"round up(null)"	=null
 	"round up(true)"	!TYPE_MISMATCH 0..14 round up
 	"round up(false)"	!TYPE_MISMATCH 0..15 round up
 	"round up(0)"	=0
@@ -1521,7 +1521,7 @@
 	"round up([1,true])"	!TYPE_MISMATCH 0..18 round up
 	"round up({a:1})"	!TYPE_MISMATCH 0..15 round up
 	"round up(n:1)"	=1
-	"round up(null,1)"	!INVALID_ARGUMENT 0..16 round up
+	"round up(null,1)"	=null
 	"round up(true,1)"	!TYPE_MISMATCH 0..16 round up
 	"round up(false,1)"	!TYPE_MISMATCH 0..17 round up
 	"round up(0,1)"	=0
@@ -1537,7 +1537,7 @@
 	"round up([[1]],1)"	!TYPE_MISMATCH 0..17 round up
 	"round up([1,true],1)"	!TYPE_MISMATCH 0..20 round up
 	"round up({a:1},1)"	!TYPE_MISMATCH 0..17 round up
-	"round up(1,null)"	!INVALID_ARGUMENT 0..16 round up
+	"round up(1,null)"	=null
 	"round up(1,true)"	!TYPE_MISMATCH 0..16 round up
 	"round up(1,false)"	!TYPE_MISMATCH 0..17 round up
 	"round up(1,0)"	=1
@@ -1553,14 +1553,14 @@
 	"round up(1,[[1]])"	!TYPE_MISMATCH 0..17 round up
 	"round up(1,[1,true])"	!TYPE_MISMATCH 0..20 round up
 	"round up(1,{a:1})"	!TYPE_MISMATCH 0..17 round up
-	"round up(scale:1)"	!INVALID_ARGUMENT 0..17 round up
+	"round up(scale:1)"	=null
 	"round up(scale:1,n:1)"	=1
 	"round up(unknown:1)"	!!SUBSET_UNSUPPORTED 9..16
 	"round down()"	!INVALID_ARITY 0..12 round down
 	"round down(1)"	=1
 	"round down(1,1)"	=1
 	"round down(1,1,1)"	!INVALID_ARITY 0..17 round down
-	"round down(null)"	!INVALID_ARGUMENT 0..16 round down
+	"round down(null)"	=null
 	"round down(true)"	!TYPE_MISMATCH 0..16 round down
 	"round down(false)"	!TYPE_MISMATCH 0..17 round down
 	"round down(0)"	=0
@@ -1577,7 +1577,7 @@
 	"round down([1,true])"	!TYPE_MISMATCH 0..20 round down
 	"round down({a:1})"	!TYPE_MISMATCH 0..17 round down
 	"round down(n:1)"	=1
-	"round down(null,1)"	!INVALID_ARGUMENT 0..18 round down
+	"round down(null,1)"	=null
 	"round down(true,1)"	!TYPE_MISMATCH 0..18 round down
 	"round down(false,1)"	!TYPE_MISMATCH 0..19 round down
 	"round down(0,1)"	=0
@@ -1593,7 +1593,7 @@
 	"round down([[1]],1)"	!TYPE_MISMATCH 0..19 round down
 	"round down([1,true],1)"	!TYPE_MISMATCH 0..22 round down
 	"round down({a:1},1)"	!TYPE_MISMATCH 0..19 round down
-	"round down(1,null)"	!INVALID_ARGUMENT 0..18 round down
+	"round down(1,null)"	=null
 	"round down(1,true)"	!TYPE_MISMATCH 0..18 round down
 	"round down(1,false)"	!TYPE_MISMATCH 0..19 round down
 	"round down(1,0)"	=1
@@ -1609,14 +1609,14 @@
 	"round down(1,[[1]])"	!TYPE_MISMATCH 0..19 round down
 	"round down(1,[1,true])"	!TYPE_MISMATCH 0..22 round down
 	"round down(1,{a:1})"	!TYPE_MISMATCH 0..19 round down
-	"round down(scale:1)"	!INVALID_ARGUMENT 0..19 round down
+	"round down(scale:1)"	=null
 	"round down(scale:1,n:1)"	=1
 	"round down(unknown:1)"	!!SUBSET_UNSUPPORTED 11..18
 	"round half up()"	!INVALID_ARITY 0..15 round half up
 	"round half up(1)"	=1
 	"round half up(1,1)"	=1
 	"round half up(1,1,1)"	!INVALID_ARITY 0..20 round half up
-	"round half up(null)"	!INVALID_ARGUMENT 0..19 round half up
+	"round half up(null)"	=null
 	"round half up(true)"	!TYPE_MISMATCH 0..19 round half up
 	"round half up(false)"	!TYPE_MISMATCH 0..20 round half up
 	"round half up(0)"	=0
@@ -1633,7 +1633,7 @@
 	"round half up([1,true])"	!TYPE_MISMATCH 0..23 round half up
 	"round half up({a:1})"	!TYPE_MISMATCH 0..20 round half up
 	"round half up(n:1)"	=1
-	"round half up(null,1)"	!INVALID_ARGUMENT 0..21 round half up
+	"round half up(null,1)"	=null
 	"round half up(true,1)"	!TYPE_MISMATCH 0..21 round half up
 	"round half up(false,1)"	!TYPE_MISMATCH 0..22 round half up
 	"round half up(0,1)"	=0
@@ -1649,7 +1649,7 @@
 	"round half up([[1]],1)"	!TYPE_MISMATCH 0..22 round half up
 	"round half up([1,true],1)"	!TYPE_MISMATCH 0..25 round half up
 	"round half up({a:1},1)"	!TYPE_MISMATCH 0..22 round half up
-	"round half up(1,null)"	!INVALID_ARGUMENT 0..21 round half up
+	"round half up(1,null)"	=null
 	"round half up(1,true)"	!TYPE_MISMATCH 0..21 round half up
 	"round half up(1,false)"	!TYPE_MISMATCH 0..22 round half up
 	"round half up(1,0)"	=1
@@ -1665,14 +1665,14 @@
 	"round half up(1,[[1]])"	!TYPE_MISMATCH 0..22 round half up
 	"round half up(1,[1,true])"	!TYPE_MISMATCH 0..25 round half up
 	"round half up(1,{a:1})"	!TYPE_MISMATCH 0..22 round half up
-	"round half up(scale:1)"	!INVALID_ARGUMENT 0..22 round half up
+	"round half up(scale:1)"	=null
 	"round half up(scale:1,n:1)"	=1
 	"round half up(unknown:1)"	!!SUBSET_UNSUPPORTED 14..21
 	"round half down()"	!INVALID_ARITY 0..17 round half down
 	"round half down(1)"	=1
 	"round half down(1,1)"	=1
 	"round half down(1,1,1)"	!INVALID_ARITY 0..22 round half down
-	"round half down(null)"	!INVALID_ARGUMENT 0..21 round half down
+	"round half down(null)"	=null
 	"round half down(true)"	!TYPE_MISMATCH 0..21 round half down
 	"round half down(false)"	!TYPE_MISMATCH 0..22 round half down
 	"round half down(0)"	=0
@@ -1689,7 +1689,7 @@
 	"round half down([1,true])"	!TYPE_MISMATCH 0..25 round half down
 	"round half down({a:1})"	!TYPE_MISMATCH 0..22 round half down
 	"round half down(n:1)"	=1
-	"round half down(null,1)"	!INVALID_ARGUMENT 0..23 round half down
+	"round half down(null,1)"	=null
 	"round half down(true,1)"	!TYPE_MISMATCH 0..23 round half down
 	"round half down(false,1)"	!TYPE_MISMATCH 0..24 round half down
 	"round half down(0,1)"	=0
@@ -1705,7 +1705,7 @@
 	"round half down([[1]],1)"	!TYPE_MISMATCH 0..24 round half down
 	"round half down([1,true],1)"	!TYPE_MISMATCH 0..27 round half down
 	"round half down({a:1},1)"	!TYPE_MISMATCH 0..24 round half down
-	"round half down(1,null)"	!INVALID_ARGUMENT 0..23 round half down
+	"round half down(1,null)"	=null
 	"round half down(1,true)"	!TYPE_MISMATCH 0..23 round half down
 	"round half down(1,false)"	!TYPE_MISMATCH 0..24 round half down
 	"round half down(1,0)"	=1
@@ -1721,7 +1721,7 @@
 	"round half down(1,[[1]])"	!TYPE_MISMATCH 0..24 round half down
 	"round half down(1,[1,true])"	!TYPE_MISMATCH 0..27 round half down
 	"round half down(1,{a:1})"	!TYPE_MISMATCH 0..24 round half down
-	"round half down(scale:1)"	!INVALID_ARGUMENT 0..24 round half down
+	"round half down(scale:1)"	=null
 	"round half down(scale:1,n:1)"	=1
 	"round half down(unknown:1)"	!!SUBSET_UNSUPPORTED 16..23
 	"decimal(99999999999999999999999999999999999999,-39)"	=0
@@ -2389,6 +2389,7 @@
 	"{a:\"한𐐷\",b:all(true,[false])}"	!?SUBSET_UNSUPPORTED 15..32 all
 	"floor(null,0.5)"	!?SUBSET_UNSUPPORTED 0..15 floor
 	"{a:\"한𐐷\",b:floor(null,0.5)}"	!?SUBSET_UNSUPPORTED 15..30 floor
+	"{a:\"한𐐷\",b:1 + \"\"}"	!TYPE_MISMATCH 15..21 +
 	"floor(\"a\",0.5)"	!TYPE_MISMATCH 0..14 floor
 	"{a:\"한𐐷\",b:floor(\"a\",0.5)}"	!TYPE_MISMATCH 15..29 floor
 	"sum([1],null)"	!?SUBSET_UNSUPPORTED 0..13 sum

@@ -109,7 +109,7 @@ def ResultOf.delivered : Prop :=
   Text → SumArguments.Backing → SumDispatch.Transpose →
   ∀ (s t : PowerBudgetExtract.eval.state.Evaluation) (span : Span) (op : Str)
     (args : StackExtract.eval.BuiltinArguments) (xs : Slice Value) (ns : List Number) (units : Usize),
-    SumArguments.request span op args = .Ok xs →
+    SumArguments.request span op args = .Ok (some xs) →
     SumDispatch.cost args.values = .ok units →
     PowerBudgetExtract.eval.account_data s span op units = .ok (.Ok (), t) →
     SumReader.Numbers xs ns → ns.length ≤ 2 ^ 63 →

@@ -12,7 +12,6 @@
       "Feelite.RootDispatch.Root",
       "Feelite.RootDispatch.invalid",
       "Feelite.RootDispatch.negativeError",
-      "Feelite.RootDispatch.nullMessage",
       "Feelite.SampleRatioLeaves.Arithmetic",
       "Feelite.SampleRatioSpec.Correct",
       "Feelite.PublicClassificationPremises.Contracts",

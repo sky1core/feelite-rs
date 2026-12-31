@@ -176,16 +176,14 @@ fn point_relations_compare_every_code_point() {
     }
 }
 
-// Point relations require two non-null operands.
 #[test]
-fn point_relations_reject_null_in_either_operand() {
+fn point_relations_propagate_null_in_either_operand() {
     for name in ["before", "after", "coincides"] {
         for args in ["null,1", "1,null", "null,null"] {
             let source = format!("{name}({args})");
             let outcome = compile(&source).unwrap().evaluate().unwrap();
             assert!(
-                matches!(&outcome, EvaluationOutcome::NullWithError(error)
-                    if error.code == "INVALID_ARGUMENT" && error.operation.as_ref() == name),
+                matches!(&outcome, EvaluationOutcome::Value(feelite::Value::Null)),
                 "{source}: {outcome:?}"
             );
         }

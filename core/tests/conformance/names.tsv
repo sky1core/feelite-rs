@@ -155,7 +155,7 @@
 {"pa":["a",null,"b"],"pb":"/"}	"string join(delimiter: pb, list: pa)"	="a/b"
 	"{pa: [\"a\", null, \"b\"], pb: \"/\", r: string join(pa, pb)}.r"	="a/b"
 	"{pa: [\"a\", null, \"b\"], pb: \"/\", r: string join(delimiter: pb, list: pa)}.r"	="a/b"
-	"string join(list: null, delimiter: \"/\")"	!INVALID_ARGUMENT 0..39 string join
+	"string join(list: null, delimiter: \"/\")"	=null
 	"string join(list: true, delimiter: \"/\")"	!TYPE_MISMATCH 0..39 string join
 	"string join(list: 0, delimiter: \"/\")"	!TYPE_MISMATCH 0..36 string join
 	"string join(list: \"\", delimiter: \"/\")"	!?SUBSET_UNSUPPORTED 0..37 string join
@@ -175,7 +175,7 @@
 {"pa":["a",null,"b"]}	"string join(list: pa)"	="ab"
 	"{pa: [\"a\", null, \"b\"], r: string join(pa)}.r"	="ab"
 	"{pa: [\"a\", null, \"b\"], r: string join(list: pa)}.r"	="ab"
-	"string join(list: null)"	!INVALID_ARGUMENT 0..23 string join
+	"string join(list: null)"	=null
 	"string join(list: true)"	!TYPE_MISMATCH 0..23 string join
 	"string join(list: 0)"	!TYPE_MISMATCH 0..20 string join
 	"string join(list: \"\")"	!?SUBSET_UNSUPPORTED 0..21 string join
@@ -375,7 +375,7 @@
 {"pa":[1,"é"],"pb":"é"}	"list contains(element: pb, list: pa)"	=true
 	"{pa: [1, \"é\"], pb: \"é\", r: list contains(pa, pb)}.r"	=true
 	"{pa: [1, \"é\"], pb: \"é\", r: list contains(element: pb, list: pa)}.r"	=true
-	"list contains(list: null, element: \"é\")"	!INVALID_ARGUMENT 0..40 list contains
+	"list contains(list: null, element: \"é\")"	=null
 	"list contains(list: true, element: \"é\")"	!?SUBSET_UNSUPPORTED 0..40 list contains
 	"list contains(list: 0, element: \"é\")"	!?SUBSET_UNSUPPORTED 0..37 list contains
 	"list contains(list: \"\", element: \"é\")"	!?SUBSET_UNSUPPORTED 0..38 list contains
@@ -405,7 +405,7 @@
 {"pa":[3,1]}	"min(list: pa)"	=1
 	"{pa: [3, 1], r: min(pa)}.r"	=1
 	"{pa: [3, 1], r: min(list: pa)}.r"	=1
-	"min(list: null)"	!INVALID_ARGUMENT 0..15 min
+	"min(list: null)"	=null
 	"min(list: true)"	!TYPE_MISMATCH 0..15 min
 	"min(list: 0)"	!?SUBSET_UNSUPPORTED 0..12 min
 	"min(list: \"\")"	!?SUBSET_UNSUPPORTED 0..13 min
@@ -420,7 +420,7 @@
 {"pa":[1,3]}	"max(list: pa)"	=3
 	"{pa: [1, 3], r: max(pa)}.r"	=3
 	"{pa: [1, 3], r: max(list: pa)}.r"	=3
-	"max(list: null)"	!INVALID_ARGUMENT 0..15 max
+	"max(list: null)"	=null
 	"max(list: true)"	!TYPE_MISMATCH 0..15 max
 	"max(list: 0)"	!?SUBSET_UNSUPPORTED 0..12 max
 	"max(list: \"\")"	!?SUBSET_UNSUPPORTED 0..13 max
@@ -435,7 +435,7 @@
 {"pa":[1,3]}	"sum(list: pa)"	=4
 	"{pa: [1, 3], r: sum(pa)}.r"	=4
 	"{pa: [1, 3], r: sum(list: pa)}.r"	=4
-	"sum(list: null)"	!INVALID_ARGUMENT 0..15 sum
+	"sum(list: null)"	=null
 	"sum(list: true)"	!TYPE_MISMATCH 0..15 sum
 	"sum(list: 0)"	!?SUBSET_UNSUPPORTED 0..12 sum
 	"sum(list: \"\")"	!TYPE_MISMATCH 0..13 sum
@@ -479,7 +479,7 @@
 {"pa":[1,null,3],"pb":-2}	"sublist(start position: pb, list: pa)"	=[null,3]
 	"{pa: [1, null, 3], pb: -2, r: sublist(pa, pb)}.r"	=[null,3]
 	"{pa: [1, null, 3], pb: -2, r: sublist(start position: pb, list: pa)}.r"	=[null,3]
-	"sublist(list: null, start position: -2)"	!INVALID_ARGUMENT 0..39 sublist
+	"sublist(list: null, start position: -2)"	=null
 	"sublist(list: true, start position: -2)"	!?SUBSET_UNSUPPORTED 0..39 sublist
 	"sublist(list: 0, start position: -2)"	!?SUBSET_UNSUPPORTED 0..36 sublist
 	"sublist(list: \"\", start position: -2)"	!?SUBSET_UNSUPPORTED 0..37 sublist
@@ -497,7 +497,7 @@
 {"pa":[1,null,3],"pb":-2,"pc":1}	"sublist(length: pc, start position: pb, list: pa)"	=[null]
 	"{pa: [1, null, 3], pb: -2, pc: 1, r: sublist(pa, pb, pc)}.r"	=[null]
 	"{pa: [1, null, 3], pb: -2, pc: 1, r: sublist(length: pc, start position: pb, list: pa)}.r"	=[null]
-	"sublist(list: null, start position: -2, length: 1)"	!INVALID_ARGUMENT 0..50 sublist
+	"sublist(list: null, start position: -2, length: 1)"	=null
 	"sublist(list: true, start position: -2, length: 1)"	!?SUBSET_UNSUPPORTED 0..50 sublist
 	"sublist(list: 0, start position: -2, length: 1)"	!?SUBSET_UNSUPPORTED 0..47 sublist
 	"sublist(list: \"\", start position: -2, length: 1)"	!?SUBSET_UNSUPPORTED 0..48 sublist
@@ -519,7 +519,7 @@
 {"pa":[1,3],"pb":-1,"pc":2}	"insert before(newItem: pc, position: pb, list: pa)"	=[1,2,3]
 	"{pa: [1, 3], pb: -1, pc: 2, r: insert before(pa, pb, pc)}.r"	=[1,2,3]
 	"{pa: [1, 3], pb: -1, pc: 2, r: insert before(newItem: pc, position: pb, list: pa)}.r"	=[1,2,3]
-	"insert before(list: null, position: -1, newItem: 2)"	!INVALID_ARGUMENT 0..51 insert before
+	"insert before(list: null, position: -1, newItem: 2)"	=null
 	"insert before(list: true, position: -1, newItem: 2)"	!?SUBSET_UNSUPPORTED 0..51 insert before
 	"insert before(list: 0, position: -1, newItem: 2)"	!?SUBSET_UNSUPPORTED 0..48 insert before
 	"insert before(list: \"\", position: -1, newItem: 2)"	!?SUBSET_UNSUPPORTED 0..49 insert before
@@ -543,7 +543,7 @@
 {"pa":[1,2,3],"pb":-2}	"remove(position: pb, list: pa)"	=[1,3]
 	"{pa: [1, 2, 3], pb: -2, r: remove(pa, pb)}.r"	=[1,3]
 	"{pa: [1, 2, 3], pb: -2, r: remove(position: pb, list: pa)}.r"	=[1,3]
-	"remove(list: null, position: -2)"	!INVALID_ARGUMENT 0..32 remove
+	"remove(list: null, position: -2)"	=null
 	"remove(list: true, position: -2)"	!?SUBSET_UNSUPPORTED 0..32 remove
 	"remove(list: 0, position: -2)"	!?SUBSET_UNSUPPORTED 0..29 remove
 	"remove(list: \"\", position: -2)"	!?SUBSET_UNSUPPORTED 0..30 remove
@@ -570,7 +570,7 @@
 {"pa":[1,2,1],"pb":1}	"index of(match: pb, list: pa)"	=[1,3]
 	"{pa: [1, 2, 1], pb: 1, r: index of(pa, pb)}.r"	=[1,3]
 	"{pa: [1, 2, 1], pb: 1, r: index of(match: pb, list: pa)}.r"	=[1,3]
-	"index of(list: null, match: 1)"	!INVALID_ARGUMENT 0..30 index of
+	"index of(list: null, match: 1)"	=null
 	"index of(list: true, match: 1)"	!?SUBSET_UNSUPPORTED 0..30 index of
 	"index of(list: 0, match: 1)"	!?SUBSET_UNSUPPORTED 0..27 index of
 	"index of(list: \"\", match: 1)"	!?SUBSET_UNSUPPORTED 0..28 index of
@@ -600,7 +600,7 @@
 {"pa":[1,2,3],"pb":-1,"pc":null}	"list replace(newItem: pc, position: pb, list: pa)"	=[1,2,null]
 	"{pa: [1, 2, 3], pb: -1, pc: null, r: list replace(pa, pb, pc)}.r"	=[1,2,null]
 	"{pa: [1, 2, 3], pb: -1, pc: null, r: list replace(newItem: pc, position: pb, list: pa)}.r"	=[1,2,null]
-	"list replace(list: null, position: -1, newItem: null)"	!INVALID_ARGUMENT 0..53 list replace
+	"list replace(list: null, position: -1, newItem: null)"	=null
 	"list replace(list: true, position: -1, newItem: null)"	!?SUBSET_UNSUPPORTED 0..53 list replace
 	"list replace(list: 0, position: -1, newItem: null)"	!?SUBSET_UNSUPPORTED 0..50 list replace
 	"list replace(list: \"\", position: -1, newItem: null)"	!?SUBSET_UNSUPPORTED 0..51 list replace
@@ -623,7 +623,7 @@
 {"pa":[1,3]}	"mean(list: pa)"	=2
 	"{pa: [1, 3], r: mean(pa)}.r"	=2
 	"{pa: [1, 3], r: mean(list: pa)}.r"	=2
-	"mean(list: null)"	!INVALID_ARGUMENT 0..16 mean
+	"mean(list: null)"	=null
 	"mean(list: true)"	!TYPE_MISMATCH 0..16 mean
 	"mean(list: 0)"	!?SUBSET_UNSUPPORTED 0..13 mean
 	"mean(list: \"\")"	!TYPE_MISMATCH 0..14 mean
@@ -638,7 +638,7 @@
 {"pa":[1,4]}	"median(list: pa)"	=2.5
 	"{pa: [1, 4], r: median(pa)}.r"	=2.5
 	"{pa: [1, 4], r: median(list: pa)}.r"	=2.5
-	"median(list: null)"	!INVALID_ARGUMENT 0..18 median
+	"median(list: null)"	=null
 	"median(list: true)"	!TYPE_MISMATCH 0..18 median
 	"median(list: 0)"	!?SUBSET_UNSUPPORTED 0..15 median
 	"median(list: \"\")"	!TYPE_MISMATCH 0..16 median
@@ -653,7 +653,7 @@
 {"pa":[1,2,1]}	"mode(list: pa)"	=[1]
 	"{pa: [1, 2, 1], r: mode(pa)}.r"	=[1]
 	"{pa: [1, 2, 1], r: mode(list: pa)}.r"	=[1]
-	"mode(list: null)"	!INVALID_ARGUMENT 0..16 mode
+	"mode(list: null)"	=null
 	"mode(list: true)"	!TYPE_MISMATCH 0..16 mode
 	"mode(list: 0)"	!?SUBSET_UNSUPPORTED 0..13 mode
 	"mode(list: \"\")"	!TYPE_MISMATCH 0..14 mode
@@ -668,7 +668,7 @@
 {"pa":[2,3]}	"product(list: pa)"	=6
 	"{pa: [2, 3], r: product(pa)}.r"	=6
 	"{pa: [2, 3], r: product(list: pa)}.r"	=6
-	"product(list: null)"	!INVALID_ARGUMENT 0..19 product
+	"product(list: null)"	=null
 	"product(list: true)"	!TYPE_MISMATCH 0..19 product
 	"product(list: 0)"	!?SUBSET_UNSUPPORTED 0..16 product
 	"product(list: \"\")"	!TYPE_MISMATCH 0..17 product
@@ -683,7 +683,7 @@
 {"pa":[1,3,5]}	"stddev(list: pa)"	=2
 	"{pa: [1, 3, 5], r: stddev(pa)}.r"	=2
 	"{pa: [1, 3, 5], r: stddev(list: pa)}.r"	=2
-	"stddev(list: null)"	!INVALID_ARGUMENT 0..18 stddev
+	"stddev(list: null)"	=null
 	"stddev(list: true)"	!TYPE_MISMATCH 0..18 stddev
 	"stddev(list: 0)"	!?SUBSET_UNSUPPORTED 0..15 stddev
 	"stddev(list: \"\")"	!TYPE_MISMATCH 0..16 stddev
@@ -711,7 +711,7 @@
 	"decimal(n: false, scale: 0)"	!TYPE_MISMATCH 0..27 decimal
 	"decimal(n: 1, scale: 0)"	=1
 	"decimal(n: -1, scale: 0)"	=-1
-	"floor(n: null)"	!INVALID_ARGUMENT 0..14 floor
+	"floor(n: null)"	=null
 	"floor(-1.55)"	=-2
 	"floor(n: -1.55)"	=-2
 {"pa":-1.55}	"floor(pa)"	=-2
@@ -726,7 +726,7 @@
 	"floor(n: false)"	!TYPE_MISMATCH 0..15 floor
 	"floor(n: 1)"	=1
 	"floor(n: -1)"	=-1
-	"ceiling(n: null)"	!INVALID_ARGUMENT 0..16 ceiling
+	"ceiling(n: null)"	=null
 	"ceiling(-1.55)"	=-1
 	"ceiling(n: -1.55)"	=-1
 {"pa":-1.55}	"ceiling(pa)"	=-1
@@ -755,10 +755,10 @@
 	"abs(n: false)"	!TYPE_MISMATCH 0..13 abs
 	"abs(n: 1)"	=1
 	"abs(n: -1)"	=1
-	"floor(null, 1)"	!INVALID_ARGUMENT 0..14 floor
-	"floor(n: null, scale: 1)"	!INVALID_ARGUMENT 0..24 floor
-	"floor(-1.55, null)"	!INVALID_ARGUMENT 0..18 floor
-	"floor(n: -1.55, scale: null)"	!INVALID_ARGUMENT 0..28 floor
+	"floor(null, 1)"	=null
+	"floor(n: null, scale: 1)"	=null
+	"floor(-1.55, null)"	=null
+	"floor(n: -1.55, scale: null)"	=null
 	"floor(-1.55, 1)"	=-1.6
 	"floor(scale: 1, n: -1.55)"	=-1.6
 {"pa":-1.55,"pb":1}	"floor(pa, pb)"	=-1.6
@@ -778,10 +778,10 @@
 	"floor(n: false, scale: 1)"	!TYPE_MISMATCH 0..25 floor
 	"floor(n: 1, scale: 1)"	=1
 	"floor(n: -1, scale: 1)"	=-1
-	"ceiling(null, 1)"	!INVALID_ARGUMENT 0..16 ceiling
-	"ceiling(n: null, scale: 1)"	!INVALID_ARGUMENT 0..26 ceiling
-	"ceiling(-1.55, null)"	!INVALID_ARGUMENT 0..20 ceiling
-	"ceiling(n: -1.55, scale: null)"	!INVALID_ARGUMENT 0..30 ceiling
+	"ceiling(null, 1)"	=null
+	"ceiling(n: null, scale: 1)"	=null
+	"ceiling(-1.55, null)"	=null
+	"ceiling(n: -1.55, scale: null)"	=null
 	"ceiling(-1.55, 1)"	=-1.5
 	"ceiling(scale: 1, n: -1.55)"	=-1.5
 {"pa":-1.55,"pb":1}	"ceiling(pa, pb)"	=-1.5
@@ -827,26 +827,26 @@
 	"even(number: {})"	!TYPE_MISMATCH 0..16 even
 	"even(number: false)"	!TYPE_MISMATCH 0..19 even
 	"even(number: 1)"	=false
-	"round up(n: null)"	!INVALID_ARGUMENT 0..17 round up
-	"round up(null, 1)"	!INVALID_ARGUMENT 0..17 round up
-	"round up(n: null, scale: 1)"	!INVALID_ARGUMENT 0..27 round up
-	"round up(-1.55, null)"	!INVALID_ARGUMENT 0..21 round up
-	"round up(n: -1.55, scale: null)"	!INVALID_ARGUMENT 0..31 round up
-	"round down(n: null)"	!INVALID_ARGUMENT 0..19 round down
-	"round down(null, 1)"	!INVALID_ARGUMENT 0..19 round down
-	"round down(n: null, scale: 1)"	!INVALID_ARGUMENT 0..29 round down
-	"round down(-1.55, null)"	!INVALID_ARGUMENT 0..23 round down
-	"round down(n: -1.55, scale: null)"	!INVALID_ARGUMENT 0..33 round down
-	"round half up(n: null)"	!INVALID_ARGUMENT 0..22 round half up
-	"round half up(null, 1)"	!INVALID_ARGUMENT 0..22 round half up
-	"round half up(n: null, scale: 1)"	!INVALID_ARGUMENT 0..32 round half up
-	"round half up(-1.55, null)"	!INVALID_ARGUMENT 0..26 round half up
-	"round half up(n: -1.55, scale: null)"	!INVALID_ARGUMENT 0..36 round half up
-	"round half down(n: null)"	!INVALID_ARGUMENT 0..24 round half down
-	"round half down(null, 1)"	!INVALID_ARGUMENT 0..24 round half down
-	"round half down(n: null, scale: 1)"	!INVALID_ARGUMENT 0..34 round half down
-	"round half down(-1.55, null)"	!INVALID_ARGUMENT 0..28 round half down
-	"round half down(n: -1.55, scale: null)"	!INVALID_ARGUMENT 0..38 round half down
+	"round up(n: null)"	=null
+	"round up(null, 1)"	=null
+	"round up(n: null, scale: 1)"	=null
+	"round up(-1.55, null)"	=null
+	"round up(n: -1.55, scale: null)"	=null
+	"round down(n: null)"	=null
+	"round down(null, 1)"	=null
+	"round down(n: null, scale: 1)"	=null
+	"round down(-1.55, null)"	=null
+	"round down(n: -1.55, scale: null)"	=null
+	"round half up(n: null)"	=null
+	"round half up(null, 1)"	=null
+	"round half up(n: null, scale: 1)"	=null
+	"round half up(-1.55, null)"	=null
+	"round half up(n: -1.55, scale: null)"	=null
+	"round half down(n: null)"	=null
+	"round half down(null, 1)"	=null
+	"round half down(n: null, scale: 1)"	=null
+	"round half down(-1.55, null)"	=null
+	"round half down(n: -1.55, scale: null)"	=null
 	"round up(-1.55)"	=-2
 	"round up(n: -1.55)"	=-2
 {"pa":-1.55}	"round up(pa)"	=-2
@@ -1138,7 +1138,7 @@
 	"context put(context: \"\", keys: [\"x\", \"y\"], value: 3)"	!TYPE_MISMATCH 0..52 context put
 	"context put(context: [], keys: [\"x\", \"y\"], value: 3)"	!TYPE_MISMATCH 0..52 context put
 	"context put(context: {}, keys: [\"x\", \"y\"], value: 3)"	!INVALID_ARGUMENT 0..52 context put
-	"context put(context: {x: {y: 1}, z: 2}, keys: null, value: 3)"	!INVALID_ARGUMENT 0..61 context put
+	"context put(context: {x: {y: 1}, z: 2}, keys: null, value: 3)"	=null
 	"context put(context: {x: {y: 1}, z: 2}, keys: true, value: 3)"	!TYPE_MISMATCH 0..61 context put
 	"context put(context: {x: {y: 1}, z: 2}, keys: 0, value: 3)"	!TYPE_MISMATCH 0..58 context put
 	"context put(context: {x: {y: 1}, z: 2}, keys: \"\", value: 3)"	!?SUBSET_UNSUPPORTED 0..59 context put
@@ -2218,18 +2218,18 @@
 	"{f: function(p, q, r, s) [p, q, r, s], r: f(r: 0, s: 1)}.r"	=[null,null,0,1]
 	"{f: function(p, q, r, s) [p, q, r, s], r: f(q: 0, r: 1, s: 2)}.r"	=[null,0,1,2]
 	"{f: function(p, q, r, s) [p, q, r, s], r: f(p: 0, q: 1, r: 2, s: 3)}.r"	=[0,1,2,3]
-	"floor(scale: 0)"	!INVALID_ARGUMENT 0..15 floor
-	"ceiling(scale: 0)"	!INVALID_ARGUMENT 0..17 ceiling
-	"round up(scale: 0)"	!INVALID_ARGUMENT 0..18 round up
-	"round down(scale: 0)"	!INVALID_ARGUMENT 0..20 round down
-	"round half up(scale: 0)"	!INVALID_ARGUMENT 0..23 round half up
-	"round half down(scale: 0)"	!INVALID_ARGUMENT 0..25 round half down
-	"floor(scale: 1)"	!INVALID_ARGUMENT 0..15 floor
-	"ceiling(scale: 1)"	!INVALID_ARGUMENT 0..17 ceiling
-	"round up(scale: 1)"	!INVALID_ARGUMENT 0..18 round up
-	"round down(scale: 1)"	!INVALID_ARGUMENT 0..20 round down
-	"round half up(scale: 1)"	!INVALID_ARGUMENT 0..23 round half up
-	"round half down(scale: 1)"	!INVALID_ARGUMENT 0..25 round half down
+	"floor(scale: 0)"	=null
+	"ceiling(scale: 0)"	=null
+	"round up(scale: 0)"	=null
+	"round down(scale: 0)"	=null
+	"round half up(scale: 0)"	=null
+	"round half down(scale: 0)"	=null
+	"floor(scale: 1)"	=null
+	"ceiling(scale: 1)"	=null
+	"round up(scale: 1)"	=null
+	"round down(scale: 1)"	=null
+	"round half up(scale: 1)"	=null
+	"round half down(scale: 1)"	=null
 	"abs(-2, 1)"	!INVALID_ARITY 0..10 abs
 	"after(1)"	!INVALID_ARITY 0..8 after
 	"after(1, 3, 1)"	!INVALID_ARITY 0..14 after
@@ -2362,4 +2362,4 @@
 	"context put(context: {}, key: [\"x\"], value: 1)"	!?SUBSET_UNSUPPORTED 0..46 context put
 	"context put(context: {}, keys: \"x\", value: 1)"	!?SUBSET_UNSUPPORTED 0..45 context put
 	"string join(list: [\"a\", null, \"b\"])"	="ab"
-	"string join(delimiter: \"/\")"	!INVALID_ARGUMENT 0..27 string join
+	"string join(delimiter: \"/\")"	=null

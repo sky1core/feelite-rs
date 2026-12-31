@@ -6,7 +6,13 @@ use feelite::{CompileOptions, compile, compile_with_options};
 fn a_diagnostic_names_the_builtin_without_the_comment_written_inside_it() {
     let source = format!("string /*{}*/ length(null)", "한".repeat(5_000));
 
-    // FEEL Table 75 (string length): null is not a nonnull string argument.
+    let value = compile_with_options(source.as_bytes(), CompileOptions::default())
+        .unwrap()
+        .evaluate_value()
+        .unwrap();
+    assert!(value.is_null());
+
+    let source = format!("string /*{}*/ length(1)", "한".repeat(5_000));
     let feelite::ValueEvaluationError::Diagnostic(error) =
         compile_with_options(source.as_bytes(), CompileOptions::default())
             .unwrap()
@@ -15,7 +21,7 @@ fn a_diagnostic_names_the_builtin_without_the_comment_written_inside_it() {
     else {
         panic!("expected a semantic error")
     };
-    assert_eq!(error.code, "INVALID_ARGUMENT");
+    assert_eq!(error.code, "TYPE_MISMATCH");
     assert_eq!(error.operation.as_ref(), "string length");
 }
 

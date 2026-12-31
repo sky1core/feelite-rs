@@ -95,7 +95,7 @@ def Checks.even : Prop :=
 def TracksMedianDelivery (xs : Slice Value) (scale : DecimalScale) (span : Span) (op : Str) : Prop :=
   ∀ (s t next : Evaluation) (args : BuiltinArguments) (units : Usize) out,
     SumArguments.Backing → SumDispatch.Transpose →
-    SumArguments.request span op args = .Ok xs →
+    SumArguments.request span op args = .Ok (some xs) →
     SumDispatch.cost args.values = .ok units →
     PowerBudgetExtract.eval.account_data s span op units = .ok (.Ok (), t) →
     t.automatic_scale = scale →
@@ -184,7 +184,7 @@ private theorem tracked_call {kind : OutcomeCall.syntax.names.NumericAggregate} 
     (span : Span) (op : Str) (s t next : Evaluation)
     (args : BuiltinArguments) (units : Usize) (out : BoundarySpec.Outcome Value)
     (backing : SumArguments.Backing) (transpose : SumDispatch.Transpose)
-    (bound : SumArguments.request span op args = .Ok xs)
+    (bound : SumArguments.request span op args = .Ok (some xs))
     (cost : SumDispatch.cost args.values = .ok units)
     (paid : PowerBudgetExtract.eval.account_data s span op units = .ok (.Ok (), t))
     (returned : evaluate t (.Numeric kind xs) span op = .ok (out, next)) :
@@ -405,7 +405,7 @@ def ResultOf.meanDelivered : Prop :=
     (∀ n ∈ ns, Fits 76 (toRational (stored n))) →
     (∀ (s t next : Evaluation) args units out,
       SumArguments.Backing → SumDispatch.Transpose →
-      SumArguments.request span op args = .Ok xs → SumDispatch.cost args.values = .ok units →
+      SumArguments.request span op args = .Ok (some xs) → SumDispatch.cost args.values = .ok units →
       PowerBudgetExtract.eval.account_data s span op units = .ok (.Ok (), t) →
       t.automatic_scale = state.automatic_scale →
       evaluate t (.Numeric .Mean xs) span op = .ok (out, next) →

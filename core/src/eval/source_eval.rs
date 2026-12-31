@@ -422,12 +422,17 @@ fn step_outlined(
             let span = site.span;
             let site = &program.iterations[id as usize];
             let source = machine.read(program, operand);
-            let mut iteration = match site.end {
+            let iteration = match site.end {
                 Some((span, end)) => {
                     let end = machine.read(program, end);
                     open_iteration(site, operation, source, Some((span, end)))?
                 }
                 None => open_iteration(site, operation, source, None)?,
+            };
+            let Some(mut iteration) = iteration else {
+                machine.write(dest, Value::Null);
+                machine.pc = site.done;
+                return Ok(());
             };
             if let Some(item) = iteration.next() {
                 machine.write(site.binding, item);
@@ -777,9 +782,10 @@ enum IterationResult {
     Predicate((Quantifier, Truth)),
 }
 
-fn endpoint_number(span: Span, operation: &str, value: Value) -> EvaluationResult<Number> {
+fn endpoint_number(span: Span, operation: &str, value: Value) -> EvaluationResult<Option<Number>> {
     match value {
-        Value::Number(number) => Ok(number),
+        Value::Number(number) => Ok(Some(number)),
+        Value::Null => Ok(None),
         _ => Err(type_error(
             span,
             operation,
@@ -793,13 +799,20 @@ fn open_iteration(
     operation: &str,
     source: Value,
     end: Option<(Span, Value)>,
-) -> EvaluationResult<Iteration> {
+) -> EvaluationResult<Option<Iteration>> {
     let cursor = match end {
         Some((end_span, end)) => {
             let source = endpoint_number(site.source, operation, source)?;
             let end = endpoint_number(end_span, operation, end)?;
-            let source = iteration_endpoint(site.source, operation, source)?;
-            let end = iteration_endpoint(end_span, operation, end)?;
+            let source = source
+                .map(|number| iteration_endpoint(site.source, operation, number))
+                .transpose()?;
+            let end = end
+                .map(|number| iteration_endpoint(end_span, operation, number))
+                .transpose()?;
+            let (Some(source), Some(end)) = (source, end) else {
+                return Ok(None);
+            };
             if source > end {
                 return Err(subset_stop(
                     end_span,
@@ -811,13 +824,7 @@ fn open_iteration(
         }
         None => match source {
             Value::List(items) => Cursor::list(items),
-            Value::Null => {
-                return Err(type_error(
-                    site.source,
-                    operation,
-                    "null is not an iteration source",
-                ));
-            }
+            Value::Null => return Ok(None),
             _ => {
                 return Err(subset_stop(
                     site.source,
@@ -836,7 +843,7 @@ fn open_iteration(
         }
         IterationKind::For => IterationResult::List(ListBuilder::new()),
     };
-    Ok(Iteration { cursor, result })
+    Ok(Some(Iteration { cursor, result }))
 }
 
 fn record_predicate((quantifier, previous): &mut (Quantifier, Truth), value: &Value) -> bool {
@@ -1179,7 +1186,12 @@ mod numeric_comparison_step_kani {
     unreachable_operation!(index_unreachable(Span, &str, &Collection<Value>, Value) -> Value);
     unreachable_operation!(filter_unreachable(&mut Machine, &FilterSite, &str, Reg, Value) -> ());
     unreachable_operation!(
-        iteration_unreachable(&IterationSite, &str, Value, Option<(Span, Value)>) -> Iteration
+        iteration_unreachable(
+            &IterationSite,
+            &str,
+            Value,
+            Option<(Span, Value)>,
+        ) -> Option<Iteration>
     );
 
     fn checked_order(left: Parts, right: Parts) -> i8 {

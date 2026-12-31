@@ -160,7 +160,7 @@ theorem begin_firstRow (s : Evaluation) (p : LinearProgram) (m readSrc readEnd b
       | some (loc, op) => ∃ last, readSrc.read p op = .ok (last, readEnd) ∧ ending = some (loc, last))
     (operation : Str) (label : site.operation.text p = .ok operation)
     (openedAt : LinearIntervalExtract.eval.source_eval.open_iteration point operation first ending =
-      .ok (.Ok opened))
+      .ok (.Ok (some opened)))
     (next : opened.next = .ok (some item, queued))
     (write : readEnd.write point.binding item = .ok bound)
     (push : alloc.vec.Vec.push bound.iterations queued = .ok rows) :
@@ -179,6 +179,32 @@ theorem begin_firstRow (s : Evaluation) (p : LinearProgram) (m readSrc readEnd b
     obtain ⟨last, read, rfl⟩ := endRead
     simp only [step_outlined, label, lift, slot, sourceRead, stop, read, openedAt,
       next, write, push, Std.bind_ok, Std.uncurry_apply_pair, core.result.Result.Insts.CoreOpsTry.branch]
+
+theorem begin_null (s : Evaluation) (p : LinearProgram) (m readSrc readEnd : Machine)
+    (site : Site) (point : IterationSite) (dest id : U32) (operand : Operand)
+    (first : Value) (ending : Option (Span × Value))
+    (slot : iterationAt p id point)
+    (sourceRead : m.read p operand = .ok (first, readSrc))
+    (endRead : match point.end with
+      | none => ending = none ∧ readEnd = readSrc
+      | some (loc, op) => ∃ last, readSrc.read p op = .ok (last, readEnd) ∧ ending = some (loc, last))
+    (operation : Str) (label : site.operation.text p = .ok operation)
+    (openedAt : LinearIntervalExtract.eval.source_eval.open_iteration point operation first ending =
+      .ok (.Ok none)) :
+    step_outlined s p m site (.BeginIteration dest operand id) = (do
+      let written ← readEnd.write dest .Null
+      .ok (.Ok (), s, {written with pc := point.done})) := by
+  unfold iterationAt at slot
+  cases stop : point.end with
+  | none =>
+    rw [stop] at endRead
+    obtain ⟨rfl, rfl⟩ := endRead
+    simp only [step_outlined, label, lift, slot, sourceRead, stop, openedAt, Std.bind_ok, Std.uncurry_apply_pair, core.result.Result.Insts.CoreOpsTry.branch]
+  | some endOperand =>
+    rcases endOperand with ⟨loc, op⟩
+    rw [stop] at endRead
+    obtain ⟨last, read, rfl⟩ := endRead
+    simp only [step_outlined, label, lift, slot, sourceRead, stop, read, openedAt, Std.bind_ok, Std.uncurry_apply_pair, core.result.Result.Insts.CoreOpsTry.branch]
 
 theorem next_bind (s state : Evaluation) (p : LinearProgram) (m read bound : Machine)
     (site : Site) (point : IterationSite) (dest id : U32) (operand : Operand)

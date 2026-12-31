@@ -600,10 +600,11 @@ fn exact_zero_arithmetic_keeps_values_and_errors() {
             "{source}"
         );
     }
-    // An invalid factor is not silently erased by a zero.
     let program = compile("product([0,1,null])").unwrap();
-    let invalid = program.evaluate().unwrap();
-    assert!(matches!(invalid, EvaluationOutcome::NullWithError(d) if d.code=="INVALID_ARGUMENT"));
+    assert!(matches!(
+        program.evaluate(),
+        Ok(EvaluationOutcome::Value(Value::Null))
+    ));
 }
 
 // Preserve the exact representable sample root.
@@ -703,23 +704,38 @@ fn fractional_integer_slots_precede_argument_domain_diagnostics() {
 
 #[test]
 fn integer_slot_precedence_does_not_change_other_diagnostics() {
-    // The integer-slot rule does not change range-endpoint or nonnumeric errors.
     for (source, code) in [
-        ("for i in null..1.5 return i", "TYPE_MISMATCH"),
         (r#"floor(1,"a")"#, "TYPE_MISMATCH"),
         (r#"decimal("a",0.5)"#, "TYPE_MISMATCH"),
         (r#"floor("a",0.5)"#, "TYPE_MISMATCH"),
         ("substring(1,1.5)", "TYPE_MISMATCH"),
-        ("decimal(null,1)", "INVALID_ARGUMENT"),
         ("floor(1,6177)", "INVALID_ARGUMENT"),
-        ("floor(null,6177)", "INVALID_ARGUMENT"),
-        ("sublist([1,2],1.0,null)", "INVALID_ARGUMENT"),
-        (r#"substring("abc",2.0,null)"#, "INVALID_ARGUMENT"),
     ] {
         let actual = compile(source).unwrap().evaluate().unwrap();
         assert!(
             matches!(&actual, EvaluationOutcome::NullWithError(error) if error.code == code),
             "{source}: {actual:?}"
+        );
+    }
+    let outcome = compile("for i in null..1.5 return i")
+        .unwrap()
+        .evaluate()
+        .unwrap();
+    assert!(
+        matches!(&outcome, EvaluationOutcome::Invalid { error, .. }
+            if error.code == "SUBSET_UNSUPPORTED" && error.operation.as_ref() == "for"),
+        "{outcome:?}"
+    );
+    for source in [
+        "decimal(null,1)",
+        "floor(null,6177)",
+        "sublist([1,2],1.0,null)",
+        r#"substring("abc",2.0,null)"#,
+    ] {
+        let outcome = compile(source).unwrap().evaluate().unwrap();
+        assert!(
+            matches!(outcome, EvaluationOutcome::Value(Value::Null)),
+            "{source}: {outcome:?}"
         );
     }
     assert!(matches!(

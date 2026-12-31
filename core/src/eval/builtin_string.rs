@@ -29,13 +29,6 @@ impl Call<'_> {
             .ok_or_else(|| state::memory_diagnostic(self.span, self.name).into())
     }
 
-    fn text<'a>(&self, value: &'a Value) -> EvaluationResult<&'a str> {
-        match value {
-            Value::String(text) => Ok(text),
-            _ => Err(self.domain("a string value is required")),
-        }
-    }
-
     fn substring<'a>(&self, text: &'a str, integers: &IntegerSlots) -> EvaluationResult<&'a str> {
         let (from_end, offset) =
             builtin_list::position_from_edge(self.span, self.name, integers.first, text.len())?;
@@ -95,13 +88,9 @@ impl Call<'_> {
         Ok(output)
     }
 
-    fn join(&self, args: &[Value], max_bytes: usize) -> EvaluationResult<String> {
+    fn join(&self, args: &[Value], max_bytes: usize) -> EvaluationResult<Option<String>> {
         let Value::List(list) = &args[0] else {
-            return Err(builtin_collection::failure(
-                self.span,
-                self.name,
-                "a list value is required",
-            ));
+            return Ok(None);
         };
         let delimiter = match args.get(1) {
             Some(Value::String(text)) => text.as_ref(),
@@ -117,7 +106,7 @@ impl Call<'_> {
             output.push_str(text);
             prefix = delimiter;
         }
-        Ok(output)
+        Ok(Some(output))
     }
 }
 
@@ -146,26 +135,37 @@ pub(super) fn evaluate(
     integers: &IntegerSlots,
 ) -> EvaluationResult<Value> {
     let call = Call { name, span };
-    let text = || call.text(&args[0]);
-    let pattern = || call.text(&args[1]);
     let max_bytes = state.memory_remaining();
-    match operation {
-        S::Join => state.string(span, name, &call.join(args, max_bytes)?),
-        S::Length => {
-            let text = text()?;
-
-            Ok(Value::Number(
-                Number::from_u64(codepoint_count(text) as u64),
-            ))
+    use Value::{Number as Numeric, String as Text};
+    match (operation, args) {
+        (S::Join, _) => match call.join(args, max_bytes)? {
+            Some(joined) => state.string(span, name, &joined),
+            None => Ok(Value::Null),
+        },
+        (S::Length, [Text(text)]) => Ok(Value::Number(Number::from_u64(
+            codepoint_count(text) as u64
+        ))),
+        (S::Substring, [Text(text), Numeric(_)] | [Text(text), Numeric(_), Numeric(_)]) => {
+            state.string(span, name, call.substring(text, integers)?)
         }
-        S::Substring => state.string(span, name, call.substring(text()?, integers)?),
-        S::UpperCase => state.string(span, name, &call.upper_case(text()?, max_bytes)?),
-        S::LowerCase => state.string(span, name, &call.lower_case(text()?, max_bytes)?),
-        S::StartsWith => Ok(Value::Boolean(text()?.starts_with(pattern()?))),
-        S::EndsWith => Ok(Value::Boolean(text()?.ends_with(pattern()?))),
-        S::Contains => Ok(Value::Boolean(text()?.contains(pattern()?))),
-        S::Before => state.string(span, name, before(text()?, pattern()?)),
-        S::After => state.string(span, name, after(text()?, pattern()?)),
+        (S::UpperCase, [Text(text)]) => {
+            state.string(span, name, &call.upper_case(text, max_bytes)?)
+        }
+        (S::LowerCase, [Text(text)]) => {
+            state.string(span, name, &call.lower_case(text, max_bytes)?)
+        }
+        (S::StartsWith, [Text(text), Text(pattern)]) => {
+            Ok(Value::Boolean(text.starts_with(pattern.as_ref())))
+        }
+        (S::EndsWith, [Text(text), Text(pattern)]) => {
+            Ok(Value::Boolean(text.ends_with(pattern.as_ref())))
+        }
+        (S::Contains, [Text(text), Text(pattern)]) => {
+            Ok(Value::Boolean(text.contains(pattern.as_ref())))
+        }
+        (S::Before, [Text(text), Text(pattern)]) => state.string(span, name, before(text, pattern)),
+        (S::After, [Text(text), Text(pattern)]) => state.string(span, name, after(text, pattern)),
+        _ => Ok(Value::Null),
     }
 }
 
@@ -261,7 +261,7 @@ mod tests {
         assert!(
             matches!(call.join(&[words,long_separator], 1024),Err(EvaluationFailure::Failure(d)) if d.code=="RESOURCE_LIMIT")
         );
-        assert_eq!(fitted, expected);
+        assert_eq!(fitted, Some(expected));
     }
 
     #[test]
@@ -343,7 +343,7 @@ fn pure_string_operations_preserve_code_points_and_diagnostics() {
     let joined = call
         .join(&args, usize::MAX)
         .unwrap_or_else(|e| panic!("{}", e.into_diagnostic()));
-    assert_eq!(joined, "🦉|猫");
+    assert_eq!(joined.as_deref(), Some("🦉|猫"));
     assert_eq!(
         call.substring(
             source,

@@ -38,25 +38,23 @@ def Checks.dispatch : Prop :=
       | .Ok _ =>
         match x, y with
         | some a, some b => wrap (modulo slots span op a b)
-        | _, _ => failedWithSlots slots (issue span op (toStr "INVALID_ARGUMENT")
-            (toStr "this numeric argument does not accept null")))
+        | _, _ => .ok (.Ok .Null, slots))
 
 theorem dispatch : Checks.dispatch := by
   intro slots
   exact ScalarPair.dispatch slots .modulo
 
 def Checks.null_argument : Prop :=
-  Text → ∀ (slots : WideSlots) (s : DecimalScale) (op : Str) (x y : Option Number)
+  ∀ (slots : WideSlots) (s : DecimalScale) (op : Str) (x y : Option Number)
       (span : Span),
     arguments span op (pair (inject x) (inject y)) = .ok (.Ok ()) →
     x = none ∨ y = none →
     evaluate slots s .Modulo op (pair (inject x) (inject y)) span =
-      .ok (.Err (numeric span op (toStr "INVALID_ARGUMENT")
-        (toStr "this numeric argument does not accept null")), slots)
+      .ok (.Ok .Null, slots)
 
 theorem null_argument : Checks.null_argument := by
-  intro text slots
-  exact ScalarPair.null_argument text slots .modulo
+  intro slots
+  exact ScalarPair.null_argument slots .modulo
 
 noncomputable def remainderKernel (a b : Number) := do
   let left ← feelite.number.Number.exact_operand_ref a

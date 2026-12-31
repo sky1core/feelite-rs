@@ -3,6 +3,7 @@ import IntervalBuilder
 import IntegerBoundary
 import IntervalList
 import IntervalObservations
+import PowerDiagnostics
 import CoreWorld.IntegerProjectionBoundedIntegerEndpoint
 import BoundarySpec
 import BoundaryFinalStatementTypes
@@ -104,7 +105,7 @@ private theorem type_error (text : Text) (span : Span) (operation : Str) :
     feelite.eval.failure.semantic_stop, mismatch]
 
 def Opened (left last : Span) (operation : Str) (a b : Value)
-    (result : Outcome Iteration) : Prop :=
+    (result : Outcome (Option Iteration)) : Prop :=
   match a, b with
   | .Number x, .Number y =>
     (∃ e, Endpoint left operation (RestatementView.value (stored x).1) (.Err e) ∧ result = .Err e) ∨
@@ -112,8 +113,15 @@ def Opened (left last : Span) (operation : Str) (a b : Value)
       result = .Err e) ∨
     ∃ lo hi, Endpoint left operation (RestatementView.value (stored x).1) (.Ok lo) ∧ Endpoint last operation (RestatementView.value (stored y).1) (.Ok hi) ∧
       (hi.val < lo.val ∧ result = .Err (reversed last operation) ∨
-        lo.val ≤ hi.val ∧ result = .Ok ⟨.Inclusive lo hi, .List IntervalBuilder.empty⟩)
-  | .Number _, _ => result = .Err (mismatch last operation)
+        lo.val ≤ hi.val ∧ result = .Ok (some ⟨.Inclusive lo hi, .List IntervalBuilder.empty⟩))
+  | .Null, .Null => result = .Ok none
+  | .Null, .Number y =>
+    (∃ e, Endpoint last operation (RestatementView.value (stored y).1) (.Err e) ∧ result = .Err e) ∨
+    (∃ hi, Endpoint last operation (RestatementView.value (stored y).1) (.Ok hi) ∧ result = .Ok none)
+  | .Number x, .Null =>
+    (∃ e, Endpoint left operation (RestatementView.value (stored x).1) (.Err e) ∧ result = .Err e) ∨
+    (∃ lo, Endpoint left operation (RestatementView.value (stored x).1) (.Ok lo) ∧ result = .Ok none)
+  | .Number _, _ | .Null, _ => result = .Err (mismatch last operation)
   | _, _ => result = .Err (mismatch left operation)
 
 def _root_.Feelite.IntervalOpen.ReadsEndpoints (left _last : Span) (operation : Str) (a b : Value) : Prop :=
@@ -122,6 +130,8 @@ def _root_.Feelite.IntervalOpen.ReadsEndpoints (left _last : Span) (operation : 
     (IsNarrow x ∨ WideReads) ∧
     (∀ lo, IntervalEndpoints.Endpoint left operation (RestatementView.value (stored x).1) (.Ok lo) →
       IsNarrow y ∨ WideReads)
+  | .Null, .Number y => IsNarrow y ∨ WideReads
+  | .Number x, .Null => IsNarrow x ∨ WideReads
   | _, _ => True
 
 theorem opened (text : Text) (ints : IntegerProjectionPremises.Contracts) (point : IterationSite)
@@ -149,12 +159,39 @@ theorem opened (text : Text) (ints : IntegerProjectionPremises.Contracts) (point
         · exact ⟨_, open_refused text point last operation x y _ kind
             (.inr (.inr ⟨lo, hi, projected, checked, lt_of_not_ge asc, rfl⟩)),
             .inr (.inr ⟨lo, hi, leftSpec, rightSpec, .inl ⟨lt_of_not_ge asc, rfl⟩⟩)⟩
+  case Null.Number y =>
+    obtain ⟨right, checked, rightSpec⟩ := project text ints last operation y reads
+    cases right <;>
+      first
+      | refine ⟨.Err _, ?_, .inl ⟨_, rightSpec, rfl⟩⟩
+      | refine ⟨.Ok none, ?_, .inr ⟨_, rightSpec, rfl⟩⟩
+    all_goals
+      simp only [open_iteration.with_labels, open_iteration, endpoint_number, Std.uncurry_apply_pair,
+        Std.bind_ok, core.result.Result.Insts.CoreOpsTry.branch, core.option.Option.map,
+        open_iteration.closure_1.Insts.CoreOpsFunctionFnOnceTupleNumberResultI64EvaluationFailure.call_once,
+        LinearIntervalExtract.core.option.OptionResult.transpose, checked,
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+        core.convert.FromSame.from, bind_tc_ok]
+  case Number.Null x =>
+    obtain ⟨left, checked, leftSpec⟩ := project text ints point.source operation x reads
+    cases left <;>
+      first
+      | refine ⟨.Err _, ?_, .inl ⟨_, leftSpec, rfl⟩⟩
+      | refine ⟨.Ok none, ?_, .inr ⟨_, leftSpec, rfl⟩⟩
+    all_goals
+      simp only [open_iteration.with_labels, open_iteration, endpoint_number, Std.uncurry_apply_pair,
+        Std.bind_ok, core.result.Result.Insts.CoreOpsTry.branch, core.option.Option.map,
+        open_iteration.closure.Insts.CoreOpsFunctionFnOnceTupleNumberResultI64EvaluationFailure.call_once,
+        LinearIntervalExtract.core.option.OptionResult.transpose, checked,
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+        core.convert.FromSame.from, bind_tc_ok]
   all_goals
     refine ⟨_, ?_, rfl⟩
     unfold open_iteration.with_labels open_iteration
     simp only [endpoint_number, type_error text, core.result.Result.Insts.CoreOpsTry.branch,
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-      core.convert.FromSame.from, Std.bind_ok, Std.uncurry_apply_pair, bind_tc_ok]
+      core.convert.FromSame.from, Std.bind_ok, Std.uncurry_apply_pair, bind_tc_ok,
+      core.option.Option.map, LinearIntervalExtract.core.option.OptionResult.transpose]
 
 end
 end Feelite.IntervalEndpoints

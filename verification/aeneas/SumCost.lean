@@ -126,7 +126,7 @@ theorem oneCharge (projection : Projection) (fold : OneFold) (a : Number)
     (fold step (single a) _ _ _ rfl (first projection a reads))
 
 theorem oneBound (span : Span) (op : Str) (a : Number) :
-    SumArguments.request span op ⟨single a, 4#u8, none⟩ = .Ok (single a) := by
+    SumArguments.request span op ⟨single a, 4#u8, none⟩ = .Ok (some (single a)) := by
   have row : (single a).val = [.Number a] := by rfl
   simp only [SumArguments.request, SumArguments.elements, row, SumArguments.ordinary, Option.isSome_none,
     Bool.false_eq_true, show SumArguments.within 4#u8 4#u8 = true by decide, ↓reduceIte]
@@ -149,7 +149,7 @@ theorem charge : Checks.charge := by
 abbrev builtin (kind : NumericAggregate) : Builtin := .Regular (.Aggregate (.Numeric kind))
 
 theorem bound (span : Span) (op : Str) (a b : Number) :
-    SumArguments.request span op ⟨pair a b, 4#u8, none⟩ = .Ok (pair a b) := by
+    SumArguments.request span op ⟨pair a b, 4#u8, none⟩ = .Ok (some (pair a b)) := by
   have row : (pair a b).val = [.Number a, .Number b] := by rfl
   simp only [SumArguments.request, SumArguments.elements, row, SumArguments.ordinary, Option.isSome_none,
     Bool.false_eq_true, show SumArguments.within 4#u8 4#u8 = true by decide, ↓reduceIte]
@@ -158,7 +158,7 @@ theorem computed {kind : NumericAggregate} {compute : Calculation}
     (dispatch : Dispatch kind compute) (text : Text) (access : SumArguments.Backing) (transpose : SumDispatch.Transpose)
     (s : Evaluation) (span : Span) (op : Str)
     (xs : Slice Value) (reply : Outcome Value) (next : feelite.number.WideSlots)
-    (valid : SumArguments.request span op ⟨xs, 4#u8, none⟩ = .Ok xs)
+    (valid : SumArguments.request span op ⟨xs, 4#u8, none⟩ = .Ok (some xs))
     (nonempty : xs.val.length ≠ 0) (free : cost xs = .ok 0#usize)
     (call : compute s.wide_slots xs s.automatic_scale span op = .ok (reply, next)) :
     StackExtract.eval.eval_builtin_values s span (builtin kind) op ⟨xs, 4#u8, none⟩ =

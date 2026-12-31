@@ -270,7 +270,7 @@ def ResultOf.delivered : Prop :=
   Text → SumArguments.Backing → SumDispatch.Transpose →
   ∀ (s t : Evaluation) (span : Span) (op : Str)
     (args : BuiltinArguments) (inputs : Slice Value) (xs : List Number) (units : Usize),
-    SumArguments.request span op args = .Ok inputs →
+    SumArguments.request span op args = .Ok (some inputs) →
     SumDispatch.cost args.values = .ok units →
     PowerBudgetExtract.eval.account_data s span op units = .ok (.Ok (), t) →
     SumReader.Numbers inputs xs → xs.length ≤ 2 ^ 20 → (∀ n ∈ xs, Fits 76 (toRational (RestatementView.stored n))) →

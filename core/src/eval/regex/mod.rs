@@ -303,17 +303,7 @@ impl MatchBoundary<'_, '_> {
                 (input, pattern, replacement, flags)
             }
             // Collection binding has already checked the shape; only null can remain.
-            _ => {
-                return Err(semantic_stop(
-                    Diagnostic::new(
-                        span,
-                        "INVALID_ARGUMENT",
-                        "regex operations require nonnull arguments",
-                    )
-                    .at_operation(name)
-                    .with_cause("DMN1.6/Table75"),
-                ));
-            }
+            _ => return Ok(Value::Null),
         };
         let args = Input {
             operation,

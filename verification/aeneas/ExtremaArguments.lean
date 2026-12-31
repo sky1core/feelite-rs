@@ -22,15 +22,16 @@ def rest (xs : Slice Value) : Slice Value :=
 def Split : Prop :=
   ∀ xs : Slice Value, StackExtract.core.slice.Slice.split_first xs = .ok (xs.val.head?.map (·, rest xs))
 
-def request (direction : Extremum) (span : Span) (op : Str) (args : BuiltinArguments) : Outcome BoundAggregate :=
+def request (direction : Extremum) (span : Span) (op : Str) (args : BuiltinArguments) : Outcome (Option BoundAggregate) :=
   match elements .Comparable span op args with
   | .Err e => .Err e
-  | .Ok (xs, known) =>
-    let refused := .Err (refusal .Comparable span op args known)
+  | .Ok none => .Ok none
+  | .Ok (some (xs, known)) =>
+    let refused := refusal .Comparable span op args known
     match xs.val.head? with
-    | none => .Ok .EmptyExtremum
-    | some (.Number n) => if within 4#u8 known then .Ok (.NumberExtremum direction n (rest xs)) else refused
-    | some (.String t) => if within 8#u8 known then .Ok (.StringExtremum direction t (rest xs)) else refused
+    | none => .Ok (some .EmptyExtremum)
+    | some (.Number n) => if within 4#u8 known then .Ok (some (.NumberExtremum direction n (rest xs))) else refused
+    | some (.String t) => if within 8#u8 known then .Ok (some (.StringExtremum direction t (rest xs))) else refused
     | some _ => refused
 
 def Checks.binding : Prop :=
@@ -46,17 +47,20 @@ theorem binding : Checks.binding := by
     simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, bind_tc_ok,
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, core.convert.FromSame.from]
   | Ok found =>
-    obtain ⟨xs, known⟩ := found
-    simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, Std.uncurry_apply_pair, split]
-    cases xs.val.head? with
-    | none => rfl
-    | some v =>
-      cases v <;>
-        simp only [Option.map, Std.uncurry_apply_pair, Std.bind_ok,
-          inputs.closure.Insts.CoreOpsFunctionFnTupleValueKindBool.call, of, mask, fits,
-          inputs.closure_1.Insts.CoreOpsFunctionFnTupleEvaluationFailure.call, refused text access]
-      · cases within 8#u8 known <;> rfl
-      · cases within 4#u8 known <;> rfl
+    cases found with
+    | none => simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
+    | some found =>
+      obtain ⟨xs, known⟩ := found
+      simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, Std.uncurry_apply_pair, split]
+      cases xs.val.head? with
+      | none => rfl
+      | some v =>
+        cases v <;>
+          simp only [Option.map, Std.uncurry_apply_pair, Std.bind_ok,
+            inputs.closure.Insts.CoreOpsFunctionFnTupleValueKindBool.call, of, mask, fits,
+            refused text access]
+        · cases within 8#u8 known <;> rfl
+        · cases within 4#u8 known <;> rfl
 
 end
 end Feelite.ExtremaArguments

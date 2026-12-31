@@ -340,7 +340,7 @@ def ResultOf.delivered : Prop :=
   Text → Filter → SumArguments.Backing → Transpose →
   ∀ (s t : Evaluation) (span : Span) (op : Str)
     (args : BuiltinArguments) (inputs : Slice Value) (xs : List Number) (units : Usize),
-    SumArguments.request span op args = .Ok inputs →
+    SumArguments.request span op args = .Ok (some inputs) →
     cost args.values = .ok units →
     PowerBudgetExtract.eval.account_data s span op units = .ok (.Ok (), t) →
     Numbers inputs xs → t.automatic_scale.val ≤ 38 → (∀ n ∈ xs, Fits 76 (value (RestatementView.stored n))) →

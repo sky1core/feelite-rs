@@ -200,7 +200,7 @@ fn context_merge_preserves_key_order_and_uses_last_value() {
         output.to_json(usize::MAX).unwrap(),
         format!(r#"{{"{b}":true,"{a}":null}}"#).as_bytes()
     );
-    assert_invalid_argument(evaluate("context merge([null])"), "context merge");
+    assert!(value(evaluate("context merge([null])")).is_null());
 }
 
 #[test]
@@ -212,8 +212,8 @@ fn context_from_entries_preserves_rows_and_rejects_bad_record_shapes() {
         output.to_json(usize::MAX).unwrap(),
         br#"{"b":null,"a":true}"#
     );
+    assert!(value(evaluate("context([null])")).is_null());
     for source in [
-        "context([null])",
         r#"context([{key:"a"}])"#,
         "context([{key:null,value:null}])",
     ] {
@@ -261,11 +261,11 @@ fn context_from_entries_rejects_a_duplicate_key() {
 
 #[test]
 fn a_later_invalid_row_does_not_publish_a_partial_context() {
-    for (source, operation) in [
-        (r#"context([{key:"a",value:true},null])"#, "context"),
-        ("context merge([{a:true},null])", "context merge"),
+    for source in [
+        r#"context([{key:"a",value:true},null])"#,
+        "context merge([{a:true},null])",
     ] {
-        assert_invalid_argument(evaluate(source), operation);
+        assert!(value(evaluate(source)).is_null(), "{source}");
     }
 }
 

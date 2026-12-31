@@ -441,7 +441,6 @@ def aggregate_path(raw, output):
         ("number.Number.exact_operand_ref", caller, domain),
         ("feelite_decnum.fixed_compare.exact_decimal_order", caller, domain),
         ("eval.account_data", caller, read("OperationBudgetProbe")),
-        ("diagnostic.Diagnostic.with_cause", caller, domain),
         ("eval.failure.semantic_stop", caller, domain),
         ("eval.numeric.store", caller, (source_path(regenerated_models(__file__), "RootCallers.lean")).read_text()),
         ("eval.numeric.store_exact", caller, domain),
@@ -578,7 +577,6 @@ def count_path(raw, output):
     count = "eval.builtin_list.count"
     matcher = "eval.builtin_binding.match_candidates"
     collection = "value.Collection.as_slice"
-    view = "Tuple.Insts.CoreOpsFunctionFnOnceTupleShared0CollectionShared0Slice"
     deref = "alloc.rcs.arc.Arc.Insts.CoreOpsDerefDeref.deref"
     binary = source_path(regenerated_models(__file__), "BinaryCalls.lean").read_text()
     pointer = get(binary, deref).replace("OperandCall.alloc.rcs.arc.Arc", "alloc.rcs.arc.Arc")
@@ -595,7 +593,6 @@ def count_path(raw, output):
                                     "eval.BuiltinArguments", "value.Kinds")),
         (listing, caller, common),
         (listing, operand, ("value.Collection", "value.CollectionBacking")),
-        (listing, binding, ("eval.builtin_collection.failure",)),
     ):
         for key in keys:
             if statement(part[key]) != statement(reference[key]):
@@ -654,8 +651,7 @@ def count_path(raw, output):
         "core.option.Option.is_none_or", "eval.builtin_binding.Element.kind",
         "eval.builtin_binding.conforms", "syntax.forms.Form", "eval.builtin_binding.CollectionContract",
         "syntax.forms.collection_forms", "eval.builtin_binding.collection_contract", check)
-    calls = (collection, view, "eval.builtin_collection.failure", "eval.builtin_collection.require_list_collection",
-             "eval.builtin_collection.require_list", evaluate + ".closure")
+    calls = (collection,)
     for part, keys in ((binding, (*required, matcher)), (listing, (*calls, evaluate)), (caller, (validate, entry))):
         if not set(keys) <= part.keys():
             raise ValueError("Incomplete count path")

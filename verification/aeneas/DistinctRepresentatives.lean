@@ -132,20 +132,27 @@ def publish (header width remaining : Nat) (rows : List α) : Except Failure (Li
 
 def evaluate (key : α → DistinctOrder.Tree)
     (I : DistinctRows.Index (fun a b => cmp key a b = .eq) σ)
-    (args : List (List α)) (header width remaining : Nat) : Except Failure (List α) :=
-  publish header width remaining ((select key I args).map Prod.snd)
+    (args : Option (List (List α))) (header width remaining : Nat) : Except Failure (Option (List α)) :=
+  match args with
+  | none => .ok none
+  | some lists => (publish header width remaining ((select key I lists).map Prod.snd)).map some
 
 theorem evaluated (key : α → DistinctOrder.Tree)
     (I : DistinctRows.Index (fun a b => cmp key a b = .eq) σ)
     (args : List (List α)) (header width remaining : Nat) :
     let rows := (DistinctRows.specification (Same key) [] 0 args.flatten).map Prod.snd
     let required := header + min (rows.length * width) Aeneas.Std.Usize.max
-    evaluate key I args header width remaining =
-      if required ≤ remaining then .ok rows else .error .resourceLimit := by
+    evaluate key I (some args) header width remaining =
+      if required ≤ remaining then .ok (some rows) else .error .resourceLimit := by
   have selected := DistinctRows.indexed_correct (lift key I) I.empty [] 0 args.flatten
     (DistinctRows.covers_empty (lift key I))
   simp only [evaluate, select, selected, publish]
   split_ifs <;> first | rfl | omega
+
+theorem null_argument (key : α → DistinctOrder.Tree)
+    (I : DistinctRows.Index (fun a b => cmp key a b = .eq) σ)
+    (header width remaining : Nat) :
+    evaluate key I none header width remaining = .ok none := rfl
 
 abbrev Name := List UInt8
 abbrev RawEntry (ρ : Type) := Name × ρ
@@ -205,5 +212,6 @@ theorem equivalent_pair_keeps_first (key : α → DistinctOrder.Tree)
 #print axioms source_order
 #print axioms one_original_for_each_class
 #print axioms evaluated
+#print axioms null_argument
 #print axioms context_key_reorder
 end Feelite.DistinctRepresentatives

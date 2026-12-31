@@ -156,6 +156,25 @@ fn children_are_evaluated_in_source_order() {
 }
 
 #[test]
+fn null_iteration_skips_the_body_after_evaluating_the_source_and_endpoints() {
+    assert_order(&[
+        ("for i in trace(null) return trace(i)", "null", "null"),
+        ("some i in trace(null) satisfies trace(i)", "null", "null"),
+        ("every i in trace(null) satisfies trace(i)", "null", "null"),
+        (
+            "for i in trace(null)..trace(2) return trace(i)",
+            "null 2",
+            "null",
+        ),
+        (
+            "for i in trace(1)..trace(null) return trace(i)",
+            "1 null",
+            "null",
+        ),
+    ]);
+}
+
+#[test]
 fn entry_and_argument_values_are_computed_once() {
     assert_order(&[
         ("{a: trace(1), b: a + a, c: a + b}.c", "1", "3"),

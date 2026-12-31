@@ -711,18 +711,17 @@ theorem boundFromWords (borrowed : CallLowering.BorrowedNone) (cloned : CallLowe
     (fun digits => kernel.contracts digits.iteratorCmp digits.referenceOrd digits.search digits.bitWidth) binding lib pos
 
 def Checks.null_pair : Prop :=
-  NumericBinding.Library → Text → ∀ (f : ScalarPair.Call)
+  NumericBinding.Library → ∀ (f : ScalarPair.Call)
     (slots : feelite.number.WideSlots) (s : feelite.feelite_decnum.DecimalScale) (op : Str) (x y : Option Number)
     (span : Span),
     x = none ∨ y = none →
     ScalarExtract.eval.builtin_scalar.evaluate slots s (ScalarPair.builtin f) op
       (pair (OperatorOperands.inject x) (OperatorOperands.inject y)) span =
-        .ok (.Err (PowerDiagnostics.numeric span op (toStr "INVALID_ARGUMENT")
-          (toStr "this numeric argument does not accept null")), slots)
+        .ok (.Ok .Null, slots)
 
 theorem null_pair : Checks.null_pair := by
-  intro binding text f slots s op x y span nil
-  exact ScalarPair.null_argument text slots f s op x y span (NumericBinding.pair binding span op x y) nil
+  intro binding f slots s op x y span nil
+  exact ScalarPair.null_argument slots f s op x y span (NumericBinding.pair binding span op x y) nil
 
 end
 end Feelite.ScalarEvaluation

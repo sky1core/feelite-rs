@@ -183,7 +183,8 @@ def Dispatch (kind : NumericAggregate) (compute : Calculation) : Prop :=
     eval_builtin_values s span (.Regular (.Aggregate (.Numeric kind))) op args =
       match SumArguments.request span op args with
       | .Err e => .ok (.Err e, s)
-      | .Ok xs => do
+      | .Ok none => account s span op args.values (fun state => .ok (.Ok .Null, state))
+      | .Ok (some xs) => do
         let units ← cost args.values
         let (paid, t) ← PowerBudgetExtract.eval.account_data s span op units
         match paid with
@@ -197,15 +198,16 @@ def Dispatch (kind : NumericAggregate) (compute : Calculation) : Prop :=
             .ok (out, { t with wide_slots := slots })
 
 theorem route {I : Type} (kind : Aggregate) (s : Evaluation) (span : Span) (op : Str)
-    (args : BuiltinArguments) (accepted : Outcome I) (bound : I → BoundAggregate)
+    (args : BuiltinArguments) (accepted : Outcome (Option I)) (bound : I → BoundAggregate)
     (run : I → Evaluation → Result (Outcome Value × Evaluation)) (lib : Transpose)
     (validation : StackExtract.eval.builtin_aggregate.inputs kind span args op =
-      .ok (match accepted with | .Err e => .Err e | .Ok x => .Ok (bound x)))
+      .ok (match accepted with | .Err e => .Err e | .Ok x => .Ok (x.map bound)))
     (choose : ∀ x state, evaluate state (bound x) span op = run x state) :
     eval_builtin_values s span (.Regular (.Aggregate kind)) op args =
       match (generalizing := false) accepted with
       | .Err e => .ok (.Err e, s)
-      | .Ok x => account s span op args.values (run x) := by
+      | .Ok none => account s span op args.values (fun state => .ok (.Ok .Null, state))
+      | .Ok (some x) => account s span op args.values (run x) := by
   simp only [eval_builtin_values, slots lib, validate_call, validation,
     core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
   cases accepted with
@@ -213,16 +215,12 @@ theorem route {I : Type} (kind : Aggregate) (s : Evaluation) (span : Span) (op :
     simp only [Std.bind_ok, bind_tc_ok,
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, core.convert.FromSame.from]
   | Ok x =>
-    simp only [Std.bind_ok]
-    unfold account cost
-    apply congrArg
-    funext units
-    apply congrArg
-    funext pair
-    rcases pair with ⟨(_ | failure), state⟩ <;>
+    cases x <;> simp only [Option.map, Std.bind_ok] <;> unfold account cost <;>
+      apply congrArg <;> funext units <;> apply congrArg <;> funext pair <;>
+      rcases pair with ⟨(_ | failure), state⟩ <;>
       simp only [Std.uncurry_apply_pair,
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-        choose x state, convert, Std.bind_tc_eq, Std.bind_assoc, Std.bind_ok]
+        choose, convert, Std.bind_tc_eq, Std.bind_assoc, Std.bind_ok]
 
 theorem dispatch_of_selection (kind : NumericAggregate) (compute : Calculation)
     (choose : ∀ state xs span op, evaluate state (.Numeric kind xs) span op =
@@ -239,39 +237,26 @@ theorem dispatch_of_selection (kind : NumericAggregate) (compute : Calculation)
   cases request span op args with
   | Err _ => rfl
   | Ok xs =>
-    unfold account
-    apply congrArg (Std.bind _)
-    funext units
-    apply congrArg (Std.bind _)
-    funext ⟨paid, state⟩
-    cases paid with
-    | Err _ => rfl
-    | Ok paid =>
-      cases paid
-      simp only [Std.uncurry_apply_pair]
-      split <;> rfl
+    cases xs with
+    | none => rfl
+    | some xs =>
+      unfold account
+      apply congrArg (Std.bind _)
+      funext units
+      apply congrArg (Std.bind _)
+      funext ⟨paid, state⟩
+      cases paid with
+      | Err _ => rfl
+      | Ok paid =>
+        cases paid
+        simp only [Std.uncurry_apply_pair]
+        split <;> rfl
 
 def Checks.dispatch : Prop := Dispatch .Sum sum
 
 theorem dispatch : Checks.dispatch := dispatch_of_selection .Sum sum selection
 
 end
-end Feelite.SumDispatch
-
-namespace Feelite.SumDispatch
-
-open Aeneas Aeneas.Std
-
-def accumulatePlusI64 : Prop :=
-  ∀ a b : I64,
-    StackExtract.I64.Insts.Feelite_decnumFixed_exactSumSignedCoefficient.plus a b =
-      (a + b : Result I64)
-
-def accumulatePlusI128 : Prop :=
-  ∀ a b : I128,
-    StackExtract.I128.Insts.Feelite_decnumFixed_exactSumSignedCoefficient.plus a b =
-      (a + b : Result I128)
-
 end Feelite.SumDispatch
 
 #print axioms Feelite.SumArguments.called
