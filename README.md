@@ -91,8 +91,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-`expression` returns lists, contexts, conditions, loops and function definitions
-as `ExpressionKind::Other`, without their contents.
+`expression` exposes every parsed expression's kind and children. Use
+`ListLiteral::items` and `ContextLiteral::entries` to inspect literals in source order.
 
 For cancellation, call
 `program.evaluate_with_context(Some(&input), &context)`. Use `None` for a
