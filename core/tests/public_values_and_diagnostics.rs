@@ -22,7 +22,7 @@ fn prepared_and_constructed_lists_publish_the_same_value() {
         let prepared = program.evaluate_prepared_value(&input).unwrap();
         let constructed = compile(source).unwrap().evaluate_value().unwrap();
         for value in [prepared, constructed] {
-            assert_eq!(value.to_json().unwrap(), expected);
+            assert_eq!(value.to_json(usize::MAX).unwrap(), expected);
         }
     }
 }
@@ -34,8 +34,8 @@ fn iteration_transforms_prepared_rows_without_changing_the_input() {
     let input = env.prepare_input([("xs", rows.clone())]).unwrap();
     let program = env.compile("for x in xs return x*2").unwrap();
     let value = program.evaluate_prepared_value(&input).unwrap();
-    assert_eq!(value.to_json().unwrap(), b"[2,4,6]");
-    assert_eq!(rows.to_json().unwrap(), b"[1,2,3]");
+    assert_eq!(value.to_json(usize::MAX).unwrap(), b"[2,4,6]");
+    assert_eq!(rows.to_json(usize::MAX).unwrap(), b"[1,2,3]");
 }
 
 // Ascending ranges allow integer endpoints and reject nonintegral ones.
@@ -43,7 +43,10 @@ fn iteration_transforms_prepared_rows_without_changing_the_input() {
 fn exact_integer_ranges_and_endpoint_domain_are_independent() {
     let program = compile("for x in 1..10 return x").unwrap();
     let value = program.evaluate_value().unwrap();
-    assert_eq!(value.to_json().unwrap(), b"[1,2,3,4,5,6,7,8,9,10]");
+    assert_eq!(
+        value.to_json(usize::MAX).unwrap(),
+        b"[1,2,3,4,5,6,7,8,9,10]"
+    );
     assert!(
         matches!(compile("for x in 1.5..2 return x").unwrap().evaluate(),
         Ok(EvaluationOutcome::Invalid { error, .. }) if error.code == "SUBSET_UNSUPPORTED")
@@ -101,7 +104,11 @@ fn numeric_output_preserves_all_digits() {
 fn filter_retains_every_matching_value() {
     let program = compile("(for i in 1..8 return i)[item > 2]").unwrap();
     assert_eq!(
-        program.evaluate_value().unwrap().to_json().unwrap(),
+        program
+            .evaluate_value()
+            .unwrap()
+            .to_json(usize::MAX)
+            .unwrap(),
         b"[3,4,5,6,7,8]"
     );
 }
@@ -231,7 +238,11 @@ fn collection_producers_preserve_results_when_consumed() {
         ("get value(context put({a:1},\"b\",2),\"a\")", "1"),
     ] {
         let value = compile(source).unwrap().evaluate_value().unwrap();
-        assert_eq!(value.to_json().unwrap(), expected.as_bytes(), "{source}");
+        assert_eq!(
+            value.to_json(usize::MAX).unwrap(),
+            expected.as_bytes(),
+            "{source}"
+        );
     }
 }
 
@@ -241,7 +252,7 @@ fn get_entries_preserves_source_key_text() {
         .unwrap()
         .evaluate_value()
         .unwrap();
-    assert_eq!(value.to_json().unwrap(), br#"["abcdef","g"]"#);
+    assert_eq!(value.to_json(usize::MAX).unwrap(), br#"["abcdef","g"]"#);
 }
 
 #[test]

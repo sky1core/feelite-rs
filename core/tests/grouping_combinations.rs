@@ -154,7 +154,9 @@ fn observe(source: &str, original: impl Fn(usize) -> usize) -> Observation {
         Err(error) => return seen("refused", Vec::new(), Some(issue(error))),
     };
     match program.evaluate() {
-        Ok(EvaluationOutcome::Value(value)) => seen("value", value.to_json().unwrap(), None),
+        Ok(EvaluationOutcome::Value(value)) => {
+            seen("value", value.to_json(usize::MAX).unwrap(), None)
+        }
         Ok(EvaluationOutcome::NullWithError(error)) => {
             seen("error", Vec::new(), Some(issue(error)))
         }
@@ -241,7 +243,7 @@ fn parentheses_keep_the_places_where_the_outermost_context_is_read() {
     for (open, close) in [("", ""), ("(", ")"), ("((", "))"), ("( ", " )")] {
         for source in definition(open, close) {
             let value = compile(&source).unwrap().evaluate_value().unwrap();
-            assert_eq!(value.to_json().unwrap(), b"2", "{source}");
+            assert_eq!(value.to_json(usize::MAX).unwrap(), b"2", "{source}");
         }
     }
     // Everywhere else a definition is refused, with or without parentheses.

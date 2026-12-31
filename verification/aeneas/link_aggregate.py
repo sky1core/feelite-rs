@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 import re
 
-from aeneas_declarations import copied, declarations, statement
+from aeneas_declarations import copied, declarations, rewritten, statement
 
 
 def aggregate_calls(caller):
@@ -109,6 +109,8 @@ def aggregate_calls(caller):
         "core.iter.adapters.map.Map.Insts.CoreIterTraitsIteratorIterator",
         "core.iter.traits.iterator.Iterator.max.default",
         "core.iter.traits.iterator.Iterator.count.default",
+        "core.iter.traits.iterator.Iterator.filter.default",
+        *(key for key in entries if key.startswith("core.iter.adapters.filter.Filter")),
         "core.iter.adapters.take_while.TakeWhile.Insts.CoreIterTraitsIteratorIterator",
         "core.iter.sources.from_fn.FromFn",
         "core.iter.sources.from_fn.from_fn",
@@ -120,28 +122,23 @@ def aggregate_calls(caller):
         "core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual",
         "Tuple.Insts.CoreOpsFunctionFnOnceTupleShared0StrUsize.call_once",
         "Tuple.Insts.CoreOpsFunctionFnOnceTupleShared0StrUsize",
-        "value.SizeLimit",
-        "iteration.iteration_output.Size",
-        "iteration.iteration_output.Size.collection_layout",
+        "value.DepthLimit",
         "value.ValueKind.Insts.CoreCmpPartialEqValueKind.eq",
         "value.ValueLayout.push_sized",
         "value.LayoutUse.append",
         "value.ValueLayout.child_size",
-        "value.ValueLayout.with_child_size",
         "limits.MAX_VALUE_DEPTH",
-        "limits.MAX_VALUE_BYTES",
-        "limits.MAX_VALUE_STRING_BYTES",
-        "limits.MAX_VALUE_ITEMS",
-        "value.ValueLayout.check_size",
-        "value.ValueLayout.push_checked",
-        "iteration.iteration_output.Size.check_child_layout",
-        "iteration.iteration_output.Size.check_value",
-        "iteration.iteration_output.Size.new",
+        "value.ValueLayout.check_depth",
+        "value.ValueLayout.push",
         *(key for key in entries if key.startswith("eval.builtin_aggregate.numeric_runs.closure")),
         "eval.builtin_aggregate.numeric_runs",
-        "eval.collection_size_limit",
+        "eval.collection_depth_limit",
+        "core.mem.size_of",
+        "core.option.Option.ok_or_else",
+        *(key for key in entries if key == "eval.state.memory_diagnostic" or key.startswith((
+            "eval.state.Evaluation.spend_memory", "eval.state.Evaluation.list"
+        ))),
         *(key for key in entries if key.startswith("eval.builtin_aggregate.mode.closure")),
-        "eval.builtin_aggregate.mode_next",
         "eval.builtin_aggregate.mode",
         "eval.builtin_aggregate.Extremum.improves",
         "eval.builtin_aggregate.number_extremum_next",
@@ -177,12 +174,13 @@ def aggregate_calls(caller):
             nonlocal tail
             tail = re.sub(r"(?<![.\w])(?:" + names + r")\b", lambda m: ns + "." + m[0], tail)
 
-        if key in ("iteration.iteration_output.Size.check_value", "value.Value.as_list"):
+        if key == "value.Value.as_list":
             tail = re.sub(r"(?<![.\w])value(?![.\w])", "item", tail)
-        if key == "iteration.iteration_output.Size.check_value":
+        if key.startswith("eval.state.Evaluation.list_loop"):
             prefix("BinaryExtract", r"value\.Value\.layout")
-        if key == "eval.builtin_aggregate.mode_next":
-            tail = re.sub(r"(?<![.\w])number(?![.\w])", "item", tail)
+            tail = re.sub(r"(?<![.\w])value(?![.\w])", "item", tail)
+        if key == "eval.state.Evaluation.list_from":
+            prefix("feelite", r"core\.num\.Usize\.saturating_mul")
         if key.startswith("Tuple.Insts.CoreOpsFunctionFnOnceTupleShared0StrUsize"):
             prefix("BinaryExtract", r"core\.str\.Str\.len")
         if key.startswith("eval.builtin_aggregate.mode.closure."):
@@ -190,7 +188,7 @@ def aggregate_calls(caller):
         prefix("OperandCall", r"value\.(?:Value(?!\.kind|\.as_list|\.Number\.constructor|\.layout)|"
                              r"Collection(?!\.(?:as_slice|layout|with_layout))|"
                              r"FunctionValue|CollectionBacking|LayoutUse(?!\.(?:scalar|append))|"
-                             r"ValueLayout(?!\.(?:empty|scalar|push_sized|child_size|with_child_size|check_size|push_checked)))")
+                             r"ValueLayout(?!\.(?:empty|scalar|push_sized|child_size|with_child_size|check_depth|push_checked|push)))")
         if key == "feelite_decnum.fixed_exact.normalized.ExactDecimal.from_fixed":
             return copied(caller, key, "def aggregate_from_fixed" + tail.replace(
                 "feelite_decnum.fixed_exact.normalized.", "feelite.feelite_decnum.fixed_exact.normalized."))
@@ -237,10 +235,11 @@ def aggregate_calls(caller):
         prefix("OutcomeCall", r"syntax\.names(?!\.NumericAggregate\.Insts)|alloc\.rcs\.arc\.Arc(?!\.Insts\.CoreCloneClone|\.new)")
         prefix("BinaryExtract", r"Array\.Insts\.CoreIterTraitsCollectIntoIteratorTIntoIter|"
                                  r"core\.array\.iter\.IntoIter(?!\.Insts\.CoreCloneClone)")
-        prefix("PowerBudgetExtract", r"eval\.state\.Evaluation|eval\.account_data")
+        prefix("PowerBudgetExtract", r"eval\.state\.Evaluation(?!\.(?:list|spend_memory))|eval\.account_data")
         prefix("LinearExtract", r"number\.Number\.Insts\.CoreCloneClone\.clone")
         prefix("RootCall", r"eval\.numeric\.store(?!_exact)")
         prefix("_root_.feelite_decnum", r"core\.num\.nonzero\.NonZero\.get|"
+                                        r"core\.num\.niche_types\.NonZeroU128Inner|"
                                         r"U64\.Insts\.CoreNumNonzeroZeroablePrimitiveNonZeroU64Inner")
         prefix("feelite", r"feelite_decnum\.(?:Uint256|decimal_factors|decimal_limb|payload|"
                            r"fixed_division\.(?:CompactDivisionError|CompactDivisionKind|wide\.divide_fixed))|"
@@ -260,6 +259,12 @@ def aggregate_calls(caller):
                             "aggregate_from_fixed")
         code = head + key + tail
         code = code.replace("core.iter.sources.from_fn.from_fn", "core.iter.sources.from_fn.make")
+        if key.startswith("eval.builtin_aggregate.mode.closure_1.") and key.endswith(".call_mut"):
+            old = "ok (count = c, c)"
+            if code.count(old) != 1:
+                raise ValueError("Unexpected mode filter comparison")
+            return rewritten(entries[original], statement(entries[original]),
+                             code.replace(old, "ok (decide (count = (show Usize from c)), c)"))
         return copied(caller, original, code.replace("numeric_runs.closure.closure", "numeric_runs.closure.matches_value"))
 
     return "\n\n".join(link(k) for k in keys) + "\n"

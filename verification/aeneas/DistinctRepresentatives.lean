@@ -1,9 +1,10 @@
 import DistinctTraversal
+import Aeneas
 
 open Std
 namespace Feelite.DistinctRepresentatives
 
-variable {α σ β ε ρ : Type}
+variable {α σ ρ : Type}
 
 def cmp (key : α → DistinctOrder.Tree) (x y : α) : Ordering :=
   DistinctTraversal.index (key x) (key y)
@@ -120,48 +121,31 @@ theorem one_original_for_each_class (key : α → DistinctOrder.Tree)
   · exact False.elim (hfirst ((seen_earlier key args.flatten k z).mpr
       ⟨i,h,y,hy,he.trans (he.symm hxz) hxy⟩))
 
+inductive Failure where
+  | resourceLimit
+
+def publish (header width remaining : Nat) (rows : List α) : Except Failure (List α) :=
+  if header ≤ remaining then
+    if min (rows.length * width) Aeneas.Std.Usize.max ≤ remaining - header then .ok rows
+    else .error .resourceLimit
+  else .error .resourceLimit
+
 def evaluate (key : α → DistinctOrder.Tree)
     (I : DistinctRows.Index (fun a b => cmp key a b = .eq) σ)
-    (push : β → α → Except ε β) (initial : β) (args : List (List α)) : Except ε β :=
-  DistinctRows.stream (lift key I) push I.empty initial 0 args.flatten
+    (args : List (List α)) (header width remaining : Nat) : Except Failure (List α) :=
+  publish header width remaining ((select key I args).map Prod.snd)
 
-theorem actual_originals_pushed (key : α → DistinctOrder.Tree)
+theorem evaluated (key : α → DistinctOrder.Tree)
     (I : DistinctRows.Index (fun a b => cmp key a b = .eq) σ)
-    (push : β → α → Except ε β) (initial : β) (args : List (List α)) :
-    evaluate key I push initial args =
-      DistinctRows.pushSeq push initial (select key I args) :=
-  DistinctRows.stream_indexed (lift key I) push args.flatten I.empty initial 0
-
-theorem push_error_exists (push : β → α → Except ε β)
-    (b : β) (xs : List (DistinctRows.Row α)) (e : ε)
-    (h : DistinctRows.pushSeq push b xs = .error e) :
-    ∃ pre post p b', xs = pre ++ p :: post ∧
-      DistinctRows.pushSeq push b pre = .ok b' ∧ push b' p.2 = .error e := by
-  induction xs generalizing b with
-  | nil => simp [DistinctRows.pushSeq] at h
-  | cons p xs ih =>
-    cases he : push b p.2 with
-    | error err =>
-      have he' : err = e := by simpa [DistinctRows.pushSeq,he] using h
-      exact ⟨[],xs,p,b,rfl,rfl,he.trans (congrArg Except.error he')⟩
-    | ok b' =>
-      have h' : DistinctRows.pushSeq push b' xs = .error e := by
-        simpa [DistinctRows.pushSeq,he] using h
-      obtain ⟨pre,post,p',c,hs,hpre,herr⟩ := ih b' h'
-      exact ⟨p::pre,post,p',c,by simp [hs], by simpa [DistinctRows.pushSeq,he] using hpre,herr⟩
-
-theorem first_push_error_iff (key : α → DistinctOrder.Tree)
-    (I : DistinctRows.Index (fun a b => cmp key a b = .eq) σ)
-    (push : β → α → Except ε β) (initial : β) (args : List (List α)) (e : ε) :
-    evaluate key I push initial args = .error e ↔
-      ∃ pre post p b', select key I args = pre ++ p :: post ∧
-        DistinctRows.pushSeq push initial pre = .ok b' ∧ push b' p.2 = .error e := by
-  rw [actual_originals_pushed]
-  constructor
-  · exact push_error_exists push initial _ e
-  · rintro ⟨pre,post,⟨i,x⟩,b',hs,hpre,herr⟩
-    rw [hs]
-    exact DistinctRows.push_first_error push initial b' pre post i x e hpre herr
+    (args : List (List α)) (header width remaining : Nat) :
+    let rows := (DistinctRows.specification (Same key) [] 0 args.flatten).map Prod.snd
+    let required := header + min (rows.length * width) Aeneas.Std.Usize.max
+    evaluate key I args header width remaining =
+      if required ≤ remaining then .ok rows else .error .resourceLimit := by
+  have selected := DistinctRows.indexed_correct (lift key I) I.empty [] 0 args.flatten
+    (DistinctRows.covers_empty (lift key I))
+  simp only [evaluate, select, selected, publish]
+  split_ifs <;> first | rfl | omega
 
 abbrev Name := List UInt8
 abbrev RawEntry (ρ : Type) := Name × ρ
@@ -186,19 +170,6 @@ theorem context_key_reorder (valueKey : ρ → DistinctOrder.Tree)
   have hb : (b.sorted.map f).Pairwise ContextKeys.Before :=
     List.pairwise_map.mpr b.strict
   exact DistinctOrder.context_same_after_sort (h.map f) (a.perm.map f) (b.perm.map f) ha hb
-
-theorem failing_push_has_source (key : α → DistinctOrder.Tree)
-    (I : DistinctRows.Index (fun a b => cmp key a b = .eq) σ)
-    (push : β → α → Except ε β) (initial : β) (args : List (List α)) (e : ε)
-    (h : evaluate key I push initial args = .error e) :
-    ∃ pre post p b', select key I args = pre ++ p :: post ∧
-      args.flatten[p.1]? = some p.2 ∧
-      ¬ DistinctRows.Seen (Same key) (args.flatten.take p.1) p.2 ∧
-      DistinctRows.pushSeq push initial pre = .ok b' ∧ push b' p.2 = .error e := by
-  obtain ⟨pre,post,p,b',hs,hpre,herr⟩ := (first_push_error_iff key I push initial args e).mp h
-  have hm : p ∈ select key I args := by rw [hs]; simp
-  have hdata := (select_iff key I args p.1 p.2).mp hm
-  exact ⟨pre,post,p,b',hs,hdata.1,hdata.2,hpre,herr⟩
 
 theorem cmp_eq_equivalence (key : α → DistinctOrder.Tree) :
     Equivalence (fun a b => cmp key a b = .eq) where
@@ -225,7 +196,6 @@ theorem equivalent_pair_keeps_first (key : α → DistinctOrder.Tree)
   change (0,a) :: DistinctRows.specification (Same key) [a] 1 [b] = [(0,a)]
   simp [DistinctRows.specification,hs]
 
-#print axioms failing_push_has_source
 #print axioms equivalent_pair_keeps_first
 #print axioms cmp_eq
 #print axioms cmp_total
@@ -234,6 +204,6 @@ theorem equivalent_pair_keeps_first (key : α → DistinctOrder.Tree)
 #print axioms select_iff
 #print axioms source_order
 #print axioms one_original_for_each_class
-#print axioms first_push_error_iff
+#print axioms evaluated
 #print axioms context_key_reorder
 end Feelite.DistinctRepresentatives

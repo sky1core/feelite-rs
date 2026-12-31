@@ -902,7 +902,11 @@ fn bounded_debug_and_release_compile_matrix_runs_on_a_two_mib_stack() {
             }
             for row in compile_rows(&env, source, labelled) {
                 assert_eq!(
-                    row.unwrap().evaluate_value().unwrap().to_json().unwrap(),
+                    row.unwrap()
+                        .evaluate_value()
+                        .unwrap()
+                        .to_json(usize::MAX)
+                        .unwrap(),
                     b"[[1]]"
                 );
             }
@@ -917,7 +921,11 @@ fn bounded_debug_and_release_compile_matrix_runs_on_a_two_mib_stack() {
             ] {
                 for row in compile_rows(&env, source, CompileOptions::default()) {
                     assert_eq!(
-                        row.unwrap().evaluate_value().unwrap().to_json().unwrap(),
+                        row.unwrap()
+                            .evaluate_value()
+                            .unwrap()
+                            .to_json(usize::MAX)
+                            .unwrap(),
                         json.as_bytes(),
                         "{source}"
                     );
@@ -1057,7 +1065,11 @@ fn ordinary_definitions_can_shadow_input_names() {
             .unwrap()
             .evaluate_prepared_value(&input)
             .unwrap();
-        assert_eq!(value.to_json().unwrap(), expected.as_bytes(), "{source}");
+        assert_eq!(
+            value.to_json(usize::MAX).unwrap(),
+            expected.as_bytes(),
+            "{source}"
+        );
     }
 }
 
@@ -1109,7 +1121,11 @@ fn source_function_names_are_visible_only_after_their_entries() {
         ),
     ] {
         let value = compile(source).unwrap().evaluate_value().unwrap();
-        assert_eq!(value.to_json().unwrap(), expected.as_bytes(), "{source}");
+        assert_eq!(
+            value.to_json(usize::MAX).unwrap(),
+            expected.as_bytes(),
+            "{source}"
+        );
     }
 }
 
@@ -1137,7 +1153,7 @@ fn visible_function_names_can_be_members_and_argument_labels() {
         .unwrap()
         .evaluate_prepared_value(&input)
         .unwrap();
-    assert_eq!(value.to_json().unwrap(), b"3");
+    assert_eq!(value.to_json(usize::MAX).unwrap(), b"3");
 }
 
 #[test]
@@ -1165,7 +1181,7 @@ fn definition_slots_preserve_independent_diagnostics_across_entrypoints() {
     ] {
         for row in compile_rows(&env, "{힣:1}", options) {
             let value = row.unwrap().evaluate_value().unwrap();
-            assert_eq!(value.to_json().unwrap(), r#"{"힣":1}"#.as_bytes());
+            assert_eq!(value.to_json(usize::MAX).unwrap(), r#"{"힣":1}"#.as_bytes());
         }
     }
     for (source, code, span) in [
@@ -1621,7 +1637,7 @@ fn ordered_local_index_preserves_source_order_and_nearest_bindings() {
     assert!(matches!(
         result,
         feelite::EvaluationOutcome::Value(ref value)
-            if value.to_json().unwrap() == b"14"
+            if value.to_json(usize::MAX).unwrap() == b"14"
     ));
 }
 
@@ -1705,7 +1721,7 @@ fn admitted_text_uses_its_own_decoded_identity_at_all_compile_entries() {
     for program in programs {
         let value = program.evaluate_value().unwrap();
         assert_eq!(
-            value.to_json().unwrap(),
+            value.to_json(usize::MAX).unwrap(),
             "[\"\",\"雪\",\"雪\",\"a\\t\",\"a\\t\"]".as_bytes()
         );
     }
@@ -1794,7 +1810,7 @@ fn signed_decimal_spellings_share_the_unsigned_text_limit() {
     ] {
         let good = build(&boundary);
         let value = compile(&good).unwrap().evaluate_value().unwrap();
-        assert_eq!(value.to_json().unwrap(), b"-10");
+        assert_eq!(value.to_json(usize::MAX).unwrap(), b"-10");
         let bad_token = format!("{boundary}0");
         let bad = build(&bad_token);
         let at = bad.find(&bad_token).unwrap();
@@ -1818,7 +1834,11 @@ fn unicode_identifiers_cover_binding_call_and_member_positions() {
     ] {
         for program in compile_rows(&env, source, CompileOptions::default()) {
             let value = program.unwrap().evaluate_value().unwrap();
-            assert_eq!(value.to_json().unwrap(), expected.as_bytes(), "{source}");
+            assert_eq!(
+                value.to_json(usize::MAX).unwrap(),
+                expected.as_bytes(),
+                "{source}"
+            );
         }
     }
 }

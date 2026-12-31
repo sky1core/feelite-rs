@@ -62,9 +62,9 @@ def CorrectRun (stops : ℕ → Bool) (span : Span) (base exponent : Option Numb
   ValidSlots out.2 ∧ out.1.2.val ≤ remaining.val ∧ Correct stops span base exponent scale out.1.1
 
 def Completion : Prop :=
-  ∀ {start : Evaluation} {input initial ctx s remaining},
+  ∀ {start : Evaluation} {input initial ctx limits s remaining},
     CheckedOption → PowerScaleInputs.Selected initial →
-    Evaluation.with_context input initial ctx start.wide_slots = .ok start →
+    Evaluation.with_context input initial ctx start.wide_slots limits = .ok start →
     Accounted start.automatic_scale start.operations s remaining →
     ∀ stops span base exponent, ValidSlots start.wide_slots →
     PowerRead base exponent →
@@ -82,9 +82,9 @@ theorem complete :
   (PublicClassificationPremises.Contracts ∧ PublicClassificationSpec.I64ToI32Contract) → RoundedPowerStageBoundProof.CoreContracts →
   RoundedPowerStageBoundDigits.RPositionFor RoundedPowerStageBoundDigits.extractedRightmost →
   Completion := by
-  intro text integers exponents lib p gap std domain stageStd rpos start input initial ctx s remaining option
+  intro text integers exponents lib p gap std domain stageStd rpos start input initial ctx limits s remaining option
     selected init trace stops span base exponent validSlots reads content
-  obtain ⟨_, hs, hr⟩ := PowerAccountResults.inputs option selected init trace
+  obtain ⟨_, hs, _⟩ := PowerAccountResults.inputs option selected init trace
   let slots := start.wide_slots
   have divide := WordDivisionModel.powerWriter_of_correspondence p.divideWriter
   have writer : RoundedPowerWriterContractBridge.SameExtractedWriter := rfl
@@ -177,7 +177,7 @@ theorem complete :
               have choose : LinkedPower.operate slots stops span (some b) (some e) s remaining =
                   lifted (LinkedPower.drive slots stops span operands remaining) := by
                 simp only [LinkedPower.operate, operateWith, prepared, Std.bind_ok, Std.uncurry_apply_pair]
-              have observed := drives slots stops span operands _ s remaining validSlots request hs hr
+              have observed := drives slots stops span operands _ s remaining validSlots request hs
               have allowed := observed (content.imp (fun narrow => narrow operands prepared) id)
               refine ⟨?_, ?_⟩
               · intro out ret
@@ -221,9 +221,9 @@ def typeError (span : Span) (op : Str) : Failure :=
     toStr "this operator does not accept these operand types", none, toStr ""⟩
 
 def OperandCompletion : Prop :=
-  ∀ {start : Evaluation} {input initial ctx s remaining},
+  ∀ {start : Evaluation} {input initial ctx limits s remaining},
     CheckedOption → PowerScaleInputs.Selected initial →
-    Evaluation.with_context input initial ctx start.wide_slots = .ok start →
+    Evaluation.with_context input initial ctx start.wide_slots limits = .ok start →
     Accounted start.automatic_scale start.operations s remaining →
     ∀ stops span a b, ValidSlots start.wide_slots →
     (∀ x y, a = inject x → b = inject y → PowerRead x y) →
@@ -261,7 +261,7 @@ theorem operands :
   (PublicClassificationPremises.Contracts ∧ PublicClassificationSpec.I64ToI32Contract) → RoundedPowerStageBoundProof.CoreContracts →
   RoundedPowerStageBoundDigits.RPositionFor RoundedPowerStageBoundDigits.extractedRightmost →
   OperandCompletion := by
-  intro text integers exponents lib p gap std domain stageStd rpos start input initial ctx s remaining option
+  intro text integers exponents lib p gap std domain stageStd rpos start input initial ctx limits s remaining option
     selected init trace stops span a b valid reads content
   have completeCall := complete text integers exponents lib p gap std domain stageStd rpos option selected init trace
   dsimp only
@@ -289,13 +289,13 @@ theorem operands :
 theorem terminates (target : LinkedPower.OperationTarget) (text : Text)
     {slots : WideSlots} {stops : ℕ → Bool} {span : Span} {base exponent : Option Number}
     {scale : DecimalScale} {remaining : Usize}
-    (hs : scale.val ≤ 38) (hr : remaining.val ≤ 2 ^ 20) (validSlots : ValidSlots slots) :
+    (hs : scale.val ≤ 38) (validSlots : ValidSlots slots) :
   ∃ (outcome : Ended) (left : Usize) (out : WideSlots),
       LinkedPower.operate slots stops span base exponent scale remaining = .ok ((outcome, left), out) ∧
       ValidSlots out ∧
       left.val ≤ remaining.val ∧ (outcome = .stopped → ∃ index, stops index = true) := by
   cases dispatch target (stops := stops) (span := span) (base := base) (exponent := exponent)
-      (slots := slots) hs hr with
+      (slots := slots) hs with
   | missing _ eq => exact ⟨_, _, slots, eq, validSlots, le_rfl, by simp⟩
   | immediate n eq => exact ⟨_, _, slots, eq, validSlots, le_rfl, by simp⟩
   | reject err _ eq =>
@@ -307,7 +307,7 @@ theorem terminates (target : LinkedPower.OperationTarget) (text : Text)
     rw [eq]
     simp only [rejectedOverflow, range_error text, Std.bind_ok]
   | certified b e k bas exp integer inRange nz kn _ _ =>
-    obtain ⟨_, _, exponentCases⟩ := (target slots stops span base exponent scale remaining hs hr).2 e exp trivial
+    obtain ⟨_, _, exponentCases⟩ := (target slots stops span base exponent scale remaining hs).2 e exp trivial
     obtain ⟨_, _, _, _, classify⟩ := (exponentCases k integer inRange).2 b bas trivial
     rcases classify nz kn with ⟨operands, _, eq, ends⟩ | ⟨_, _, ⟨_, ret⟩ | ⟨_, n, ret, _⟩⟩
     rotate_left

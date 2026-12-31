@@ -10,7 +10,6 @@ namespace Feelite.ProgramPower
 open Aeneas Aeneas.Std
 open BoundarySpec DecimalStorage
 open PowerBudgetExtract (Polls)
-open PowerBudgetExtract.eval.state (MAX_OPERATION_UNITS)
 open PowerOperation (DomainRejection)
 open feelite.eval.numeric (PowerDomainError)
 open RoundedPowerDriver (Overflows)
@@ -19,6 +18,7 @@ local notation "cloneNumber" => LinearExactExtract.number.Number.Insts.CoreClone
 open OutcomeCall.«syntax».ast (Expr)
 open ProgramExtract
 open program (Program)
+open environment (EvaluationLimits)
 open evaluation_context (EvaluationContext)
 open ProgramProof
 open ProgramProof (SlotsTake)
@@ -40,14 +40,14 @@ def Rejected (id : Label) (span : Span) (err : PowerDomainError) (out : Returned
       | .ZeroZero => .ok (.Ok (.Invalid noWarnings d))
       | .InvalidExponent | .ZeroNegative => .ok (.Ok (.NullWithError d))
 
-def Full (p : Program) (i : Inputs p) (a b : Number) (out : Returned) : Prop :=
+def Full (p : Program) (i : Inputs p) (limits : EvaluationLimits) (a b : Number) (out : Returned) : Prop :=
   let id := i.source.source_id
   let span := p.program.origin.span
   let scale := scaleOf p.environment
-  ∃ e, (∃ n left slots slots' a' b', MAX_OPERATION_UNITS = .ok n ∧
+  ∃ e, (∃ left slots slots' a' b',
       ProgramExtract.number.WideSlots.Insts.CoreDefaultDefault.default = .ok slots ∧ ValidSlots slots ∧
       cloneNumber a = .ok a' ∧ cloneNumber b = .ok b' ∧
-      LinkedPower.operate slots (fun _ => false) span (some a') (some b') scale n =
+      LinkedPower.operate slots (fun _ => false) span (some a') (some b') scale limits.data_units =
         .ok ((e, left), slots') ∧ ValidSlots slots') ∧
     Correct (fun _ => false) span (some a) (some b) scale e ∧
     match e with
@@ -67,43 +67,48 @@ def Full (p : Program) (i : Inputs p) (a b : Number) (out : Returned) : Prop :=
       ∃ d, Reports d (toStr "**") id span (toStr "RESOURCE_LIMIT") ∧ out = .ok (.Err (.Diagnostic d))
     | .value none | .stopped => False
 
-def PowerProgramReturns (p : Program) (a b : Number) : Prop :=
+def WithStep (p : Program) (i : Inputs p) (limits : EvaluationLimits)
+    (a b : Number) (out : Returned) : Prop :=
+  match limits.steps.checked_sub 1#usize with
+  | some _ => Full p i limits a b out
+  | none =>
+    ∃ d, Reports d (toStr "**") i.source.source_id p.program.origin.span (toStr "RESOURCE_LIMIT") ∧
+      out = .ok (.Err (.Diagnostic d))
+
+def PowerProgramReturns (p : Program) (limits : EvaluationLimits) (a b : Number) : Prop :=
   ConstantReturns p.program.constants.val 0 ∧
   ConstantReturns p.program.constants.val 1 ∧
-  ∀ n slots, MAX_OPERATION_UNITS = .ok n →
+  ∀ slots,
     ProgramExtract.number.WideSlots.Insts.CoreDefaultDefault.default = .ok slots →
     PowerReturns slots (RestatementView.StoreReturnsAt slots) (fun _ => false) p.program.origin.span (some a) (some b)
-      (scaleOf p.environment) n
+      (scaleOf p.environment) limits.data_units
 
-def PowerProgramContent (p : Program) (a b : Number) : Prop :=
+def PowerProgramContent (p : Program) (limits : EvaluationLimits) (a b : Number) : Prop :=
   ((IsNarrow a ∧ IsNarrow b) ∨ WideCopyValue) ∧
   PowerRead (some a) (some b) ∧
-  ((StoreValue ∧ WideReads) ∨ ∀ n, MAX_OPERATION_UNITS = .ok n →
+  ((StoreValue ∧ WideReads) ∨
     NoWide emptyWideSlots (fun _ => false) p.program.origin.span (some a) (some b)
-      (scaleOf p.environment) n)
+      (scaleOf p.environment) limits.data_units)
 
 def ResultTarget : Prop :=
   SlotsTake →
   ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext)
-    (n : Usize), MAX_OPERATION_UNITS = .ok n →
+    (limits : EvaluationLimits), limitsOf p.environment = .ok limits →
   ∀ (e l r : Expr) (a b : Number) (polls : Polls),
     PowerScaleInputs.Selected (scaleOf p.environment) → EmptyMap p →
     LinearProgram.lower e = .ok p.program →
     e.kind = .Binary .Power l r → l.kind = .Number a → r.kind = .Number b →
     polls ctx = .ok false → EvaluationContext.is_cancelled ctx = .ok false →
     let out := Program.evaluate_with_context.observed polls p none ctx
-    PowerProgramContent p a b →
-    Run (PowerProgramReturns p a b) out (fun r => Full p i a b (.ok r))
+    PowerProgramContent p limits a b →
+    Run (PowerProgramReturns p limits a b) out (fun r => WithStep p i limits a b (.ok r))
 
 open OperandCall.«syntax».ast (Op)
 open PowerBudgetExtract.eval.state (Evaluation)
 open BinaryExtract.eval (operate_binary)
 open LinearExactExtract.eval.source_eval (evaluate run_next)
 open OutcomeCall.eval (evaluate_host_aware_from_state)
-open private Feelite.ExactStack.start_machine Feelite.ExactStack.start_budget
-  Feelite.ExactStack.machineAt Feelite.ExactStack.cast_zero
-  Feelite.ExactStack.vec_index from ExactStack
-open ExactStack (binaryProgram binarySite initialBudget initial_admitted)
+open ExactStack (binaryProgram)
 
 private theorem lowered_power {p : Program} {e l r : Expr} {a b : Number}
     (compiled : LinearProgram.lower e = .ok p.program)
@@ -125,9 +130,12 @@ private theorem copy_input {a b : Number} (content : IsNarrow a ∨ WideCopyValu
   | Wide a =>
     exact ((ExactStack.copy (.Wide a) (content.resolve_left (fun h => h))).1 _ read).symm
 
-private theorem raw_cancelled (polls : Polls) (v : Evaluation) (span : Span) (a b : Number)
+open private Feelite.ExactStack.start_machine Feelite.ExactStack.start_budget
+  Feelite.ExactStack.machineAt Feelite.ExactStack.cast_zero Feelite.ExactStack.vec_index from ExactStack
+
+private theorem raw_cancelled (polls : Polls) (v : Evaluation) (steps : Usize) (span : Span) (a b : Number)
     (called : polls v.context = .ok true) :
-    evaluate.answer.observed polls v (binaryProgram span .Power (toStr "**") a b) =
+    evaluate.answer.observed polls v (binaryProgram span .Power (toStr "**") a b) steps =
       .ok (.Err (.Runtime .Cancelled), v) := by
   rw [evaluate.answer.observed_start, Feelite.ExactStack.start_machine, Feelite.ExactStack.start_budget]
   simp only [Std.bind_ok]
@@ -139,44 +147,30 @@ private theorem raw_cancelled (polls : Polls) (v : Evaluation) (span : Span) (a 
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, core.convert.FromSame.from, bind_tc_ok]
 
 theorem cancelled (take : SlotsTake) (p : Program) (i : Inputs p) (ctx : EvaluationContext)
-    (n : Usize) (cost : MAX_OPERATION_UNITS = .ok n) (e l r : Expr) (a b : Number)
-    (polls : Polls) (compiled : LinearProgram.lower e = .ok p.program)
+    (limits : EvaluationLimits) (configured : limitsOf p.environment = .ok limits)
+    (e l r : Expr) (a b : Number) (polls : Polls) (compiled : LinearProgram.lower e = .ok p.program)
     (root : e.kind = .Binary .Power l r) (lhs : l.kind = .Number a) (rhs : r.kind = .Number b)
     (stopped : polls ctx = .ok true) :
     Program.evaluate_with_context.observed polls p none ctx = .ok (.Err .Cancelled) := by
   obtain ⟨a', b', _, _, code⟩ := lowered_power compiled root lhs rhs
-  have raw : evaluate.answer.observed polls (start i ctx n) p.program =
-      .ok (.Err (.Runtime .Cancelled), start i ctx n) := by
+  have raw : evaluate.answer.observed polls (start i ctx limits) p.program limits.steps =
+      .ok (.Err (.Runtime .Cancelled), start i ctx limits) := by
     rw [code]
-    exact raw_cancelled polls _ _ a' b' stopped
-  exact (returned (ProgramProof.program_take_of_slots take) polls p i ctx n cost).2.2.2 (StackDelivery.stopped raw)
-
-private theorem binary_returned_of_answer (polls : Polls) (v : Evaluation) (span : Span) (a b : Number)
-    (left : cloneNumber a = .ok a) (right : cloneNumber b = .ok b)
-    (entered : polls v.context = .ok false) {answer}
-    (called : evaluate.answer.observed polls v (binaryProgram span .Power (toStr "**") a b) =
-      .ok answer) :
-    ∃ reply, operate_binary v span .Power (.Number a) (.Number b) = .ok reply := by
-  rw [evaluate.answer.observed_start, Feelite.ExactStack.start_machine, Feelite.ExactStack.start_budget] at called
-  simp only [Std.bind_ok] at called
-  rw [run_next.answer.observed_next, ExactStack.step_binary polls v span .Power (toStr "**") a b initialBudget left right,
-    initial_admitted _ _ _ _ entered] at called
-  simp only [Std.bind_ok, Std.uncurry_apply_pair, Std.bind_assoc] at called
-  obtain ⟨reply, run, _⟩ := NumberStorageProof.bind_returned called
-  exact ⟨reply, run⟩
+    exact raw_cancelled polls _ limits.steps _ a' b' stopped
+  exact (returned (program_take_of_slots take) polls p i ctx limits configured).2.2.2 (StackDelivery.stopped raw)
 
 private theorem binary_returned_of_program (take : ProgramTake) (polls : Polls)
-    (p : Program) (i : Inputs p) (ctx : EvaluationContext) (n : Usize)
-    (cost : MAX_OPERATION_UNITS = .ok n) {answer}
+    (p : Program) (i : Inputs p) (ctx : EvaluationContext) (limits : EvaluationLimits)
+    (configured : limitsOf p.environment = .ok limits) {answer}
     (evaluated : Program.evaluate_with_context.observed polls p none ctx = .ok answer) :
-    ∃ raw, evaluate.answer.observed polls (start i ctx n) p.program = .ok raw := by
+    ∃ raw, evaluate.answer.observed polls (start i ctx limits) p.program limits.steps = .ok raw := by
   have borrowed := i.borrowed
   unfold Viewed at borrowed
   simp only [Program.evaluate_with_context.observed, Program.run.observed, initial_evaluator,
     core.option.Option.map, borrowed, Std.bind_ok, Std.bind_assoc] at evaluated
   obtain ⟨⟨r, registers, slots⟩, called, _⟩ := NumberStorageProof.bind_returned evaluated
-  have linked := host take polls p.program none p.environment ctx n none i.callbacks
-    cost rfl i.environment
+  have linked := host take polls p.program none p.environment ctx limits none i.callbacks
+    configured rfl i.environment
   rw [called] at linked
   change Std.bind (.ok (r, registers, slots)) (fun (r, registers, _) => .ok (r, registers)) = _ at linked
   rw [Std.bind_ok] at linked
@@ -310,22 +304,21 @@ private theorem narrow_if_no_wide {slots out : WideSlots} {stops : ℕ → Bool}
         trivial
   · cases Result.ok_injective returned
 
-private theorem literal_returns {a : Number} (call : cloneNumber a = .ok a) :
-    RestatementView.NumberCloneReturns a := by
-  cases a with
-  | Narrow => trivial
-  | Wide p =>
-    simp only [LinearExactExtract.number.Number.Insts.CoreCloneClone.clone,
-      LinearExactExtract.number.Repr.Insts.CoreCloneClone.clone, Std.bind_assoc, Std.bind_ok] at call
-    obtain ⟨copy, returned, _⟩ := NumberStorageProof.bind_returned call
-    exact ⟨copy, returned⟩
-
 open private Feelite.ExactStack.domain from ExactDiagnostic
 open PowerBinary (limitError reports)
 
-theorem result : Contracts → ResultTarget := by
-  intro c take p i ctx n cost e l r a b polls scale empty compiled root lhs rhs entered clear out content
-  let v := start i ctx n
+private theorem result_admitted (c : Contracts) (take : SlotsTake) (p : Program) (i : Inputs p)
+    (ctx : EvaluationContext) (limits : EvaluationLimits) (configured : limitsOf p.environment = .ok limits)
+    (e l r : Expr) (a b : Number) (polls : Polls) (scale : PowerScaleInputs.Selected (scaleOf p.environment))
+    (empty : EmptyMap p) (compiled : LinearProgram.lower e = .ok p.program)
+    (root : e.kind = .Binary .Power l r) (lhs : l.kind = .Number a) (rhs : r.kind = .Number b)
+    (entered : polls ctx = .ok false) (clear : EvaluationContext.is_cancelled ctx = .ok false)
+    (content : PowerProgramContent p limits a b)
+    {leftSteps : Usize} (paid : limits.steps.checked_sub 1#usize = some leftSteps) :
+    Run (PowerProgramReturns p limits a b) (Program.evaluate_with_context.observed polls p none ctx)
+      (fun r => Full p i limits a b (.ok r)) := by
+  let out := Program.evaluate_with_context.observed polls p none ctx
+  let v := start i ctx limits
   let span := p.program.origin.span
   obtain ⟨copyContent, reads, publicationContent⟩ := content
   obtain ⟨a', b', cloneA, cloneB, code⟩ := lowered_power compiled root lhs rhs
@@ -342,59 +335,35 @@ theorem result : Contracts → ResultTarget := by
     rw [code]
     rfl
   have origin : p.program.origin.operation.text p.program = .ok (toStr "**") := by rw [code]; rfl
-  have noWideOrStore : NoWide v.wide_slots (fun _ => false) span (some a) (some b) v.automatic_scale n ∨ StoreValue :=
-    publicationContent.elim (fun h => Or.inr h.1) (fun h => Or.inl (h n cost))
-  have computed := compute c p i ctx n a b cost scale clear reads noWideOrStore
+  have noWideOrStore : NoWide v.wide_slots (fun _ => false) span (some a) (some b) v.automatic_scale limits.data_units ∨ StoreValue :=
+    publicationContent.elim (fun h => Or.inr h.1) Or.inl
+  have computed := compute c p i ctx limits a b scale clear reads noWideOrStore
   have initialSlots :
       ProgramExtract.number.WideSlots.Insts.CoreDefaultDefault.default = .ok v.wide_slots := rfl
   have valid : ValidSlots v.wide_slots := by
     change (0#usize).val < 8
     decide
+  have executed : evaluate.answer.observed polls v p.program limits.steps =
+      operate_binary v e.span .Power (.Number a) (.Number b) := by
+    rw [code]
+    exact ExactStack.compute_copied polls v limits.steps leftSteps e.span .Power (toStr "**") a b entered paid left right
   have rawReturned (reply) (next : Evaluation)
       (called : operate_binary v span .Power (.Number a) (.Number b) = .ok (reply, next)) :
-      ∃ answer, out = .ok answer ∧ Full p i a b (.ok answer) := by
-    obtain ⟨ending, leftUnits, ⟨correct, units, unused, finalSlots, max, run, storedSlots⟩, state, report⟩ :=
+      ∃ answer, out = .ok answer ∧ Full p i limits a b (.ok answer) := by
+    obtain ⟨ending, leftUnits, ⟨correct, unused, finalSlots, run, storedSlots⟩, state, report⟩ :=
       computed.1 (reply, next) called
     have warnings : next.warnings.val = [] :=
       congrArg (fun w : Evaluation => w.warnings.val) state.1
-    have raw : evaluate.answer.observed polls v p.program = .ok (reply, next) := by
-      have call : operate_binary v e.span .Power (.Number a) (.Number b) = .ok (reply, next) := by
-        rwa [← spanEq]
-      have replay := ExactStack.finish polls v e l r .Power (toStr "**") a b root lhs rhs rfl
-        entered call (fun x mem => by
-          simp only [List.mem_cons, List.not_mem_nil, or_false] at mem
-          rcases mem with rfl | rfl
-          · exact readA
-          · exact readB)
-      have constants : ∀ program, LinearProgram.lower e = .ok program →
-          ExactStack.constantReturns program.constants.val 0 ∧ ExactStack.constantReturns program.constants.val 1 := by
-        intro program lowered
-        have same := Result.ok_injective (lowered.symm.trans compiled)
-        subst program
-        rw [code]
-        constructor
-        · intro ptr found
-          change ([.Number a, .Number b] : List OperandCall.value.Value)[0]? = some (.Number (.Wide ptr)) at found
-          simp only [List.getElem?_cons_zero, Option.some.injEq, OperandCall.value.Value.Number.injEq] at found
-          rw [found] at left
-          exact literal_returns left
-        · intro ptr found
-          change ([.Number a, .Number b] : List OperandCall.value.Value)[1]? = some (.Number (.Wide ptr)) at found
-          simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
-            OperandCall.value.Value.Number.injEq] at found
-          rw [found] at right
-          exact literal_returns right
-      obtain ⟨actual, ran⟩ := replay.2 ⟨literal_returns left, literal_returns right, constants⟩
-      have isExpected := replay.1 actual ran
-      rw [isExpected] at ran
-      exact (compiled_run compiled (evaluate.answer.observed polls v)).symm.trans ran
-    have evidence : ∃ n left slots slots' a' b', MAX_OPERATION_UNITS = .ok n ∧
+    have raw : evaluate.answer.observed polls v p.program limits.steps = .ok (reply, next) := by
+      rw [executed, ← spanEq]
+      exact called
+    have evidence : ∃ left slots slots' a' b',
         ProgramExtract.number.WideSlots.Insts.CoreDefaultDefault.default = .ok slots ∧ ValidSlots slots ∧
         cloneNumber a = .ok a' ∧ cloneNumber b = .ok b' ∧
-        LinkedPower.operate slots (fun _ => false) span (some a') (some b') (scaleOf p.environment) n =
+        LinkedPower.operate slots (fun _ => false) span (some a') (some b') (scaleOf p.environment) limits.data_units =
           .ok ((ending, left), slots') ∧ ValidSlots slots' :=
-      ⟨units, unused, v.wide_slots, finalSlots, a, b, max, initialSlots, valid, left, right, run, storedSlots⟩
-    have delivered := returned (ProgramProof.program_take_of_slots take) polls p i ctx n cost
+      ⟨unused, v.wide_slots, finalSlots, a, b, initialSlots, valid, left, right, run, storedSlots⟩
+    have delivered := returned (program_take_of_slots take) polls p i ctx limits configured
     cases ending with
     | value val =>
       cases val with
@@ -407,10 +376,8 @@ theorem result : Contracts → ResultTarget := by
         have outputReads : WideReads ∨ IsNarrow number := by
           rcases publicationContent with known | narrow
           · exact Or.inl known.2
-          · have same := Result.ok_injective (cost.symm.trans max)
-            subst units
-            exact Or.inr (narrow_if_no_wide c.integers c.exponents c.powerLibrary c.classification.2
-              (PowerScaleInputs.selected_bound scale) (narrow n cost) run)
+          · exact Or.inr (narrow_if_no_wide c.integers c.exponents c.powerLibrary c.classification.2
+              (PowerScaleInputs.selected_bound scale) narrow run)
         change reply = .Ok (.Number number) at report
         rw [report] at raw
         by_cases fits : Fits 38 (value (stored number))
@@ -443,7 +410,7 @@ theorem result : Contracts → ResultTarget := by
             apply alloc.vec.Vec.ext
             exact warnings
           rw [clean] at rejected
-          have answer := returned_invalid (ProgramProof.program_take_of_slots take) polls p i ctx n cost empty _ rejected
+          have answer := returned_invalid (ProgramProof.program_take_of_slots take) polls p i ctx limits configured empty _ rejected
           exact ⟨_, answer, .failure _, evidence, correct, Or.inl ⟨_, domain, _, Reports.of_borrowed rfl, rfl⟩⟩
         | InvalidExponent | ZeroNegative =>
           have rejected := (StackDelivery.failed raw).1
@@ -467,16 +434,40 @@ theorem result : Contracts → ResultTarget := by
       cases impossible
   constructor
   · intro answer returned
-    obtain ⟨raw, executed⟩ := binary_returned_of_program (ProgramProof.program_take_of_slots take) polls p i ctx n cost returned
-    rw [code] at executed
-    obtain ⟨⟨reply, next⟩, called⟩ := binary_returned_of_answer polls v e.span a b left right entered executed
-    obtain ⟨actual, evaluated, facts⟩ := rawReturned reply next (spanEq.symm ▸ called)
+    obtain ⟨raw, done⟩ := binary_returned_of_program (program_take_of_slots take) polls p i ctx limits configured returned
+    rw [executed, ← spanEq] at done
+    obtain ⟨actual, evaluated, facts⟩ := rawReturned raw.1 raw.2 done
     cases Result.ok_injective (returned.symm.trans evaluated)
     exact facts
   · intro returns
-    obtain ⟨⟨reply, next⟩, called⟩ := computed.2 (returns.2.2 n v.wide_slots cost initialSlots)
+    obtain ⟨⟨reply, next⟩, called⟩ := computed.2 (returns.2.2 v.wide_slots initialSlots)
     obtain ⟨result, evaluated, _⟩ := rawReturned reply next called
     exact ⟨result, evaluated⟩
+
+theorem result : Contracts → ResultTarget := by
+  intro c take p i ctx limits configured e l r a b polls scale empty compiled root lhs rhs entered clear out content
+  cases paid : limits.steps.checked_sub 1#usize with
+  | some left =>
+    simpa only [WithStep, paid] using
+      result_admitted c take p i ctx limits configured e l r a b polls scale empty compiled root lhs rhs entered clear content paid
+  | none =>
+    obtain ⟨a', b', cloneA, cloneB, code⟩ := lowered_power compiled root lhs rhs
+    have equalA := copy_input (content.1.imp And.left id) cloneA
+    have equalB := copy_input (content.1.imp And.right id) cloneB
+    subst a'
+    subst b'
+    have spanEq : p.program.origin.span = e.span := by rw [code]; rfl
+    let d := ExactStack.limit e.span (toStr "**")
+    let s := start i ctx limits
+    have raw : evaluate.answer.observed polls s p.program limits.steps = .ok (.Err (.Failure d), s) := by
+      rw [code]
+      exact ExactStack.binary_refused polls s limits.steps e.span .Power (toStr "**") a b _
+        (ExactStack.initial_limited c.text polls ctx _ _ limits.steps (toStr "**") rfl entered paid) cloneA cloneB
+    have actual : out = .ok (.Err (.Diagnostic (mark i.source.source_id d))) :=
+      (returned (program_take_of_slots take) polls p i ctx limits configured).2.2.1 _ (StackDelivery.diagnostic raw)
+    refine ⟨fun reply h => ?_, fun _ => ⟨_, actual⟩⟩
+    simp only [WithStep, paid, spanEq]
+    exact ⟨_, Reports.of_borrowed rfl, h.symm.trans actual⟩
 
 end
 end Feelite.ProgramPower

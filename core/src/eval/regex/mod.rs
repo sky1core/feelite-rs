@@ -14,7 +14,7 @@ use vm::{Match, Vm};
 
 enum OutputTransform {
     Replace(String),
-    Split(SplitOutput),
+    Split(builtin_collection::ListBuilder),
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -114,6 +114,12 @@ impl From<RegexError> for ExecutionError {
     }
 }
 
+impl From<EvaluationFailure> for ExecutionError {
+    fn from(error: EvaluationFailure) -> Self {
+        Self::Evaluation(Box::new(error))
+    }
+}
+
 pub(super) struct MatchBoundary<'state, 'a> {
     state: &'state mut Evaluation<'a>,
     span: Span,
@@ -187,11 +193,13 @@ struct ReplaceFragment<'a, 'm> {
 }
 
 impl<'a> ReplaceFragment<'a, '_> {
-    fn append(&self, output: &mut String) -> Result<(), RegexError> {
-        let mut remaining = crate::limits::MAX_VALUE_STRING_BYTES
+    fn append(&self, output: &mut String, max_bytes: usize) -> Result<(), RegexError> {
+        let mut remaining = max_bytes
+            .min(isize::MAX as usize)
             .checked_sub(output.len())
             .and_then(|room| room.checked_sub(self.prefix.len()))
             .ok_or(RegexError::OutputLimit)?;
+        super::reserve_string_append(output, self.prefix.len());
         output.push_str(self.prefix);
         if let Some((matched, tokens)) = self.matched {
             for token in tokens {
@@ -201,35 +209,12 @@ impl<'a> ReplaceFragment<'a, '_> {
                         return Err(RegexError::OutputLimit);
                     }
                     remaining -= piece.len();
+                    super::reserve_string_append(output, piece.len());
                     output.push_str(piece);
                 }
             }
         }
         Ok(())
-    }
-}
-
-struct SplitOutput {
-    parts: Vec<Value>,
-    layout: ValueLayout,
-}
-
-impl SplitOutput {
-    fn new() -> Self {
-        Self {
-            parts: Vec::new(),
-            layout: ValueLayout::empty(),
-        }
-    }
-
-    fn into_value(self) -> Value {
-        Value::List(Collection::with_layout(self.parts, self.layout))
-    }
-
-    fn append(&mut self, text: &str) {
-        let value = Value::String(text.into());
-        self.layout.push(value.layout(), value.kind(), None);
-        self.parts.push(value);
     }
 }
 
@@ -248,7 +233,7 @@ impl MatchBoundary<'_, '_> {
                 return Ok(Value::Boolean(found));
             }
             Operation::Replace => OutputTransform::Replace(String::new()),
-            Operation::Split => OutputTransform::Split(SplitOutput::new()),
+            Operation::Split => OutputTransform::Split(builtin_collection::ListBuilder::new()),
         };
         let mut cursor = 0;
         let replacement_units = if args.operation == Operation::Replace {
@@ -266,7 +251,10 @@ impl MatchBoundary<'_, '_> {
             }
             let text = &args.input[offsets[cursor]..offsets[start]];
             match &mut transform {
-                OutputTransform::Split(split) => split.append(text),
+                OutputTransform::Split(split) => {
+                    let value = self.state.string(self.span, self.name, text)?;
+                    split.push(self.state, self.span, self.name, value)?;
+                }
                 OutputTransform::Replace(replacement) => {
                     if replacement_units != 0 && hit.is_some() {
                         self.spend_data(replacement_units)?;
@@ -277,7 +265,7 @@ impl MatchBoundary<'_, '_> {
                         offsets,
                         matched: hit.as_ref().map(|matched| (matched, tokens)),
                     };
-                    fragment.append(replacement)?;
+                    fragment.append(replacement, self.state.memory_remaining())?;
                 }
             }
             if hit.is_none() {
@@ -285,10 +273,12 @@ impl MatchBoundary<'_, '_> {
             }
             cursor = end;
         }
-        Ok(match transform {
-            OutputTransform::Replace(replacement) => Value::String(replacement.into()),
-            OutputTransform::Split(split) => split.into_value(),
-        })
+        match transform {
+            OutputTransform::Replace(replacement) => {
+                Ok(self.state.string(self.span, self.name, &replacement)?)
+            }
+            OutputTransform::Split(split) => Ok(split.finish(self.state, self.span, self.name)?),
+        }
     }
 }
 
@@ -351,7 +341,8 @@ impl MatchBoundary<'_, '_> {
                 RegexError::EmptyMatch(message) => semantic(message, "XPath2.0/FORX0003"),
                 RegexError::InvalidReplacement(message) => semantic(message, "XPath2.0/FORX0004"),
                 RegexError::PatternLimit(message) => resource(message),
-                RegexError::OutputLimit | RegexError::StackLimit => resource("regular expression"),
+                RegexError::OutputLimit => state::memory_diagnostic(span, name).into(),
+                RegexError::StackLimit => resource("regular expression"),
             }
         };
         let failure = |error| match error {
@@ -370,7 +361,7 @@ impl MatchBoundary<'_, '_> {
             )));
         }
         if operation == Operation::Split && args.input.is_empty() {
-            return Ok(SplitOutput::new().into_value());
+            return boundary.state.list(span, name, Vec::new());
         }
         let tokens = if operation == Operation::Replace {
             parts(args.replacement, pattern.groups).map_err(regex_failure)?
@@ -434,11 +425,11 @@ mod tests {
         };
         let mut discarded = "seed".repeat(16_383);
         assert!(matches!(
-            fragment.append(&mut discarded),
+            fragment.append(&mut discarded, 64 << 10),
             Err(RegexError::OutputLimit)
         ));
         let mut result = String::new();
-        fragment.append(&mut result).unwrap();
+        fragment.append(&mut result, usize::MAX).unwrap();
         assert_eq!(result, "앞<🐎>");
         assert!(matches!(
             parts("$", 1),
@@ -455,25 +446,18 @@ mod tests {
             program.evaluate(),
             Ok(EvaluationOutcome::Value(Value::String(text))) if text.as_ref() == "xyxyxy"
         ));
-        let source = format!(r#"replace("abc",".","{}")"#, "x".repeat(22_000));
+        let source = r#"replace("abc",".","0123456789")"#;
+        let env = crate::Environment::new([] as [&str; 0])
+            .unwrap()
+            .with_evaluation_limits(crate::EvaluationLimits {
+                memory_bytes: 12,
+                ..Default::default()
+            });
         assert!(matches!(
-            crate::compile(&source).unwrap().evaluate(),
+            env.compile(source).unwrap().evaluate(),
             Err(RuntimeFailure::Diagnostic(d))
                 if d.code == "RESOURCE_LIMIT" && d.operation.as_ref() == "replace"
         ));
-    }
-
-    #[test]
-    fn pure_split_materializes_empty_parts() {
-        let mut split = SplitOutput::new();
-        for text in ["é", ""] {
-            split.append(text);
-        }
-        let list = split.into_value();
-        let parts = list.as_list().unwrap();
-        assert_eq!(parts.len(), 2);
-        assert_eq!(parts[0].as_str(), Some("é"));
-        assert_eq!(parts[1].as_str(), Some(""));
     }
 
     #[test]
@@ -499,7 +483,7 @@ mod tests {
     }
 
     #[test]
-    fn regex_uses_string_size_limit_without_a_separate_pattern_limit() {
+    fn regex_accepts_long_patterns_within_frontend_limits() {
         let extended = format!("{}a", " ".repeat(16_384));
         let class = format!("[{}]", "a".repeat(16_384));
         for (source, expected) in [
@@ -508,7 +492,7 @@ mod tests {
             (format!(r#"split("baq","{class}")"#), r#"["b","q"]"#),
         ] {
             let value = crate::compile(&source).unwrap().evaluate_value().unwrap();
-            assert_eq!(value.to_json().unwrap(), expected.as_bytes());
+            assert_eq!(value.to_json(usize::MAX).unwrap(), expected.as_bytes());
         }
     }
 
@@ -683,6 +667,7 @@ mod tests {
             feelite_decnum::DecimalScale::DEFAULT,
             &context,
             crate::number::WideSlots::default(),
+            crate::EvaluationLimits::default(),
         );
         let mut boundary = MatchBoundary {
             state: &mut state,

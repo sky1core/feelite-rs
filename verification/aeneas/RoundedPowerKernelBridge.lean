@@ -340,7 +340,7 @@ private theorem stored_execution (drive : RoundedPowerDriver.DriveTarget)
     (convert : PublicClassificationSpec.I64ToI32Contract) (integers : feelite.Feelite.IntegerProjectionPremises.Contracts)
     (exponents : ExponentContracts) (lib : PowerLibraryContracts) :
     DecimalPower.StoredExecutionResults := by
-  intro slots stops span base exponent scale remaining left n out validSlots hs hr returned content
+  intro slots stops span base exponent scale remaining left n out validSlots hs returned content
   unfold PowerOperation.operate PowerOperation.operateWith at returned
   obtain ⟨⟨request, next⟩, prepared, returned⟩ := NumberStorageProof.bind_returned returned
   simp only [Std.uncurry_apply_pair] at returned
@@ -371,7 +371,7 @@ private theorem stored_execution (drive : RoundedPowerDriver.DriveTarget)
         · exact Or.inr store
       obtain ⟨validOut, _, r, within, rounds, holds⟩ :=
         (drive slots stops span operands _ scale remaining
-          validSlots requests hs hr stageContent).1 (.value n, left) out run
+          validSlots requests hs stageContent).1 (.value n, left) out run
       refine ⟨?_, holds.2, validOut⟩
       rw [holds.1]
       exact DecimalPower.rounded_fits hs within rounds

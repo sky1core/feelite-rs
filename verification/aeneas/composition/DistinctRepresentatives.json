@@ -3,7 +3,10 @@
   "conclusions": {},
   "kinds": {
     "axiom": [],
-    "def": [],
+    "def": [
+      "Feelite.DistinctRepresentatives.evaluate",
+      "Feelite.DistinctRepresentatives.publish"
+    ],
     "inductive": [],
     "thm": []
   },
@@ -32,8 +35,7 @@
     "Feelite.DistinctRepresentatives.cmp_total",
     "Feelite.DistinctRepresentatives.context_key_reorder",
     "Feelite.DistinctRepresentatives.equivalent_pair_keeps_first",
-    "Feelite.DistinctRepresentatives.failing_push_has_source",
-    "Feelite.DistinctRepresentatives.first_push_error_iff",
+    "Feelite.DistinctRepresentatives.evaluated",
     "Feelite.DistinctRepresentatives.one_original_for_each_class",
     "Feelite.DistinctRepresentatives.select_iff",
     "Feelite.DistinctRepresentatives.source_order",
@@ -41,8 +43,6 @@
     "Feelite.DistinctRows.index_membership",
     "Feelite.DistinctRows.indexed_correct",
     "Feelite.DistinctRows.preserves_input_order",
-    "Feelite.DistinctRows.push_first_error",
-    "Feelite.DistinctRows.stream_flatten_correct",
     "Feelite.DistinctTraversal.builtin_exact",
     "Feelite.DistinctTraversal.descend_pair_order",
     "Feelite.DistinctTraversal.differing_root_short_circuits",

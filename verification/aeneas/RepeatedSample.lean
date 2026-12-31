@@ -98,15 +98,15 @@ theorem finite_of_decimal_root {x y w z : ℕ} {q : ℚ} (hy : 0 < y) (hq : q �
   exact_mod_cast cross
 
 theorem prepared_count (a : SampleRatioLeaves.Arithmetic)
-    {input : Slice Number} (two : 2 ≤ input.val.length) (size : input.val.length ≤ 2 ^ 20)
+    {input : Slice Number} (two : 2 ≤ input.val.length)
     (valid : ∀ x ∈ raw input, Fits 76 (exactValue x))
     (reads : (∀ x ∈ input.val, IsNarrow x) ∨ WideReads) {first odd : ℚ} {m : ℕ}
     (perm : ((raw input).map exactValue).Perm (odd :: List.replicate m first)) :
-    ∃ (p : Plan) (d : U64), VariancePreparation.prepare input = .ok p ∧
+    ∃ (p : Plan) (d : U128), VariancePreparation.prepare input = .ok p ∧
       VarianceCaller.Prepared (raw input) p d ∧
       (∃ ys, SumGroupsSpec.Converted (raw input) ys ∧ p.values.val = nonzero ys) ∧
       p.samples.val = m + 1 ∧ d.val = (m + 1) * m := by
-  obtain ⟨p, d, run, ready⟩ := VariancePreparation.prepared a two size valid reads
+  obtain ⟨p, d, run, ready⟩ := VariancePreparation.prepared a two valid reads
   obtain ⟨ys, conv, filtered, _, _⟩ := ready.inputs
   have len := (moments perm).1
   exact ⟨p, d, run, ready, ⟨ys, conv, filtered⟩, ready.samples.trans len,
@@ -117,7 +117,7 @@ theorem sample (base : AggregateArithmetic.Calls)
     (iter : Iteration each) (span : Span)
     (scale : DecimalScale) (hs : scale.val ≤ 38) (slots : WideSlots)
     (slotsValid : ValidSlots slots) {input : Slice Number}
-    (two : 2 ≤ input.val.length) (size : input.val.length ≤ 2 ^ 20)
+    (two : 2 ≤ input.val.length)
     (valid : ∀ x ∈ raw input, Fits 76 (exactValue x))
     (reads : (∀ x ∈ input.val, IsNarrow x) ∨ WideReads) {first odd : ℚ} {m : ℕ}
     (perm : ((raw input).map exactValue).Perm (odd :: List.replicate m first)) :
@@ -137,7 +137,7 @@ theorem sample (base : AggregateArithmetic.Calls)
   have v := variance_eq hm perm
   rw [raw_len] at v
   obtain ⟨x, y, pos, eq, out, mapped, correct⟩ :=
-    VariancePreparation.sample a domain mac combine iter span scale hs two size valid slots slotsValid reads
+    VariancePreparation.sample a domain mac combine iter span scale hs two valid slots slotsValid reads
   exact ⟨len, x, y, pos, eq.trans v, out, mapped, correct⟩
 
 theorem sample_perfect_half_even (base : AggregateArithmetic.Calls)
@@ -145,7 +145,7 @@ theorem sample_perfect_half_even (base : AggregateArithmetic.Calls)
     (iter : Iteration each) (span : Span)
     (scale : DecimalScale) (hs : scale.val ≤ 38) (slots : WideSlots)
     (slotsValid : ValidSlots slots) {input : Slice Number}
-    (two : 2 ≤ input.val.length) (size : input.val.length ≤ 2 ^ 20)
+    (two : 2 ≤ input.val.length)
     (valid : ∀ x ∈ raw input, Fits 76 (exactValue x))
     (reads : (∀ x ∈ input.val, IsNarrow x) ∨ WideReads)
     {first odd : ℚ} {m k w z : ℕ} (count : input.val.length = k ^ 2)
@@ -174,7 +174,7 @@ theorem sample_perfect_half_even (base : AggregateArithmetic.Calls)
   have hm : 0 < m := by omega
   have square := perfect_sample_square hm (raw_len.trans count) perm
   obtain ⟨x, y, pos, eq, out, mapped, correct⟩ :=
-    VariancePreparation.sample a domain mac combine iter span scale hs two size valid slots slotsValid reads
+    VariancePreparation.sample a domain mac combine iter span scale hs two valid slots slotsValid reads
   rw [square] at eq
   have ratio := eq
   rw [finite] at eq

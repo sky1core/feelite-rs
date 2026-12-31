@@ -43,30 +43,42 @@ theorem finished {reg : U32} {v : Value} {last : Machine}
   rw [run_next.answer.observed_next]
   simp only [run, take, Std.bind_ok, Std.uncurry_apply_pair, core.result.Result.Insts.CoreOpsTry.branch]
 
-theorem start_run
-    (machine : Machine.new p (.new _) = .ok m) (budget : StepBudget.new = .ok b)
+theorem start_run {steps : Usize}
+    (machine : Machine.new p (.new _) = .ok m) (budget : StepBudget.new steps = .ok b)
     {answer : Outcome Value} (run : run_next.answer.observed poll s p m b = .ok (answer, t)) :
-    evaluate.answer.observed poll s p = .ok (answer, t) := by
+    evaluate.answer.observed poll s p steps = .ok (answer, t) := by
   simp only [evaluate.answer.observed_start, machine, budget, Std.bind_ok, run]
 
-theorem start_run_result
-    (machine : Machine.new p (.new _) = .ok m) (budget : StepBudget.new = .ok b) :
-    evaluate.answer.observed poll s p = run_next.answer.observed poll s p m b := by
+theorem start_run_result {steps : Usize}
+    (machine : Machine.new p (.new _) = .ok m) (budget : StepBudget.new steps = .ok b) :
+    evaluate.answer.observed poll s p steps = run_next.answer.observed poll s p m b := by
   simp only [evaluate.answer.observed_start, machine, budget, Std.bind_ok]
+
+theorem input_refused {site : Site} {dest slot key : U32} {f : Failure}
+    (instruction : Loaded p m (.Input dest slot key) site)
+    (guard : checked (poll m.pc) b s.context site p = .ok (.Err f, b)) :
+    run_next.answer.observed poll s p m b = .ok (.Err f, s) := by
+  apply instruction_failure (m := m) (n := m) (c := b)
+  simp only [step_input instruction, guard, bind_tc_eq, Std.bind_ok, Std.uncurry_apply_pair, Prod.casesOn]
+
+theorem binary_refused {site : Site} {op : Op} {dest : U32} {a z : Operand} {f : Failure}
+    (instruction : Loaded p m (.Binary op dest a z) site)
+    (guard : checked (poll m.pc) b s.context site p = .ok (.Err f, b)) :
+    run_next.answer.observed poll s p m b = .ok (.Err f, s) := by
+  apply instruction_failure (m := m) (n := m) (c := b)
+  simp only [step_binary instruction, guard, bind_tc_eq, Std.bind_ok, Std.uncurry_apply_pair, Prod.casesOn]
 
 theorem input_cancelled {site : Site} {dest slot key : U32}
     (instruction : Loaded p m (.Input dest slot key) site)
     (stop : poll m.pc s.context = .ok true) :
-    run_next.answer.observed poll s p m b = .ok (.Err (.Runtime .Cancelled), s) := by
-  apply instruction_failure (m := m) (n := m) (c := b)
-  simp only [step_input instruction, guard_cancelled site p stop, bind_tc_eq, Std.bind_ok, Std.uncurry_apply_pair, Prod.casesOn]
+    run_next.answer.observed poll s p m b = .ok (.Err (.Runtime .Cancelled), s) :=
+  input_refused instruction (guard_cancelled site p stop)
 
 theorem binary_cancelled {site : Site} {op : Op} {dest : U32} {a z : Operand}
     (instruction : Loaded p m (.Binary op dest a z) site)
     (stop : poll m.pc s.context = .ok true) :
-    run_next.answer.observed poll s p m b = .ok (.Err (.Runtime .Cancelled), s) := by
-  apply instruction_failure (m := m) (n := m) (c := b)
-  simp only [step_binary instruction, guard_cancelled site p stop, bind_tc_eq, Std.bind_ok, Std.uncurry_apply_pair, Prod.casesOn]
+    run_next.answer.observed poll s p m b = .ok (.Err (.Runtime .Cancelled), s) :=
+  binary_refused instruction (guard_cancelled site p stop)
 
 theorem input_failed {site : Site} {dest slot key pc : U32} {arc : Key} {spelling : Str}
     (instruction : Loaded p m (.Input dest slot key) site)

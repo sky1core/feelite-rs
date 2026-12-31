@@ -75,7 +75,7 @@ fn public_value(
     let Ok(EvaluationOutcome::Value(value)) = program.evaluate_with_context(input, &context) else {
         panic!("{case}: expected a value")
     };
-    let baseline = value.to_json().unwrap();
+    let baseline = value.to_json(usize::MAX).unwrap();
     if let Some(expected) = expected {
         assert_eq!(baseline, expected.as_bytes(), "{case}");
     }
@@ -84,7 +84,7 @@ fn public_value(
         None => program.evaluate_value(),
     }
     .unwrap();
-    assert_eq!(direct.to_json().unwrap(), baseline, "{case}");
+    assert_eq!(direct.to_json(usize::MAX).unwrap(), baseline, "{case}");
     baseline
 }
 

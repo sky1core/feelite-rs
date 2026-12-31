@@ -9,9 +9,9 @@ fn diagnostic(d: Diagnostic) -> DiagnosticKind {
 fn inspect(expr: &str) -> Observation {
     let program = compile(expr).unwrap_or_else(|err| panic!("{expr}: {err:?}"));
     match program.evaluate() {
-        Ok(EvaluationOutcome::Value(v)) => (Some(v.to_json().unwrap()), Vec::new(), None),
+        Ok(EvaluationOutcome::Value(v)) => (Some(v.to_json(usize::MAX).unwrap()), Vec::new(), None),
         Ok(EvaluationOutcome::NullWithError(error)) => (
-            Some(Value::Null.to_json().unwrap()),
+            Some(Value::Null.to_json(usize::MAX).unwrap()),
             Vec::new(),
             Some(diagnostic(error)),
         ),
@@ -20,7 +20,7 @@ fn inspect(expr: &str) -> Observation {
             warnings,
             error,
         }) => (
-            Some(v.to_json().unwrap()),
+            Some(v.to_json(usize::MAX).unwrap()),
             warnings.into_iter().map(diagnostic).collect(),
             error.map(diagnostic),
         ),

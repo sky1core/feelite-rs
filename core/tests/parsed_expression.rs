@@ -323,8 +323,11 @@ fn parsed_program_retains_source_and_environment_and_matches_direct_evaluation()
             direct.evaluate_prepared(&input).unwrap(),
         ) {
             ("x + 2", EvaluationOutcome::Value(value), EvaluationOutcome::Value(expected)) => {
-                assert_eq!(value.to_json().unwrap(), b"7");
-                assert_eq!(value.to_json().unwrap(), expected.to_json().unwrap());
+                assert_eq!(value.to_json(usize::MAX).unwrap(), b"7");
+                assert_eq!(
+                    value.to_json(usize::MAX).unwrap(),
+                    expected.to_json(usize::MAX).unwrap()
+                );
             }
             (
                 "x / 0",

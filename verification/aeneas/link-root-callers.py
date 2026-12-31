@@ -14,7 +14,7 @@ mean = declarations(source_path(here, "MeanQuotientCalculate.lean").read_text())
 sample = declarations(source_path(here, "SampleRatioProbe.lean").read_text())
 division = source_path(here, "DivisionProbe.lean").read_text()
 
-nonzero = ["core.num.niche_types.NonZeroU64Inner", "core.num.nonzero.NonZero"]
+nonzero = ["core.num.niche_types.NonZeroU128Inner", "core.num.nonzero.NonZero"]
 shared = ["diagnostic.Span", "eval.failure.EvaluationFailure", "eval.numeric.range_overflow",
           "number.render_segments.DigitDomain", "number.render_segments.PUBLIC_DECIMAL_PLACES",
           "number.render_segments.STORED_DECIMAL_PLACES", "number.decimal_text.classify_digits",
@@ -43,9 +43,9 @@ domain_reverse = statement(domain[reverse]).replace(enumerate_field, "")
 for name in ((core.keys() & domain.keys()) | set(shared)) - linked - {failure, overflow}:
     if statement(core[name]) != (domain_reverse if name == reverse else statement(domain[name])):
         raise ValueError(f"Core declaration differs from NumberDomainProbe: {name}")
-for name in nonzero + ["alloc.vec.Vec.truncate"]:
-    if statement(core[name]) != statement(mean[name]):
-        raise ValueError(f"Core declaration differs from MeanQuotientCalculate: {name}")
+for name, origin in ((nonzero[0], sample), (nonzero[1], mean), ("alloc.vec.Vec.truncate", mean)):
+    if statement(core[name]) != statement(origin[name]):
+        raise ValueError(f"Core declaration differs from its imported model: {name}")
 for name in ["fixed_exact.normalized.FixedExactDecimal", "Uint256", "DecimalScale",
              "wide.mean.limb_workspace.SignedWords", "radix_carry.LimbOp",
              "fixed_sqrt.FixedSqrtError"]:

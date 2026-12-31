@@ -3,6 +3,7 @@ import VariancePrepareCalls
 import AggregateTerms
 import BandSplitProbe
 import ExactProductCallees
+import SampleRatioCompose
 
 namespace Feelite.SumLink
 
@@ -69,7 +70,7 @@ def plan {V I : Type} (reader : core.iter.traits.collect.IntoIterator V Number I
 def middle (xs : Slice RootCall.value.Value) : Result (Number × Option Number) :=
   RootCall.eval.builtin_aggregate.median_pair xs
 
-def sample (words : Slice U64) (denominator : MeanQuotientRunSpec.Divisor) (exponent : I128)
+def sample (words : Slice U64) (denominator : SampleRatioCompose.Divisor) (exponent : I128)
     (scale : feelite.feelite_decnum.DecimalScale) :
     Result (core.result.Result FixedExactDecimal feelite_decnum.fixed_sqrt.FixedSqrtError) := do
   let r ← feelite_decnum.fixed_sqrt.sample_ratio.sample_ratio words denominator exponent scale

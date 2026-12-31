@@ -5,11 +5,11 @@ use super::failure::arity_error;
 use super::failure::semantic_stop;
 use super::failure::type_error;
 use super::numeric::NUMERIC_CAUSE;
+use super::state::memory_diagnostic;
 use crate::Diagnostic;
 use crate::Entry;
 use crate::Span;
 use crate::Value;
-use crate::limits::MAX_VALUE_STRING_BYTES;
 use crate::number::{decimal_text, literal};
 use crate::syntax::ScalarConversion;
 fn invalid_number(span: Span, operation: &str, message: &str) -> EvaluationFailure {
@@ -110,7 +110,11 @@ enum RenderStep<'a> {
     Context(std::slice::Iter<'a, Entry>, bool),
 }
 
-pub(super) fn render_string(values: &[Value], span: Span) -> EvaluationResult<Value> {
+pub(super) fn render_string(
+    values: &[Value],
+    span: Span,
+    state: &mut super::Evaluation<'_>,
+) -> EvaluationResult<Value> {
     let [value] = values else {
         return Err(arity_error(span, "string"));
     };
@@ -122,52 +126,39 @@ pub(super) fn render_string(values: &[Value], span: Span) -> EvaluationResult<Va
     if value.is_null() {
         return Ok(Value::Null);
     }
-    // The payload already includes every string, key, and possible
-    // numeric byte. Add at most nine bytes per node for framing,
-    // incoming separators, and spelling of Boolean or null.
-    let framing = if matches!(value, Value::List(_) | Value::Context(_)) {
-        layout.usage.items.saturating_mul(9)
-    } else if matches!(value, Value::Boolean(_)) {
-        4
-    } else {
-        0
-    };
-    let output_bound = layout
-        .usage
-        .bytes
-        .saturating_add(framing)
-        .min(MAX_VALUE_STRING_BYTES);
-    let cursor_bound = layout.height.saturating_add(1);
-    let text = String::with_capacity(output_bound);
-    let mut pending = Vec::with_capacity(cursor_bound);
+    let mut pending = Vec::with_capacity(layout.height + 1);
     pending.push(RenderStep::Value(value));
     let mut render = StringRendering {
         pending,
-        text,
+        text: String::new(),
         span,
+        max_bytes: state.memory_remaining(),
     };
     while let Some(step) = render.pending.pop() {
         render.advance(step)?;
     }
-    Ok(Value::String(render.text.into()))
+    state.string(span, "string", &render.text)
 }
 
 struct StringRendering<'a> {
     pending: Vec<RenderStep<'a>>,
     text: String,
     span: Span,
+    max_bytes: usize,
 }
 
 impl<'a> StringRendering<'a> {
-    fn limited(&self) -> Diagnostic {
-        Diagnostic::new(self.span, "RESOURCE_LIMIT", "string conversion bytes")
-            .at_operation("string")
-    }
-
     fn write(&mut self, text: &str) -> EvaluationResult<()> {
-        if !decimal_text::fits_output(self.text.len(), text.len(), MAX_VALUE_STRING_BYTES) {
-            return Err(EvaluationFailure::Failure(self.limited()));
+        if !decimal_text::fits_output(
+            self.text.len(),
+            text.len(),
+            self.max_bytes.min(isize::MAX as usize),
+        ) {
+            return Err(EvaluationFailure::Failure(memory_diagnostic(
+                self.span, "string",
+            )));
         }
+        super::reserve_string_append(&mut self.text, text.len());
         self.text.push_str(text);
         Ok(())
     }
@@ -240,7 +231,7 @@ fn pure_scalar_conversions_compute_not_and_number() {
     ] {
         let value =
             scalar(operation, &[input], span).unwrap_or_else(|e| panic!("{}", e.into_diagnostic()));
-        assert_eq!(value.to_json().unwrap(), expected);
+        assert_eq!(value.to_json(usize::MAX).unwrap(), expected);
     }
     let error = scalar(ScalarConversion::Not, &[Value::from(1)], span).unwrap_err();
     assert_eq!(error.into_diagnostic().code, "TYPE_MISMATCH");
@@ -284,7 +275,7 @@ mod number_string_kani {
     }
 
     #[kani::proof]
-    #[kani::unwind(3)]
+    #[kani::unwind(10)]
     #[kani::stub(
         super::StringRendering::advance,
         super::StringRendering::unexpected_advance
@@ -300,7 +291,15 @@ mod number_string_kani {
         let n = arbitrary_number(Err(domain));
         let span = arbitrary_span();
         let input = [Value::Number(n)];
-        let result = render_string(&input, span);
+        let context = crate::EvaluationContext::new();
+        let mut state = super::super::Evaluation::with_context(
+            None,
+            feelite_decnum::DecimalScale::DEFAULT,
+            &context,
+            crate::number::WideSlots::default(),
+            crate::EvaluationLimits::default(),
+        );
+        let result = render_string(&input, span, &mut state);
         core::mem::forget(input);
         assert!(matches!(&result, Err(EvaluationFailure::SemanticStop(_))));
         if let Err(EvaluationFailure::SemanticStop(diagnostic)) = &result {
@@ -326,7 +325,7 @@ mod number_string_kani {
 
     #[cfg(extended_numeric_checks)]
     #[kani::proof]
-    #[kani::unwind(6)]
+    #[kani::unwind(42)]
     #[kani::stub(Number::render_checked_digits, render_contract)]
     fn numeric_string_single_advance_output() {
         let position: u8 = kani::any();
@@ -336,6 +335,7 @@ mod number_string_kani {
             pending: Vec::new(),
             text: String::with_capacity(41),
             span,
+            max_bytes: usize::MAX,
         };
         let result = rendering.advance(super::RenderStep::Value(&input));
         let (len, expected_byte) = contract::observed_output();

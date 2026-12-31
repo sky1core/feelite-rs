@@ -57,7 +57,6 @@
       "LinearScalarExtract.syntax.names.Builtin.text",
       "OutcomeCall.eval.evaluate_host_aware_from_state.observed",
       "PowerBudgetExtract.eval.state.Evaluation.with_context",
-      "PowerBudgetExtract.eval.state.MAX_OPERATION_UNITS",
       "ProgramExtract.Tuple.Insts.CoreOpsFunctionFnOnceTupleDiagnosticValueEvaluationError.call_once",
       "ProgramExtract.Tuple.Insts.CoreOpsFunctionFnOnceTupleRuntimeFailureValueEvaluationError.call_once",
       "ProgramExtract.Tuple.Insts.CoreOpsFunctionFnOnceTupleShared0CancellationSignalBool.call_once",
@@ -66,9 +65,6 @@
       "ProgramExtract.diagnostic.Diagnostic.at_source",
       "ProgramExtract.environment.DivisionMode.Insts.CoreDefaultDefault.default",
       "ProgramExtract.eval.evaluate_host_aware",
-      "ProgramExtract.eval.evaluate_host_aware.closure.Insts.CoreOpsFunctionFnOnceTupleShared6EnvironmentDecimalScale.call_once",
-      "ProgramExtract.eval.evaluate_host_aware.closure_2.Insts.CoreOpsFunctionFnOnceTupleShared6EnvironmentDivisionMode.call_once",
-      "ProgramExtract.eval.evaluate_host_aware.closure_3.Insts.CoreOpsFunctionFnOnceTupleShared6EnvironmentShared7SliceValidHostFunction.call_once",
       "ProgramExtract.eval.evaluate_host_aware.observed",
       "ProgramExtract.evaluation_context.EvaluationContext.Insts.CoreDefaultDefault.default",
       "ProgramExtract.evaluation_context.EvaluationContext.is_cancelled",
@@ -101,7 +97,16 @@
       "feelite.eval.numeric.range_overflow",
       "feelite.number.Number.exact_operand",
       "feelite_decnum.fixed_exp_log.decimal_exp",
-      "feelite_decnum.fixed_exp_log.decimal_log"
+      "feelite_decnum.fixed_exp_log.decimal_log",
+      "Feelite.ProgramProof.limitsOf",
+      "ProgramExtract.eval.state.Evaluation.start.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared0EnvironmentDecimalScale.call_once",
+      "ProgramExtract.environment.Environment.division_mode",
+      "ProgramExtract.environment.Environment.callbacks",
+      "ProgramExtract.eval.state.Evaluation.start",
+      "ProgramExtract.eval.state.Evaluation.start.closure.Insts.CoreOpsFunctionFnOnceTupleShared0EnvironmentEvaluationLimits.call_once",
+      "ProgramExtract.environment.Environment.evaluation_limits",
+      "Feelite.ScalarEvaluation.oneLimit",
+      "Feelite.ProgramTranscendental.BasicAfterLimit"
     ],
     "inductive": [
       "Feelite.ExpLogBoundary.Contracts",
@@ -146,7 +151,9 @@
       "Feelite.StackDelivery.stopped",
       "Feelite.TranscendentalCaller.log_guard",
       "Feelite.TranscendentalStorage.exp_result",
-      "Feelite.TranscendentalStorage.log_result"
+      "Feelite.TranscendentalStorage.log_result",
+      "Feelite.ScheduledCallInstructions.guarded_refused",
+      "Feelite.ScalarRun.refuse_one"
     ]
   },
   "premises": {

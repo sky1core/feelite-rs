@@ -17,6 +17,7 @@
  feelite_decnum.core.num.U64.carrying_add,
  feelite_decnum.core.num.U64.carrying_mul_add,
  feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.num.niche_types.NonZeroU128Inner,
  feelite_decnum.core.num.niche_types.NonZeroU64Inner,
  feelite_decnum.core.num.nonzero.NonZero,
  feelite_decnum.core.slice.Slice.first,
@@ -27,6 +28,7 @@
  feelite.alloc.rcs.arc.Arc.Insts.CoreOpsDerefDeref.deref,
  feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default,
  feelite_decnum.core.iter.traits.iterator.Iterator.rposition.default,
+ feelite_decnum.core.num.niche_types.NonZeroU128Inner.Insts.CoreCloneClone.clone,
  feelite_decnum.core.num.niche_types.NonZeroU64Inner.Insts.CoreCloneClone.clone,
  feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
 'Feelite.RepeatedSample.sample' depends on axioms: [propext,
@@ -60,6 +62,7 @@
  feelite_decnum.core.num.U64.carrying_add,
  feelite_decnum.core.num.U64.carrying_mul_add,
  feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.num.niche_types.NonZeroU128Inner,
  feelite_decnum.core.num.niche_types.NonZeroU64Inner,
  feelite_decnum.core.num.nonzero.NonZero,
  feelite_decnum.core.slice.Slice.first,
@@ -80,6 +83,7 @@
  feelite.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition,
  feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default,
  feelite_decnum.core.iter.traits.iterator.Iterator.rposition.default,
+ feelite_decnum.core.num.niche_types.NonZeroU128Inner.Insts.CoreCloneClone.clone,
  feelite_decnum.core.num.niche_types.NonZeroU64Inner.Insts.CoreCloneClone.clone,
  feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
 'Feelite.RepeatedSample.sample_perfect_half_even' depends on axioms: [propext,
@@ -113,6 +117,7 @@
  feelite_decnum.core.num.U64.carrying_add,
  feelite_decnum.core.num.U64.carrying_mul_add,
  feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.num.niche_types.NonZeroU128Inner,
  feelite_decnum.core.num.niche_types.NonZeroU64Inner,
  feelite_decnum.core.num.nonzero.NonZero,
  feelite_decnum.core.slice.Slice.first,
@@ -133,5 +138,6 @@
  feelite.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition,
  feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default,
  feelite_decnum.core.iter.traits.iterator.Iterator.rposition.default,
+ feelite_decnum.core.num.niche_types.NonZeroU128Inner.Insts.CoreCloneClone.clone,
  feelite_decnum.core.num.niche_types.NonZeroU64Inner.Insts.CoreCloneClone.clone,
  feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]

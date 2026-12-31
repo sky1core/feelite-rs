@@ -6,22 +6,26 @@ row	alloc::rcs::arc::{alloc::rcs::arc::Arc<@T>}::ptr_eq	`Arc::ptr_eq`
 row	alloc::rcs::arc::{core::clone::Clone<alloc::rcs::arc::Arc<@T>>}::clone	`Clone for Arc<T>`
 row	alloc::rcs::arc::{core::convert::AsRef<alloc::rcs::arc::Arc<@T>, @T>}::as_ref	`Deref for Arc<T>`, `AsRef<T> for Arc<T>`
 row	alloc::rcs::arc::{core::convert::From<alloc::rcs::arc::Arc<str>, &'0 str>}::from	`From<&str> for Arc<str>`
-row	alloc::rcs::arc::{core::convert::From<alloc::rcs::arc::Arc<str>, alloc::string::String>}::from	`From<String> for Arc<str>`
 row	alloc::rcs::arc::{core::default::Default<alloc::rcs::arc::Arc<[@T]>>}::default	`Default for Arc<[T]>`
 row	alloc::rcs::arc::{core::ops::deref::Deref<alloc::rcs::arc::Arc<@T>, @T>}::deref	`Deref for Arc<T>`, `AsRef<T> for Arc<T>`
 row	alloc::slice::{[@T]}::sort_by	`<[T]>::sort_by`
 row	alloc::slice::{[@T]}::sort_by_key	`<[T]>::sort_by_key`
 row	alloc::str::{alloc::borrow::ToOwned<str, alloc::string::String>}::to_owned	`ToOwned for str`, `From<&str> for String`, `From<&str> for Box<str>`, `String::into_boxed_str`
 row	alloc::string::{alloc::string::String}::into_boxed_str	`ToOwned for str`, `From<&str> for String`, `From<&str> for Box<str>`, `String::into_boxed_str`
+row	alloc::string::{alloc::string::String}::capacity	`String::capacity`
 row	alloc::string::{alloc::string::String}::len	`String::len`
+row	alloc::string::{alloc::string::String}::new	`String::new`
+row	alloc::string::{core::ops::deref::Deref<alloc::string::String, str>}::deref	`Deref for String`
 row	alloc::string::{alloc::string::String}::push_str	`String::push_str`
+row	alloc::string::{alloc::string::String}::reserve_exact	`String::reserve_exact`
 row	alloc::string::{alloc::string::String}::with_capacity	`String::with_capacity`
 row	alloc::string::{core::convert::From<alloc::borrow::Cow<'a, str, alloc::string::String>, &'a str>}::from	`From<&str> for Cow<str>`
 row	alloc::string::{core::convert::From<alloc::string::String, &'0 str>}::from	`ToOwned for str`, `From<&str> for String`, `From<&str> for Box<str>`, `String::into_boxed_str`
 row	alloc::vec::{alloc::vec::Vec<@T>}::as_mut_slice	`Vec::as_mut_slice`
+row	alloc::vec::{alloc::vec::Vec<@T>}::capacity	`Vec<u8>::capacity`
 row	alloc::vec::{alloc::vec::Vec<@T>}::clear	`Vec::clear`
 row	alloc::vec::{alloc::vec::Vec<@T>}::pop	`Vec::pop`
-row	alloc::vec::{alloc::vec::Vec<@T>}::reserve_exact	`Vec::reserve_exact` on a vector of `u64` words
+row	alloc::vec::{alloc::vec::Vec<@T>}::reserve_exact	`Vec::reserve_exact` on vectors of `u64` or `u8`
 row	alloc::vec::{alloc::vec::Vec<@T>}::truncate	`Vec::truncate`
 row	alloc::vec::{core::default::Default<alloc::vec::Vec<@T>>}::default	`Default for Vec<T>`
 row	alloc::vec::{core::iter::traits::collect::Extend<alloc::vec::Vec<@T>, @T>}::extend	`Extend<T> for Vec<T>`
@@ -46,7 +50,6 @@ row	core::cmp::{core::cmp::Ordering}::is_gt	`Ordering::is_lt`, `is_gt`, `is_ge`,
 row	core::cmp::{core::cmp::Ordering}::is_lt	`Ordering::is_lt`, `is_gt`, `is_ge`, `is_eq`
 row	core::cmp::{core::cmp::Ordering}::then_with	`Ordering::then_with`
 row	core::cmp::{core::cmp::PartialEq<core::cmp::Ordering, core::cmp::Ordering>}::eq	`PartialEq for Ordering`
-row	core::convert::From<alloc::string::String, &'0 str>	`ToOwned for str`, `From<&str> for String`, `From<&str> for Box<str>`, `String::into_boxed_str`
 row	core::convert::num::ptr_try_from_impls::{core::convert::TryFrom<usize, i128, core::num::error::TryFromIntError>}::try_from	`TryFrom<i64> for usize`, `TryFrom<u64> for usize`, `TryFrom<u128> for usize`, `TryFrom<i128> for usize`
 row	core::convert::num::ptr_try_from_impls::{core::convert::TryFrom<usize, i64, core::num::error::TryFromIntError>}::try_from	`TryFrom<i64> for usize`, `TryFrom<u64> for usize`, `TryFrom<u128> for usize`, `TryFrom<i128> for usize`
 row	core::convert::num::ptr_try_from_impls::{core::convert::TryFrom<usize, u128, core::num::error::TryFromIntError>}::try_from	`TryFrom<i64> for usize`, `TryFrom<u64> for usize`, `TryFrom<u128> for usize`, `TryFrom<i128> for usize`
@@ -69,6 +72,8 @@ type	core::iter::adapters::copied::Copied
 row	core::iter::adapters::copied::{core::iter::traits::iterator::Iterator<core::iter::adapters::copied::Copied<@I>, @T>}::next	`Iterator::copied` (`Copied::next`)
 type	core::iter::adapters::chain::Chain
 row	core::iter::adapters::chain::{core::iter::traits::iterator::Iterator<core::iter::adapters::chain::Chain<@A, @B>, @Clause0_Item>}::next	`Iterator::chain` (`Chain::next`)
+type	core::iter::adapters::filter::Filter
+row	core::iter::adapters::filter::{core::iter::traits::iterator::Iterator<core::iter::adapters::filter::Filter<@I, @P>, @Clause0_Item>}::next	`Iterator::filter` (`Filter::next`)
 type	core::iter::adapters::filter_map::FilterMap
 row	core::iter::adapters::filter_map::{core::clone::Clone<core::iter::adapters::filter_map::FilterMap<@I, @F>>}::clone	`Clone for slice::Iter<T>`, `Clone for Map<I, F>`, `Clone for FilterMap<I, F>`
 row	core::iter::adapters::map::{core::clone::Clone<core::iter::adapters::map::Map<@I, @F>>}::clone	`Clone for slice::Iter<T>`, `Clone for Map<I, F>`, `Clone for FilterMap<I, F>`
@@ -91,6 +96,7 @@ row	core::iter::traits::iterator::Iterator::chain	`Iterator::chain` (`Chain::nex
 row	core::iter::traits::iterator::Iterator::cmp	`Iterator::cmp`
 row	core::iter::traits::iterator::Iterator::copied	`Iterator::copied` (`Copied::next`)
 row	core::iter::traits::iterator::Iterator::count	`Iterator::count`
+row	core::iter::traits::iterator::Iterator::filter	`Iterator::filter` (`Filter::next`)
 row	core::iter::traits::iterator::Iterator::filter_map	`Iterator::filter_map` on `slice::Iter<T>` (`FilterMap::next`)
 row	core::iter::traits::iterator::Iterator::find	`Iterator::find`
 row	core::iter::traits::iterator::Iterator::flat_map	`Iterator::flat_map` on `slice::Iter<T>` (`FlatMap::next`)
@@ -100,6 +106,7 @@ row	core::iter::traits::iterator::Iterator::max	`Iterator::max`
 row	core::iter::traits::iterator::Iterator::min	`Iterator::min`
 row	core::iter::traits::iterator::Iterator::rposition	`Iterator::rposition` on `slice::Iter<T>`
 row	core::iter::traits::iterator::Iterator<core::array::iter::IntoIter<@T, @N>, @T>	`IntoIterator for [T; N]` (`array::IntoIter::next`)
+row	core::iter::traits::iterator::Iterator<core::iter::adapters::filter::Filter<@I, @P>, @Clause0_Item>	`Iterator::filter` (`Filter::next`)
 row	core::iter::traits::iterator::Iterator<core::iter::adapters::filter_map::FilterMap<@I, @F>, @B>	`Iterator::filter_map` on `slice::Iter<T>` (`FilterMap::next`)
 row	core::iter::traits::iterator::Iterator<core::iter::adapters::map::Map<@I, @F>, @B>	`Iterator::map` (`Map::next`)
 row	core::iter::traits::iterator::Iterator<core::iter::adapters::rev::Rev<@I>, @Clause0_Clause0_Item>	`Iterator::rev` on `slice::Iter<T>` (`Rev::next` through `DoubleEndedIterator::next_back`)
@@ -109,14 +116,17 @@ row	core::iter::traits::iterator::Iterator<core::iter::sources::once::Once<@T>, 
 row	core::iter::traits::iterator::Iterator<core::slice::iter::IterMut<'a, @T>, &'a mut @T>	`slice::IterMut<T>` (`next`, `next_back`)
 type	core::mem::Discriminant
 row	core::mem::discriminant	`mem::discriminant`, `PartialEq for Discriminant`
+row	core::mem::size_of	`size_of::<T>()`
 row	core::mem::take	`mem::take`
 row	core::mem::{core::cmp::PartialEq<core::mem::Discriminant<@T>, core::mem::Discriminant<@T>>}::eq	`mem::discriminant`, `PartialEq for Discriminant`
+type	core::num::niche_types::NonZeroU128Inner
 type	core::num::niche_types::NonZeroU64Inner
 type	core::num::nonzero::NonZero
 type	core::num::nonzero::ZeroablePrimitive
 open	core::num::nonzero::ZeroablePrimitive<u64, core::num::niche_types::NonZeroU64Inner>
-row	core::num::nonzero::{core::num::nonzero::NonZero<@T, @Clause0_NonZeroInner>}::get	`NonZero<u64>::new`, `NonZero<u64>::get`
-row	core::num::nonzero::{core::num::nonzero::NonZero<@T, @Clause0_NonZeroInner>}::new	`NonZero<u64>::new`, `NonZero<u64>::get`
+open	core::num::nonzero::ZeroablePrimitive<u128, core::num::niche_types::NonZeroU128Inner>
+row	core::num::nonzero::{core::num::nonzero::NonZero<@T, @Clause0_NonZeroInner>}::get	`NonZero<u64>::new`, `NonZero<u64>::get`, `NonZero<u128>::new`, `NonZero<u128>::get`
+row	core::num::nonzero::{core::num::nonzero::NonZero<@T, @Clause0_NonZeroInner>}::new	`NonZero<u64>::new`, `NonZero<u64>::get`, `NonZero<u128>::new`, `NonZero<u128>::get`
 row	core::num::nonzero::{core::num::nonzero::NonZero<u64, core::num::niche_types::NonZeroU64Inner>}::MIN	`NonZero<u64>::MIN`
 row	core::num::nonzero::{core::num::nonzero::NonZero<u64, core::num::niche_types::NonZeroU64Inner>}::saturating_add	`NonZero<u64>::saturating_add`
 row	core::num::{i128}::unsigned_abs	`i64::unsigned_abs`, `i128::unsigned_abs`
@@ -150,6 +160,7 @@ row	core::option::{core::option::Option<@T>}::as_ref	`Option::as_ref`
 row	core::option::{core::option::Option<@T>}::filter	`Option::filter`
 row	core::option::{core::option::Option<@T>}::is_none_or	`Option::is_none_or`
 row	core::option::{core::option::Option<@T>}::map_or	`Option::map_or`
+row	core::option::{core::option::Option<@T>}::map_or_else	`Option::map_or_else`
 row	core::option::{core::option::Option<@T>}::ok_or_else	`Option::ok_or_else`
 row	core::option::{core::option::Option<@T>}::or	`Option::or`
 row	core::option::{core::option::Option<@T>}::unwrap_or_else	`Option::unwrap_or_else`

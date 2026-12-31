@@ -10,11 +10,29 @@ open RootOutcome (Outcome)
 open SquareRootMidpointSpec (Nearest)
 open SquareRootStorageDecisionSpec (FiniteRoot Candidates)
 open SquareRootScaleGridSpec (Within)
-open MeanQuotientRunSpec (Divisor word Premises)
 open SampleRatioScalingSpec (shift gained lost numerator denominator Chosen)
 open SampleRatioSpec (Correct Inputs)
 open feelite_decnum
 open feelite_decnum.fixed_sqrt.sample_ratio
+
+abbrev Divisor := core.num.nonzero.NonZero U128 core.num.niche_types.NonZeroU128Inner
+noncomputable abbrev divisorWord := U128.Insts.CoreNumNonzeroZeroablePrimitiveNonZeroU128Inner
+
+def DivisorPositive : Prop :=
+  ∀ (n : Divisor) (d : U128), core.num.nonzero.NonZero.get divisorWord n = .ok d → 0 < d.val
+
+structure NonZeroFor {N : Type} (get : N → Result U128) (new : U128 → Result (Option N)) : Prop where
+  positive : ∀ n, ∃ d, get n = .ok d ∧ 0 < d.val
+  wrap : ∀ d, d.val ≠ 0 → ∃ n, new d = .ok (some n) ∧ get n = .ok d
+
+abbrev NonZero := NonZeroFor (core.num.nonzero.NonZero.get divisorWord)
+  (core.num.nonzero.NonZero.new divisorWord)
+
+theorem NonZero.divisorPositive (h : NonZero) : DivisorPositive := by
+  intro n d run
+  obtain ⟨x, get, positive⟩ := h.positive n
+  have equal : x = d := by simpa only [Result.ok.injEq] using get.symm.trans run
+  exact equal ▸ positive
 
 def onGrid (a b : ℕ) : Prop := ∃ k : ℕ, a = b * k ^ 2
 
@@ -61,8 +79,8 @@ theorem range_ok {a b : ℕ} {e : ℤ} {y : DivisionSpec.FixedExactDecimal}
 
 def targetAtScale
     (kernel : Slice U64 → Divisor → I128 → DecimalScale → Result Outcome) : Prop :=
-  ∀ (words : Slice U64) (n : Divisor) (d : U64) (e : I128) (scale : DecimalScale),
-    core.num.nonzero.NonZero.get word n = .ok d → Inputs words e scale →
+  ∀ (words : Slice U64) (n : Divisor) (d : U128) (e : I128) (scale : DecimalScale),
+    core.num.nonzero.NonZero.get divisorWord n = .ok d → Inputs words e scale →
     ∃ out, kernel words n e scale = .ok out ∧
       rangeCorrect (numerator (wordsValue words.val) (shift e scale))
         (denominator d.val (shift e scale)) (-(scale.val : Int)) out
@@ -81,8 +99,8 @@ theorem correctAtScale {a b : ℕ} {e : ℤ} {out : Outcome} (h : nearestAtScale
   ⟨h.1, fun inside => (h.2 inside).1⟩
 
 def tracedAtScale : Prop :=
-  ∀ (words : Slice U64) (n : Divisor) (d : U64) (e : I128) (scale : DecimalScale),
-    core.num.nonzero.NonZero.get word n = .ok d → Inputs words e scale →
+  ∀ (words : Slice U64) (n : Divisor) (d : U128) (e : I128) (scale : DecimalScale),
+    core.num.nonzero.NonZero.get divisorWord n = .ok d → Inputs words e scale →
     ∃ out, sample_ratio words n e scale = .ok out ∧
       nearestAtScale (numerator (wordsValue words.val) (shift e scale))
         (denominator d.val (shift e scale)) (-(scale.val : Int)) out
@@ -115,9 +133,9 @@ theorem bounded {words : Slice U64} {e : I128} {used : Usize}
 
 /-- The result of `sample_ratio` on a grid chosen by `ratio_scaling`. -/
 def ScaledCase : Prop :=
-  ∀ (words : Slice U64) (n : Divisor) (d : U64) (e : I128) (scale : DecimalScale)
+  ∀ (words : Slice U64) (n : Divisor) (d : U128) (e : I128) (scale : DecimalScale)
     (grid : ScaleDirection),
-    core.num.nonzero.NonZero.get word n = .ok d → Inputs words e scale →
+    core.num.nonzero.NonZero.get divisorWord n = .ok d → Inputs words e scale →
     wordsValue words.val ≠ 0 →
     ratio_scaling words e scale = .ok (.Scaled grid) →
     Chosen words (shift e scale) (.Scaled grid) →
@@ -125,18 +143,13 @@ def ScaledCase : Prop :=
       nearestAtScale (numerator (wordsValue words.val) (shift e scale))
         (denominator d.val (shift e scale)) (-(scale.val : Int)) out
 
-theorem composed (p : Premises) (drop : AggregateDecimalDownshiftSpec.Contracts)
+theorem composed (positive : DivisorPositive) (drop : AggregateDecimalDownshiftSpec.Contracts)
     (scaling : SampleRatioScalingSpec.Target ratio_scaling) (scaled : ScaledCase) :
     tracedAtScale := by
   intro words n d e scale get inputs
   have grid : SquareRootScaleGridSpec.Contracts := ⟨drop.searchLast, drop.usedLength⟩
   obtain ⟨u, used, zeroIff⟩ := SquareRootScaleGrid.count grid words
-  have dpos : 0 < d.val := by
-    obtain ⟨v, getV, nz⟩ := p.nonzero.positive n
-    rw [get] at getV
-    simp only [ok.injEq] at getV
-    subst getV
-    exact Nat.pos_of_ne_zero nz
+  have dpos := positive n d get
   obtain ⟨fed, fedRun, coefficient, _, _⟩ := SquareRootScaleGrid.zero
   by_cases hu : u = 0#usize
   · have value0 : wordsValue words.val = 0 := zeroIff.mp (by rw [hu]; rfl)

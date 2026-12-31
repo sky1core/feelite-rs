@@ -210,7 +210,7 @@ fn prepared_values_do_not_depend_on_shared_allocations() {
         program
             .evaluate_prepared_value(input)
             .unwrap()
-            .to_json()
+            .to_json(usize::MAX)
             .unwrap()
     };
     let shared_input = env

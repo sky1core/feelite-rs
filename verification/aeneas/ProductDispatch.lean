@@ -10,6 +10,7 @@ open Aeneas Aeneas.Std
 open RestatementView (stored IsNarrow WideReads)
 open BoundarySpec (Span)
 open OperandCall.value (Value)
+open PowerBudgetExtract.eval.state (Evaluation)
 open feelite.number (WideSlots)
 open feelite.feelite_decnum (DecimalScale)
 open StackExtract.eval.builtin_aggregate (evaluate product)
@@ -22,20 +23,16 @@ noncomputable def compute (slots : WideSlots) (xs : Slice Value) (_scale : Decim
     | .Err e => .Err e), next)
 
 def Checks.selection : Prop :=
-  ∀ (slots : WideSlots) (xs : Slice Value) (scale : DecimalScale) (span : Span) (op : Str),
-    evaluate slots (.Numeric .Product xs) scale span op =
-      if xs.val.length = 0 then .ok (.Ok .Null, slots)
-      else (do
-        let (out, next) ← product slots xs op span
-        .ok ((match out with
-          | .Ok n => .Ok (.Number n)
-          | .Err e => .Err e), next))
+  ∀ (state : Evaluation) (xs : Slice Value) (span : Span) (op : Str),
+    evaluate state (.Numeric .Product xs) span op =
+      if xs.val.length = 0 then .ok (.Ok .Null, state)
+      else SumDispatch.with_slots state (compute state.wide_slots xs state.automatic_scale span op)
 
 theorem selection : Checks.selection := by
-  intro slots xs scale span op
+  intro state xs span op
   by_cases one : Slice.len xs = 1#usize <;>
     simp only [evaluate, core.slice.Slice.is_empty, SumDispatch.numericEq, reduceCtorEq, Std.bind_ok,
-      one, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq]
+      one, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq, SumDispatch.with_slots, compute, Std.bind_assoc]
   all_goals
     split
     · rfl
@@ -51,14 +48,13 @@ theorem dispatch : Checks.dispatch :=
   SumDispatch.dispatch_of_selection .Product compute selection
 
 def Checks.call : Prop :=
-  ∀ (slots : WideSlots) (xs : Slice Value) (scale : DecimalScale) (span : Span) (op : Str),
-    xs.val.length ≠ 0 → evaluate slots (.Numeric .Product xs) scale span op =
-      compute slots xs scale span op
+  ∀ (state : Evaluation) (xs : Slice Value) (span : Span) (op : Str),
+    xs.val.length ≠ 0 → evaluate state (.Numeric .Product xs) span op =
+      SumDispatch.with_slots state (compute state.wide_slots xs state.automatic_scale span op)
 
 theorem call : Checks.call := by
-  intro slots xs scale span op nonempty
+  intro state xs span op nonempty
   rw [selection, ite_eq_right nonempty]
-  rfl
 
 open feelite.number (Number)
 open feelite.feelite_decnum.fixed_exact.normalized (ExactDecimalRef)

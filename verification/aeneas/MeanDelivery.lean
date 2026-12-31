@@ -85,32 +85,37 @@ def Checks.even : Prop :=
     (WideReads ∨ ∀ n ∈ ns, IsNarrow n) →
     MedianPair.SelectionContracts → MedianPair.LeftMax →
     CenterPublication xs ns vs scale fun q _ within r =>
-      let run := evaluate slots (.Numeric .Median xs) scale span op
+      let run := MeanDispatch.median slots xs scale span op
+      (∀ state : Evaluation, state.wide_slots = slots → state.automatic_scale = scale →
+        evaluate state (.Numeric .Median xs) span op = SumDispatch.with_slots state run) ∧
       (¬ within ∨ ¬ Fits 76 q → run = publishSum slots span op (.Err .Unrepresentable)) ∧
       (within → Fits 76 q → ValidSlots slots →
         (∀ d, r = .Ok d → ¬ SelectsNarrow (toFixed d) → StoreValue) → PublishedAt slots q r run)
 
 def TracksMedianDelivery (xs : Slice Value) (scale : DecimalScale) (span : Span) (op : Str) : Prop :=
-  ∀ (s t : Evaluation) (args : BuiltinArguments) (units : Usize) out slots,
+  ∀ (s t next : Evaluation) (args : BuiltinArguments) (units : Usize) out,
     SumArguments.Backing → SumDispatch.Transpose →
     SumArguments.request span op args = .Ok xs →
     SumDispatch.cost args.values = .ok units →
     PowerBudgetExtract.eval.account_data s span op units = .ok (.Ok (), t) →
     t.automatic_scale = scale →
-    evaluate t.wide_slots (.Numeric .Median xs) scale span op = .ok (out, slots) →
+    evaluate t (.Numeric .Median xs) span op = .ok (out, next) →
     (eval_builtin_values s span (.Regular (.Aggregate (.Numeric .Median))) op args =
-        .ok (out, { t with wide_slots := slots })) ∧
-    (ValidSlots t.wide_slots → ValidSlots slots)
+        .ok (out, next)) ∧
+    (ValidSlots t.wide_slots → ValidSlots next.wide_slots)
 
 def MedianDeliveryFor (check : WideSlots → Slice Value → List Number → List StoredValue →
     DecimalScale → Span → Str → Prop) : Prop :=
   MedianContracts → PowerDiagnostics.Text →
-  ∀ slots (xs : Slice Value) ns vs scale span op,
+  ∀ (state : Evaluation) (xs : Slice Value) ns vs span op,
     xs.val = ns.map Value.Number → vs = ns.map stored →
     ns.length % 2 = 0 → (∀ v ∈ vs, Fits 76 (toRational v)) →
+    let scale := state.automatic_scale
     TracksMedianDelivery xs scale span op ∧
-    if ns.length = 0 then evaluate slots (.Numeric .Median xs) scale span op = .ok (.Ok .Null, slots)
-    else scale.val ≤ 38 → check slots xs ns vs scale span op
+    if ns.length = 0 then evaluate state (.Numeric .Median xs) span op = .ok (.Ok .Null, state)
+    else evaluate state (.Numeric .Median xs) span op =
+        SumDispatch.with_slots state (MeanDispatch.median state.wide_slots xs scale span op) ∧
+      (scale.val ≤ 38 → check state.wide_slots xs ns vs scale span op)
 
 def Checks.medianDelivered : Prop :=
   Feelite.PublicClassificationPremises.StorageContracts DecimalClassificationProved.Calls True →
@@ -119,7 +124,7 @@ def Checks.medianDelivered : Prop :=
     (WideReads ∨ ∀ n ∈ ns, IsNarrow n) →
     MedianPair.SelectionContracts → MedianPair.LeftMax →
     CenterPublication xs ns vs scale fun q _ within r =>
-      let run := evaluate slots (.Numeric .Median xs) scale span op
+      let run := MeanDispatch.median slots xs scale span op
       (¬ within ∨ ¬ Fits 76 q → run = publishSum slots span op (.Err .Unrepresentable)) ∧
       (within → Fits 76 q → ValidSlots slots →
         (∀ d, r = .Ok d → ¬ SelectsNarrow (toFixed d) → StoreValue) → PublishedAt slots q r run)
@@ -159,55 +164,52 @@ private theorem publish_valid_slots {slots next : WideSlots} {span : Span} {op :
 
 private theorem median_valid_slots {slots next : WideSlots} {xs : Slice Value} {scale : DecimalScale}
     {span : Span} {op : Str} {out : BoundarySpec.Outcome Value}
-    (returned : evaluate slots (.Numeric .Median xs) scale span op = .ok (out, next))
+    (returned : MeanDispatch.median slots xs scale span op = .ok (out, next))
     (valid : ValidSlots slots) : ValidSlots next := by
-  rw [MeanDispatch.middle_selection] at returned
-  split at returned
-  · cases Result.ok_injective returned
+  unfold MeanDispatch.median at returned
+  obtain ⟨⟨hi, lo⟩, _, tail⟩ := bind_returned returned
+  simp only [Std.uncurry_apply_pair] at tail
+  cases lo with
+  | none =>
+    obtain ⟨_, _, done⟩ := bind_returned tail
+    cases Result.ok_injective done
     exact valid
-  · unfold MeanDispatch.median at returned
-    obtain ⟨⟨hi, lo⟩, _, tail⟩ := bind_returned returned
-    simp only [Std.uncurry_apply_pair] at tail
-    cases lo with
-    | none =>
-      obtain ⟨_, _, done⟩ := bind_returned tail
-      cases Result.ok_injective done
-      exact valid
-    | some lo =>
-      obtain ⟨_, _, done⟩ := bind_returned tail
-      exact publish_valid_slots done valid
+  | some lo =>
+    obtain ⟨_, _, done⟩ := bind_returned tail
+    exact publish_valid_slots done valid
 
 private theorem tracked_call {kind : OutcomeCall.syntax.names.NumericAggregate} {compute : SumDispatch.Calculation}
     (text : PowerDiagnostics.Text) (dispatch : MeanDispatch.Dispatch kind compute)
     (selected : MeanDispatch.Selected kind compute) (xs : Slice Value)
-    (scale : DecimalScale) (span : Span) (op : Str) (s t : Evaluation)
-    (args : BuiltinArguments) (units : Usize) (out : BoundarySpec.Outcome Value) (slots : WideSlots)
+    (span : Span) (op : Str) (s t next : Evaluation)
+    (args : BuiltinArguments) (units : Usize) (out : BoundarySpec.Outcome Value)
     (backing : SumArguments.Backing) (transpose : SumDispatch.Transpose)
     (bound : SumArguments.request span op args = .Ok xs)
     (cost : SumDispatch.cost args.values = .ok units)
     (paid : PowerBudgetExtract.eval.account_data s span op units = .ok (.Ok (), t))
-    (used : t.automatic_scale = scale)
-    (returned : evaluate t.wide_slots (.Numeric kind xs) scale span op = .ok (out, slots)) :
-    eval_builtin_values s span (.Regular (.Aggregate (.Numeric kind))) op args =
-      .ok (out, { t with wide_slots := slots }) := by
+    (returned : evaluate t (.Numeric kind xs) span op = .ok (out, next)) :
+    eval_builtin_values s span (.Regular (.Aggregate (.Numeric kind))) op args = .ok (out, next) := by
   rw [dispatch text backing transpose s span op args, bound]
-  subst scale
   simp only [cost, paid, Std.bind_ok, Std.uncurry_apply_pair]
-  rw [selected] at returned
-  by_cases empty : xs.val.length = 0
-  · rw [ite_eq_left empty] at returned ⊢
-    obtain ⟨rfl, same⟩ := Prod.mk.inj (Result.ok_injective returned)
-    subst slots
-    rfl
-  · rw [ite_eq_right empty] at returned ⊢
-    rw [returned, Std.bind_ok, Std.uncurry_apply_pair]
+  rw [selected t xs span op] at returned
+  exact returned
 
 private theorem tracksMedian (text : PowerDiagnostics.Text) (xs : Slice Value)
     (scale : DecimalScale) (span : Span) (op : Str) : TracksMedianDelivery xs scale span op := by
-  intro s t args units out slots backing transpose bound count paid used returned
-  exact ⟨tracked_call text MeanDispatch.medianDispatch MeanDispatch.middle_selection
-    xs scale span op s t args units out slots backing transpose bound count paid used returned,
-    median_valid_slots returned⟩
+  intro s t next args units out backing transpose bound count paid _ returned
+  refine ⟨tracked_call text MeanDispatch.medianDispatch MeanDispatch.middle_selection
+    xs span op s t next args units out backing transpose bound count paid returned, ?_⟩
+  intro valid
+  rw [MeanDispatch.middle_selection] at returned
+  by_cases empty : xs.val.length = 0
+  · rw [ite_eq_left empty] at returned
+    cases Result.ok_injective returned
+    exact valid
+  · rw [ite_eq_right empty, SumDispatch.with_slots] at returned
+    obtain ⟨⟨_, slots⟩, calculated, built⟩ := bind_returned returned
+    simp only [Std.uncurry_apply_pair] at built
+    cases Result.ok_injective built
+    exact median_valid_slots calculated valid
 
 private theorem even_kernel (lib : MedianContracts) (low high : Number) (scale : DecimalScale)
     (scaleBound : scale.val ≤ 38) (loFit : Fits 76 (toRational (stored low)))
@@ -297,12 +299,6 @@ theorem even : Checks.even := by
   subst vs
   obtain ⟨_, high, lower, h, l, rfl, picked, selected, read, center, _, _, odd⟩ :=
     MedianPair.central select xs ns numeric pos (fun _ => max) reads
-  have notEmpty : xs.val ≠ [] := by
-    rw [numeric]
-    intro empty
-    have := congrArg List.length empty
-    simp only [List.length_map, List.length_nil] at this
-    omega
   cases lower with
   | none => have := odd.mp rfl; omega
   | some low =>
@@ -324,8 +320,15 @@ theorem even : Checks.even := by
           (reads.imp_right (fun narrow => ⟨narrow low loMem, narrow high hiMem⟩))
         rw [lowEq, highEq] at best result
         refine ⟨high, low, h, l, k, r, picked, selected, read, center, returned, best, result, ?_⟩
-        rw [MeanDispatch.middle_selectionEven_holds slots xs scale span op high low notEmpty picked]
-        simp only [returned, Std.bind_ok]
+        have computed : MeanDispatch.median slots xs scale span op = publishSum slots span op r := by
+          change median_pair xs = .ok (high, some low) at picked
+          simp only [MeanDispatch.median, picked, returned, Std.bind_ok, Std.uncurry_apply_pair]
+        refine ⟨?_, ?_⟩
+        · intro state sameSlots sameScale
+          rw [MeanDispatch.middle_selection]
+          have nonempty : xs.val.length ≠ 0 := by rw [numeric, List.length_map]; omega
+          rw [ite_eq_right nonempty, sameSlots, sameScale]
+        simp only [computed]
         have storage : NumberStorageSpec.ExactStoreContracts PublicClassificationPremises.Contracts :=
           ⟨fun _ => ⟨digits.classification.contracts, fun _ => digits.exponent trivial,
             digits.branch, digits.fromResidual⟩, option⟩
@@ -336,16 +339,21 @@ theorem even : Checks.even := by
         exact ⟨d, rfl, observes, fun h => returns (fun _ eq => by cases eq; exact h)⟩
 
 private theorem medianDelivered_of_even (even : Checks.even) : Checks.medianDelivered := by
-  intro digits option lib text slots xs ns vs scale span op numeric fields parity fits
-  refine ⟨tracksMedian text xs scale span op, ?_⟩
+  intro digits option lib text state xs ns vs span op numeric fields parity fits
+  refine ⟨tracksMedian text xs state.automatic_scale span op, ?_⟩
   split
   · rename_i empty
     apply MeanDispatch.emptyMedian_holds
     rw [numeric, List.eq_nil_of_length_eq_zero empty]
     rfl
   · rename_i nonempty
-    intro scaleBound
-    exact even digits option lib slots xs ns vs scale span op numeric fields (by omega) parity scaleBound fits
+    have length : xs.val.length ≠ 0 := by simpa [numeric] using nonempty
+    refine ⟨by rw [MeanDispatch.middle_selection, ite_eq_right length], ?_⟩
+    intro scaleBound reads selection max
+    obtain ⟨hi, lo, h, l, k, r, picked, selected, pair, middle, returned, best, published, _, result⟩ :=
+      even digits option lib state.wide_slots xs ns vs state.automatic_scale span op numeric fields
+        (by omega) parity scaleBound fits reads selection max
+    exact ⟨hi, lo, h, l, k, r, picked, selected, pair, middle, returned, best, published, result⟩
 
 theorem medianDelivered : Checks.medianDelivered := medianDelivered_of_even even
 
@@ -378,34 +386,36 @@ def OddCenter (xs : Slice Value) (ns : List Number) (vs : List StoredValue)
 
 def Checks.oddDelivered : Prop :=
   PowerDiagnostics.Text →
-  ∀ (slots : WideSlots) (xs : Slice Value) ns (scale : DecimalScale) span op,
+  ∀ (state : Evaluation) (xs : Slice Value) ns span op,
     SumReader.Numbers xs ns → ns.length % 2 = 1 →
-    TracksMedianDelivery xs scale span op ∧
+    TracksMedianDelivery xs state.automatic_scale span op ∧
     ((WideReads ∨ ∀ n ∈ ns, IsNarrow n) → MedianPair.SelectionContracts →
       ∃ high, OddCenter xs ns (ns.map stored) high ∧
         (match high with
-         | .Narrow _ => evaluate slots (.Numeric .Median xs) scale span op =
-             .ok (.Ok (.Number high), slots)
+         | .Narrow _ => evaluate state (.Numeric .Median xs) span op =
+             .ok (.Ok (.Number high), state)
          | .Wide p => WideCopyValue →
-             Run (CloneReturns p) (evaluate slots (.Numeric .Median xs) scale span op)
-               (· = (.Ok (.Number high), slots))))
+             Run (CloneReturns p) (evaluate state (.Numeric .Median xs) span op)
+               (· = (.Ok (.Number high), state))))
 
 def ResultOf.meanDelivered : Prop :=
   PowerDiagnostics.Text →
-  ∀ slots (xs : Slice Value) (scale : DecimalScale) (span : Span) (op : Str) (ns : List Number),
+  ∀ (state : Evaluation) (xs : Slice Value) (span : Span) (op : Str) (ns : List Number),
     SumReader.Numbers xs ns → ns.length ≤ 2 ^ 20 →
     (∀ n ∈ ns, Fits 76 (toRational (stored n))) →
-    (∀ (s t : Evaluation) args units out final,
+    (∀ (s t next : Evaluation) args units out,
       SumArguments.Backing → SumDispatch.Transpose →
       SumArguments.request span op args = .Ok xs → SumDispatch.cost args.values = .ok units →
       PowerBudgetExtract.eval.account_data s span op units = .ok (.Ok (), t) →
-      t.automatic_scale = scale →
-      evaluate t.wide_slots (.Numeric .Mean xs) scale span op = .ok (out, final) →
-      eval_builtin_values s span (.Regular (.Aggregate (.Numeric .Mean))) op args =
-        .ok (out, { t with wide_slots := final })) ∧
-    let run := evaluate slots (.Numeric .Mean xs) scale span op
-    if ns.length = 0 then run = .ok (.Ok .Null, slots)
-    else scale.val ≤ 38 → MeanReturn slots xs ns scale span op run
+      t.automatic_scale = state.automatic_scale →
+      evaluate t (.Numeric .Mean xs) span op = .ok (out, next) →
+      eval_builtin_values s span (.Regular (.Aggregate (.Numeric .Mean))) op args = .ok (out, next)) ∧
+    let run := evaluate state (.Numeric .Mean xs) span op
+    let scale := state.automatic_scale
+    let compute := MeanDispatch.mean state.wide_slots xs scale span op
+    if ns.length = 0 then run = .ok (.Ok .Null, state)
+    else run = SumDispatch.with_slots state compute ∧
+      (scale.val ≤ 38 → MeanReturn state.wide_slots xs ns scale span op compute)
 
 def Checks.meanDelivered : Prop :=
   Feelite.PublicClassificationPremises.StorageContracts DecimalClassificationProved.Calls True →
@@ -425,16 +435,20 @@ def Checks.fromWords : Prop :=
 noncomputable section
 
 private theorem meanDelivered_of_average (average : Checks.average) : Checks.meanDelivered := by
-  intro digits option lib text slots xs scale span op ns numeric size fits
-  refine ⟨tracked_call text MeanDispatch.meanDispatch MeanDispatch.average xs scale span op, ?_⟩
+  intro digits option lib text state xs span op ns numeric size fits
+  refine ⟨?_, ?_⟩
+  · intro s t next args units out access transpose bound cost paid _ returned
+    exact tracked_call text MeanDispatch.meanDispatch MeanDispatch.average xs span op
+      s t next args units out access transpose bound cost paid returned
   dsimp only
   have length : xs.val.length = ns.length := by rw [numeric, List.length_map]
   rw [MeanDispatch.average, length]
   split
   · rfl
   · rename_i nonempty
-    intro scaleBound
-    exact average digits option lib text slots xs scale span op ns numeric (by omega) size scaleBound fits
+    refine ⟨rfl, fun bounded => ?_⟩
+    exact average digits option lib text state.wide_slots xs state.automatic_scale span op ns numeric
+      (by omega) size bounded fits
 
 private theorem tied {xs ys : List Number} {hi : Number}
     (stable : Stable xs (xs.map stored) ys) (cut : Balanced ys hi none) :
@@ -500,8 +514,8 @@ private theorem tied {xs ys : List Number} {hi : Number}
   exact sameFilter
 
 theorem oddDelivered : Checks.oddDelivered := by
-  intro text slots xs ns scale span op numeric parity
-  refine ⟨tracksMedian text xs scale span op, ?_⟩
+  intro text state xs ns span op numeric parity
+  refine ⟨tracksMedian text xs state.automatic_scale span op, ?_⟩
   intro reads contracts
   obtain ⟨ys, high, lo, upper, low, order, picked, cut, read, mid, mem, _, odd⟩ :=
     MedianReader.ranked contracts xs ns numeric (by omega) (by omega) reads
@@ -517,13 +531,13 @@ theorem oddDelivered : Checks.oddDelivered := by
       have := congrArg List.length empty
       simp only [List.length_map, List.length_nil] at this
       omega
-    rw [MeanDispatch.middle_selectionOdd_holds slots xs scale span op high notEmpty picked]
+    rw [MeanDispatch.middle_selectionOdd_holds state xs span op high notEmpty picked]
     cases high with
     | Narrow n => rw [ExactStack.copy (.Narrow n), Std.bind_ok]
     | Wide p =>
       intro content
       exact NumberStorageProof.run_map (ExactStack.copy (.Wide p) content)
-        (fun _ eq => congrArg (fun n : Number => (core.result.Result.Ok (Value.Number n), slots)) eq)
+        (fun _ eq => congrArg (fun n : Number => (core.result.Result.Ok (Value.Number n), state)) eq)
 
 private theorem fromWords_of_average (avg : Checks.average) (even : Checks.even) : Checks.fromWords := by
   intro digits option

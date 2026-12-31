@@ -47,9 +47,10 @@ private theorem host_emptied
   unfold ProgramExtract.eval.evaluate_host_aware
   simp only [ProgramExtract.eval.source_eval.evaluate, LinearExactExtract.eval.source_eval.evaluate.emptied,
     Std.bind_assoc]
-  refine .of_bind fun _ => .of_bind fun _ => .of_bind fun ⟨_, _⟩ => ?_
+  refine .of_bind fun ⟨_, _⟩ => ?_
   simp only [Std.uncurry_apply_pair]
-  iterate 5 refine .of_bind fun _ => ?_
+  refine .of_bind fun ⟨_, _⟩ => ?_
+  simp only [Std.uncurry_apply_pair]
   refine .of_bind fun ⟨_, _⟩ => ?_
   simp only [Std.uncurry_apply_pair, Std.bind_ok]
   refine .of_bind fun result => ?_
@@ -115,8 +116,8 @@ def HostPreservesSlots : Prop :=
       .ok (reply, registers, slots) → ValidSlots slots
 
 def EnginePreservesSlots : Prop :=
-  ∀ (s : PowerBudgetExtract.eval.state.Evaluation) (program : LinearProgram) reply next,
-    ValidSlots s.wide_slots → evaluate.answer s program = .ok (reply, next) →
+  ∀ (s : PowerBudgetExtract.eval.state.Evaluation) (program : LinearProgram) (steps : Usize) reply next,
+    ValidSlots s.wide_slots → evaluate.answer s program steps = .ok (reply, next) →
       ValidSlots next.wide_slots
 
 theorem host_slots_of_engine (preserves : EnginePreservesSlots) : HostPreservesSlots := by
@@ -127,7 +128,6 @@ theorem host_slots_of_engine (preserves : EnginePreservesSlots) : HostPreservesS
     simp only [LinearExactExtract.core.mem.take, emptyWideSlots,
       ProgramExtract.number.WideSlots.Insts.CoreDefaultDefault.default,
       Std.bind_ok, List.replicate_succ, List.replicate_zero])
-  obtain ⟨n, cost⟩ := units
   have step {T : Type} {x : Result T} {f : T → Result _}
       (ran : Std.bind x f = .ok (reply, registers, slots))
       (each : ∀ t, f t = .ok (reply, registers, slots) → ValidSlots slots) :
@@ -135,25 +135,31 @@ theorem host_slots_of_engine (preserves : EnginePreservesSlots) : HostPreservesS
     obtain ⟨t, _, next⟩ := NumberStorageProof.bind_returned ran
     exact each t next
   unfold ProgramExtract.eval.evaluate_host_aware at run
-  apply step run
-  intro scale run
-  apply step run
-  intro inputSlots run
-  simp only [taken, Std.bind_ok, Std.uncurry_apply_pair,
-    ProgramExtract.eval.state.Evaluation.with_context,
-    create inputSlots ctx scale n cost] at run
-  apply step run
-  intro mode run
-  apply step run
-  intro selectedMode run
-  apply step run
-  intro defaultCallbacks run
-  apply step run
-  intro callbacks run
-  simp only [ProgramExtract.eval.source_eval.evaluate, evaluate.emptied,
-    Std.bind_assoc] at run
-  obtain ⟨⟨value, next⟩, evaluated, finished⟩ := NumberStorageProof.bind_returned run
-  have valid := preserves _ p value next (by exact (by decide : (0 : Nat) < 8)) evaluated
+  simp only [taken, Std.bind_ok, Std.uncurry_apply_pair] at run
+  obtain ⟨⟨initialized, steps⟩, started, pending⟩ := NumberStorageProof.bind_returned run
+  have initialSlots : initialized.wide_slots = emptyWideSlots := by
+    unfold ProgramExtract.eval.state.Evaluation.start at started
+    obtain ⟨_, _, tail⟩ := NumberStorageProof.bind_returned started
+    obtain ⟨_, _, tail⟩ := NumberStorageProof.bind_returned tail
+    obtain ⟨_, _, tail⟩ := NumberStorageProof.bind_returned tail
+    obtain ⟨state, made, tail⟩ := NumberStorageProof.bind_returned tail
+    unfold ProgramExtract.eval.state.Evaluation.with_context
+      PowerBudgetExtract.eval.state.Evaluation.with_context at made
+    obtain ⟨_, _, made⟩ := NumberStorageProof.bind_returned made
+    obtain ⟨_, _, made⟩ := NumberStorageProof.bind_returned made
+    have same : state.wide_slots = emptyWideSlots :=
+      congrArg PowerBudgetExtract.eval.state.Evaluation.wide_slots (Result.ok_injective made).symm
+    cases env with
+    | none =>
+      exact (congrArg (fun x => x.1.wide_slots) (Result.ok_injective tail)).symm.trans same
+    | some env =>
+      obtain ⟨_, _, tail⟩ := NumberStorageProof.bind_returned tail
+      exact (congrArg (fun x => x.1.wide_slots) (Result.ok_injective tail)).symm.trans same
+  simp only [Std.uncurry_apply_pair, ProgramExtract.eval.source_eval.evaluate,
+    evaluate.emptied, Std.bind_assoc] at pending
+  obtain ⟨⟨value, next⟩, evaluated, finished⟩ := NumberStorageProof.bind_returned pending
+  have emptyValid : ValidSlots emptyWideSlots := (by decide : (0 : Nat) < 8)
+  have valid := preserves initialized p steps value next (initialSlots ▸ emptyValid) evaluated
   simp only [Std.uncurry_apply_pair, Std.bind_ok] at finished
   apply step finished
   intro result finished
@@ -366,10 +372,10 @@ private theorem run_next_slots (binary : BinaryPreservesSlots) (p : LinearProgra
     have eq : next = out.2.1 := (Prod.mk.inj (Prod.mk.inj (Result.ok_injective ending)).2).1
     exact eq ▸ slots
 
-theorem engine_slots (binary : BinaryPreservesSlots) (s : Evaluation) (p : LinearProgram)
+theorem engine_slots (binary : BinaryPreservesSlots) (s : Evaluation) (p : LinearProgram) (steps : Usize)
     (reply : core.result.Result Value feelite.eval.failure.EvaluationFailure) (next : Evaluation)
     (valid : ValidSlots s.wide_slots)
-    (returned : LinearExactExtract.eval.source_eval.evaluate.answer s p = .ok (reply, next)) :
+    (returned : LinearExactExtract.eval.source_eval.evaluate.answer s p steps = .ok (reply, next)) :
     ValidSlots next.wide_slots := by
   rw [LinearExactExtract.eval.source_eval.evaluate.answer_start] at returned
   obtain ⟨machine, _, afterMachine⟩ := bind_returned returned

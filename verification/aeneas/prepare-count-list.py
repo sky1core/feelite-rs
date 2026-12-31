@@ -46,8 +46,8 @@ def restore_call(c, call, mir):
 
     source, target = lifetime(args[2]["ty"]), lifetime(returned)
     regions = identity["generics"]["regions"]
-    require(regions == [{"Var": {"Free": i}} for i in range(6)] and receiver == {"Var": {"Free": 6}}
-            and source == regions[5] and target == regions[2] and
+    require(regions == [{"Var": {"Free": i}} for i in range(8)] and receiver == {"Var": {"Free": 8}}
+            and source == regions[7] and target == regions[4] and
             [b["skip_binder"] for b in call["generics"]["outlives"]] == [[r, receiver] for r in regions],
             "count reader inputs")
     call["generics"]["outlives"].append({"regions": [], "outlives": [], "skip_binder": [source, target]})
@@ -82,7 +82,9 @@ def prepare(c, mir):
                  and f["signature"]["inputs"])
     arms, = (s["kind"]["Switch"] for s in statements(evaluate) if "Switch" in s["kind"])
     target, enum, labels = variants(c, arms["data"], "feelite::syntax::names::ListBuiltin")
-    require(target["kind"] == {"Local": 1} and arms["data"]["fallback"] is None,
+    slots = evaluate["body"]["Structured"]["locals"]["locals"]
+    require(slots[2]["name"] == "operation" and target["kind"] == {"Local": 2}
+            and arms["data"]["fallback"] is None,
             "list builtin match")
     require(len(arms["data"]["branches"]) == len(labels), "list operation coverage")
     seen = set()

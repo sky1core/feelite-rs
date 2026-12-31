@@ -140,7 +140,9 @@ open OutcomeCall.syntax.ast (Expr)
 open OutcomeCall.syntax.names (Builtin)
 open ProgramExtract.program (Program)
 open ProgramExtract.evaluation_context (EvaluationContext)
-open ProgramProof (Inputs start ProgramTake ConstantReturns emptyWideSlots scaleOf)
+open ProgramProof (Inputs start ProgramTake ConstantReturns emptyWideSlots scaleOf limitsOf)
+open ProgramExtract.environment (EvaluationLimits)
+open private pairChecked from SumResult
 open PowerBudgetExtract (Polls)
 open PowerBudgetExtract.eval.state (Evaluation)
 open LinearAggregateExtract.eval.linear (LinearProgram)
@@ -156,11 +158,11 @@ private theorem call_of_returned
     (compiled : LinearProgram.lower root = .ok p.program)
     (shape : root.kind = .Builtin fn (binaryArgs left right))
     (lhs : left.kind = .Number a) (rhs : right.kind = .Number b)
-    (polls : Polls) (s : Evaluation)
+    (polls : Polls) (s : Evaluation) (steps : Usize) (admitted : AggregateRun.TwoSteps steps)
     (first : polls 0#u32 s.context = .ok false)
     (second : polls 1#u32 s.context = .ok false)
     (third : polls 2#u32 s.context = .ok false)
-    {result} (returned : evaluate.answer.observed polls s p.program = .ok result) :
+    {result} (returned : evaluate.answer.observed polls s p.program steps = .ok result) :
     ∃ out, StackExtract.eval.eval_builtin_values s root.span fn (builtinName fn)
       ⟨twoArguments (.Number a) (.Number b), 4#u8, none⟩ = .ok out := by
   let program := builtinTwo root left right fn (.Number a) (.Number b)
@@ -175,9 +177,10 @@ private theorem call_of_returned
   have copyArg (n : Number) :
       LinearAggregateExtract.value.Value.Insts.CoreCloneClone.clone (.Number n) = .ok (.Number n) := by
     simp only [LinearAggregateExtract.value.Value.Insts.CoreCloneClone.clone, copy lib, Std.bind_ok]
-  have guard₁ := AggregateRun.admitted polls 0#u32 s 1000000#usize 999999#usize (by scalar_tac) first
-  have guard₂ := AggregateRun.admitted polls 1#u32 s 999999#usize 999998#usize (by scalar_tac) second
-  have guard₃ := AggregateRun.admitted polls 2#u32 s 999998#usize 999997#usize (by scalar_tac) third
+  obtain ⟨afterLeft, afterRight, afterCall, payL, payR, payC⟩ := admitted
+  have guard₁ := AggregateRun.admitted polls 0#u32 s steps afterLeft payL first
+  have guard₂ := AggregateRun.admitted polls 1#u32 s afterLeft afterRight payR second
+  have guard₃ := AggregateRun.admitted polls 2#u32 s afterRight afterCall payC third
   have leftStep := copy_admitted (next := 1#u32) load argLeft (copyArg a)
     (items := [.Null, .Null, .Null]) (bound := by simp; scalar_tac) (offset := 1)
     rfl (by scalar_tac) guard₁ (by rfl)
@@ -194,7 +197,7 @@ private theorem call_of_returned
   have callAt : At program 2#u32 (.Call 0#u32 1#u32 0#u32) (builtinSite root fn) :=
     ⟨index_vector _ _ rfl rfl, index_vector _ _ rfl rfl⟩
   have entry : Index program.calls 0#u32 = .ok ⟨.Builtin fn, 2#u32, none⟩ := index_vector _ _ rfl rfl
-  have stepCall := step_builtin (polls := polls) rangeClone asRef s ⟨999998#usize⟩
+  have stepCall := step_builtin (polls := polls) rangeClone asRef s ⟨afterRight⟩
     0#u32 1#u32 0#u32 2#u32 fn (builtinName fn) twoWindow
     (twoArguments (.Number a) (.Number b)) callAt entry rfl (double_window 2#u32 .Null (.Number a) (.Number b))
   rw [guarded_admitted (pc := 3#u32) guard₃ rfl] at stepCall
@@ -207,15 +210,15 @@ private theorem call_of_returned
 
 private theorem host_of_returned (take : ProgramTake) (p : Program) (i : Inputs p)
     (ctx : EvaluationContext) (polls : Polls)
-    (units : Usize) (budget : PowerBudgetExtract.eval.state.MAX_OPERATION_UNITS = .ok units)
+    (limits : EvaluationLimits) (budget : limitsOf p.environment = .ok limits)
     {reply} (returned : Program.evaluate_with_context.observed polls p none ctx = .ok reply) :
-    ∃ result, evaluate.answer.observed polls (start i ctx units) p.program = .ok result := by
+    ∃ result, evaluate.answer.observed polls (start i ctx limits) p.program limits.steps = .ok result := by
   have viewed := i.borrowed
   unfold ProgramProof.Viewed at viewed
   simp only [Program.evaluate_with_context.observed, ProgramProof.initial_evaluator, Std.bind_ok,
     Program.run.observed, core.option.Option.map, viewed, Std.bind_assoc] at returned
   obtain ⟨⟨inner, registers, slots⟩, host, _⟩ := bind_returned returned
-  have projected := ProgramProof.host take polls p.program none p.environment ctx units none i.callbacks
+  have projected := ProgramProof.host take polls p.program none p.environment ctx limits none i.callbacks
     budget rfl i.environment
   simp only [host, bind_tc_ok] at projected
   obtain ⟨answer, computed, _⟩ := bind_returned projected.symm
@@ -226,7 +229,8 @@ private theorem host_of_returned (take : ProgramTake) (p : Program) (i : Inputs 
 private theorem product_of_returned (borrowed : BorrowedNone) (cloned : ClonedNone)
     (rangeClone : RangeCloned) (asRef : AsRefNone) (c : ProgramSum.Contracts)
     (take : ProgramTake) (p : Program) (i : Inputs p) (ctx : EvaluationContext)
-    (e l r : Expr) (a b : Number) (polls : Polls)
+    (e l r : Expr) (a b : Number) (polls : Polls) (limits : EvaluationLimits)
+    (cost : limitsOf p.environment = .ok limits) (paid : AggregateRun.TwoSteps limits.steps)
     (compiled : LinearProgram.lower e = .ok p.program)
     (shape : e.kind = .Builtin (builtin .Product) (binaryArgs l r))
     (lhs : l.kind = .Number a) (rhs : r.kind = .Number b)
@@ -237,12 +241,11 @@ private theorem product_of_returned (borrowed : BorrowedNone) (cloned : ClonedNo
     ∃ computed, ProductDispatch.compute emptyWideSlots (SumCost.pair a b) (scaleOf p.environment)
       p.program.origin.span (builtinName (builtin .Product)) = .ok computed := by
   let op := builtinName (builtin .Product)
-  obtain ⟨units, cost⟩ := ProgramProof.units
-  let s := start i ctx units
-  obtain ⟨_, inside⟩ := host_of_returned take p i ctx polls units cost returned
+  let s := start i ctx limits
+  obtain ⟨_, inside⟩ := host_of_returned take p i ctx polls limits cost returned
   obtain ⟨out, call⟩ :=
     call_of_returned borrowed cloned rangeClone asRef c.library p e l r (builtin .Product) a b
-      compiled shape lhs rhs polls s first second third inside
+      compiled shape lhs rhs polls s limits.steps paid first second third inside
   have routed := ProductDispatch.dispatch c.text c.backing c.transpose s e.span op ⟨SumCost.pair a b, 4#u8, none⟩
   have accepted := SumCost.bound e.span op a b
   have charge := SumCost.charge c.projection c.fold a b ha hb
@@ -416,61 +419,53 @@ def Checks.observed : Prop :=
 theorem observed (borrowed : BorrowedNone) (cloned : ClonedNone)
     (rangeClone : CallInstructions.RangeCloned) (asRef : CallInstructions.AsRefNone) : Checks.observed := by
   intro c search lib take p i ctx e l r a b polls x y z
-    compiled shape lhs rhs fitA fitB first second third
-  dsimp only
+    compiled shape lhs rhs fitA fitB first second third inputs
   let op := CallLowering.builtinName (SumCost.builtin .Product)
-  have route (reads : x = false → y = false → z = false →
-      (IsNarrow a ∨ WideReads) ∧ (IsNarrow b ∨ WideReads)) :=
-    AggregateSum.numeric_pair_observed borrowed cloned rangeClone asRef c.library take
-      ProductDispatch.dispatch c.dispatch c.fold p i ctx e l r a b polls x y z compiled shape lhs rhs
-      first second third reads
-  cases x with
-  | true =>
-    exact route (fun h _ _ => (Bool.noConfusion h))
-  | false =>
-    cases y with
-    | true =>
-      exact run_of_eq (route (fun _ h _ => Bool.noConfusion h))
-    | false =>
-      cases z with
-      | true =>
-        exact run_of_eq (route (fun _ _ h => Bool.noConfusion h))
-      | false =>
-        intro ha hb content reads
-        have accessA := ha.imp id And.right
-        have accessB := hb.imp id And.right
-        obtain ⟨n, held, allowed, computed⟩ :=
-          expected_product search lib p a b op fitA fitB accessA accessB content reads
-        have full := route (fun _ _ _ => ⟨accessA, accessB⟩)
-        have publication (out : BoundarySpec.Outcome Value × WideSlots)
-            (h : ProductDispatch.compute emptyWideSlots (SumCost.pair a b) (ProgramProof.scaleOf p.environment)
-              p.program.origin.span op = .ok out) := by
-          obtain ⟨reply, slots⟩ := out
-          have eq := computed.1 (reply, slots) h
-          change reply = .Ok (.Number n) at eq
-          subst reply
-          exact full.2 n _ slots h held allowed
-        refine ⟨?_, ?_⟩
-        · intro answer returned
-          obtain ⟨out, executed⟩ :=
-            product_of_returned borrowed cloned rangeClone asRef c take p i ctx e l r a b polls
-              compiled shape lhs rhs first (second rfl) (third rfl rfl) accessA accessB returned
-          have published := publication out executed
-          refine ⟨?_, ?_⟩
-          · intro fit
-            obtain ⟨m, holds, classified, done⟩ := published.1 fit
-            exact ⟨m, holds, classified, Result.ok_injective (returned.symm.trans done)⟩
-          · intro outside
-            obtain ⟨d, report, done⟩ := published.2 outside
-            exact ⟨d, report, Result.ok_injective (returned.symm.trans done)⟩
-        · intro returns
-          obtain ⟨out, executed⟩ := computed.2 returns.2.2
-          have published := publication out executed
-          by_cases fit : Fits 38 (toRational (stored a) * toRational (stored b))
-          · obtain ⟨n, _, _, done⟩ := published.1 fit
-            exact ⟨_, done⟩
-          · obtain ⟨d, _, done⟩ := published.2 fit
-            exact ⟨_, done⟩
+  obtain ⟨limits, cost, route⟩ := AggregateSum.numeric_pair_observed borrowed cloned rangeClone asRef c.library
+    take ProductDispatch.dispatch c.dispatch c.fold p i ctx e l r a b polls x y z compiled shape lhs rhs
+    first second third (fun hx hy hz lim configured paid => by
+      obtain ⟨ha, hb, _, _⟩ := inputs hx hy hz lim configured paid
+      exact ⟨ha.imp id And.right, hb.imp id And.right⟩)
+  refine ⟨limits, cost, ?_⟩
+  rcases route with stopped | limited | ⟨_, _, _, _, full⟩
+  · exact .inl stopped
+  · exact .inr (.inl limited)
+  refine pairChecked borrowed cloned .Product take p i ctx e l r a b polls x y z limits cost c
+    compiled shape lhs rhs first second third (fun hx hy hz paid => ?_)
+  obtain ⟨ha, hb, content, reads⟩ := inputs hx hy hz limits cost paid
+  have accessA := ha.imp id And.right
+  have accessB := hb.imp id And.right
+  obtain ⟨n, held, allowed, computed⟩ :=
+    expected_product search lib p a b op fitA fitB accessA accessB content reads
+  have publication (out : BoundarySpec.Outcome Value × WideSlots)
+      (h : ProductDispatch.compute emptyWideSlots (SumCost.pair a b) (ProgramProof.scaleOf p.environment)
+        p.program.origin.span op = .ok out) := by
+    obtain ⟨reply, slots⟩ := out
+    have eq := computed.1 (reply, slots) h
+    change reply = .Ok (.Number n) at eq
+    subst reply
+    exact full.2 n _ slots h held allowed
+  refine ⟨hx, hy, hz, ?_, ?_⟩
+  · intro answer returned
+    obtain ⟨out, executed⟩ :=
+      product_of_returned borrowed cloned rangeClone asRef c take p i ctx e l r a b polls limits cost paid
+        compiled shape lhs rhs (hx ▸ first) (hy ▸ second hx) (hz ▸ third hx hy) accessA accessB returned
+    have published := publication out executed
+    refine ⟨?_, ?_⟩
+    · intro fit
+      obtain ⟨m, holds, classified, done⟩ := published.1 fit
+      exact ⟨m, holds, classified, Result.ok_injective (returned.symm.trans done)⟩
+    · intro outside
+      obtain ⟨d, report, done⟩ := published.2 outside
+      exact ⟨d, report, Result.ok_injective (returned.symm.trans done)⟩
+  · intro returns
+    obtain ⟨out, executed⟩ := computed.2 returns.2.2
+    have published := publication out executed
+    by_cases fit : Fits 38 (toRational (stored a) * toRational (stored b))
+    · obtain ⟨n, _, _, done⟩ := published.1 fit
+      exact ⟨_, done⟩
+    · obtain ⟨d, _, done⟩ := published.2 fit
+      exact ⟨_, done⟩
 
 def Checks.context : Prop :=
   ProgramSum.Contracts → BoundaryFinalStatementTypes.OperandSearch → ProductBoundary.Contracts →
@@ -479,12 +474,12 @@ def Checks.context : Prop :=
 theorem context (borrowed : BorrowedNone) (cloned : ClonedNone)
     (rangeClone : CallInstructions.RangeCloned) (asRef : CallInstructions.AsRefNone) : Checks.context := by
   intro c search lib take p i ctx reply e l r a b
-    compiled shape lhs rhs fitA fitB checked
-  have run := observed borrowed cloned rangeClone asRef c search lib take p i ctx e l r a b
+    compiled shape lhs rhs fitA fitB checked inputs
+  obtain ⟨limits, cost, run⟩ := observed borrowed cloned rangeClone asRef c search lib take p i ctx e l r a b
     Polls.fixed reply reply reply compiled shape lhs rhs fitA fitB checked (fun _ => checked) (fun _ _ => checked)
-  dsimp only at run
+    (fun h _ _ => inputs h)
   rw [ProgramProof.fixed_program] at run
-  cases reply <;> exact run
+  exact ⟨limits, cost, run.map (fun _ ⟨h, _, _, v⟩ => ⟨h, v⟩)⟩
 
 def Checks.basic : Prop :=
   ProgramSum.Contracts → BoundaryFinalStatementTypes.OperandSearch → ProductBoundary.Contracts →
@@ -493,18 +488,21 @@ def Checks.basic : Prop :=
 theorem basic (borrowed : BorrowedNone) (cloned : ClonedNone)
     (rangeClone : CallInstructions.RangeCloned) (asRef : CallInstructions.AsRefNone) : Checks.basic := by
   intro c search lib take unset viewed heap p i e l r a b
-    compiled shape lhs rhs fitA fitB ha hb content reads
+    compiled shape lhs rhs fitA fitB inputs
   let op := CallLowering.builtinName (SumCost.builtin .Product)
   let returns := ConstantReturns p 0 ∧ ConstantReturns p 1 ∧
     ProgramSum.KernelReturnsAt emptyWideSlots (AggregatePairProgram.productKernel p a b)
   obtain ⟨ctx, created, _, poll⟩ := ProgramProof.fresh unset viewed heap
-  have evaluated := context borrowed cloned rangeClone asRef c search lib take p i ctx false e l r a b
-    compiled shape lhs rhs fitA fitB poll ha hb content reads
-  have run : Run returns (Program.evaluate p) (fun reply =>
-      AggregatePairProgram.Publishes (· * ·) p i op a b
-        (fun n => reply = .Ok (.Value (.Number n))) (fun d => reply = .Ok (.NullWithError d))) := by
+  obtain ⟨limits, cost, evaluated⟩ := context borrowed cloned rangeClone asRef c search lib take p i ctx false e l r a b
+    compiled shape lhs rhs fitA fitB poll (fun _ => inputs)
+  have evaluate : Program.evaluate p = Program.evaluate_with_context p none ctx := by
     simp only [Program.evaluate, created, Std.bind_ok]
-    exact evaluated
+  rw [← evaluate] at evaluated
+  refine ⟨ctx, limits, created, cost, ProgramProof.value_only p, ?_⟩
+  rcases evaluated with stopped | limited | ⟨entered, _, run⟩
+  · exact .inl stopped
+  · exact .inr (.inl limited)
+  refine .inr (.inr ⟨entered, ?_⟩)
   classical
   by_cases returned : ∃ reply, Program.evaluate p = .ok reply
   · obtain ⟨reply, h⟩ := returned
@@ -525,6 +523,7 @@ theorem basic (borrowed : BorrowedNone) (cloned : ClonedNone)
     have cannotReturn {α : Type} {action : Result α} {post : α → Prop}
         (none : ¬ ∃ value, action = .ok value) : Run returns action post :=
       ⟨fun value eq => (none ⟨value, eq⟩).elim, fun supplied => (noReturns supplied).elim⟩
+    obtain ⟨ha, hb, content, reads⟩ := inputs limits cost entered.2.2.2
     obtain ⟨n, held, readable, _⟩ :=
       expected_product search lib p a b op fitA fitB (ha.imp id And.right) (hb.imp id And.right) content reads
     refine ⟨?_, ?_⟩

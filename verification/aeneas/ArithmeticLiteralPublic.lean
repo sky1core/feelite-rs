@@ -57,17 +57,17 @@ def Checks.expression : Prop :=
     ∀ (tag : Str) (x : Expected), Spelled i.text root tag x →
       root.span.end.val ≤ i.text.val.length →
       (∀ limit, MAX_SOURCE_BYTES = .ok limit → i.text.val.length ≤ limit.val) →
-      Answers p i root tag x
+      ∃ k, Calculation root k tag x ∧ Answers p i root k tag x
 
 theorem expression : Checks.expression := by
   intro take lib fold std calls text projection unset signal heap p i root compiled
     tag x origin endOfRoot size
   obtain ⟨layout, _, exactValue⟩ := spelled lib fold text origin
-  obtain ⟨_, _, _, calculated, results⟩ :=
+  obtain ⟨k, _, _, calculated, results⟩ :=
     NestedArithmetic.source take std calls text projection unset signal heap p i root compiled
       ⟨layout, endOfRoot, size⟩
   obtain ⟨_, rfl, rfl⟩ := NestedArithmetic.unique exactValue calculated
-  exact results
+  exact ⟨k, calculated, results⟩
 
 end
 end Feelite.ArithmeticLiteral

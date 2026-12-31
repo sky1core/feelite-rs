@@ -5,20 +5,18 @@ use throughput::wide_lookup;
 
 use feelite::{
     Environment, EvaluationContext, HostCallReport, HostFunction, HostIssue, RuntimeFailure, Value,
-    ValueBuildError,
 };
 use std::sync::Arc;
 
-// The callback return must fit the logical item limit before another expression can consume it.
 #[test]
-fn host_return_uses_the_fixed_item_limit() {
-    assert!(matches!(
-        Value::new_list(vec![Value::Boolean(true); 120_000]),
-        Err(ValueBuildError::ResourceLimit)
-    ));
-    let value = Value::new_list(vec![Value::Boolean(true); 70_000]).unwrap();
+fn host_return_accepts_large_lists_without_charging_memory() {
+    let value = Value::new_list(vec![Value::Boolean(true); 120_000]).unwrap();
     let env = Environment::new(std::iter::empty::<&str>())
         .unwrap()
+        .with_evaluation_limits(feelite::EvaluationLimits {
+            memory_bytes: 0,
+            ..Default::default()
+        })
         .with_host_functions(vec![HostFunction {
             name: "hostlist".into(),
             parameters: vec![],
@@ -32,22 +30,19 @@ fn host_return_uses_the_fixed_item_limit() {
         .unwrap();
     let program = env.compile("count(hostlist())").unwrap();
     assert_eq!(
-        program.evaluate_value().unwrap().to_json().unwrap(),
-        b"70000"
-    );
-    assert!(
-        matches!(env.compile("concatenate(hostlist(),hostlist())").unwrap().evaluate(),Err(RuntimeFailure::Diagnostic(d)) if d.code=="RESOURCE_LIMIT" && d.operation.as_ref()=="concatenate")
+        program
+            .evaluate_value()
+            .unwrap()
+            .to_json(usize::MAX)
+            .unwrap(),
+        b"120000"
     );
 }
 
 #[test]
-fn host_return_checks_fixed_byte_and_string_limits() {
+fn host_return_accepts_large_strings_and_shared_payloads() {
     let text = Value::new_string(&vec![b'a'; 50_000]).unwrap();
-    assert!(matches!(
-        Value::new_list(vec![text.clone(); 32]),
-        Err(ValueBuildError::ResourceLimit)
-    ));
-    let value = Value::new_list(vec![text; 16]).unwrap();
+    let value = Value::new_list(vec![text; 32]).unwrap();
     let env = Environment::new(std::iter::empty::<&str>())
         .unwrap()
         .with_host_functions(vec![
@@ -70,16 +65,18 @@ fn host_return_checks_fixed_byte_and_string_limits() {
             .unwrap()
             .evaluate_value()
             .unwrap()
-            .to_json()
+            .to_json(usize::MAX)
             .unwrap(),
-        b"16"
+        b"32"
     );
     let oversized = env.compile("string length(oversize())").unwrap();
-    assert!(
-        matches!(oversized.evaluate(),Err(RuntimeFailure::Diagnostic(error)) if error.code=="RESOURCE_LIMIT" && error.operation.as_ref()=="oversize")
-    );
-    assert!(
-        matches!(oversized.evaluate_value(),Err(feelite::ValueEvaluationError::Runtime(RuntimeFailure::Diagnostic(error))) if error.code=="RESOURCE_LIMIT" && error.operation.as_ref()=="oversize")
+    assert_eq!(
+        oversized
+            .evaluate_value()
+            .unwrap()
+            .to_json(usize::MAX)
+            .unwrap(),
+        b"80000"
     );
 }
 
@@ -276,6 +273,10 @@ fn refused_argument_evaluation_has_no_host_effect() {
     });
     let env = Environment::new([] as [&str; 0])
         .unwrap()
+        .with_evaluation_limits(feelite::EvaluationLimits {
+            memory_bytes: 8 << 10,
+            ..Default::default()
+        })
         .with_host_functions(vec![sink])
         .unwrap();
     let source = env.compile("sink(for i in 1..32 return i)").unwrap();
@@ -289,13 +290,12 @@ fn refused_argument_evaluation_has_no_host_effect() {
     assert_eq!(calls.load(Ordering::Relaxed), 1);
 }
 
-// The number of warnings an evaluation keeps uses the item limit of a value.
 #[test]
-fn retained_host_warnings_use_the_value_item_limit() {
+fn retained_host_warnings_use_evaluation_memory() {
     let warn = HostFunction::new("warn", &[], |_, _| {
         let issue = HostIssue {
             code: "W".into(),
-            message: String::new(),
+            message: "warning".repeat(1024),
             cause: String::new(),
         };
         Ok(HostCallReport::Success {
@@ -305,14 +305,15 @@ fn retained_host_warnings_use_the_value_item_limit() {
     });
     let env = Environment::new([] as [&str; 0])
         .unwrap()
+        .with_evaluation_limits(feelite::EvaluationLimits {
+            memory_bytes: 16 << 10,
+            ..Default::default()
+        })
         .with_host_functions(vec![warn])
         .unwrap();
-    let refusal = env
-        .compile("count(for i in 1..4001 return warn())")
-        .unwrap()
-        .evaluate();
+    let refusal = env.compile("warn()").unwrap().evaluate();
     assert!(matches!(refusal, Err(RuntimeFailure::Diagnostic(d))
-        if d.code == "RESOURCE_LIMIT" && d.message.as_ref() == "retained warning count"));
+        if d.code == "RESOURCE_LIMIT" && d.operation.as_ref() == "warn"));
 }
 
 // Cancellation is honored before subsequent work (here, inspecting the host return), not retroactively.
@@ -378,6 +379,10 @@ fn host_preserves_warning_text_and_can_refuse_an_entire_report() {
     let (rows, key) = wide_lookup(7500);
     let env = Environment::new(["rows", "key"])
         .unwrap()
+        .with_evaluation_limits(feelite::EvaluationLimits {
+            data_units: 1 << 20,
+            ..Default::default()
+        })
         .with_host_functions(vec![warning("manywarn", 16, 60_000)])
         .unwrap();
     let input = env
@@ -450,5 +455,5 @@ fn source_context_preserves_the_key_and_evaluated_child() {
         .evaluate_value()
         .unwrap();
     assert_eq!(received.load(Ordering::Relaxed), 1);
-    assert_eq!(value.to_json().unwrap(), br#"{"abc":"abc"}"#);
+    assert_eq!(value.to_json(usize::MAX).unwrap(), br#"{"abc":"abc"}"#);
 }

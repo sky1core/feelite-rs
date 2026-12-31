@@ -41,12 +41,13 @@ noncomputable def extractedMeanOperations : MeanOperations Divisor :=
     core.slice.Slice.first, core.cmp.Ordering.is_gt, core.cmp.Ordering.is_eq, core.num.U64.trailing_zeros,
     div_word.div_word_in_place, div_word.div_word, core.slice.Slice.first_mut⟩
 
-structure ArithmeticFor {N : Type} (mean : MeanOperations N)
+structure ArithmeticFor {N W : Type} (mean : MeanOperations N)
     (carryFn borrowFn : U64 → U64 → Bool → Result (U64 × Bool))
     (intoIterFn : Slice U64 → Result (core.slice.iter.IterMut U64 × (core.slice.iter.IterMut U64 → Slice U64)))
     (iterCmpFn : RevWordIter → RevWordIter → Result Ordering)
     (orderingEqFn : Ordering → Ordering → Result Bool)
-    (viewFn : DivisionExtractedWordProof.WordsSliceFn) : Prop where
+    (viewFn : DivisionExtractedWordProof.WordsSliceFn)
+    (wideGet : W → Result U128) (wideNew : U128 → Result (Option W)) : Prop where
   shared : mean.Holds
   carry : RadixCombineChecked.CarryWord carryFn
   borrow : RadixCombineChecked.BorrowWord borrowFn
@@ -58,12 +59,15 @@ structure ArithmeticFor {N : Type} (mean : MeanOperations N)
   orderingEq : ∀ a b : Ordering,
     orderingEqFn a b = ok (decide (a = b))
   view : DivisionExtractedWordProof.WordsViewFor viewFn
+  nonzero : SampleRatioCompose.NonZeroFor wideGet wideNew
 
 abbrev Arithmetic : Prop :=
   ArithmeticFor extractedMeanOperations core.num.U64.carrying_add core.num.U64.borrowing_sub
     MutASlice.Insts.CoreIterTraitsCollectIntoIteratorMutATIterMut.into_iter extractedIterCmp
     core.cmp.Ordering.Insts.CoreCmpPartialEqOrdering.eq
     (alloc.vec.Vec.as_mut_slice alloc.alloc.Global)
+    (core.num.nonzero.NonZero.get SampleRatioCompose.divisorWord)
+    (core.num.nonzero.NonZero.new SampleRatioCompose.divisorWord)
 
 /-- The contracts of `combine_equal_width` and `normalize_words` in the
 premises of `sample_ratio` follow from the contracts of the operations they
@@ -80,7 +84,7 @@ theorem premises (l : Arithmetic) : SampleRatio.Premises := by
   have restore : RestoringSquareRootSpec.ContractsFor RestoringSquareRootSpec.extracted :=
     ⟨l.shared.search, index, l.intoIter, l.iterCmp, l.orderingEq,
       fun a b lengths order => SampleRatioCombine.subtract combine a b lengths order⟩
-  exact ⟨MeanKernel.run_premises l.shared, ⟨⟨restore, store⟩, drop, multiply⟩⟩
+  exact ⟨MeanKernel.run_premises l.shared, ⟨⟨restore, store⟩, drop, multiply⟩, l.nonzero, l.carry, l.borrow⟩
 
 theorem sample_ratio (l : Arithmetic) :
     SampleRatioCompose.targetAtScale fixed_sqrt.sample_ratio.sample_ratio :=

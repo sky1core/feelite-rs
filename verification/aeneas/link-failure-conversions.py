@@ -56,37 +56,9 @@ domain = once(domain, data[failure], "\n\n".join(
     [data[failure], *(copied(conversions, n, data[n]) for n in [direct, convert, report])]))
 pre.write_text(domain)
 
-def debit_projection(text):
-    key = "eval.state.Evaluation.spend_data"
-    debit = key + "_debit"
-    start = text.index(f"\ndef {key}\n") + 1
-    body = text[start:].split("\n\n", 1)[0]
-    header, computation = body.split("  := do\n")
-    wanted = (f"def {key} (self : eval.state.Evaluation) (span : diagnostic.Span) "
-              "(operation : Str) (units : Std.Usize) : "
-              "Result ((core.result.Result Unit outcome.RuntimeFailure) × eval.state.Evaluation)")
-    if " ".join(header.split()) != wanted:
-        raise ValueError("Unexpected spend_data signature")
-    computation = once(computation, "self.context", "context")
-    computation = once(computation, "self.operations", "remaining")
-    computation = once(computation, ", { self with operations := val })", ", val)")
-    first = ", self)"
-    if computation.count(first) != 2:
-        raise ValueError("Unexpected spend_data refusal writeback")
-    computation = computation.replace(first, ", remaining)")
-    if "self" in computation:
-        raise ValueError("Unexpected dependency on evaluation state in spend_data")
-    projection = (f"def {debit}\n"
-                  "  (context : evaluation_context.EvaluationContext) (remaining : Std.Usize)\n"
-                  "  (span : diagnostic.Span) (operation : Str) (units : Std.Usize) :\n"
-                  "  Result ((core.result.Result Unit outcome.RuntimeFailure) × Std.Usize) := do\n"
-                  + computation)
-    return once(text, "end PowerBudgetExtract\n", projection + "\n\nend PowerBudgetExtract\n")
-
-
 budget = source_path(here, "OperationBudgetProbe.lean").read_text()
 budget = link(budget, report, diagnostic + " → Result " + runtime)
-(out / "OperationBudgetProbe.lean").write_text(debit_projection(budget))
+(out / "OperationBudgetProbe.lean").write_text(budget)
 
 binary = source_path(here, "BinaryCalls.lean").read_text()
 for name, arg in [(direct, diagnostic), (convert, runtime)]:

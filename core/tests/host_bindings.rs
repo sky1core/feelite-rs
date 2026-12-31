@@ -9,7 +9,7 @@ fn text(value: Value) -> String {
 }
 
 #[test]
-fn prepared_input_checks_each_value_separately() {
+fn prepared_input_accepts_shared_payloads() {
     let env = Environment::new(["x", "y"]).unwrap();
     let block = Value::new_string(&vec![b'a'; 48_000]).unwrap();
     let list = Value::new_list(vec![block; 12]).unwrap();
@@ -22,10 +22,12 @@ fn prepared_input_checks_each_value_separately() {
         .evaluate_prepared_value(&input)
         .unwrap();
     assert_eq!(text(result), "24");
-    assert!(matches!(
-        env.compile("concatenate(x,y)").unwrap().evaluate_prepared(&input),
-        Err(feelite::RuntimeFailure::Diagnostic(d)) if d.code == "RESOURCE_LIMIT"
-    ));
+    let joined = env
+        .compile("concatenate(x,y)")
+        .unwrap()
+        .evaluate_prepared_value(&input)
+        .unwrap();
+    assert_eq!(joined.as_list().unwrap().len(), 24);
 }
 
 #[test]

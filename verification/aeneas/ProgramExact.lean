@@ -11,7 +11,7 @@ open environment (Environment)
 open OutcomeCall.«syntax».ast (Expr)
 open OperandCall.value (Value)
 open feelite.diagnostic (Diagnostic)
-open PowerBudgetExtract.eval.state (Evaluation MAX_OPERATION_UNITS)
+open PowerBudgetExtract.eval.state (Evaluation)
 
 noncomputable section
 
@@ -67,6 +67,9 @@ def arithmeticReturns (p : Program) (o : Operation) (a b : Number) : Prop :=
   ConstantReturns p 0 ∧ ConstantReturns p 1 ∧
     ProgramSum.KernelReturnsAt emptyWideSlots (arithmeticKernel o a b)
 
+private def arithmeticLimit (p : Program) (i : Inputs p) (e : Expr) (o : Operation) : Diagnostic :=
+  mark i.source.source_id (ExactStack.limit e.span (operatorName o))
+
 def Checks.context : Prop :=
   ProgramTake → Calls → PowerDiagnostics.Text → Projection →
   ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (reply : Reply)
@@ -75,10 +78,12 @@ def Checks.context : Prop :=
     e.kind = .Binary (symbol o) l r → l.kind = .Number a → r.kind = .Number b →
     EvaluationContext.is_cancelled ctx = .ok reply →
     let out := Program.evaluate_with_context p none ctx
-    match reply with
-    | false => arithmeticContent o a b →
-      Run (arithmeticReturns p o a b) out (fun r => Full i.source.source_id e o a b (.ok r))
-    | true => out = .ok (.Err .Cancelled)
+    ∃ limits, limitsOf p.environment = .ok limits ∧
+      match reply, Usize.checked_sub limits.steps 1#usize with
+      | true, _ => out = .ok (.Err .Cancelled)
+      | false, none => out = .ok (.Err (.Diagnostic (arithmeticLimit p i e o)))
+      | false, some _ => arithmeticContent o a b →
+        Run (arithmeticReturns p o a b) out (fun r => Full i.source.source_id e o a b (.ok r))
 
 def Checks.basic : Prop :=
   ProgramTake → Calls → PowerDiagnostics.Text → Projection →
@@ -88,11 +93,18 @@ def Checks.basic : Prop :=
     e.kind = .Binary (symbol o) l r → l.kind = .Number a → r.kind = .Number b →
     arithmeticContent o a b →
     let returns := arithmeticReturns p o a b
-    Computed i.source.source_id e.span o (combined o (RestatementView.value (stored a).1) (RestatementView.value (stored b).1))
-      (fun n => Run returns (Program.evaluate p) (· = .Ok (.Value (.Number n))) ∧
-        Run returns (Program.evaluate_value p) (· = .Ok (.Number n)))
-      (fun d => Run returns (Program.evaluate p) (· = .Ok (.NullWithError d)) ∧
-        Run returns (Program.evaluate_value p) (· = .Err (.Diagnostic d)))
+    ∃ limits, limitsOf p.environment = .ok limits ∧
+      match Usize.checked_sub limits.steps 1#usize with
+      | none =>
+        let d := arithmeticLimit p i e o
+        Program.evaluate p = .ok (.Err (.Diagnostic d)) ∧
+          Program.evaluate_value p = .ok (.Err (.Runtime (.Diagnostic d)))
+      | some _ =>
+        Computed i.source.source_id e.span o (combined o (RestatementView.value (stored a).1) (RestatementView.value (stored b).1))
+          (fun n => Run returns (Program.evaluate p) (· = .Ok (.Value (.Number n))) ∧
+            Run returns (Program.evaluate_value p) (· = .Ok (.Number n)))
+          (fun d => Run returns (Program.evaluate p) (· = .Ok (.NullWithError d)) ∧
+            Run returns (Program.evaluate_value p) (· = .Err (.Diagnostic d)))
 
 def Checks.observed : Prop :=
   ProgramTake → Calls → PowerDiagnostics.Text → Projection →
@@ -102,35 +114,42 @@ def Checks.observed : Prop :=
     e.kind = .Binary (symbol o) l r → l.kind = .Number a → r.kind = .Number b →
     poll ctx = .ok reply →
     let out := Program.evaluate_with_context.observed poll p none ctx
-    match reply with
-    | false => arithmeticContent o a b →
-      Run (arithmeticReturns p o a b) out (fun r => Full i.source.source_id e o a b (.ok r))
-    | true => out = .ok (.Err .Cancelled)
+    ∃ limits, limitsOf p.environment = .ok limits ∧
+      match reply, Usize.checked_sub limits.steps 1#usize with
+      | true, _ => out = .ok (.Err .Cancelled)
+      | false, none => out = .ok (.Err (.Diagnostic (arithmeticLimit p i e o)))
+      | false, some _ => arithmeticContent o a b →
+        Run (arithmeticReturns p o a b) out (fun r => Full i.source.source_id e o a b (.ok r))
 
 theorem observed : Checks.observed := by
   intro take calls text projection p i ctx e l r o a b poll reply compiled root lhs rhs check
-  obtain ⟨n, cost⟩ := units
+  have spell : (symbol o).text = .ok (operatorName o) := by cases o <;> rfl
+  obtain ⟨limits, configured⟩ := limits_available p.environment
+  refine ⟨limits, configured, ?_⟩
   cases reply with
   | true =>
-    have spell : (symbol o).text = .ok (operatorName o) := by cases o <;> rfl
-    exact (returned take poll p i ctx n cost).2.2.2
-      (cancelled p i ctx n poll e l r (symbol o) (operatorName o) a b compiled root lhs rhs spell check)
+    exact (returned take poll p i ctx limits configured).2.2.2
+      (cancelled p i ctx limits poll e l r (symbol o) (operatorName o) a b compiled root lhs rhs spell check)
   | false =>
-    intro out
+    cases charged : Usize.checked_sub limits.steps 1#usize
+    · exact (returned take poll p i ctx limits configured).2.2.1 _
+        (step_refused text p i ctx limits poll e l r (symbol o) (operatorName o) a b compiled root lhs rhs
+          spell check charged)
+    dsimp only
     rintro ⟨input, content, outputReads⟩
     have reads : IsNarrow a ∧ IsNarrow b ∨ WideReads ∧ WideCopyValue :=
       input.imp id And.symm
-    have run := execution_facts calls text projection p i ctx n e l r o a b poll false check compiled root lhs rhs
-    simp only [Bool.false_eq_true, ↓reduceIte] at run
+    have run := execution_facts calls text projection p i ctx limits e l r o a b poll false check compiled root lhs rhs
+    simp only [charged] at run
     have execution := run reads (fun d h => (content d h).1)
       (fun d w h shape => (content d h).2 w shape)
     obtain ⟨checked, returnedInside⟩ := execution.2 outputReads
-    have link := returned take poll p i ctx n cost
+    have link := returned take poll p i ctx limits configured
     refine ⟨?_, ?_⟩
     · intro r outside
       change Program.evaluate_with_context.observed poll p none ctx = .ok r at outside
-      obtain ⟨inside, insideRun⟩ := inside_of_returned take p i ctx n cost poll outside
-      obtain ⟨raw, rawRun⟩ := engine_of_returned take p i ctx n cost poll outside
+      obtain ⟨inside, insideRun⟩ := inside_of_returned take p i ctx limits configured poll outside
+      obtain ⟨raw, rawRun⟩ := engine_of_returned take p i ctx limits configured poll outside
       obtain ⟨v, clean, _, facts⟩ := checked raw inside rawRun insideRun
       rw [← insideRun] at facts
       simpa only [outside] using full_of_facts clean facts link
@@ -220,11 +239,19 @@ private theorem computed_witness (calls : Calls) (id : Label) (span : Span)
 theorem basic : Checks.basic := by
   intro take calls text projection unset signal heap p i e l r o a b compiled root lhs rhs content
   obtain ⟨ctx, made, _, check⟩ := fresh unset signal heap
-  have observed : Run (arithmeticReturns p o a b) (Program.evaluate p)
-      (fun r => Full i.source.source_id e o a b (.ok r)) := by
+  obtain ⟨limits, configured, evaluated⟩ :=
+    context take calls text projection p i ctx false e l r o a b compiled root lhs rhs check
+  have program : Program.evaluate p = Program.evaluate_with_context p none ctx := by
     simp only [Program.evaluate, made, Std.bind_ok]
-    exact context take calls text projection p i ctx false e l r o a b compiled root lhs rhs check content
+  rw [← program] at evaluated
   have projects := value_only p
+  refine ⟨limits, configured, ?_⟩
+  cases charged : Usize.checked_sub limits.steps 1#usize
+  · have refusal : Program.evaluate p = .ok (.Err (.Diagnostic (arithmeticLimit p i e o))) := by
+      simpa only [charged] using evaluated
+    exact ⟨refusal, projects.2.2 _ refusal⟩
+  simp only [charged] at evaluated
+  have observed := evaluated content
   have of_return {α : Type} {run : Result α} {x : α}
       (returned : run = .ok x) : Run (arithmeticReturns p o a b) run (· = x) :=
     ⟨fun _ actual => Result.ok_injective (actual.symm.trans returned), fun _ => ⟨x, returned⟩⟩
@@ -261,8 +288,10 @@ end
 end Feelite.ProgramProof
 
 #print axioms Feelite.ProgramProof.fresh
-#print axioms Feelite.ProgramProof.units
+#print axioms Feelite.ProgramProof.limits_available
 #print axioms Feelite.ProgramProof.create
+#print axioms Feelite.ProgramProof.started
+#print axioms Feelite.ProgramProof.step_guard
 #print axioms Feelite.ProgramProof.fixed_host
 #print axioms Feelite.ProgramProof.fixed_program
 #print axioms Feelite.ProgramProof.host

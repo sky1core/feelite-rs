@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 use super::{
     builtin_binding::IntegerSlots,
-    builtin_collection::{checked_list, failure, require_list, require_list_collection},
+    builtin_collection::{ListBuilder, failure, require_list},
     *,
 };
 use crate::syntax::{BooleanListBuiltin, ListBuiltin as L};
@@ -41,10 +41,6 @@ fn position(
     } else {
         offset
     })
-}
-
-fn shrink_rows<'a>(rows: impl IntoIterator<Item = &'a Value>) -> Value {
-    Value::List(Collection::of_values(rows.into_iter().cloned().collect()))
 }
 
 fn count(rows: &[Value]) -> Value {
@@ -87,6 +83,7 @@ fn sublist<'a>(
 }
 
 pub(super) fn evaluate(
+    state: &mut Evaluation<'_>,
     operation: L,
     name: &str,
     span: Span,
@@ -100,10 +97,10 @@ pub(super) fn evaluate(
 
             Ok(count(list))
         }
-        L::Sublist => Ok(shrink_rows(args)),
+        L::Sublist => state.list(span, name, args.to_vec()),
         L::Append | L::InsertBefore => {
-            let list = require_list_collection(span, name, &args[0])?;
-            let len = list.as_slice().len();
+            let list = list()?;
+            let len = list.len();
             let (at, extra) = if operation == L::Append {
                 (len, &args[1..])
             } else {
@@ -112,19 +109,22 @@ pub(super) fn evaluate(
                     std::slice::from_ref(&args[2]),
                 )
             };
-            list.inserted(at, extra)
-                .map(Value::List)
-                .map_err(|limit| super::collection_size_limit(limit, span, name))
+            let (before, after) = list.split_at(at);
+            state.list(span, name, [before, extra, after].concat())
         }
         L::Remove => {
             let list = list()?;
             let at = position(span, name, integer, list.len())?;
-            Ok(shrink_rows(list[..at].iter().chain(&list[at + 1..])))
+            state.list(
+                span,
+                name,
+                list[..at].iter().chain(&list[at + 1..]).cloned().collect(),
+            )
         }
         L::Replace => {
             let list = list()?;
             let at = position(span, name, integer, list.len())?;
-            checked_list(
+            state.list(
                 span,
                 name,
                 list[..at]
@@ -138,31 +138,37 @@ pub(super) fn evaluate(
         L::Reverse => {
             let list = list()?;
 
-            Ok(shrink_rows(list.iter().rev()))
+            state.list(span, name, list.iter().rev().cloned().collect())
         }
         L::Flatten => {
             let rows = list()?;
             let layout = args[0].layout();
 
-            Ok(flatten(rows, layout.height))
+            flatten(state, span, name, rows, layout.height)
         }
     }
 }
 
-fn flatten(rows: &[Value], depth: usize) -> Value {
-    let mut values = Vec::new();
+fn flatten(
+    state: &mut Evaluation<'_>,
+    span: Span,
+    name: &str,
+    rows: &[Value],
+    depth: usize,
+) -> EvaluationResult<Value> {
+    let mut values = ListBuilder::new();
     let mut frames = Vec::with_capacity(depth);
     frames.push(rows.iter());
     while let Some(frame) = frames.last_mut() {
         match frame.next() {
             Some(Value::List(list)) => frames.push(list.as_slice().iter()),
-            Some(value) => values.push(value.clone()),
+            Some(value) => values.push(state, span, name, value.clone())?,
             None => {
                 frames.pop();
             }
         }
     }
-    Value::List(Collection::of_values(values))
+    values.finish(state, span, name)
 }
 
 pub(super) fn evaluate_boolean(items: &[Value], mode: BooleanListBuiltin) -> Value {

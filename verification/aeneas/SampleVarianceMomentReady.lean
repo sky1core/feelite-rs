@@ -4,6 +4,7 @@ import DivisionNormalize
 
 namespace Feelite.SampleVarianceMoment
 
+open Aeneas.Std
 open SampleVarianceMomentSpec
 open DivisionCorePremises (wordsValue)
 
@@ -17,8 +18,9 @@ theorem ready_with_division : ReadyWithDivisionStatement := by
   obtain ⟨input, t, r, tail, sticky, prepared, steps⟩ :=
     ScaledRadicand.preparation_with_division contracts s d i j k h positive drop grow room
   refine ⟨input, t, r, tail, sticky, prepared, steps, ?_⟩
-  let numerator := SquareRootMidpointSpec.num (wordsValue input.val) d t k.val tail
-  let denominator := SquareRootMidpointSpec.den d k.val
+  let numerator := SquareRootMidpointSpec.num (wordsValue input.val) (core.convert.num.FromU128U64.from d)
+    (core.convert.num.FromU128U64.from t) k.val tail
+  let denominator := SquareRootMidpointSpec.den (core.convert.num.FromU128U64.from d) k.val
   have gap : (i : Int) - (j : Int) = e + 2 * (scale : Int) := by
     dsimp [i, j, shift]
     omega
@@ -38,7 +40,7 @@ theorem ready_with_division : ReadyWithDivisionStatement := by
   calc
     (numerator : ℚ) * ((d.val : ℚ) * 10 ^ j) =
         (a : ℚ) * 10 ^ i * (denominator : ℚ) := by
-      simpa only [Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat, words] using
+      simpa only [Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat, words, core.convert.num.FromU128U64.from_val_eq] using
         congrArg (fun n : Nat => (n : ℚ)) prepared.scale.value
     _ = ((a : ℚ) * (10 : ℚ) ^ e) * 10 ^ (2 * scale) * 10 ^ j *
         (denominator : ℚ) := by

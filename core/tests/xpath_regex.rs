@@ -67,7 +67,11 @@ fn an_empty_iteration_can_change_what_a_backreference_reads() {
             ),
         ] {
             let value = compile(&source).unwrap().evaluate_value().unwrap();
-            assert_eq!(value.to_json().unwrap(), matched.as_bytes(), "{source}");
+            assert_eq!(
+                value.to_json(usize::MAX).unwrap(),
+                matched.as_bytes(),
+                "{source}"
+            );
         }
     }
     for (pattern, input, expected) in [

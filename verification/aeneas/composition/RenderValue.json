@@ -1,6 +1,19 @@
 {
   "absent": [],
-  "conclusions": {},
+  "conclusions": {
+    "Feelite.RenderText.write": [
+      "Feelite.RenderText.Continues",
+      "Feelite.RenderText.writeCalls"
+    ],
+    "Feelite.RenderText.number": [
+      "Feelite.RenderText.Continues",
+      "Feelite.RenderText.writeCalls"
+    ],
+    "Feelite.RenderValue.number": [
+      "Feelite.RenderValue.ResultFor",
+      "Feelite.RenderText.writeCalls"
+    ]
+  },
   "kinds": {
     "axiom": [],
     "def": [
@@ -8,7 +21,6 @@
       "Feelite.RenderText.outcome",
       "Feelite.DecimalTextRenderingSpec.Plain",
       "RenderExtract.eval.conversion.StringRendering.advance",
-      "RenderExtract.eval.conversion.StringRendering.limited",
       "RenderExtract.eval.conversion.StringRendering.write",
       "RenderExtract.eval.conversion.render_string",
       "RenderExtract.eval.conversion.render_string_loop",
@@ -21,7 +33,18 @@
       "feelite.number.Number.public_domain",
       "feelite.number.Number.render_checked_digits",
       "feelite.number.decimal_text.PlainDecimal.as_bytes",
-      "feelite.number.decimal_text.PlainDecimal.as_str"
+      "feelite.number.decimal_text.PlainDecimal.as_str",
+      "RenderExtract.eval.state.Evaluation.string",
+      "BinaryExtract.eval.state.Evaluation.spend_memory",
+      "BinaryExtract.eval.state.Evaluation.impl.memory_remaining",
+      "Feelite.RenderText.AppendReturns",
+      "Feelite.RenderText.AppendsReturn",
+      "Feelite.RenderText.Continues",
+      "Feelite.RenderText.appendCalls",
+      "Feelite.RenderText.writeCalls",
+      "Feelite.RenderValue.ShareReturns",
+      "Feelite.RestatementView.Run",
+      "Feelite.RenderValue.ResultFor"
     ],
     "inductive": [],
     "thm": [
@@ -29,9 +52,7 @@
       "Feelite.DecimalClassificationProved.Calls.contracts",
       "Feelite.DecimalConversion.Calls.contracts",
       "Feelite.RenderText.bytes",
-      "Feelite.RenderText.capacity",
       "Feelite.RenderText.fits",
-      "Feelite.RenderValue.Library.reserved",
       "Feelite.RenderValue.call",
       "Feelite.RenderValue.enter",
       "Feelite.RenderValue.finish",

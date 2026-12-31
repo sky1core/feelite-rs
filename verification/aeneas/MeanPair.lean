@@ -201,7 +201,7 @@ theorem median_result (even : MeanBoundary.Checks.even)
     · exact narrow.2)
   let scale := scaleOf p.environment
   let q := toRational (RestatementView.stored a) + toRational (RestatementView.stored b)
-  obtain ⟨high, low, h, l, k, r, picked, selected, read, _middle, ret, best, result, _, _⟩ :=
+  obtain ⟨high, low, h, l, k, r, picked, selected, read, _middle, ret, best, result, _, _, _⟩ :=
     even digits option lib slots (SumCost.pair a b) [a, b]
       [RestatementView.stored a, RestatementView.stored b] scale span op
       numbers rfl (show 0 < 2 by decide) (show 2 % 2 = 0 by decide) scaleBound values reading selection left
@@ -225,14 +225,9 @@ theorem median_result (even : MeanBoundary.Checks.even)
     · simp only [le, ite_false, Prod.mk.injEq] at order
       simp [← order.1, ← order.2, q, add_comm]
   rw [sum] at best result
-  have evaluatePair :
-      StackExtract.eval.builtin_aggregate.evaluate slots (.Numeric .Median (SumCost.pair a b)) scale span op =
-      MeanDispatch.median slots (SumCost.pair a b) scale span op := by
-    rw [MeanDispatch.middle_selection]
-    rfl
   refine ⟨k, r, call, best, result, ?_⟩
-  rw [← evaluatePair, MeanDispatch.middle_selectionEven_holds slots (SumCost.pair a b) scale span op high low
-    (by simp [SumCost.pair, Slice.from_val]) picked, ret, Std.bind_ok]
+  change MeanDispatch.medianEvenKernel low high (scaleOf p.environment) = .ok r at ret
+  simp only [MeanDispatch.median, picked, ret, Std.bind_ok, Std.uncurry_apply_pair]
 
 private theorem pair_computes (average : MeanBoundary.Checks.average) (even : MeanBoundary.Checks.even)
     (digits : Feelite.PublicClassificationPremises.StorageContracts DecimalClassificationProved.Calls True)

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 pub(crate) use crate::limits::MAX_VALUE_DEPTH as MAX_DEPTH;
-use crate::limits::{MAX_VALUE_BYTES, MAX_VALUE_ITEMS, MAX_VALUE_STRING_BYTES};
 #[cfg(test)]
 use crate::{BindingError, Environment};
 use crate::{Diagnostic, Number, number::literal, syntax};
@@ -93,54 +92,16 @@ impl<T> Collection<T> {
     }
 }
 
-impl Collection<Entry> {
-    pub(crate) fn of_entries(entries: Vec<Entry>) -> Self {
-        let mut layout = ValueLayout::empty();
-        for Entry { name, value } in &entries {
-            layout.push(value.layout(), value.kind(), Some(name));
-        }
-        Self::with_layout(entries, layout)
-    }
-}
-
-impl Collection<Value> {
-    pub(crate) fn of_values(values: Vec<Value>) -> Self {
-        let mut layout = ValueLayout::empty();
-        for value in &values {
-            layout.push(value.layout(), value.kind(), None);
-        }
-        Self::with_layout(values, layout)
-    }
-
-    pub(crate) fn inserted(&self, at: usize, extra: &[Value]) -> Result<Self, SizeLimit> {
-        let mut layout = self.layout();
-        for value in extra {
-            layout.push_checked(value.layout(), value.kind(), None)?;
-        }
-        let (before, after) = self.as_slice().split_at(at);
-        let rows = [before, extra, after].concat();
-        if layout.numeric_domain.is_some() {
-            layout.numeric_domain = rows.iter().find_map(Value::numeric_domain);
-        }
-        Ok(Self::with_layout(rows, layout))
-    }
-}
-
 #[derive(Clone, Copy)]
 pub(crate) struct LayoutUse {
     pub(crate) items: usize,
     pub(crate) bytes: usize,
-    pub(crate) largest_string: usize,
 }
 
 impl LayoutUse {
     pub(crate) const ATOM_BYTES: usize = 1;
-    pub(crate) const fn scalar(bytes: usize, largest_string: usize) -> Self {
-        Self {
-            items: 1,
-            bytes,
-            largest_string,
-        }
+    pub(crate) const fn scalar(bytes: usize) -> Self {
+        Self { items: 1, bytes }
     }
 
     pub(crate) fn append(self, next: Self, key_bytes: usize) -> Self {
@@ -150,7 +111,6 @@ impl LayoutUse {
                 .bytes
                 .saturating_add(key_bytes)
                 .saturating_add(next.bytes),
-            largest_string: self.largest_string.max(next.largest_string),
         }
     }
 }
@@ -185,12 +145,7 @@ impl Kinds {
 }
 
 #[derive(Clone, Copy)]
-pub(crate) enum SizeLimit {
-    Items,
-    Bytes,
-    Strings,
-    Depth,
-}
+pub(crate) struct DepthLimit;
 
 #[derive(Clone, Copy)]
 pub(crate) struct ValueLayout {
@@ -205,15 +160,9 @@ pub(crate) struct ValueLayout {
 }
 
 impl ValueLayout {
-    pub(crate) fn check_size(&self) -> Result<(), SizeLimit> {
+    pub(crate) fn check_depth(&self) -> Result<(), DepthLimit> {
         if self.height > MAX_DEPTH {
-            Err(SizeLimit::Depth)
-        } else if self.usage.items > MAX_VALUE_ITEMS {
-            Err(SizeLimit::Items)
-        } else if self.usage.largest_string > MAX_VALUE_STRING_BYTES {
-            Err(SizeLimit::Strings)
-        } else if self.usage.bytes > MAX_VALUE_BYTES {
-            Err(SizeLimit::Bytes)
+            Err(DepthLimit)
         } else {
             Ok(())
         }
@@ -225,7 +174,7 @@ impl ValueLayout {
     }
 
     pub(crate) const fn empty() -> Self {
-        Self::scalar(LayoutUse::scalar(0, 0))
+        Self::scalar(LayoutUse::scalar(0))
     }
 
     const fn scalar(usage: LayoutUse) -> Self {
@@ -250,16 +199,14 @@ impl ValueLayout {
         child: Self,
         kind: ValueKind,
         key: Option<&str>,
-    ) -> Result<(), SizeLimit> {
+    ) -> Result<(), DepthLimit> {
         let next = self.with_child_size(child, key.map_or(0, str::len));
-        next.check_size()?;
+        next.check_depth()?;
         self.push_sized(child, kind, key, next.usage, next.height);
         Ok(())
     }
 
     fn child_size(&self, child: Self, key_bytes: usize) -> (LayoutUse, usize) {
-        // Shared children are counted once per occurrence. Saturation is
-        // fail-closed: all public and evaluator limits are below usize::MAX.
         (
             self.usage.append(child.usage, key_bytes),
             self.height.max(child.height.saturating_add(1)),
@@ -334,22 +281,22 @@ impl Value {
     pub(crate) fn layout(&self) -> ValueLayout {
         match self {
             Self::Null | Self::Boolean(_) => {
-                ValueLayout::scalar(LayoutUse::scalar(LayoutUse::ATOM_BYTES, 0))
+                ValueLayout::scalar(LayoutUse::scalar(LayoutUse::ATOM_BYTES))
             }
             Self::String(text) => {
                 let bytes = text.len();
-                ValueLayout::scalar(LayoutUse::scalar(bytes, bytes))
+                ValueLayout::scalar(LayoutUse::scalar(bytes))
             }
             Self::Number(n) => {
                 let numeric_domain = n.public_domain().err();
                 ValueLayout {
                     numeric_domain,
-                    ..ValueLayout::scalar(LayoutUse::scalar(crate::number::LOGICAL_NUMBER_BYTES, 0))
+                    ..ValueLayout::scalar(LayoutUse::scalar(crate::number::LOGICAL_NUMBER_BYTES))
                 }
             }
             Self::Function(_) => ValueLayout {
                 contains_function: true,
-                ..ValueLayout::scalar(LayoutUse::scalar(LayoutUse::ATOM_BYTES, 0))
+                ..ValueLayout::scalar(LayoutUse::scalar(LayoutUse::ATOM_BYTES))
             },
             Self::List(collection) => collection.layout(),
             Self::Context(collection) => collection.layout(),
@@ -435,9 +382,6 @@ impl Value {
     }
 
     pub fn new_string(bytes: &[u8]) -> Result<Self, ValueBuildError> {
-        if bytes.len() > MAX_VALUE_STRING_BYTES {
-            return Err(ValueBuildError::ResourceLimit);
-        }
         let text = std::str::from_utf8(bytes).map_err(|_| ValueBuildError::InvalidValue)?;
         Ok(Self::String(text.into()))
     }
@@ -466,13 +410,8 @@ impl Value {
 
     pub fn new_context(entries: Vec<Entry>) -> Result<Self, ValueBuildError> {
         let mut layout = ValueLayout::empty();
-        // Bound each accepted prefix before investing in key indexing.
         let mut keys = BTreeSet::default();
         for entry in &entries {
-            let key_bytes = entry.name.len();
-            if key_bytes > MAX_VALUE_STRING_BYTES {
-                return Err(ValueBuildError::ResourceLimit);
-            }
             if !syntax::identifier(&entry.name) {
                 return Err(ValueBuildError::InvalidValue);
             }
@@ -519,10 +458,10 @@ mod tests {
             entry("é", Value::from(4)),
         ])
         .unwrap();
-        assert_eq!(names.get("한").unwrap().to_json().unwrap(), b"1");
-        assert_eq!(names.get("가").unwrap().to_json().unwrap(), b"2");
-        assert_eq!(names.get("각").unwrap().to_json().unwrap(), b"3");
-        assert_eq!(names.get("é").unwrap().to_json().unwrap(), b"4");
+        assert_eq!(names.get("한").unwrap().to_json(usize::MAX).unwrap(), b"1");
+        assert_eq!(names.get("가").unwrap().to_json(usize::MAX).unwrap(), b"2");
+        assert_eq!(names.get("각").unwrap().to_json(usize::MAX).unwrap(), b"3");
+        assert_eq!(names.get("é").unwrap().to_json(usize::MAX).unwrap(), b"4");
         for key in ["A", " a", "missing"] {
             assert!(context.get(key).is_none());
         }
@@ -567,44 +506,6 @@ mod tests {
             Value::new_context(vec![entry("a", Value::Null), entry("a", Value::Null)]),
             Err(ValueBuildError::DuplicateContextKey)
         ));
-    }
-
-    #[test]
-    fn construction_refuses_excess_combined_payload_and_key_bytes() {
-        let chunk = Value::new_string(&[b'x'; 60_000]).unwrap();
-        let payload = Value::new_list(vec![chunk; 17]).unwrap();
-        assert!(matches!(
-            Value::new_context(vec![entry(&"a".repeat(50_000), payload)]),
-            Err(ValueBuildError::ResourceLimit)
-        ));
-    }
-
-    #[test]
-    fn construction_refuses_excess_items_with_shared_children() {
-        let mut value = Value::Null;
-        for _ in 0..14 {
-            value = Value::new_list(vec![value.clone(), value]).unwrap();
-        }
-        assert!(matches!(
-            Value::new_list(vec![value; 4]),
-            Err(ValueBuildError::ResourceLimit)
-        ));
-    }
-
-    // Expanded bytes include every occurrence.
-    #[test]
-    fn list_constructor_counts_bytes_of_shared_and_distinct_children() {
-        let text = vec![b'x'; 60_000];
-        let child = Value::new_string(&text).unwrap();
-        for list in [
-            vec![child; 20],
-            (0..20).map(|_| Value::new_string(&text).unwrap()).collect(),
-        ] {
-            assert!(matches!(
-                Value::new_list(list),
-                Err(ValueBuildError::ResourceLimit)
-            ));
-        }
     }
 
     #[test]
@@ -736,7 +637,7 @@ fn numeric_text_ingress_does_not_implicitly_round_or_accept_padding_past_limits(
                 .unwrap()
                 .evaluate_value()
                 .unwrap()
-                .to_json()
+                .to_json(usize::MAX)
                 .unwrap(),
             b"-0.1"
         );
@@ -754,7 +655,7 @@ fn numeric_text_ingress_does_not_implicitly_round_or_accept_padding_past_limits(
             .unwrap()
             .evaluate_value()
             .unwrap()
-            .to_json()
+            .to_json(usize::MAX)
             .unwrap(),
         format!("-12.{}", "1".repeat(36)).as_bytes()
     );

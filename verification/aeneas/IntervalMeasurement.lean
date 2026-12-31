@@ -53,7 +53,8 @@ private theorem stored (a b z : ValueLayout) (k : ValueKind) (usage : LayoutUse)
 
 
 def Valid (xs : alloc.vec.Vec Value) (sz : Size) : Prop :=
-  xs.val.length < sz.layout.usage.items.val ∧ sz.layout.usage.items.val < Usize.max
+  min Usize.max (xs.val.length + 1) ≤ sz.layout.usage.items.val ∧
+    sz.layout.height ≤ StackExtract.limits.MAX_VALUE_DEPTH
 
 def positive (c : ValueLayout) : Prop := 0 < c.usage.items.val ∧ 0 < c.height.val
 
@@ -82,22 +83,11 @@ private theorem child (v : Value) (h : Measured v) (c : ValueLayout)
     change 0 < (1#usize).val ∧ 0 < (1#usize).val
     decide
 
-private theorem bounded (z : ValueLayout)
-    (check : StackExtract.value.ValueLayout.check_size z = .ok (.Ok ())) : z.usage.items.val < Usize.max := by
-  unfold StackExtract.value.ValueLayout.check_size at check
-  split at check
-  · simp only [Result.ok.injEq, reduceCtorEq] at check
-  split at check
-  · simp only [Result.ok.injEq, reduceCtorEq] at check
-  next h =>
-    have le : z.usage.items.val ≤ (100000#usize).val := not_lt.mp h
-    exact lt_of_le_of_lt le (by scalar_tac)
-
 private theorem measures (a c z : ValueLayout) (k : ValueKind)
     (run : StackExtract.value.ValueLayout.push_checked a c k none = .ok (.Ok (), z)) :
     z.usage.items = core.num.Usize.saturating_add a.usage.items c.usage.items ∧
     z.height = core.cmp.impls.OrdUsize.max a.height (core.num.Usize.saturating_add c.height 1#usize) ∧
-    z.usage.items.val < Usize.max := by
+    z.height ≤ StackExtract.limits.MAX_VALUE_DEPTH := by
   unfold StackExtract.value.ValueLayout.push_checked at run
   obtain ⟨key, _, run⟩ := invert run
   obtain ⟨next, source, run⟩ := invert run
@@ -114,7 +104,12 @@ private theorem measures (a c z : ValueLayout) (k : ValueKind)
     obtain ⟨usage, ht⟩ := stored a c written k next.usage next.height push
     subst z
     rw [usage, ht]
-    refine ⟨?_, ?_, bounded next check⟩ <;>
+    have depth : next.height ≤ StackExtract.limits.MAX_VALUE_DEPTH := by
+      unfold StackExtract.value.ValueLayout.check_depth at check
+      split at check
+      · cases (Result.ok_injective check)
+      · exact le_of_not_gt ‹¬ next.height > StackExtract.limits.MAX_VALUE_DEPTH›
+    refine ⟨?_, ?_, depth⟩ <;>
       simp only [StackExtract.value.ValueLayout.with_child_size, StackExtract.value.ValueLayout.child_size,
         StackExtract.value.LayoutUse.append, lift, Std.bind_ok, Std.uncurry_apply_pair,
         Result.ok.injEq] at source <;> rw [← source]
@@ -130,13 +125,14 @@ theorem grow (output : ListBuilder) (v : Value) (sz : Size) (ho : room output.va
   obtain ⟨⟨r, z⟩, push, run⟩ := invert run
   simp only [Std.uncurry_apply_pair, Result.ok.injEq, Prod.mk.injEq] at run
   obtain ⟨rfl, rfl⟩ := run
-  obtain ⟨items, ht, max⟩ := measures output.logical_size.layout c z k push
+  obtain ⟨items, ht, depth⟩ := measures output.logical_size.layout c z k push
   obtain ⟨ci, ch⟩ := child v m c layout
-  obtain ⟨base, cap⟩ := h
-  refine ⟨⟨?_, max⟩, ?_⟩
+  have base := h.1
+  refine ⟨⟨?_, depth⟩, ?_⟩
   · have count : z.usage.items.val =
         min Usize.max (output.logical_size.layout.usage.items.val + c.usage.items.val) := by
       rw [items, BinaryText.total]
+    rw [count]
     simp only [extend, alloc.vec.Vec.from_val, List.length_concat]
     omega
   · change z.height ≠ 1#usize

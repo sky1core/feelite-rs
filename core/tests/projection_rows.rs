@@ -177,7 +177,12 @@ fn context_lookup_and_projections_select_the_last_full_key() {
     )
     .unwrap();
     let list = Value::new_list(vec![rows.clone(), rows.clone()]).unwrap();
-    let env = Environment::new(["x", "xs", "key"]).unwrap();
+    let env = Environment::new(["x", "xs", "key"])
+        .unwrap()
+        .with_evaluation_limits(feelite::EvaluationLimits {
+            data_units: 1 << 20,
+            ..Default::default()
+        });
     let input = env
         .prepare_input([
             ("x", rows),
@@ -195,7 +200,7 @@ fn context_lookup_and_projections_select_the_last_full_key() {
         let EvaluationOutcome::Value(output) = output else {
             panic!("expected a value for {source}: {output:?}");
         };
-        assert_eq!(output.to_json().unwrap(), expected, "{source}");
+        assert_eq!(output.to_json(usize::MAX).unwrap(), expected, "{source}");
     }
     let (wide, key) = wide_lookup(18_000);
     let input = env

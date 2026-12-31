@@ -28,6 +28,23 @@ pub enum DivisionMode {
     Ceil,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct EvaluationLimits {
+    pub memory_bytes: usize,
+    pub steps: usize,
+    pub data_units: usize,
+}
+
+impl Default for EvaluationLimits {
+    fn default() -> Self {
+        Self {
+            memory_bytes: 256 << 20,
+            steps: 100_000_000,
+            data_units: 100 << 20,
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct Environment {
     pub(crate) names: Arc<[Arc<str>]>,
@@ -36,6 +53,7 @@ pub struct Environment {
     pub(crate) callbacks: Arc<[host_callbacks::ValidHostFunction]>,
     pub(crate) automatic_rounding_scale: DecimalScale,
     pub(crate) division_mode: DivisionMode,
+    pub(crate) evaluation_limits: EvaluationLimits,
 }
 
 pub(crate) struct EnvironmentIdentity;
@@ -101,7 +119,13 @@ impl Environment {
             callbacks: Arc::from([]),
             automatic_rounding_scale: DecimalScale::DEFAULT,
             division_mode: DivisionMode::default(),
+            evaluation_limits: EvaluationLimits::default(),
         })
+    }
+
+    pub fn with_evaluation_limits(mut self, limits: EvaluationLimits) -> Self {
+        self.evaluation_limits = limits;
+        self
     }
 
     pub fn with_host_functions(
@@ -150,7 +174,7 @@ impl Environment {
             let std::collections::hash_map::Entry::Vacant(entry) = slots.entry(slot) else {
                 return Err(BindingError::DuplicateInput);
             };
-            self.shapes[slot].check_prepared_value(&value)?;
+            self.shapes[slot].check_prepared_value(&value, self.evaluation_limits.data_units)?;
             entry.insert(value);
         }
         Ok(PreparedInput {
@@ -195,7 +219,8 @@ impl PreparedInput {
     pub fn set(&mut self, name: &str, value: Value) -> Result<(), BindingError> {
         let environment = &self.backing.environment;
         let slot = environment.slot(name)?;
-        environment.shapes[slot].check_prepared_value(&value)?;
+        environment.shapes[slot]
+            .check_prepared_value(&value, environment.evaluation_limits.data_units)?;
         Arc::make_mut(&mut self.backing).slots.insert(slot, value);
         Ok(())
     }
@@ -244,10 +269,14 @@ mod tests {
         let fits_shape = context(&["a"]);
 
         assert_eq!(
-            shape.check_prepared_value(&excess),
+            shape.check_prepared_value(&excess, EvaluationLimits::default().data_units),
             Err(BindingError::InvalidValue)
         );
-        assert!(shape.check_prepared_value(&fits_shape).is_ok());
+        assert!(
+            shape
+                .check_prepared_value(&fits_shape, EvaluationLimits::default().data_units)
+                .is_ok()
+        );
 
         let env = Environment::from_declarations([Declaration::new("x", shape)]).unwrap();
         assert!(matches!(
@@ -298,7 +327,7 @@ mod tests {
             program
                 .evaluate_prepared_value(&input.clone())
                 .unwrap()
-                .to_json()
+                .to_json(usize::MAX)
                 .unwrap(),
             b"2"
         );

@@ -1,13 +1,14 @@
 import RestatementView
 import RenderNested
 import PowerCharge
+import BinaryText
 
 namespace Feelite.RenderCharge
 
 open Aeneas Aeneas.Std RenderExtract
 open RenderExtract.value (Value ValueLayout Entry Collection)
 open RenderExtract.eval.conversion (render_string)
-open RenderNested (Root Capacity Outcome Consistent)
+open RenderNested (Root Outcome Consistent)
 open RenderFrames (Library)
 open PowerBudgetExtract.eval.state (Evaluation)
 open PowerBinary (charge reports)
@@ -59,34 +60,12 @@ theorem measure (access : Access)
   simp only [Std.bind_ok, Std.uncurry_apply_pair]
 
 def amount (layout : ValueLayout) :=
-  layout.usage.items.val / 64 + layout.usage.bytes.val / 256
+  BinaryText.unitCount layout.usage.items layout.usage.bytes
 
 theorem units (layout : ValueLayout) :
     ∃ u : Usize, eval.data_units layout.usage.items layout.usage.bytes = .ok u ∧
-      u.val = amount layout := by
-  obtain ⟨i, hi, iv⟩ := DivisionProof.checked
-    (Usize.div_spec layout.usage.items (y := 64#usize) (by decide))
-  obtain ⟨j, hj, jv⟩ := DivisionProof.checked
-    (Usize.div_spec layout.usage.bytes (y := 256#usize) (by decide))
-  obtain ⟨u, hu, uv⟩ := DivisionProof.checked (Usize.add_spec (x := i) (y := j) (by scalar_tac))
-  refine ⟨u, ?_, ?_⟩
-  · rw [eval.data_units, hi, Std.bind_ok, hj, Std.bind_ok, hu]
-  · rw [uv, iv, jv]; rfl
-
-theorem total {span : Span} {v : Value} {layout : ValueLayout} {run} (result : Outcome span v layout run) :
-    ∃ reply, run = .ok reply := by
-  unfold Outcome at result
-  split at result
-  · obtain ⟨_, _, h⟩ := result
-    exact ⟨_, h⟩
-  split at result
-  · exact ⟨_, result⟩
-  obtain ⟨_, _, finished⟩ := result
-  unfold RenderSpelling.ResultFor at finished
-  split at finished
-  · obtain ⟨_, _, h⟩ := finished
-    exact ⟨_, h⟩
-  · exact ⟨_, finished⟩
+      u.val = amount layout :=
+  BinaryText.data_units layout.usage.items layout.usage.bytes
 
 inductive Metered : Value → Prop where
   | list (a) : Metered (.List a)
@@ -101,7 +80,7 @@ theorem dispatch (access : Access) (state : Evaluation) (span : Span)
     (acc : PowerBudgetExtract.eval.account_data state span (toStr "string") u = .ok (debit, t)) :
     eval.finish_conversion state .String s span =
       (match debit with
-       | .Ok _ => Std.bind (render_string s span) (fun reply => .ok (reply, t))
+       | .Ok _ => render_string s span t
        | .Err f => Std.bind (PowerBinary.convert f) (fun e => .ok (.Err e, t))) := by
   obtain ⟨len, get⟩ := RenderValue.argument arg
   have single := access.single v s arg
@@ -120,25 +99,24 @@ abbrev Reply := core.result.Result Value feelite.eval.failure.EvaluationFailure
 
 def Paid (state : Evaluation) (span : Span) (s : Slice Value) (v : Value)
     (layout : ValueLayout) (stop : Bool)
-    (cost : Nat) (outcome : Result Reply → Prop) : Prop :=
+    (cost : Nat) (outcome : Evaluation → Result RenderValue.Packet → Prop) : Prop :=
     let run := eval.finish_conversion state .String s span
     ∃ u : Usize, u.val = cost ∧
       match spend stop state.operations u with
       | .inl left =>
         (layout.numeric_domain = none → layout.contains_function = false →
           ContainsWide v → RestatementView.WideReads) →
-        ∃ reply, run = .ok (reply, {state with operations := left}) ∧
-          outcome (.ok reply)
+        outcome {state with operations := left} run
       | .inr e =>
         ∃ f, run = .ok (.Err f, state) ∧ reports span (toStr "string") (.Err f) (ended e)
 
 theorem paid (access : Access) (text : PowerDiagnostics.Text) (opt : OptionResult)
     (state : Evaluation) (span : Span) (s : Slice Value) (v : Value) (layout : ValueLayout) (stop : Bool)
     (meter : Metered v) (view : Value.layout v = .ok layout) (arg : s.val = [v])
-    (test : amount layout ≠ 0 → Checked state stop) (outcome : Result Reply → Prop)
-    (render : (layout.numeric_domain = none → layout.contains_function = false →
+    (test : amount layout ≠ 0 → Checked state stop) (outcome : Evaluation → Result RenderValue.Packet → Prop)
+    (render : ∀ (t : Evaluation), (layout.numeric_domain = none → layout.contains_function = false →
       ContainsWide v → RestatementView.WideReads) →
-        ∃ reply, render_string s span = .ok reply ∧ outcome (.ok reply)) :
+        outcome t (render_string s span t)) :
     Paid state span s v layout stop (amount layout) outcome := by
   obtain ⟨u, cost, eq⟩ := units layout
   have check : u ≠ 0#usize → Checked state stop := by
@@ -157,27 +135,23 @@ theorem paid (access : Access) (text : PowerDiagnostics.Text) (opt : OptionResul
   | inl left =>
     simp only [spent] at debit
     intro reads
-    obtain ⟨reply, done, correct⟩ := render reads
-    refine ⟨reply, ?_, correct⟩
     rw [run _ _ debit]
-    simp only [done, Std.bind_ok]
+    exact render {state with operations := left} reads
 
 def Checks.nested : Prop :=
-  Library → Access → Capacity → PowerDiagnostics.Text → DecimalConversion.Calls → OptionResult →
+  Library → Access → PowerDiagnostics.Text → DecimalConversion.Calls → OptionResult →
   ∀ (state : Evaluation) (span : Span) (s : Slice Value) (v : Value) (layout : ValueLayout) (stop : Bool),
     Root v layout → s.val = [v] → Consistent v layout → (amount layout ≠ 0 → Checked state stop) →
-    Paid state span s v layout stop (amount layout) (Outcome span v layout)
+    Paid state span s v layout stop (amount layout) (fun t => Outcome t span v layout)
 
 theorem nested : Checks.nested := by
-  intro lib access cap text c opt state span s v layout stop root arg valid test
+  intro lib access text c opt state span s v layout stop root arg valid test
   have view : Value.layout v = .ok layout := by
     cases root <;> simp only [Value.layout, Collection.layout, lib.view, Std.bind_ok]
   have meter : Metered v := by cases root <;> constructor
   apply paid access text opt state span s v layout stop meter view arg test
-  intro reads
-  have result := RenderNested.container lib cap text c.contracts span s v layout root arg valid reads
-  obtain ⟨reply, done⟩ := total result
-  exact ⟨reply, done, done ▸ result⟩
+  intro t reads
+  exact RenderNested.container lib text c.contracts t span s v layout root arg valid reads
 
 end
 end Feelite.RenderCharge

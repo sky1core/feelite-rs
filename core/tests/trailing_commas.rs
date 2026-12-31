@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 type Calls = Arc<Mutex<Vec<String>>>;
 
 fn json(value: &Value) -> String {
-    String::from_utf8(value.to_json().unwrap()).unwrap()
+    String::from_utf8(value.to_json(usize::MAX).unwrap()).unwrap()
 }
 
 // `t(x)` records and returns its argument; `h(a, b)` returns `[a, b]`.

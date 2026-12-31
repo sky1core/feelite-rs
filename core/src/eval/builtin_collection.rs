@@ -37,62 +37,66 @@ pub(super) struct ListBuilder {
 
 impl ListBuilder {
     pub(super) fn new() -> Self {
-        Self::with_capacity(0)
-    }
-
-    pub(super) fn with_capacity(capacity: usize) -> Self {
         Self {
-            values: Vec::with_capacity(capacity),
+            values: Vec::new(),
             logical_size: iteration_output::Size::new(),
         }
     }
 
-    pub(super) fn push(&mut self, span: Span, name: &str, value: Value) -> EvaluationResult<()> {
+    pub(super) fn push(
+        &mut self,
+        state: &mut Evaluation<'_>,
+        span: Span,
+        name: &str,
+        value: Value,
+    ) -> EvaluationResult<()> {
         self.logical_size
             .check_value(&value)
-            .map_err(|limit| super::collection_size_limit(limit, span, name))?;
+            .map_err(|_| collection_depth_limit(span, name))?;
+        state.spend_memory(span, name, size_of::<Value>())?;
         self.values.push(value);
         Ok(())
     }
 
-    pub(super) fn finish(self) -> Value {
-        Value::List(Collection::with_layout(
-            self.values,
-            self.logical_size.collection_layout(),
-        ))
+    pub(super) fn finish(
+        self,
+        state: &mut Evaluation<'_>,
+        span: Span,
+        name: &str,
+    ) -> EvaluationResult<Value> {
+        state.list_from(span, name, 0, || {
+            (self.values, self.logical_size.collection_layout())
+        })
     }
-}
-
-pub(super) fn checked_list(span: Span, name: &str, values: Vec<Value>) -> EvaluationResult<Value> {
-    let list = Collection::of_values(values);
-    list.layout()
-        .check_size()
-        .map_err(|limit| super::collection_size_limit(limit, span, name))?;
-    Ok(Value::List(list))
 }
 
 fn list_items(args: &[Value]) -> impl Iterator<Item = &Value> {
     args.iter().filter_map(Value::as_list).flatten()
 }
 
-pub(super) fn concatenate(span: Span, name: &str, args: &[Value]) -> EvaluationResult<Value> {
+pub(super) fn concatenate(
+    state: &mut Evaluation<'_>,
+    span: Span,
+    name: &str,
+    args: &[Value],
+) -> EvaluationResult<Value> {
     let mut layout = ValueLayout::empty();
     let mut count = 0usize;
     for value in args {
         if let Value::List(list) = value {
             count = count.saturating_add(list.as_slice().len());
             layout.extend_list(list);
-            layout
-                .check_size()
-                .map_err(|limit| super::collection_size_limit(limit, span, name))?;
         }
     }
-    let mut rows = Vec::with_capacity(count);
-    rows.extend(list_items(args).cloned());
-    Ok(Value::List(Collection::with_layout(rows, layout)))
+    state.list_from(span, name, count, || {
+        let mut rows = Vec::with_capacity(count);
+        rows.extend(list_items(args).cloned());
+        (rows, layout)
+    })
 }
 
 pub(super) fn relation(
+    state: &mut Evaluation<'_>,
     relation: CR,
     name: &str,
     span: Span,
@@ -107,7 +111,7 @@ pub(super) fn relation(
         }
         CR::IndexOf => {
             let items = require_list(span, name, &args[0])?;
-            index_of(span, name, items, &args[1])
+            index_of(state, span, name, items, &args[1])
         }
         CR::Is => Ok(Value::Boolean(builtin_collection_equal::identical(
             &args[0], &args[1],
@@ -146,24 +150,29 @@ pub(super) fn range_relation(
     }
 }
 
-fn index_of(span: Span, name: &str, items: &[Value], needle: &Value) -> EvaluationResult<Value> {
-    let mut output = ListBuilder::new();
-    for index in builtin_collection_equal::matching_indices(items, needle) {
-        output.push(
-            span,
-            name,
-            Value::Number(Number::from_u64((index + 1) as u64)),
-        )?;
-    }
-    Ok(output.finish())
+fn index_of(
+    state: &mut Evaluation<'_>,
+    span: Span,
+    name: &str,
+    items: &[Value],
+    needle: &Value,
+) -> EvaluationResult<Value> {
+    let rows = builtin_collection_equal::matching_indices(items, needle)
+        .map(|index| Value::Number(Number::from_u64((index + 1) as u64)))
+        .collect();
+    state.list(span, name, rows)
 }
 
-pub(super) fn distinct_rows(span: Span, name: &str, args: &[Value]) -> EvaluationResult<Value> {
-    let mut output = ListBuilder::new();
-    for value in builtin_collection_equal::distinct(list_items(args)) {
-        output.push(span, name, value.clone())?;
-    }
-    Ok(output.finish())
+pub(super) fn distinct_rows(
+    state: &mut Evaluation<'_>,
+    span: Span,
+    name: &str,
+    args: &[Value],
+) -> EvaluationResult<Value> {
+    let rows = builtin_collection_equal::distinct(list_items(args))
+        .cloned()
+        .collect();
+    state.list(span, name, rows)
 }
 
 #[cfg(test)]
@@ -182,7 +191,7 @@ mod tests {
             let EvaluationOutcome::Value(value) = outcome else {
                 panic!("{outcome:?}")
             };
-            assert_eq!(value.to_json().unwrap(), b"[1,2,[3]]");
+            assert_eq!(value.to_json(usize::MAX).unwrap(), b"[1,2,[3]]");
         }
     }
 }

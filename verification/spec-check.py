@@ -633,9 +633,7 @@ def generate():
         else:
             add(text, "INVALID_VALUE", kind="COMPILE")
             add(f'number("{text}")', "INVALID_VALUE", kind=SEMANTIC_ERROR)
-    # Evaluation returns RESOURCE_LIMIT with no result when the value is
-    # too large.
-    add("for x in 1..100001 return x", "RESOURCE_LIMIT", kind="ERR")
+    add("count(for x in 1..100001 return x)", 100001)
     add("null", None)
     add("-null", None)
     add("[-null,1/0]", "DIVISION_BY_ZERO", kind=SEMANTIC_ERROR)

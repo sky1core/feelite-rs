@@ -1,6 +1,11 @@
 {
   "absent": [],
-  "conclusions": {},
+  "conclusions": {
+    "Feelite.RenderCharge.nested": [
+      "Feelite.RenderCharge.Paid",
+      "Feelite.RenderNested.Outcome"
+    ]
+  },
   "kinds": {
     "axiom": [],
     "def": [
@@ -23,7 +28,18 @@
       "RenderExtract.value.Value.layout",
       "RenderExtract.value.Value.numeric_domain",
       "feelite.number.Number.render_checked_digits",
-      "feelite.number.decimal_text.PlainDecimal.as_str"
+      "feelite.number.decimal_text.PlainDecimal.as_str",
+      "RenderExtract.eval.state.Evaluation.string",
+      "BinaryExtract.eval.state.Evaluation.spend_memory",
+      "BinaryExtract.eval.state.Evaluation.impl.memory_remaining",
+      "Feelite.RenderText.AppendReturns",
+      "Feelite.RenderText.AppendsReturn",
+      "Feelite.RenderText.Continues",
+      "Feelite.RenderFrames.thenCalls",
+      "Feelite.RenderSpelling.ResultFor",
+      "Feelite.RenderValue.ShareReturns",
+      "Feelite.RestatementView.Run",
+      "Feelite.RenderValue.ResultFor"
     ],
     "inductive": [
       "Feelite.RenderNested.Root",

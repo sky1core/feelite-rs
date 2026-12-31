@@ -5,7 +5,6 @@ namespace Feelite.VariancePlan
 
 open Aeneas Aeneas.Std Result ControlFlow
 open DivisionSpec (FixedExactDecimal exactValue)
-open MeanQuotientRunSpec (Divisor word)
 open VarianceCalculate (Iteration each Decimals)
 open VariancePreparation (width widths raw)
 open RootCall.eval.builtin_aggregate.variance (Plan)
@@ -52,7 +51,6 @@ theorem aligned (b : I64) (xs : List FixedExactDecimal) (it : Iter)
 
 open core.iter.traits.iterator (Iterator IteratorSliceIter)
 open core.iter.traits.collect.IntoIterator (Blanket)
-open RootCall.core.num.nonzero.NonZeroU64NonZeroU64Inner (saturating_add)
 open RootCall.eval.builtin_aggregate.variance.Plan.prepare
 open AggregateTerms (Input Reads)
 open IteratorItems (Yields)
@@ -75,16 +73,9 @@ def Minimum : Prop :=
     (xs = [] → RootCall.core.iter.traits.iterator.Iterator.min.default src core.cmp.OrdI64 it = .ok none) ∧
     ∀ x ∈ xs, (∀ y ∈ xs, x.val ≤ y.val) → RootCall.core.iter.traits.iterator.Iterator.min.default src core.cmp.OrdI64 it = .ok (some x)
 
-def Saturating : Prop :=
-  ∀ (n : Divisor) (k : U64), saturating_add n k = (do
-    let start ← core.num.nonzero.NonZero.get word n
-    let den ← core.num.nonzero.NonZero.new word (UScalar.saturating_add start k)
-    core.option.Option.unwrap den)
-
 structure Library : Prop where
   exponents : Maps FixedExactDecimal I64
   minimum : Minimum
-  saturating : Saturating
   iter : Iteration each
 
 variable {V I : Type}
@@ -140,29 +131,26 @@ theorem gather {src : Input V I} {input : V} (s : Slice Number) (ys : List Fixed
   rw [← equal]
   exact fill
 
-theorem agrees (lib : Library) (leaves : MeanQuotientRunSpec.Premises)
+theorem agrees (lib : Library)
     {src : Input V I} {input : V} (s : Slice Number) (ys : List FixedExactDecimal)
     (read : Reads src input s.val) (conv : Converted (raw s) ys)
     (reads : (∀ n ∈ s.val, IsNarrow n) ∨ WideReads) :
     Plan.prepare src s.len input = VariancePreparation.prepare s := by
-  obtain ⟨one, made, _⟩ := DecimalSqrt.min_run leaves
   obtain ⟨v, call, collect⟩ := gather s ys read conv reads
   obtain ⟨m, mapCall, minCall⟩ := minimum lib src v
   obtain ⟨iter, into, rest⟩ := lib.iter v
   unfold each at into
   unfold mapped exponent at minCall
   unfold exponent at mapCall
-  have sat := lib.saturating
-  unfold Saturating at sat
   have unwrap (o : Option I64) : core.option.Option.unwrap_or o 0#i64 = o.getD 0#i64 := by
     cases o <;> rfl
-  simp only [Plan.prepare, VariancePreparation.prepare, VariancePreparation.denominator, made,
-    Std.bind_ok, lift, core.slice.Slice.iter, call, collect, sat, mapCall, minCall, unwrap, into,
+  simp only [Plan.prepare, VariancePreparation.prepare, VariancePreparation.denominator,
+    Std.bind_ok, lift, core.slice.Slice.iter, call, collect, mapCall, minCall, unwrap, into,
     aligned _ _ _ rest, Std.bind_assoc]
 
 theorem prepared (lib : Library) (a : SampleRatioLeaves.Arithmetic)
     {src : Input V I} {input : V} {xs : List Number} (read : Reads src input xs)
-    (n : Usize) (len : n.val = xs.length) (two : 2 ≤ xs.length) (size : xs.length ≤ 2 ^ 20)
+    (n : Usize) (len : n.val = xs.length) (two : 2 ≤ xs.length)
     (valid : ∀ x ∈ AggregateTerms.raw xs, DecimalStorage.Fits 76 (exactValue x))
     (reads : (∀ n ∈ xs, IsNarrow n) ∨ WideReads) :
     ∃ p d, Plan.prepare src n input = .ok p ∧ VarianceCaller.Prepared (AggregateTerms.raw xs) p d := by
@@ -171,13 +159,12 @@ theorem prepared (lib : Library) (a : SampleRatioLeaves.Arithmetic)
   have count : n = s.len := by
     apply UScalar.eq_of_val_eq
     rw [Slice.len_val, Slice.length, vals, len]
-  have leaves := SampleRatioLeaves.premises a
   obtain ⟨ys, conv⟩ := SumGroups.convert SumGroups.padding (MeanGrouping.padding a.shared) (raw s)
   have readable : (∀ n ∈ s.val, IsNarrow n) ∨ WideReads := by rwa [vals]
-  rw [count, agrees lib leaves.mean s ys (by rwa [vals]) conv readable]
+  rw [count, agrees lib s ys (by rwa [vals]) conv readable]
   have data : raw s = AggregateTerms.raw xs := by rw [raw, vals]
   rw [← data] at valid ⊢
-  exact VariancePreparation.prepared a (by rwa [vals]) (by rwa [vals]) valid readable
+  exact VariancePreparation.prepared a (by rwa [vals]) valid readable
 
 end
 end Feelite.VariancePlan

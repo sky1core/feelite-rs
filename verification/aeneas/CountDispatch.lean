@@ -45,9 +45,9 @@ private theorem slots (lib : Library) (span : Span) (op : Str) (xs : Collection 
     IntegerSlots.bind.closure.Insts.CoreOpsFunctionFnTupleOptionShared2ValueResultOptionI64EvaluationFailure.call,
     core.result.Result.Insts.CoreOpsTry.branch, lib.transpose, Std.uncurry_apply_pair]
 
-private theorem measured (lib : Library) (span : Span) (op : Str) (xs : Collection Value)
+private theorem measured (lib : Library) (state : Evaluation) (span : Span) (op : Str) (xs : Collection Value)
     (n : Number) (h : OperandCall.eval.builtin_list.count (rows xs) = .ok (.Number n)) :
-    evaluate .Count op span (args xs).values none = .ok (.Ok (.Number n)) := by
+    evaluate state .Count op span (args xs).values none = .ok (.Ok (.Number n), state) := by
   have first : Slice.index_usize (args xs).values 0#usize = .ok (.List xs) := by
     obtain ⟨v, read, eq⟩ := NumberInputs.checked
       (Slice.index_usize_spec (args xs).values 0#usize (by exact Nat.lt_succ_self 0))
@@ -56,7 +56,7 @@ private theorem measured (lib : Library) (span : Span) (op : Str) (xs : Collecti
   have view : StackExtract.value.Collection.as_slice xs = .ok (rows xs) := by
     simp only [StackExtract.value.Collection.as_slice, lib.backing xs, Std.bind_ok, rows]
   simp only [evaluate,
-    evaluate.closure.Insts.CoreOpsFunctionFnTupleResultShared2SliceValueEvaluationFailure.call,
+    evaluate.closure.Insts.CoreOpsFunctionFnTupleResultShared4SliceValueEvaluationFailure.call,
     Std.uncurry_apply_pair, Std.bind_ok, first, require_list, require_list_collection,
     core.result.Result.map,
     CoreOpsFunctionFnOnceTupleShared0CollectionShared0Slice.call_once,
@@ -83,7 +83,7 @@ theorem runNarrow (lib : Library) (span : Span) (op : Str) (xs : Collection Valu
   refine ⟨n, result, same ▸ narrow, fun s => ?_⟩
   have valid := CountBinding.valid lib.binding span op xs
   simp only [function, eval_builtin_values, valid, Std.bind_ok, slots lib,
-    core.result.Result.Insts.CoreOpsTry.branch, measured lib span op xs n h]
+    core.result.Result.Insts.CoreOpsTry.branch, measured lib s span op xs n h]
 
 theorem run : Checks.run := by
   intro lib span op xs

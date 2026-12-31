@@ -12,7 +12,7 @@ open PrepareInput
 open OrderingEvaluation
 open OperandCall.value (Value)
 open ProgramExtract.program (Program)
-open ProgramProof (Inputs)
+open ProgramProof (Inputs limitsOf)
 open BoundarySpec (Number)
 open OutcomeCall.«syntax».ast (Expr)
 open BinaryExtract.eval (OrderedComparison)
@@ -86,99 +86,145 @@ private theorem inputByKind {s : Evaluation} {p : LinearProgram} {m : Machine} {
     refine ⟨out, ?_⟩
     simp only [copied, write v, Std.bind_ok, core.result.Result.Insts.CoreOpsTry.branch, ran]
 
+private theorem inputByKindStep {s : Evaluation} {p : LinearProgram} {m : Machine} {steps : Usize}
+    {poll : U32 → Poll} {span : Span} {dest slot key pc : U32} {arc : Key} {spelling : Str}
+    {value : Value} {returns : Prop} {result : Usize → Outcome Value × Evaluation}
+    (instruction : Loaded p m (.Input dest slot key) ⟨span, .Static (toStr "evaluate")⟩)
+    (active : poll m.pc s.context = .ok false) (text : PowerDiagnostics.Text)
+    (advance : (m.pc + 1#u32 : Result U32) = .ok pc)
+    (keyAt : readIndex p.names key = .ok arc) (named : readName arc = .ok spelling)
+    (found : Reads s.input (UScalar.cast .Usize slot) (some value))
+    (shared : SharedCopy) (next : Value → Machine)
+    (write : ∀ v, Machine.write { m with pc } dest v = .ok (next v))
+    (tail : ∀ steps v, CopyKind value v → Run returns
+      (run_next.answer.observed poll s p (next v) ⟨steps⟩) (· = result steps)) :
+    Run (ValueCopyReturns value ∧ returns) (run_next.answer.observed poll s p m ⟨steps⟩)
+      (· = debitResult steps (.Err (.Failure (limitDiagnostic span (toStr "evaluate"))), s) result) := by
+  cases paid : steps.checked_sub 1#usize with
+  | none =>
+    simpa only [debitResult, paid] using
+      (run_of_eq (input_refused instruction (guard_limit text _ p (toStr "evaluate") rfl active paid)))
+  | some nextSteps =>
+    simpa only [debitResult, paid] using
+      inputByKind instruction (guard_active _ p active paid) advance keyAt named found shared next write (tail nextSteps)
+
 private theorem compareAfterFirst (s : Evaluation) (span a b : Span) (o : OrderedComparison)
-    (j k : Usize) (x y : Key) (sx : Str) (first : Value)
+    (j k : Usize) (x y : Key) (sx : Str) (first : Value) (steps : Usize)
     (poll : EvaluationContext.is_cancelled s.context = .ok false)
     (named : readName x = .ok sx)
     (found : Reads s.input (UScalar.cast .Usize (UScalar.cast .U32 j)) (some first))
-    (shared : SharedCopy) {returns : Prop} {post : Outcome Value × Evaluation → Prop}
-    (tail : ∀ v, CopyKind first v →
+    (shared : SharedCopy) (text : PowerDiagnostics.Text)
+    {returns : Prop} {result : Usize → Outcome Value × Evaluation}
+    (tail : ∀ next v, CopyKind first v →
       Run returns
         (run_next.answer.observed (fun _ => Polls.fixed) s
           (orderedProgram span a b (token o) (label o) (.input j x) (.input k y))
-          (registersAt 1#u32 [.Null, v, .Null] (by simp; scalar_tac)) ⟨999999#usize⟩) post) :
+          (registersAt 1#u32 [.Null, v, .Null] (by simp; scalar_tac)) ⟨next⟩) (· = result next)) :
     Run (ValueCopyReturns first ∧ returns)
       (evaluate.answer.observed (fun _ => Polls.fixed) s
-        (orderedProgram span a b (token o) (label o) (.input j x) (.input k y))) post := by
+        (orderedProgram span a b (token o) (label o) (.input j x) (.input k y)) steps)
+      (· = debitResult steps (.Err (.Failure (limitDiagnostic a (toStr "evaluate"))), s) result) := by
   let p := orderedProgram span a b (token o) (label o) (.input j x) (.input k y)
   let m := registersAt 0#u32 [.Null, .Null, .Null] (by simp; scalar_tac)
-  let site : Site := ⟨a, .Static (toStr "evaluate")⟩
-  rw [start_run_result (show Machine.new p (.new _) = .ok m from new_registers p rfl) initial_budget]
-  exact inputByKind (site := site) (key := 0#u32) (dest := 1#u32)
-    (by constructor <;> apply vector_index <;> rfl)
-    (guard_active site p poll (budget_debit 1000000#usize 999999#usize (by scalar_tac))) rfl
+  rw [start_run_result (show Machine.new p (.new _) = .ok m from new_registers p rfl) (initial_budget steps)]
+  exact inputByKindStep (key := 0#u32) (dest := 1#u32)
+    (by constructor <;> apply vector_index <;> rfl) poll text rfl
     (vector_index rfl) named found shared _ (fun v => put_register v rfl rfl) tail
 
+def missingRightVerdict (a b : Span) (sy : Str) (steps : Usize) : Verdict :=
+  stepVerdict a steps fun next => stepVerdict b next (fun _ => .problem (missing b sy))
+
+def comparedVerdict (span a b : Span) (o : OrderedComparison) (steps : Usize) (v : Verdict) : Verdict :=
+  stepVerdict a steps fun afterLeft =>
+    stepVerdict b afterLeft fun afterRight =>
+      debitResult afterRight (.exhausted (limitDiagnostic span (label o))) (fun _ => v)
+
 private theorem missingComparisonRight (s : Evaluation) (span a b : Span) (o : OrderedComparison)
-    (j k : Usize) (x y : Key) (sx sy : Str) (first : Value)
+    (j k : Usize) (x y : Key) (sx sy : Str) (first : Value) (steps : Usize)
     (active : EvaluationContext.is_cancelled s.context = .ok false)
     (left : Reads s.input j (some first)) (right : Reads s.input k none)
     (leftName : readName x = .ok sx) (rightName : readName y = .ok sy)
     (fitL : SlotFits j) (fitR : SlotFits k) (share : SharedCopy) (text : PowerDiagnostics.Text) :
     Run (ValueCopyReturns first)
       (evaluate.answer.observed (fun _ => Polls.fixed) s
-        (orderedProgram span a b (token o) (label o) (.input j x) (.input k y)))
-      (· = (.Err (.SemanticStop (missing b sy)), s)) := by
+        (orderedProgram span a b (token o) (label o) (.input j x) (.input k y)) steps)
+      (· = ((missingRightVerdict a b sy steps).inside, s)) := by
   have firstFound := (slot_roundtrip j fitL).symm ▸ left
   have secondAbsent := (slot_roundtrip k fitR).symm ▸ right
-  refine run_returns (compareAfterFirst s span a b o j k x y sx first active leftName firstFound share
+  simp only [missingRightVerdict, stepVerdict, debitResult_map (fun v : Verdict => (v.inside, s))]
+  refine run_returns (compareAfterFirst s span a b o j k x y sx first steps active leftName firstFound share text
     (returns := True) ?_) (fun h => ⟨h, trivial⟩)
-  intro copied _
+  intro next copied _
   let p := orderedProgram span a b (token o) (label o) (.input j x) (.input k y)
   let site : Site := ⟨b, .Static (toStr "evaluate")⟩
-  exact run_of_eq (input_failed (site := site) (dest := 2#u32) (key := 1#u32)
-    (by constructor <;> apply vector_index <;> rfl)
-    (guard_active site p active (budget_debit 999999#usize 999998#usize (by scalar_tac)))
-    rfl (vector_index rfl) rightName secondAbsent text)
+  have input : Loaded p (registersAt 1#u32 [.Null, copied, .Null] (by simp; scalar_tac))
+      (.Input 2#u32 (UScalar.cast .U32 k) 1#u32) site := by
+    constructor <;> apply vector_index <;> rfl
+  cases paid : next.checked_sub 1#usize with
+  | none =>
+    simpa only [debitResult, paid, Verdict.inside] using
+      (run_of_eq (input_refused input (guard_limit text site p (toStr "evaluate") rfl active paid)))
+  | some _ =>
+    simpa only [debitResult, paid, Verdict.inside] using
+      (run_of_eq (input_failed input (guard_active site p active paid)
+        rfl (vector_index rfl) rightName secondAbsent text))
 
 private theorem comparedByKind (s : Evaluation) (span a b : Span) (o : OrderedComparison)
-    (j k : Usize) (x y : Key) (sx sy : Str) (first second : Value)
+    (j k : Usize) (x y : Key) (sx sy : Str) (first second : Value) (steps : Usize)
     (active : EvaluationContext.is_cancelled s.context = .ok false)
     (left : Reads s.input j (some first)) (right : Reads s.input k (some second))
     (leftName : readName x = .ok sx) (rightName : readName y = .ok sy)
-    (fitL : SlotFits j) (fitR : SlotFits k) (share : SharedCopy)
-    (out : Outcome Value)
+    (fitL : SlotFits j) (fitR : SlotFits k) (share : SharedCopy) (text : PowerDiagnostics.Text)
+    (out : Verdict)
     (dispatch : ∀ v w, CopyKind first v → CopyKind second w →
-      operate_binary s span (token o) v w = .ok (out, s)) :
+      operate_binary s span (token o) v w = .ok (out.inside, s)) :
     Run (ValueCopyReturns first ∧ ValueCopyReturns second)
       (evaluate.answer.observed (fun _ => Polls.fixed) s
-        (orderedProgram span a b (token o) (label o) (.input j x) (.input k y)))
-      (· = (out, s)) := by
+        (orderedProgram span a b (token o) (label o) (.input j x) (.input k y)) steps)
+      (· = ((comparedVerdict span a b o steps out).inside, s)) := by
   let p := orderedProgram span a b (token o) (label o) (.input j x) (.input k y)
   have firstFound := (slot_roundtrip j fitL).symm ▸ left
   have secondFound := (slot_roundtrip k fitR).symm ▸ right
-  apply compareAfterFirst s span a b o j k x y sx first active leftName firstFound share
-  intro v relatedL
-  let site : Site := ⟨b, .Static (toStr "evaluate")⟩
-  refine run_returns (inputByKind (site := site) (dest := 2#u32) (key := 1#u32)
+  simp only [comparedVerdict, stepVerdict, debitResult_map (fun v : Verdict => (v.inside, s))]
+  apply compareAfterFirst s span a b o j k x y sx first steps active leftName firstFound share text
+  intro next v relatedL
+  refine run_returns (inputByKindStep (span := b) (dest := 2#u32) (key := 1#u32)
     (by constructor <;> apply vector_index <;> rfl)
-    (guard_active site p active (budget_debit 999999#usize 999998#usize (by scalar_tac))) rfl
-    (vector_index rfl) rightName secondFound share (fun w => registersAt 2#u32 [.Null, v, w] (by simp; scalar_tac))
+    active text rfl (vector_index rfl) rightName secondFound share
+    (fun w => registersAt 2#u32 [.Null, v, w] (by simp; scalar_tac))
     (fun w => put_register w rfl rfl) (returns := True) ?_) (fun h => ⟨h, trivial⟩)
-  intro w relatedR
+  intro afterInputs w relatedR
   let location : Site := ⟨span, .Static (label o)⟩
   let start := registersAt 2#u32 [.Null, v, w] (by simp; scalar_tac)
   let middle := registersAt 3#u32 [.Null, .Null, w] (by simp; scalar_tac)
   let cleared := registersAt 3#u32 [.Null, .Null, .Null] (by simp; scalar_tac)
   have atInstruction : Loaded p start (.Binary (token o) 0#u32 (.Temp 1#u32) (.Temp 2#u32)) location := by
     constructor <;> apply vector_index <;> rfl
-  have admitted := guard_active location p active (budget_debit 999998#usize 999997#usize (by scalar_tac))
-  have readL : Machine.read {start with pc := 3#u32} p (.Temp 1#u32) = .ok (v, middle) :=
-    read_register _ rfl rfl
-  have readR : Machine.read middle p (.Temp 2#u32) = .ok (w, cleared) :=
-    read_register _ rfl rfl
-  have result := dispatch v w relatedL relatedR
-  apply run_of_eq
-  cases out with
-  | Err failure =>
-    exact binary_failed atInstruction admitted rfl readL readR result
-  | Ok value =>
-    let saved := registersAt 3#u32 [value, .Null, .Null] (by simp; scalar_tac)
-    have put : Machine.write cleared 0#u32 value = .ok saved := put_register _ rfl rfl
-    rw [binary_applied atInstruction admitted rfl readL readR result put]
-    exact finish_instruction (site := location) (pc := 4#u32)
-      (by constructor <;> apply vector_index <;> rfl) rfl
-      (take_register (ys := [.Null, .Null, .Null]) (next := by simp; scalar_tac) rfl rfl)
+  cases paid : afterInputs.checked_sub 1#usize with
+  | none =>
+    simpa only [debitResult, paid, Verdict.inside] using
+      (run_of_eq (binary_refused atInstruction (guard_limit text location p (label o) rfl active paid)))
+  | some last =>
+    simp only [debitResult, paid]
+    have admitted := guard_active location p active paid
+    have readL : Machine.read {start with pc := 3#u32} p (.Temp 1#u32) = .ok (v, middle) :=
+      read_register _ rfl rfl
+    have readR : Machine.read middle p (.Temp 2#u32) = .ok (w, cleared) :=
+      read_register _ rfl rfl
+    have result := dispatch v w relatedL relatedR
+    apply run_of_eq
+    cases h : out.inside with
+    | Err failure =>
+      rw [h] at result
+      exact binary_failed atInstruction admitted rfl readL readR result
+    | Ok value =>
+      rw [h] at result
+      let saved := registersAt 3#u32 [value, .Null, .Null] (by simp; scalar_tac)
+      have put : Machine.write cleared 0#u32 value = .ok saved := put_register _ rfl rfl
+      rw [binary_applied atInstruction admitted rfl readL readR result put]
+      exact finish_instruction (site := location) (pc := 4#u32)
+        (by constructor <;> apply vector_index <;> rfl) rfl
+        (take_register (ys := [.Null, .Null, .Null]) (next := by simp; scalar_tac) rfl rfl)
 
 def valueReturns : Value → Prop
   | .Number n => RestatementView.NumberCloneReturns n
@@ -191,12 +237,21 @@ def returnedAnswers (returns : Prop) (p : Program) (arg : ProgramExtract.environ
   (∀ a b, out = .ok a → short = .ok b → claim (.ok a) (.ok b)) ∧
   (returns → ∃ a, out = .ok a) ∧ (returns → ∃ b, short = .ok b)
 
+def faultResult (code op : Str) (id : ProgramProof.Label) (span : Span) (v : Verdict) :
+    ProgramProof.Returned → ProgramProof.Projected → Prop :=
+  match v with
+  | .problem _ => faults code op id span
+  | other => exactly (other.stamp id)
+
 def Returns {T I : Type} (it : InputIt T I) (env : Environment) (input : T)
     (rows : Arguments) (p : Program) (sx sy : Str) (o : OrderedComparison)
     (a b : Span) : Prop :=
     (RestatementView.WideReads ∨ ∀ key n, (key, Value.Number n) ∈ supplied rows →
       RestatementView.IsNarrow n) →
     ∃ arg, Environment.prepare_input it env input = .ok (.Ok arg) ∧
+      ∀ limits, limitsOf p.environment = .ok limits →
+      let verdict := comparedVerdict p.program.origin.span a b o limits.steps
+      let missingRight := missingRightVerdict a b sy limits.steps
       (∀ a b : Number, (rawBytes sx, .Number a) ∈ supplied rows →
         (rawBytes sy, .Number b) ∈ supplied rows →
         (RestatementView.WideReads ∨ RestatementView.IsNarrow a ∧ RestatementView.IsNarrow b) →
@@ -204,19 +259,23 @@ def Returns {T I : Type} (it : InputIt T I) (env : Environment) (input : T)
         ∃ x y, toStored (RestatementView.stored a).1 x ∧ toStored (RestatementView.stored b).1 y ∧
           let truth := compareExact (NumericDispatch.op o) x y
           returnedAnswers (RestatementView.NumberCloneReturns a ∧ RestatementView.NumberCloneReturns b) p arg
-            (exactly (.truth truth))) ∧
+            (exactly ((verdict (.truth truth)).stamp none))) ∧
       (¬ Provided rows sx →
-        Answers p (some arg) (faults (toStr "UNKNOWN_NAME") sx none a)) ∧
+        Answers p (some arg) (unavailableAnswer p.program ⟨a, .Static (toStr "evaluate")⟩ sx none limits.steps)) ∧
       ((rawBytes sx, .Null) ∈ supplied rows → ¬ Provided rows sy →
-        Answers p (some arg) (faults (toStr "UNKNOWN_NAME") sy none b)) ∧
+        Answers p (some arg) (faultResult (toStr "UNKNOWN_NAME") sy none b missingRight)) ∧
       (∀ a : Number, (rawBytes sx, .Number a) ∈ supplied rows → ¬ Provided rows sy →
-        returnedAnswers (RestatementView.NumberCloneReturns a) p arg (faults (toStr "UNKNOWN_NAME") sy none b)) ∧
+        returnedAnswers (RestatementView.NumberCloneReturns a) p arg
+          (faultResult (toStr "UNKNOWN_NAME") sy none b missingRight)) ∧
       (∀ a b : Value, (rawBytes sx, a) ∈ supplied rows → (rawBytes sy, b) ∈ supplied rows →
         ((a = .Null ∧ Ranked b ∨ Ranked a ∧ b = .Null) →
-          returnedAnswers (valueReturns a ∧ valueReturns b) p arg (exactly .null)) ∧
-        (a = .Null → b = .Null → Answers p (some arg) (exactly (bothNull o))) ∧
+          returnedAnswers (valueReturns a ∧ valueReturns b) p arg (exactly ((verdict .null).stamp none))) ∧
+        (a = .Null → b = .Null → Answers p (some arg) (exactly ((verdict (bothNull o)).stamp none))) ∧
         (Mismatch a b →
-          returnedAnswers (valueReturns a ∧ valueReturns b) p arg (faults (toStr "TYPE_MISMATCH") (label o) none p.program.origin.span)))
+          returnedAnswers (valueReturns a ∧ valueReturns b) p arg
+            (faultResult (toStr "TYPE_MISMATCH") (label o) none p.program.origin.span
+              (verdict (.problem ⟨p.program.origin.span, .Borrowed (toStr "TYPE_MISMATCH"), label o,
+                toStr "ordering is defined only for matching ordered types", none, toStr ""⟩)))))
 
 set_option linter.unusedVariables false in
 def Checks.fromTokens : Prop :=
@@ -266,6 +325,23 @@ private theorem faultAnswers {returns : Prop} {p : Program} {arg : ProgramExtrac
     returnedAnswers returns p arg (faults code op id span) := by
   obtain ⟨d, fields, full, short⟩ := h
   exact answersReturning full short ⟨d, fields, rfl, rfl⟩
+
+private theorem faultedAnswers {returns : Prop} {p : Program} {arg : ProgramExtract.environment.PreparedInput}
+    {code op : Str} {id : ProgramProof.Label} {span : Span} {v : Verdict}
+    (h : Answers p (some arg) (faultAnswer returns code op id span v)) :
+    returnedAnswers returns p arg (faultResult code op id span v) := by
+  cases v with
+  | problem d => exact faultAnswers h
+  | truth | null | stopped | exhausted => exact exactlyAnswers _ h
+
+private theorem completeAnswers {p : Program} {arg : ProgramExtract.environment.PreparedInput}
+    {claim : ProgramProof.Returned → ProgramProof.Projected → Prop} {returns : Prop}
+    (h : returnedAnswers returns p arg claim) (returned : returns) : Answers p (some arg) claim := by
+  obtain ⟨a, ha⟩ := h.2.1 returned
+  obtain ⟨b, hb⟩ := h.2.2 returned
+  change claim (Program.evaluate_prepared p arg) (Program.evaluate_prepared_value p arg)
+  rw [ha, hb]
+  exact h.1 a b ha hb
 
 private theorem ranked_copy {a b : Value} (copied : CopyKind a b) (rank : Ranked a) : Ranked b := by
   cases a with
@@ -324,15 +400,17 @@ theorem fromTokens : Checks.fromTokens := by
   have origin : e.span = p.program.origin.span := span.symm
   obtain ⟨evalCtx, made, _, active⟩ := ProgramProof.fresh defaults.1 defaults.2.1 defaults.2.2
   have opName : p.program.origin.operation.text p.program = .ok (label o) := by rw [code]; rfl
+  refine ⟨arg, prepared, ?_⟩
+  intro limits configured
+  dsimp only
+  let state : Evaluation := { ProgramProof.start i evalCtx limits with input := some slots }
   have finish {v : Verdict} {returns : Prop}
-      (evaluate : ∀ n, let state := {ProgramProof.start i evalCtx n with input := some slots}
-        Run returns (LinearOrderingExtract.eval.source_eval.evaluate.answer.observed (fun _ => Polls.fixed)
-          state p.program) (· = (v.inside, state))) :
+      (evaluate : Run returns (LinearOrderingExtract.eval.source_eval.evaluate.answer.observed (fun _ => Polls.fixed)
+          state p.program limits.steps) (· = (v.inside, state))) :
       Answers p (some arg) (exactlyReturning returns (v.stamp i.source.source_id)) := by
-    apply answers_run take i ready made (fun _ _ => ⟨label o, opName⟩)
-    intro n
-    exact ⟨fun r h => ⟨_, (evaluate n).1 r h⟩, (evaluate n).2⟩
-  refine ⟨arg, prepared, ?_, ?_, ?_, ?_, ?_⟩
+    apply answers_run take i ready made limits configured (fun _ _ => ⟨label o, opName⟩)
+    exact ⟨fun r h => ⟨_, evaluate.1 r h⟩, evaluate.2⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · intro xnum ynum hx hy reads copy
     obtain ⟨sxv, xval⟩ := storedWitness xnum
     obtain ⟨syv, yval⟩ := storedWitness ynum
@@ -346,60 +424,71 @@ theorem fromTokens : Checks.fromTokens := by
       | Wide _ => exact copy.resolve_right (fun h => h.2)
     have answer := host_pair take share txt calls defaults p i e (host a j x) (host b k y) o xnum ynum
       arg env ⟨env, slots⟩ j k x y sx sy bound loaded same compiled rfl rfl rfl readX readY fitL fitR
-      ((getX _).mpr hx) ((getY _).mpr hy) reads.symm cx cy
+      ((getX _).mpr hx) ((getY _).mpr hy) reads.symm cx cy limits configured
     rw [matchesComparison _ _ _ xval yval] at answer
-    exact ⟨_, _, xval, yval, exactlyAnswers _ (by simpa only [← valueReturns_eq, valueReturns] using answer)⟩
+    refine ⟨_, _, xval, yval, exactlyAnswers _ ?_⟩
+    have sameVerdict (v : Verdict) : comparisonVerdict e (host a j x) (host b k y) o limits.steps v =
+        comparedVerdict e.span a b o limits.steps v := rfl
+    simpa only [← valueReturns_eq, valueReturns, ← origin, id, sameVerdict] using answer
   · intro absent
     have answer := absent_left take txt defaults i ready ⟨a, .Static (toStr "evaluate")⟩
       (dest := 1#u32) (keyIndex := 0#u32) fitL (by rw [code]; exact vector_index rfl)
-      (by rw [code]; exact vector_index rfl) (by rw [code]; exact vector_index rfl) readX (emptyX.mpr absent)
+      (by rw [code]; exact vector_index rfl) (by rw [code]; exact vector_index rfl) readX (emptyX.mpr absent) limits configured
     simpa only [id] using answer
   · intro hx absent
     have answer := null_absent take share txt defaults p i e (host a j x) (host b k y) o arg slots
       j k x y sx sy compiled rfl ready rfl rfl readX readY fitL fitR ((getX _).mpr hx) (emptyY.mpr absent)
+      limits configured
     have hostSpan : (host b k y).span = b := rfl
-    simpa only [id, hostSpan] using answer
+    have sameVerdict : (leafStep (host a j x) limits.steps fun next =>
+        stepVerdict b next (fun _ => .problem (missing b sy))) = missingRightVerdict a b sy limits.steps := rfl
+    simpa only [id, hostSpan, sameVerdict] using completeAnswers (faultedAnswers answer) trivial
   · intro n hx absent
-    let diag := missing b sy
-    have answer := finish (v := .problem diag) (returns := ValueCopyReturns (.Number n)) (by
-      intro units
+    let verdict := missingRightVerdict a b sy limits.steps
+    have answer := finish (v := verdict) (returns := ValueCopyReturns (.Number n)) (by
       rw [code]
-      exact missingComparisonRight _ _ _ _ o j k x y sx sy (.Number n) active
+      exact missingComparisonRight state e.span a b o j k x y sx sy (.Number n) limits.steps active
         ((getX _).mpr hx) (emptyY.mpr absent) readX readY fitL fitR share txt)
-    have fault : Answers p (some arg) (faultsReturning (ValueCopyReturns (.Number n))
-        (toStr "UNKNOWN_NAME") sy i.source.source_id b) :=
-      ⟨ProgramProof.mark i.source.source_id diag, ProgramProof.Reports.of_borrowed rfl,
-        ⟨fun z hz => Result.ok_injective (answer.1.1 z hz), answer.1.2⟩,
-        ⟨fun z hz => Result.ok_injective (answer.2.1 z hz), answer.2.2⟩⟩
-    simpa only [id, ← valueReturns_eq, valueReturns] using faultAnswers fault
+    have reported : ∀ d, verdict = .problem d → ProgramProof.Reports
+        (ProgramProof.mark i.source.source_id d) sy i.source.source_id b (toStr "UNKNOWN_NAME") := by
+      intro d h
+      have same : d = missing b sy :=
+        debit_problem h fun _ next => debit_problem next fun _ eq => (Verdict.problem.inj eq).symm
+      rw [same]
+      exact ProgramProof.Reports.of_borrowed rfl
+    exact (by
+      simpa only [id, ← valueReturns_eq, valueReturns] using
+        faultedAnswers (faultAnswer_of_exact _ _ _ _ _ verdict reported answer))
   · intro lhs rhs hx hy
     have perform {v : Verdict}
         (inv : ∀ a' b', CopyKind lhs a' → CopyKind rhs b' → Pair e.span o a' b' v)
         (domain : ∀ a' b', CopyKind lhs a' → CopyKind rhs b' → ComparisonReads a' b') :
         Answers p (some arg) (exactlyReturning (valueReturns lhs ∧ valueReturns rhs)
-          (v.stamp i.source.source_id)) := by
+          ((comparedVerdict e.span a b o limits.steps v).stamp i.source.source_id)) := by
       rw [valueReturns_eq, valueReturns_eq]
       apply finish
-      intro units
       rw [code]
-      exact comparedByKind {ProgramProof.start i evalCtx units with input := some slots}
-        e.span a b o j k x y sx sy lhs rhs active
-        ((getX _).mpr hx) ((getY _).mpr hy) readX readY fitL fitR share v.inside
+      exact comparedByKind state e.span a b o j k x y sx sy lhs rhs limits.steps active
+        ((getX _).mpr hx) ((getY _).mpr hy) readX readY fitL fitR share txt v
         (fun a' b' ca cb => OrderingEvaluation.dispatch calls txt _ (inv a' b' ca cb) (domain a' b' ca cb))
     refine ⟨?_, ?_, ?_⟩
     · rintro (⟨rfl, rank⟩ | ⟨rank, rfl⟩)
-      · exact exactlyAnswers .null (perform (v := .null)
+      · refine exactlyAnswers _ ?_
+        rw [← origin, ← id]
+        exact perform (v := .null)
           (fun a' b' ha hb => by
             change a' = .Null at ha
             subst a'
             exact Pair.left b' (ranked_copy hb rank))
-          (fun a' b' ha hb => by change a' = .Null at ha; subst a'; trivial))
-      · exact exactlyAnswers .null (perform (v := .null)
+          (fun a' b' ha hb => by change a' = .Null at ha; subst a'; trivial)
+      · refine exactlyAnswers _ ?_
+        rw [← origin, ← id]
+        exact perform (v := .null)
           (fun a' b' ha hb => by
             change b' = .Null at hb
             subst b'
             exact Pair.right a' (ranked_copy ha rank))
-          (fun a' b' ha hb => by change b' = .Null at hb; subst b'; cases a' <;> trivial))
+          (fun a' b' ha hb => by change b' = .Null at hb; subst b'; cases a' <;> trivial)
     · rintro rfl rfl
       have answer := perform (fun a' b' ha hb => by
         change a' = .Null at ha
@@ -410,8 +499,8 @@ theorem fromTokens : Checks.fromTokens := by
           change a' = .Null at ha
           subst a'
           trivial)
-      cases o <;> exact ⟨by obtain ⟨v,h⟩ := answer.1.2 ⟨trivial,trivial⟩; exact h.trans (answer.1.1 v h),
-        by obtain ⟨v,h⟩ := answer.2.2 ⟨trivial,trivial⟩; exact h.trans (answer.2.1 v h)⟩
+      rw [← origin, ← id]
+      exact completeAnswers (exactlyAnswers _ answer) ⟨trivial, trivial⟩
     · intro bad
       let diag : Diagnostic := ⟨e.span, .Borrowed (toStr "TYPE_MISMATCH"), label o,
         toStr "ordering is defined only for matching ordered types", none, toStr ""⟩
@@ -420,12 +509,16 @@ theorem fromTokens : Checks.fromTokens := by
         (fun a' b' ha hb => by
           have bad' := mismatch_copy ha hb bad
           cases a' <;> cases b' <;> first | exact True.intro | exact bad'.elim)
-      have failed : Answers p (some arg) (faultsReturning (valueReturns lhs ∧ valueReturns rhs)
-          (toStr "TYPE_MISMATCH") (label o) i.source.source_id e.span) :=
-        ⟨ProgramProof.mark i.source.source_id diag, ProgramProof.Reports.of_borrowed rfl,
-          ⟨fun z hz => Result.ok_injective (answer.1.1 z hz), answer.1.2⟩,
-          ⟨fun z hz => Result.ok_injective (answer.2.1 z hz), answer.2.2⟩⟩
-      simpa only [origin, id] using faultAnswers failed
+      have reported : ∀ d, comparedVerdict e.span a b o limits.steps (.problem diag) = .problem d →
+          ProgramProof.Reports (ProgramProof.mark i.source.source_id d)
+            (label o) i.source.source_id e.span (toStr "TYPE_MISMATCH") := by
+        intro d h
+        have same : d = diag := debit_problem h fun _ next => debit_problem next fun _ last =>
+          debit_problem last fun _ eq => (Verdict.problem.inj eq).symm
+        rw [same]
+        exact ProgramProof.Reports.of_borrowed rfl
+      simpa only [origin, id, diag] using
+        faultedAnswers (faultAnswer_of_exact _ _ _ _ _ _ reported answer)
 
 end
 end Feelite.ComparisonCompile

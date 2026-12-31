@@ -21,7 +21,8 @@ open RenderExtract.value (Value Entry Collection CollectionBacking)
 open RenderExtract.alloc.rcs.arc (Arc)
 open feelite.eval.failure (EvaluationFailure)
 open feelite.diagnostic (Span)
-open RenderText (Bytes limit)
+open PowerBudgetExtract.eval.state (Evaluation)
+open RenderText (Bytes limit AppendsReturn Continues appendCalls)
 open PublicClassificationSpecIndependent (Publishable)
 open RestatementView (IsNarrow WideReads stored)
 open RenderCharge (ContainsWide)
@@ -30,7 +31,7 @@ open DecimalTextRenderingSpec (Plain)
 noncomputable section
 
 open RenderFrames
-open RenderContainers (endList endContext sep label slice)
+open RenderContainers (endList endContext endListCalls endContextCalls sep sepCalls label labelCalls slice)
 
 inductive Part where
   | value (v : Value)
@@ -48,66 +49,82 @@ private theorem numberReads (n : feelite.number.Number) (reads : (Part.value (.N
   | Narrow n => exact Or.inl trivial
   | Wide p => exact Or.inr (reads (.number p))
 
-inductive Spells : Part → String → Prop where
-  | null : Spells (.value .Null) "null"
-  | bool (b : Bool) : Spells (.value (.Boolean b)) (if b then "true" else "false")
-  | string {a : Arc Str} {x} : Bytes a.val x → Spells (.value (.String a)) x
-  | number {n : feelite.number.Number} {codes} :
-      Publishable (RestatementView.value (stored n).1) → Plain (RestatementView.value (stored n).1) codes →
-      Spells (.value (.Number n)) (String.ofList (codes.map Char.ofNat))
-  | list {c : Collection Value} {y} : Spells (.items false c.rows.val.rows.val) y →
-      Spells (.value (.List c)) ("[ " ++ y)
-  | context {c : Collection Entry} {y} : Spells (.fields false c.rows.val.rows.val) y →
-      Spells (.value (.Context c)) ("{ " ++ y)
-  | emptyList (b : Bool) : Spells (.items b []) (endList b)
-  | emptyContext (b : Bool) : Spells (.fields b []) (endContext b)
-  | item {b v vs y z} : Spells (.value v) y → Spells (.items true vs) z →
-      Spells (.items b (v :: vs)) (sep b ++ (y ++ z))
-  | field {b} {k : Arc Str} {v vs x y z} : Bytes k.val x →
-      Spells (.value v) y → Spells (.fields true vs) z →
-      Spells (.fields b (.mk k v :: vs)) (label b x ++ (y ++ z))
+def booleanText (b : Bool) := if b then "true" else "false"
 
-def Consumes (p : Part) (x : String) : Prop :=
+def booleanCalls (b : Bool) : Calls :=
+  if b then appendCalls (toStr "true") "true" else appendCalls (toStr "false") "false"
+
+inductive Spells : Part → Nat → String → Calls → Prop where
+  | null : Spells (.value .Null) 1 "null" (appendCalls (toStr "null") "null")
+  | bool (b : Bool) : Spells (.value (.Boolean b)) 1 (booleanText b) (booleanCalls b)
+  | string {a : Arc Str} {x} : Bytes a.val x → Spells (.value (.String a)) 1 x (appendCalls a.val x)
+  | number {n : feelite.number.Number} {codes} {s : Str} :
+      Publishable (RestatementView.value (stored n).1) → Plain (RestatementView.value (stored n).1) codes →
+      Bytes s (String.ofList (codes.map Char.ofNat)) →
+      Spells (.value (.Number n)) 1 (String.ofList (codes.map Char.ofNat))
+        (appendCalls s (String.ofList (codes.map Char.ofNat)))
+  | list {c : Collection Value} {f y calls} : Spells (.items false c.rows.val.rows.val) f y calls →
+      Spells (.value (.List c)) (max 1 f) ("[ " ++ y) (thenCalls "[ " (appendCalls (toStr "[ ") "[ ") calls)
+  | context {c : Collection Entry} {f y calls} : Spells (.fields false c.rows.val.rows.val) f y calls →
+      Spells (.value (.Context c)) (max 1 f) ("{ " ++ y) (thenCalls "{ " (appendCalls (toStr "{ ") "{ ") calls)
+  | emptyList (b : Bool) : Spells (.items b []) 1 (endList b) (endListCalls b)
+  | emptyContext (b : Bool) : Spells (.fields b []) 1 (endContext b) (endContextCalls b)
+  | item {b v vs cf tf y z child tail} :
+      Spells (.value v) cf y child → Spells (.items true vs) tf z tail →
+      Spells (.items b (v :: vs)) (visitFrames cf tf) (sep b ++ (y ++ z))
+        (thenCalls (sep b) (sepCalls b) (thenCalls y child tail))
+  | field {b} {k : Arc Str} {v vs cf tf x y z child tail} : Bytes k.val x →
+      Spells (.value v) cf y child → Spells (.fields true vs) tf z tail →
+      Spells (.fields b (.mk k v :: vs)) (visitFrames cf tf) (label b x ++ (y ++ z))
+        (thenCalls (label b x) (labelCalls b k.val x) (thenCalls y child tail))
+
+def Consumes (p : Part) (frames : Nat) (x : String) (calls : Calls) : Prop :=
   match p with
-  | .value v => Runs (.Value v) 0 x
-  | .items b xs => ∀ s : Slice Value, s.val = xs → Runs (.List s b) 1 x
-  | .fields b xs => ∀ it : Iter, it.slice.val.drop it.i = xs → Runs (.Context it b) 1 x
+  | .value v => Runs (.Value v) frames x calls
+  | .items b xs => ∀ s : Slice Value, s.val = xs → Runs (.List s b) frames x calls
+  | .fields b xs => ∀ it : Iter, it.slice.val.drop it.i = xs → Runs (.Context it b) frames x calls
 
 theorem consume (lib : Library) (text : PowerDiagnostics.Text) (c : DecimalTextRenderingPremises.Contracts)
-    {p : Part} {x : String} (syntaxTree : Spells p x) : p.Reads → Consumes p x := by
+    {p : Part} {frames : Nat} {x : String} {calls : Calls}
+    (syntaxTree : Spells p frames x calls) : p.Reads → Consumes p frames x calls := by
   induction syntaxTree with
   | null =>
     intro _
     apply leaf lib
     intro r h
-    exact single _ _ _ (RenderText.write lib.toBuffer text _ _ _ (literal _ _) h.1)
+    exact single _ _ _ _ (RenderText.write lib.toBuffer text _ _ _ (literal _ _) (h.trans (RenderText.capacity_le _)))
   | bool b =>
     intro _
     apply leaf lib
     intro r h
-    apply single
-    cases b <;> simp [StringRendering.advance] <;>
-      exact RenderText.write lib.toBuffer text _ _ _ (literal _ _) h.1
-  | string view =>
+    cases b
+    · apply single _ _ _ (toStr "false")
+      simp only [StringRendering.advance, ↓reduceIte, Bool.false_eq_true]
+      exact RenderText.write lib.toBuffer text _ _ _ (literal _ _) (h.trans (RenderText.capacity_le _))
+    · apply single _ _ _ (toStr "true")
+      simp only [StringRendering.advance, ↓reduceIte]
+      exact RenderText.write lib.toBuffer text _ _ _ (literal _ _) (h.trans (RenderText.capacity_le _))
+  | @string a x view =>
     intro _
     apply leaf lib
     intro r h
-    apply single
+    apply single _ _ _ a.val
     simp only [StringRendering.advance, lib.view, Std.bind_ok]
-    exact RenderText.write lib.toBuffer text _ _ _ view h.1
-  | @number n codes fits plain =>
+    exact RenderText.write lib.toBuffer text _ _ _ view (h.trans (RenderText.capacity_le _))
+  | @number n codes s fits plain bytes =>
     intro reads
     apply leaf lib
     intro r h
-    obtain ⟨digits, correct, _, step⟩ := RenderText.number lib.toBuffer text c r n h.1 fits (numberReads n reads)
-    rw [DecimalTextRenderingMath.plain_unique plain correct]
-    exact single _ _ _ step
-  | @list a y _ ih =>
+    obtain ⟨digits, piece, correct, _, read, step⟩ := RenderText.number lib.toBuffer text c r n (h.trans (RenderText.capacity_le _)) fits (numberReads n reads)
+    cases DecimalTextRenderingMath.plain_unique plain correct
+    cases RenderText.bytes_unique bytes read
+    exact single _ _ _ s step
+  | @list a _ y _ _ ih =>
     intro reads
     exact RenderContainers.list lib text a y
       (ih (fun _ mem wide => reads (.list mem wide)) (slice a)
         (by simp [slice, alloc.vec.Vec.deref, Slice.from_val]))
-  | @context a y _ ih =>
+  | @context a _ y _ _ ih =>
     intro reads
     exact RenderContainers.context lib text a y
       (ih (fun _ mem wide => reads (.context mem wide)) ⟨slice a, 0⟩
@@ -119,92 +136,99 @@ theorem consume (lib : Library) (text : PowerDiagnostics.Text) (c : DecimalTextR
     exact RenderContainers.item lib text s _ _ _ _ _ h
       (child (fun wide => reads _ (by simp) wide))
       (tail (fun _ mem wide => reads _ (List.mem_cons_of_mem _ mem) wide))
-  | @field _ key value _ _ _ _ view _ _ child tail =>
+  | @field _ key value _ _ _ _ _ _ _ _ view _ _ child tail =>
     intro reads it h
     exact RenderContainers.field lib text it _ _ _ _ _ _ _ h view
       (child (fun wide => reads (.mk key value) List.mem_cons_self wide))
       (tail (fun _ mem wide => reads _ (List.mem_cons_of_mem _ mem) wide))
 
-def ResultFor (span : Span) (x : String)
-    (run : Result (core.result.Result Value EvaluationFailure)) : Prop :=
-  if x.utf8ByteSize ≤ 65536 then ∃ a : Arc Str, Bytes a.val x ∧ run = .ok (.Ok (.String a))
-  else run = .ok (.Err (.Failure (limit span)))
+abbrev ResultFor (state : Evaluation) (span : Span) (x : String) (calls : Calls)
+    (run : Result RenderValue.Packet) : Prop :=
+  RenderValue.ResultFor state span x (calls "" (min state.memory_remaining.val RenderText.byteCeiling)) run
 
 theorem finish (lib : Library) (text : PowerDiagnostics.Text) (c : DecimalTextRenderingPremises.Contracts)
-    (span : Span) (v : Value) (x : String) (meaning : Spells (.value v) x)
+    (state : Evaluation) (span : Span) (v : Value) (x : String)
+    {frames : Nat} {calls : Calls} (meaning : Spells (.value v) frames x calls) (bounded : frames ≤ Usize.max)
     (reads : ContainsWide v → WideReads) :
-    ResultFor span x (render_string_loop ⟨RenderValue.one (.Value v), "", span⟩) := by
-  have runs : Runs (.Value v) 0 x := consume lib text c meaning reads
-  have done := runs ⟨alloc.vec.Vec.new RenderStep, "", span⟩ (RenderValue.one (.Value v)) rfl (by simp) (by
-    simp [alloc.vec.Vec.new])
-  rw [done]
-  simp only [ResultFor, after, String.utf8ByteSize_empty, Nat.zero_add, String.empty_append]
-  split
-  · exact RenderValue.finish lib.toLibrary span x (by assumption)
-  · rfl
+    ResultFor state span x calls
+      (render_string_loop span state ⟨RenderValue.one (.Value v), "", span, state.memory_remaining⟩) := by
+  have runs : Runs (.Value v) frames x calls := consume lib text c meaning reads
+  have done := runs state ⟨alloc.vec.Vec.new RenderStep, "", span, state.memory_remaining⟩
+    (RenderValue.one (.Value v)) rfl (by simp [Valid, RenderText.capacity]) (by simpa [alloc.vec.Vec.new] using bounded)
+  simp only [after, RenderText.capacity, String.utf8ByteSize_empty, Nat.zero_add, String.empty_append] at done
+  unfold ResultFor RenderValue.ResultFor
+  by_cases fits : x.utf8ByteSize ≤ min state.memory_remaining.val RenderText.byteCeiling
+  · rw [ite_eq_left fits]
+    rw [ite_eq_left fits] at done
+    apply done.run
+    simpa only [RenderValue.ResultFor, ite_eq_left fits, AppendsReturn, true_and] using
+      RenderValue.finish lib.toLibrary state span x fits
+  · rw [ite_eq_right fits] at done ⊢
+    exact done
 
-inductive Printable : Value → Prop where
-  | null : Printable .Null
-  | boolean (b : Bool) : Printable (.Boolean b)
-  | string {a : Arc Str} : (∃ x, Bytes a.val x) → Printable (.String a)
-  | number {n : feelite.number.Number} : Publishable (RestatementView.value (stored n).1) → Printable (.Number n)
-  | list {c : Collection Value} : (∀ v ∈ c.rows.val.rows.val, Printable v) → Printable (.List c)
+inductive Printable : Value → Nat → Prop where
+  | null : Printable .Null depth
+  | boolean (b : Bool) : Printable (.Boolean b) depth
+  | string {a : Arc Str} : (∃ x, Bytes a.val x) → Printable (.String a) depth
+  | number {n : feelite.number.Number} :
+      Publishable (RestatementView.value (stored n).1) → Printable (.Number n) depth
+  | list {c : Collection Value} :
+      (∀ v ∈ c.rows.val.rows.val, Printable v depth) → Printable (.List c) (depth + 1)
   | context {c : Collection Entry} :
       (∀ e ∈ c.rows.val.rows.val, ∃ x, Bytes e.name.val x) →
-      (∀ e ∈ c.rows.val.rows.val, Printable e.value) → Printable (.Context c)
+      (∀ e ∈ c.rows.val.rows.val, Printable e.value depth) → Printable (.Context c) (depth + 1)
 
-theorem exists_spelling (c : DecimalTextRenderingPremises.Contracts) {v : Value} (h : Printable v) :
-    (ContainsWide v → WideReads) → ∃ y, Spells (.value v) y := by
+theorem exists_spelling (c : DecimalTextRenderingPremises.Contracts) {v : Value} {depth : Nat}
+    (h : Printable v depth) (reads : ContainsWide v → WideReads) :
+    ∃ (frames : Nat) (y : String) (calls : Calls), Spells (.value v) frames y calls ∧ frames ≤ depth + 1 := by
   induction h with
-  | null => exact fun _ => ⟨_, .null⟩
-  | boolean b => exact fun _ => ⟨_, .bool b⟩
+  | null => exact ⟨_, _, _, .null, by omega⟩
+  | boolean b => exact ⟨_, _, _, .bool b, by omega⟩
   | string valid =>
-    intro _
     obtain ⟨x, hx⟩ := valid
-    exact ⟨x, .string hx⟩
-  | @number n fits =>
-    intro reads
-    obtain ⟨codes, _, _, plain, _⟩ := RenderText.bytes c n fits (numberReads n reads)
-    exact ⟨_, .number fits plain⟩
-  | @list a _ ih =>
-    intro reads
-    suffices items : ∃ y, Spells (.items false a.rows.val.rows.val) y from
-      items.elim (fun _ e => ⟨_, .list e⟩)
+    exact ⟨_, _, _, .string hx, by omega⟩
+  | @number _ n fits =>
+    obtain ⟨codes, _, s, plain, _, _, _, _, bytes, _⟩ := RenderText.bytes c n fits (numberReads n reads)
+    exact ⟨_, _, _, .number fits plain bytes, by omega⟩
+  | @list d a _ ih =>
+    suffices items : ∃ (f : Nat) (y : String) (calls : Calls), Spells (.items false a.rows.val.rows.val) f y calls ∧ f ≤ d + 2 by
+      obtain ⟨f, y, calls, shape, small⟩ := items
+      exact ⟨_, _, _, .list shape, by omega⟩
     have readItems : (Part.items false a.rows.val.rows.val).Reads :=
       fun _ mem wide => reads (.list mem wide)
     generalize a.rows.val.rows.val = xs at ih readItems ⊢
-    suffices all : ∀ b, (Part.items b xs).Reads → ∃ y, Spells (.items b xs) y from
+    suffices all : ∀ b, (Part.items b xs).Reads → ∃ (f : Nat) (y : String) (calls : Calls), Spells (.items b xs) f y calls ∧ f ≤ d + 2 from
       all false readItems
     clear readItems reads
     induction xs with
-    | nil => exact fun b _ => ⟨_, .emptyList b⟩
+    | nil => exact fun b _ => ⟨_, _, _, .emptyList b, by omega⟩
     | cons x xs tail =>
       intro b hs
-      obtain ⟨y, first⟩ := ih x (by simp) (fun wide => hs x (by simp) wide)
-      obtain ⟨z, rest⟩ := tail (fun e mem => ih e (List.mem_cons_of_mem _ mem)) true
+      obtain ⟨cf, y, childCalls, first, cfSmall⟩ := ih x (by simp) (fun wide => hs x (by simp) wide)
+      obtain ⟨tf, z, restCalls, rest, tfSmall⟩ := tail (fun e mem => ih e (List.mem_cons_of_mem _ mem)) true
         (fun e mem wide => hs e (List.mem_cons_of_mem _ mem) wide)
-      exact ⟨_, .item first rest⟩
-  | @context a keys _ ih =>
-    intro reads
-    suffices fields : ∃ y, Spells (.fields false a.rows.val.rows.val) y from
-      fields.elim (fun _ e => ⟨_, .context e⟩)
+      exact ⟨_, _, _, .item first rest, by unfold visitFrames; omega⟩
+  | @context d a keys _ ih =>
+    suffices fields : ∃ (f : Nat) (y : String) (calls : Calls), Spells (.fields false a.rows.val.rows.val) f y calls ∧ f ≤ d + 2 by
+      obtain ⟨f, y, calls, shape, small⟩ := fields
+      exact ⟨_, _, _, .context shape, by omega⟩
     have readFields : (Part.fields false a.rows.val.rows.val).Reads :=
       fun _ mem wide => reads (.context mem wide)
     generalize a.rows.val.rows.val = xs at keys ih readFields ⊢
-    suffices all : ∀ b, (Part.fields b xs).Reads → ∃ y, Spells (.fields b xs) y from
+    suffices all : ∀ b, (Part.fields b xs).Reads → ∃ (f : Nat) (y : String) (calls : Calls), Spells (.fields b xs) f y calls ∧ f ≤ d + 2 from
       all false readFields
     clear readFields reads
     induction xs with
-    | nil => exact fun b _ => ⟨_, .emptyContext b⟩
+    | nil => exact fun b _ => ⟨_, _, _, .emptyContext b, by omega⟩
     | cons x xs tail =>
       intro b hs
       obtain ⟨key, hk⟩ := keys x (by simp)
-      obtain ⟨y, first⟩ := ih x (by simp) (fun wide => hs x (by simp) wide)
-      obtain ⟨z, rest⟩ := tail (fun e mem => keys e (List.mem_cons_of_mem _ mem))
+      obtain ⟨cf, y, childCalls, first, cfSmall⟩ := ih x (by simp) (fun wide => hs x (by simp) wide)
+      obtain ⟨tf, z, restCalls, rest, tfSmall⟩ := tail (fun e mem => keys e (List.mem_cons_of_mem _ mem))
         (fun e mem => ih e (List.mem_cons_of_mem _ mem)) true
         (fun e mem wide => hs e (List.mem_cons_of_mem _ mem) wide)
       cases x
-      exact ⟨_, .field hk first rest⟩
+      exact ⟨_, _, _, .field hk first rest, by unfold visitFrames; omega⟩
 
 end
 end Feelite.RenderSpelling

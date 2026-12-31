@@ -6,11 +6,10 @@ open JsonLeaves
 
 open Aeneas Aeneas.Std RenderExtract JsonExtract
 open JsonExtract.json_wire (Writer Format)
-open JsonExtract.json_interchange (write_value JsonError)
-open JsonExtract.json_interchange.write_value.closure.Insts.CoreOpsFunctionFnTupleMut4WriterShared2StrShared5SliceU8Tuple (call)
+open JsonExtract.json_interchange (write_value write_value_loop0)
 open RenderExtract.value (Value Entry Collection)
 open RenderExtract.alloc.rcs.arc (Arc)
-open JsonWire (bytes unit atom)
+open JsonWire (Run returned unit atom followedBy)
 open JsonNumbers (tagged)
 open JsonLabels (tag)
 open JsonUnicode (quoted)
@@ -70,98 +69,101 @@ def append (p : List Nat) (x : Fragment) (q : List Nat) (y : Fragment) : Fragmen
   | .Ok _ => ⟨p ++ x.data ++ q ++ y.data, y.reply⟩
   | .Err e => ⟨p ++ x.data, .Err e⟩
 
-def Puts (p : List Nat) (run : Writer → Result Writer) : Prop :=
-  ∀ w, (bytes w).length + p.length ≤ Usize.max →
-    ∃ v, run w = .ok v ∧ bytes v = bytes w ++ p
+def closed (x : Fragment) (suffix : List Nat) :=
+  append [] x suffix (complete [])
 
-def withChild (pre : Writer → Result Writer) (child : Writer → Run)
-    (post : Writer → Result Writer) (tail : Writer → Run) (w : Writer) : Run := do
-  let a ← pre w
-  let pair ← child a
-  match pair.1 with
-  | .Ok _ =>
-    let c ← post pair.2
-    tail c
-  | .Err e => .ok (.Err e, pair.2)
-
-theorem join {p q x y pre child post tail}
-    (h₁ : Puts p pre) (h₂ : Writes x child) (h₃ : Puts q post) (h₄ : Writes y tail) :
-    Writes (append p x q y) (withChild pre child post tail) := by
-  intro w room
+theorem follows {x y : Fragment} {first later : Writer → Run}
+    (before : Writes x first) (after : Writes y later) :
+    Writes (append [] x [] y) (followedBy first later) := by
   cases x with
   | mk d r =>
     cases r with
     | Ok u =>
-      simp only [append, List.length_append] at room
-      obtain ⟨a, runA, ba⟩ := h₁ w (by omega)
-      obtain ⟨b, runB, bb⟩ := h₂ a (by rw [ba, List.length_append]; dsimp; omega)
-      obtain ⟨c, runC, bc⟩ := h₃ b (by simp only [bb, ba, List.length_append]; omega)
-      obtain ⟨v, runV, bv⟩ := h₄ c (by simp only [bc, bb, ba, List.length_append]; omega)
-      refine ⟨v, ?_, ?_⟩
-      · simp only [withChild, runA, runB, Std.bind_ok, runC, runV, append]
-      · simp only [bv, bc, bb, ba, append, List.append_assoc]
+      cases u
+      simpa only [Writes, append, List.nil_append, List.append_nil] using JsonWire.concatenate before after
     | Err e =>
-      simp only [append, List.length_append] at room
-      obtain ⟨a, runA, ba⟩ := h₁ w (by omega)
-      obtain ⟨b, runB, bb⟩ := h₂ a (by rw [ba, List.length_append]; dsimp; omega)
-      refine ⟨b, ?_, ?_⟩
-      · simp only [withChild, runA, runB, Std.bind_ok, append]
-      · simp only [bb, ba, append, List.append_assoc]
+      simpa only [Writes, append, List.nil_append] using JsonWire.stops (b := later) before
 
-def punct (b : Bool) (n : U8) (w : Writer) := if b then w.put (unit n) else .ok w
+def withChild (pre child post tail : Writer → Run) :=
+  followedBy pre (followedBy child (followedBy post tail))
 
-theorem punctuation (b : Bool) (n : U8) : Puts (if b then [n.val] else []) (punct b n) := by
-  intro w room
+theorem join {p q ending : List Nat} {x y : Fragment} {pre child post tail : Writer → Run}
+    (first : JsonWire.Writes p pre) (body : Writes x child)
+    (last : JsonWire.Writes q post) (rest : Writes (closed y ending) tail) :
+    Writes (closed (append p x q y) ending) (withChild pre child post tail) := by
+  have h := follows (x := complete p) first (follows body (follows (x := complete q) last rest))
+  have eq : append [] (complete p) [] (append [] x [] (append [] (complete q) [] (closed y ending))) =
+      closed (append p x q y) ending := by
+    rcases x with ⟨d, r⟩
+    rcases y with ⟨s, u⟩
+    cases r <;> cases u <;> simp [append, closed, complete, List.append_assoc]
+  rwa [eq] at h
+
+theorem joinRejected {p q ending : List Nat} {x y : Fragment} {pre child post tail : Writer → Run}
+    (first : JsonWire.Writes p pre) (body : Writes x child) (reject : x.reply ≠ .Ok ()) :
+    Writes (closed (append p x q y) ending) (withChild pre child post tail) := by
+  rcases x with ⟨d, r⟩
+  cases r with
+  | Ok u => cases u; exact (reject rfl).elim
+  | Err e =>
+    simpa [Writes, withChild, closed, append] using JsonWire.concatenate first
+      (JsonWire.stops (b := followedBy post tail) body)
+
+def punct (b : Bool) (n : U8) (w : Writer) : Run :=
+  if b then w.put (unit n) else returned (.Ok ()) w
+
+theorem punctuation (lib : Library) (b : Bool) (n : U8) :
+    JsonWire.Writes (if b then [n.val] else []) (punct b n) := by
   cases b
-  · exact ⟨w, rfl, (List.append_nil _).symm⟩
-  · exact atom w n room
-
-theorem forward (T : Type) (e : JsonError) :
-    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-      T (core.convert.FromSame JsonError) (.Err e) = .ok (.Err e) := by
-  simp only [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-    core.convert.FromSame.from, Std.bind_tc_eq, Std.bind_ok]
-
-open JsonExtract.json_interchange (write_value_loop0 write_value_loop1 write_value_loop2)
+  · exact JsonWire.returns (.Ok ())
+  · exact atom lib.buffer n
 
 def comma (more : Bool) : List Nat := if more then [44] else []
 
-def Items (f : Format) (more : Bool) (xs : List Value) (x : Fragment) :=
-  ∀ it, Rows it more xs → Writes x (fun w => write_value_loop0 it w f)
+def ending (f : Format) : List Nat := [93] ++ closeBytes f
 
-theorem empty (f : Format) (more : Bool) : Items f more [] (complete []) := by
-  intro it h w _
-  refine ⟨w, ?_, (List.append_nil _).symm⟩
+def Items (f : Format) (more : Bool) (xs : List Value) (x : Fragment) :=
+  ∀ it, Rows it more xs → Writes (closed x (ending f)) (fun w => write_value_loop0 it w f (tagged f))
+
+theorem empty (lib : Library) (f : Format) (more : Bool) : Items f more [] (complete []) := by
+  intro it h
+  have run := JsonWire.concatenate (atom lib.buffer 93#u8) (closes lib f)
+  unfold Writes closed complete append ending
+  simp only [List.nil_append, List.append_nil]
+  apply JsonWire.congr run
+  intro w
   have endRow := done it h
   unfold advance at endRow
-  unfold write_value_loop0
-  simp only [endRow, Std.bind_ok, Std.uncurry_apply_pair, complete]
+  rw [write_value_loop0.eq_1]
+  simp only [endRow, Std.bind_ok, Std.uncurry_apply_pair, lift, followedBy, unit, closeRun, returned]
+  split <;> rfl
 
 theorem itemStep (f : Format) (it t : Cursor Value) (v : Value) (more : Bool)
     (read : advance it = .ok (some (it.count, v), t)) (sep : (it.count != 0#usize) = more) :
-    (fun w => write_value_loop0 it w f) =
+    (fun w => write_value_loop0 it w f (tagged f)) =
       withChild (punct more 44#u8) (fun w => write_value w v f) (punct false 93#u8)
-        (fun w => write_value_loop0 t w f) := by
+        (fun w => write_value_loop0 t w f (tagged f)) := by
   funext w
   unfold advance at read
-  conv => lhs; unfold write_value_loop0
-  simp only [read, Std.bind_ok, Std.uncurry_apply_pair, sep, lift, withChild, punct, unit,
-    Bool.false_eq_true, ite_false]
-  congr 1
-  funext a
-  congr 1
-  funext pair
-  rcases pair with ⟨r, b⟩
-  cases r <;> simp only [Std.uncurry_apply_pair, core.result.Result.Insts.CoreOpsTry.branch,
-    Std.bind_ok, forward]
+  rw [write_value_loop0.eq_1]
+  cases more
+  · have z : it.count = 0#usize := by simpa using sep
+    simp [read, z, withChild, punct, followedBy, returned, lift,
+      core.result.Result.Insts.CoreOpsTry.branch]
+    rfl
+  · have nz : it.count ≠ 0#usize := by simpa using sep
+    have z : it.count.val ≠ 0 := by simpa using nz
+    simp [read, z, withChild, punct, followedBy, returned, unit, lift,
+      core.result.Result.Insts.CoreOpsTry.branch]
+    rfl
 
-theorem item (f : Format) (more : Bool) {v vs x y}
+theorem item (lib : Library) (f : Format) (more : Bool) {v vs x y}
     (first : ValueWrites f v x) (rest : Items f true vs y) :
     Items f more (v :: vs) (append (comma more) x [] y) := by
   intro it h
   obtain ⟨t, read, later⟩ := next it h
   rw [itemStep f it t v more read h.2.1]
-  exact join (punctuation more 44#u8) first (punctuation false 93#u8) (rest t later)
+  exact join (punctuation lib more 44#u8) first (punctuation lib false 93#u8) (rest t later)
 
 end
 end Feelite.JsonRows

@@ -1,16 +1,18 @@
 import SampleRatioDigits
 import MeanQuotientRunProof
 import ScaledRadicandProof
+import SampleRatioCompose
 
 namespace Feelite.SampleRatioScaledPrepare
 
 open Aeneas Aeneas.Std Result ControlFlow
 open DivisionCorePremises (wordsValue radix)
 open DivisionProof (checked Trimmed)
-open ScaledRadicandSpec (Prepared Cut Division Digits)
+open ScaledRadicandSpec (Cut)
 open AggregateDecimalExpansionSpec (blocks Expansion)
 open MeanQuotientSpec (Start)
-open MeanQuotientRunSpec (Buffer Divisor word Premises)
+open MeanQuotientRunSpec (Buffer Premises)
+open SampleRatioCompose (Divisor divisorWord DivisorPositive)
 open feelite_decnum
 open feelite_decnum.fixed_sqrt.sample_ratio
 
@@ -33,67 +35,57 @@ def Direction (g : ScaleDirection) (i j : Nat) : Prop :=
   | .Down k => i < j ∧ k.val = ((j - i : Nat) : Int)
   | .Up h => j ≤ i ∧ h.val = ((i - j : Nat) : Int)
 
-theorem scaled_run (p : Premises) (contracts : ScaledRadicandSpec.Contracts) {n : Divisor} {d : U64}
-    (get : core.num.nonzero.NonZero.get word n = ok d) (s : Slice U64)
+structure Prepared (s : Slice U64) (d : U128) (i j : Nat) (k : U128)
+    (input : Slice U64) (t : U128) (b : U64) (a : Nat) (sticky : Bool) : Prop where
+  steps : ∃ (w : Slice U64) (q v : Buffer) (r : U128),
+    Cut s k w a b sticky ∧ wordsValue w.val = wordsValue q.val * d.val + r.val ∧
+    r.val < d.val ∧ SampleRatioDigits.Steps d (i - j) q r v t ∧ input = v.slice
+  length : input.val.length ≤ s.val.length + blocks (i - j)
+  parts : SquareRootMidpointSpec.Parts d t b k.val a sticky
+  scale : SquareRootStorageDecisionSpec.Scaled (wordsValue s.val * 10 ^ i) (d.val * 10 ^ j)
+    (SquareRootMidpointSpec.num (wordsValue input.val) d t k.val a) (SquareRootMidpointSpec.den d k.val)
+
+theorem scaled_run (p : Premises) (contracts : ScaledRadicandSpec.Contracts)
+    (positiveDivisor : DivisorPositive) (comparison : SignedSumAccumulatorSpec.Comparison)
+    (combine : TranscendentalIntervalKernelSpec.Combine radix_carry.combine_equal_width.byOp)
+    {n : Divisor} {d : U128}
+    (get : core.num.nonzero.NonZero.get divisorWord n = ok d) (s : Slice U64)
     (g : ScaleDirection) (i j : Nat) (direction : Direction g i j)
     (room : s.val.length + blocks (i - j) + 1 < Usize.max)
     (limit : i + j ≤ 2 ^ 100) :
     ∃ (val : PreparedRadicand) (k : U128) (a : Nat),
       prepare_radicand s n g = ok val ∧
       k.val = j - i ∧
-      Prepared s d i j k (i - j) val.input.slice val.remainder val.discarded a
-        val.sticky := by
+      Prepared s d i j k val.input.slice val.remainder val.discarded a val.sticky := by
   have drop : AggregateDecimalDownshiftSpec.Contracts := contracts.2.1
-  have positive : 0 < d.val := by
-    obtain ⟨v, getV, nz⟩ := p.nonzero.positive n
-    rw [get] at getV
-    simp only [ok.injEq] at getV
-    subst getV
-    exact Nat.pos_of_ne_zero nz
+  have positive : 0 < d.val := positiveDivisor n d get
   have get' : core.num.nonzero.NonZero.get
-      U64.Insts.CoreNumNonzeroZeroablePrimitiveNonZeroU64Inner n = ok d := get
+      U128.Insts.CoreNumNonzeroZeroablePrimitiveNonZeroU128Inner n = ok d := get
   have finish : ∀ (k : U128) (h : Nat) (w : Slice U64) (a : Nat) (b : U64) (sticky : Bool)
       (coefficient : Buffer) (places : I128),
       k.val = j - i → h = i - j → Cut s k w a b sticky →
       coefficient.val = w.val → places.val = (h : Int) →
-      ∃ (v : Buffer) (t : U64) (r : U64) (w' : Buffer),
-        fixed_division.mean_quotient.divide_and_trim coefficient n = ok (r, w') ∧
-        prepare_radicand_loop ⟨0#i128, places⟩ w' r (core.convert.num.FromU128U64.from d) =
-          ok (v, t) ∧
-        Prepared s d i j k h v.slice t b a sticky := by
+      ∃ (v : Buffer) (t : U128) (r : U128) (w' : Buffer),
+        divide_ratio coefficient n = ok (r, w') ∧
+        prepare_radicand_loop ⟨0#i128, places⟩ w' r d = ok (v, t) ∧
+        Prepared s d i j k v.slice t b a sticky := by
     intro k h w a b sticky coefficient places down up cut same placesVal
     subst up
-    obtain ⟨w', r, start⟩ := MeanQuotient.start_positive drop coefficient.slice d positive
-    have divRun := MeanQuotientRun.divide_run_from_start p.buffer get start
-    obtain ⟨q, used, division, usedRun, trimmed, data⟩ := start.run
-    have sliceEq : coefficient.slice = w := by
-      apply Slice.ext
-      exact same
-    rw [sliceEq] at division
-    have wLen : w'.val.length ≤ s.val.length := by
-      have h1 := start.width
-      have h2 := cut.length
-      have h3 : coefficient.slice.val.length = w.val.length := by rw [sliceEq]
-      omega
-    obtain ⟨v, t, grown⟩ := AggregateDecimalExpansion.expand contracts.2.2 w' r d (i - j) start.bound (fun _ => by omega)
-    have loopRun := SampleRatioDigits.loop_run places grown.steps 0#i128
+    obtain ⟨r, w', divRun, divided, bound, width⟩ :=
+      SampleRatioDigits.divide_correct p drop comparison combine coefficient get positive
+    rw [same] at divided width
+    obtain ⟨v, t, grown, remainder, value, length⟩ :=
+      SampleRatioDigits.expand drop comparison combine contracts.2.2 w' r d (i - j) bound
+        (fun _ => by have := cut.length; omega)
+    have loopRun := SampleRatioDigits.loop_run places grown 0#i128
       (by rw [placesVal]; simp)
-    have qLen : w'.val.length ≤ q.val.length := by
-      rw [data, List.length_take]; exact Nat.min_le_right _ _
-    have qValue : wordsValue w'.val = wordsValue q.val := by rw [data]; exact trimmed.value
-    have value := grown.value
-    unfold AggregateDecimalExpansionSpec.numerator at value
-    have digits : Digits q r d (i - j) v t := by
-      refine ⟨⟨used, w', usedRun, trimmed, data, grown⟩, ?_, ?_, grown.bound⟩
-      · have := grown.length; omega
-      · rw [← qValue]; exact value
     have expansion : wordsValue w.val * 10 ^ (i - j) = wordsValue v.val * d.val + t.val := by
-      rw [division.pair.value, ← qValue]
+      rw [divided]
       exact value
     refine ⟨v, t, r, w', divRun, loopRun,
-      ⟨w, q, r, v, cut, division, digits, rfl⟩, ?_, ⟨grown.bound, cut.bound, cut.leading⟩, ?_⟩
-    · have := grown.length
-      change v.val.length ≤ s.val.length + blocks (i - j)
+      ⟨w, w', v, r, cut, divided, bound, grown, rfl⟩, ?_, ⟨remainder, cut.bound, cut.leading⟩, ?_⟩
+    · change v.val.length ≤ s.val.length + blocks (i - j)
+      have := cut.length
       omega
     · exact ScaledRadicand.scale _ _ _ _ _ _ _ _ _ _ positive down rfl cut.value cut.bound expansion
   unfold prepare_radicand

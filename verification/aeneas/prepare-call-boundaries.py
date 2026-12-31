@@ -217,10 +217,12 @@ def dispatch(here, family):
                                    else "feelite.") + match[0],
                     body)
         old_clone = "LinearExtract." + clone
-        for key, count in (("eval.builtin_aggregate.evaluate", 3),
-                           ("eval.builtin_aggregate.mode_next", 1)):
-            if blocks[key].count(old_clone) != count:
-                raise ValueError("Different number clone calls in " + key)
+        evaluator = "eval.builtin_aggregate.evaluate"
+        mode_output, = (key for key, body in blocks.items()
+                        if key.startswith("eval.builtin_aggregate.mode.closure_2.") and old_clone in body)
+        if blocks[evaluator].count(old_clone) != 3 or blocks[mode_output].count(old_clone) != 1:
+            raise ValueError("Different aggregate number clone calls")
+        for key in (evaluator, mode_output):
             blocks[key] = blocks[key].replace(old_clone, "LinearExactExtract." + clone)
     kinds = "value.Kinds"
     code = statement(blocks[kinds])

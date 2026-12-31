@@ -43,7 +43,7 @@ def Rows : Nat → Int → Iteration → Prop
 
 private theorem empty_output :
     ∃ lb, ListBuilder.new = .ok lb ∧ lb.values.val = [] := by
-  simp only [ListBuilder.new, ListBuilder.with_capacity,
+  simp only [ListBuilder.new,
     iteration.iteration_output.Size.new, value.ValueLayout.empty, value.ValueLayout.scalar,
     value.LayoutUse.scalar, Std.bind_ok]
   exact ⟨_, rfl, rfl⟩

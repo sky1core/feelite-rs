@@ -47,8 +47,8 @@ namespace OutcomeCall.Ordering
                     "open OutcomeCall.Ordering.eval (evaluate_host_aware_from_state)")
     delivery = once(delivery, "open OutcomeCall.eval.publication (validate)",
                     "open OutcomeCall.Ordering.eval.publication (validate)")
-    delivery = delivery.replace("OutcomeCall.eval.evaluate_host_aware.closure_4",
-                                "OutcomeCall.Ordering.eval.evaluate_host_aware.closure_4")
+    delivery = delivery.replace("OutcomeCall.eval.evaluate_host_aware.closure",
+                                "OutcomeCall.Ordering.eval.evaluate_host_aware.closure")
     delivery = delivery.replace("OutcomeCall.core.result.Result.and_then",
                                 "OutcomeCall.Ordering.core.result.Result.and_then")
     delivery = delivery.replace("OutcomeCall.outcome.RuntimeFailure.Insts.CoreConvertFromDiagnostic",

@@ -147,8 +147,8 @@ def unit_call(c, callers, path, target, unit, fresh):
         materialize(body, index, stmt, op, unit, fresh)
 
 
-def materialize(body, index, stmt, op, unit, fresh):
-    statements = body["body"]["statements"]
+def materialize(body, index, stmt, op, unit, fresh, *, block=None):
+    statements = (body["body"] if block is None else block)["statements"]
     locals_ = body["locals"]["locals"]
     pos = len(locals_)
     locals_.append(dict(locals_[0], index=pos, ty=unit["ty"], span=stmt["span"]))
@@ -250,10 +250,68 @@ def shared_projection(c, f):
 
 def host_projections(c):
     paths = [shared_projection(c, f) for f in c["fun_decls"]
-             if f and name(f) == "feelite::eval::evaluate_host_aware::call_once"
+             if f and name(f) == "feelite::eval::state::start::call_once"
              and "Ref" in f["signature"]["output"]["Untagged"]]
-    require(sorted(paths) == ["alloc::rcs::arc::Arc", "feelite::environment::Environment"],
+    require(paths == ["alloc::rcs::arc::Arc"],
             "host-aware reference closures")
+    defaults(c)
+
+
+def defaults(c):
+    functions = c["fun_decls"]
+    start, = (f for f in functions if f and name(f) == "feelite::eval::state::start")
+    body = start["body"]["Structured"]
+    statements = body["body"]["statements"]
+    index, = (i for i, s in enumerate(statements) if "Call" in s["kind"] and
+              any("FnDef" in v for v in nodes(s["kind"]["Call"]["call"]["args"])))
+    stmt = statements[index]
+    op = stmt["kind"]["Call"]
+    func = op["call"]["func"]["Regular"]
+    mapper = functions[func["kind"]["Fun"]]
+    require(name(mapper) == "core::option::map_or_else", "evaluation limits selection")
+    _, default, _ = op["call"]["args"]
+    const = default["Const"]["Untagged"]
+    fid = item_target(const["kind"])
+    target = functions[fid]
+    output = target["signature"]["output"]
+    require(name(target) == "feelite::environment::default" and not target["signature"]["inputs"]
+            and name(c["type_decls"][adt(output)["id"]]) == "feelite::environment::EvaluationLimits"
+            and item_target(const["ty"]["Untagged"]) == fid and op["dest"]["ty"] == output,
+            "evaluation limits default")
+    gen = func["generics"]
+    inst, = [r["skip_binder"]["Untagged"] for r in gen["trait_refs"]
+             if r["skip_binder"]["Untagged"]["trait_decl_ref"]["generics"]["types"][0] == const["ty"]
+             and "TraitImpl" in r["skip_binder"]["Untagged"]["kind"]]
+    impl = c["trait_impls"][inst["kind"]["TraitImpl"]["id"]]
+    method, = impl["methods"]
+    adapter = functions[method["skip_binder"]["id"]]
+    invoke, end = events(adapter)
+    unit_type = adapter["signature"]["inputs"][1]
+    require(adt(unit_type)["builtin"] == "Tuple" and not adt(unit_type)["generics"]["types"]
+            and adapter["signature"]["inputs"][0] == const["ty"] and adapter["signature"]["output"] == output
+            and end == "Return" and not invoke["Call"]["call"]["args"]
+            and invoke["Call"]["call"]["func"]["Regular"]["kind"] == {"Fun": fid}
+            and invoke["Call"]["dest"]["kind"] == {"Local": 0}, "default forwards without arguments")
+    unit = {"kind": {"Adt": [None, []]}, "ty": unit_type}
+    fresh = count(1 + max(s["id"] for s in nodes(functions)
+                          if "id" in s and "span" in s and isinstance(s["id"], int)))
+    for obj, expected in ((start, 5), (adapter, 4), (impl, 2)):
+        refs = [ref for ref in nodes(obj) if "FnDef" in ref]
+        require(len(refs) == expected and all(item_target(ref) == fid for ref in refs),
+                "evaluation default function item uses")
+        for ref in refs:
+            value = unit_type["Untagged"] if "skip_binder" in ref["FnDef"] else unit["kind"]
+            ref.clear()
+            ref.update(deepcopy(value))
+    materialize(body, index, stmt, op, unit, fresh)
+    body = mapper["body"]["Structured"]
+    (block, index, stmt), = (
+        (block, i, s) for block in nodes(body) for i, s in enumerate(block.get("statements", []))
+        if isinstance(s["kind"], dict) and "Call" in s["kind"]
+        and s["kind"]["Call"]["call"]["args"][1:] == [{"Const": {"Untagged": unit}}])
+    delegation = stmt["kind"]["Call"]
+    require("Trait" in delegation["call"]["func"]["Regular"]["kind"], "default callback invocation")
+    materialize(body, index, stmt, delegation, unit, fresh, block=block)
 
 
 def prepare(c):

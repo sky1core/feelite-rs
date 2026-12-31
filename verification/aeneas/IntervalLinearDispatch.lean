@@ -127,29 +127,29 @@ theorem first
     IntervalCursor.exact_value abs lo item built, cursor, bumped, result⟩
 
 def Checks.source : Prop :=
-  ∀ (p : LinearProgram) (m afterSource : Machine)
+  ∀ (s : Evaluation) (p : LinearProgram) (m afterSource : Machine)
     (site : Site) (point : IterationSite) (dest id : U32) (operand : Operand) (value : Value),
     iterationAt p id point → m.read p operand = .ok (value, afterSource) →
-    step_outlined p m site (.BeginIteration dest operand id) = (do
+    step_outlined s p m site (.BeginIteration dest operand id) = (do
       let operation ← site.operation.text p
-      LinearIntervalExtract.eval.source_eval.begin_iteration.with_source operation p afterSource point dest value)
+      LinearIntervalExtract.eval.source_eval.begin_iteration.with_source operation s p afterSource site point dest value)
 
 theorem source : Checks.source := by
-  intro p m afterSource site point dest id operand value located read
+  intro s p m afterSource site point dest id operand value located read
   unfold iterationAt at located
   simp only [step_outlined.operation_eq, step_outlined.with_labels,
     LinearIntervalExtract.eval.source_eval.begin_iteration.with_source, lift, located, read, Std.bind_ok, Std.uncurry_apply_pair]
 
 def Checks.named : Prop :=
   ∀ (lower next : Lower) (loop : Expr) (binding : IterationBinding) (body : Expr)
-    (p : LinearProgram) (m : Machine) (site : Site) (dest id : U32) (operand : Operand),
+    (s : Evaluation) (p : LinearProgram) (m : Machine) (site : Site) (dest id : U32) (operand : Operand),
     loop.kind = .Iteration .For binding body →
     Lower.operation lower loop = .ok (site.operation, next) →
-    step_outlined p m site (.BeginIteration dest operand id) =
-      step_outlined.with_labels (toStr "for") p m site (.BeginIteration dest operand id)
+    step_outlined s p m site (.BeginIteration dest operand id) =
+      step_outlined.with_labels (toStr "for") s p m site (.BeginIteration dest operand id)
 
 theorem named : Checks.named := by
-  intro lower next loop binding body p m site dest id operand kind lowered
+  intro lower next loop binding body s p m site dest id operand kind lowered
   simp only [Lower.operation, kind, LinearIntervalExtract.eval.iteration_operation, Std.bind_ok,
     Result.ok.injEq, Prod.mk.injEq] at lowered
   rw [step_outlined.operation_eq, ← lowered.1]
@@ -158,7 +158,7 @@ theorem named : Checks.named := by
 def Checks.dispatch : Prop :=
   ∀ (_text : PowerDiagnostics.Text) (_ints : feelite.Feelite.IntegerProjectionPremises.Contracts)
     (_abs : BoundaryCallerPremises.UnsignedAbsPremise feelite.core.num.I64.unsigned_abs)
-    (p : LinearProgram) (operation : Str) (m afterSource afterEnd : Machine)
+    (s : Evaluation) (p : LinearProgram) (operation : Str) (m afterSource afterEnd : Machine)
     (site : Site) (point : IterationSite) (dest id : U32) (sourceOperand endOperand : LinearIntervalExtract.eval.linear.Operand)
     (endSite : feelite.diagnostic.Span) (a b : Value)
     (_slot : iterationAt p id point) (_kind : point.kind = .For)
@@ -172,19 +172,19 @@ def Checks.dispatch : Prop :=
     ∃ result, IntervalEndpoints.Opened point.source endSite operation a b result ∧
       match result with
       | .Err e =>
-        step_outlined.with_labels operation p m site (.BeginIteration dest sourceOperand id) =
-          .ok (.Err e, afterEnd)
+        step_outlined.with_labels operation s p m site (.BeginIteration dest sourceOperand id) =
+          .ok (.Err e, s, afterEnd)
       | .Ok row =>
         ∃ (lo hi next : I64) (n : Number) (queued : Iteration) (bound : Machine) (rows : alloc.vec.Vec Iteration),
           row.cursor = .Inclusive lo hi ∧ IntervalCursor.Encodes n lo.val ∧ IntervalCursor.Exact n lo ∧
           next.val = lo.val + 1 ∧ queued.cursor = .Inclusive next hi ∧ queued.result = row.result ∧
           afterEnd.write point.binding (.Number n) = .ok bound ∧
           alloc.vec.Vec.push bound.iterations queued = .ok rows ∧
-          step_outlined.with_labels operation p m site (.BeginIteration dest sourceOperand id) =
-            .ok (.Ok (), {bound with iterations := rows})
+          step_outlined.with_labels operation s p m site (.BeginIteration dest sourceOperand id) =
+            .ok (.Ok (), s, {bound with iterations := rows})
 
 theorem dispatch : Checks.dispatch := by
-  intro text ints abs p operation m afterSource afterEnd site point dest id sourceOperand endOperand endSite a b slot kind ending sourceRead endRead install reads
+  intro text ints abs s p operation m afterSource afterEnd site point dest id sourceOperand endOperand endSite a b slot kind ending sourceRead endRead install reads
   obtain ⟨result, ran, spec⟩ := IntervalEndpoints.opened text ints point endSite operation a b kind reads
   have endpoints : match point.end with
       | none => (some (endSite, b) : Option (feelite.diagnostic.Span × Value)) = none ∧
@@ -196,7 +196,7 @@ theorem dispatch : Checks.dispatch := by
   refine ⟨result, spec, ?_⟩
   cases result with
   | Err e =>
-    exact begin_open_refused_labels p m afterSource afterEnd site point dest id sourceOperand a _
+    exact begin_open_refused_labels s p m afterSource afterEnd site point dest id sourceOperand a _
       e slot sourceRead endpoints operation ran
   | Ok row =>
     have initialized : ∃ lo hi, row = ⟨.Inclusive lo hi, .List IntervalBuilder.empty⟩ ∧
@@ -215,13 +215,13 @@ theorem dispatch : Checks.dispatch := by
     obtain ⟨bound, rows, write, pushed⟩ := install (.Number n) queued
     exact ⟨lo, hi, next, n, queued, bound, rows, position, encodes,
       IntervalCursor.exact_value abs lo n built, bumped, atNext, same, write, pushed,
-      begin_firstRow_labels p m afterSource afterEnd bound site point dest id sourceOperand a (.Number n)
+      begin_firstRow_labels s p m afterSource afterEnd bound site point dest id sourceOperand a (.Number n)
         _ row queued rows slot sourceRead endpoints operation ran readNext write pushed⟩
 
 def Checks.dispatchFromWords : Prop :=
   ∀ (_text : PowerDiagnostics.Text) (_calls : IntegerBoundary.Calls)
     (_abs : BoundaryCallerPremises.UnsignedAbsPremise feelite.core.num.I64.unsigned_abs)
-    (p : LinearProgram) (operation : Str) (m afterSource afterEnd : Machine)
+    (s : Evaluation) (p : LinearProgram) (operation : Str) (m afterSource afterEnd : Machine)
     (site : Site) (point : IterationSite) (dest id : U32) (sourceOperand endOperand : LinearIntervalExtract.eval.linear.Operand)
     (endSite : feelite.diagnostic.Span) (a b : Value)
     (_slot : iterationAt p id point) (_kind : point.kind = .For)
@@ -235,16 +235,16 @@ def Checks.dispatchFromWords : Prop :=
     ∃ result, IntervalEndpoints.Opened point.source endSite operation a b result ∧
       match result with
       | .Err e =>
-        step_outlined.with_labels operation p m site (.BeginIteration dest sourceOperand id) =
-          .ok (.Err e, afterEnd)
+        step_outlined.with_labels operation s p m site (.BeginIteration dest sourceOperand id) =
+          .ok (.Err e, s, afterEnd)
       | .Ok row =>
         ∃ (lo hi next : I64) (n : Number) (queued : Iteration) (bound : Machine) (rows : alloc.vec.Vec Iteration),
           row.cursor = .Inclusive lo hi ∧ IntervalCursor.Encodes n lo.val ∧ IntervalCursor.Exact n lo ∧
           next.val = lo.val + 1 ∧ queued.cursor = .Inclusive next hi ∧ queued.result = row.result ∧
           afterEnd.write point.binding (.Number n) = .ok bound ∧
           alloc.vec.Vec.push bound.iterations queued = .ok rows ∧
-          step_outlined.with_labels operation p m site (.BeginIteration dest sourceOperand id) =
-            .ok (.Ok (), {bound with iterations := rows})
+          step_outlined.with_labels operation s p m site (.BeginIteration dest sourceOperand id) =
+            .ok (.Ok (), s, {bound with iterations := rows})
 
 theorem dispatchFromWords : Checks.dispatchFromWords :=
   fun x0 kernel =>

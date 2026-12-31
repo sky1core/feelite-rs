@@ -26,9 +26,18 @@ if statement(raw[evaluation]) not in budget:
     raise ValueError("Outcome state differs from OperationBudgetProbe")
 if statement(raw[outcome]) not in projection:
     raise ValueError("Outcome type differs from OutcomeCalls")
+semantic_outcome = "eval.semantic_outcome"
+semantic_body = statement(raw[semantic_outcome]).replace(
+    "(diagnostic : diagnostic.Diagnostic)", "(issue : diagnostic.Diagnostic)"
+).replace("NullWithError diagnostic)", "NullWithError issue)").replace(
+    "value.Value.Null warnings (some\n      diagnostic))",
+    "OperandCall.value.Value.Null warnings (some\n      issue))",
+)
+if semantic_body != statements(projection)[semantic_outcome]:
+    raise ValueError("Semantic outcome body differs from OutcomeCalls")
 
 wrapper = "eval.evaluate_host_aware"
-closure = wrapper + ".closure_4"
+closure = wrapper + ".closure"
 conversion = runtime + ".Insts.CoreConvertFromDiagnostic"
 deref = "alloc.rcs.arc.Arc.Insts.CoreOpsDerefDeref.deref"
 if statement(raw[deref]) not in source_path(here, "PrepareInputProbe.lean").read_text():
@@ -41,9 +50,8 @@ for name in ("syntax.ast.Op", "syntax.ast.SourceType", "syntax.ast.NamedArgument
 
 execute = raw[wrapper]
 evaluate_call = (
-    "  let (value, state1, registers1) ←\n"
-    "    eval.source_eval.evaluate\n"
-    "      { state with callbacks := s1, division_mode := dm1 } program registers\n"
+    "  let (value, state, registers1) ←\n"
+    "    eval.source_eval.evaluate e program registers steps\n"
 )
 prefix, suffix = execute.split(evaluate_call)
 if not prefix.startswith("/-- [feelite::eval::evaluate_host_aware]") or "eval.source_eval.evaluate" in prefix + suffix:
@@ -53,21 +61,21 @@ if not separator:
     raise ValueError("Missing extracted outcome wrapper")
 kept = unrecorded(execute, statement(execute)).removesuffix(statement(execute))
 answers, returned = re.subn(
-    r"(?s)ok \(((?:(?!ok \().)*?),\s+registers1, state1\.wide_slots\)", r"ok (\1)", suffix)
+    r"(?s)ok \(((?:(?!ok \().)*?),\s+registers1, state\.wide_slots\)", r"ok (\1)", suffix)
 if returned != 6 or "registers1" in answers or "wide_slots" in answers:
     raise ValueError("Unexpected evaluation results")
 body = (
     kept + "def eval.evaluate_host_aware_from_state\n"
-    "  (state : eval.state.Evaluation) (program : eval.linear.LinearProgram) :\n"
+    "  (initial : eval.state.Evaluation) (program : eval.linear.LinearProgram) (steps : Usize) :\n"
     "  Result (core.result.Result outcome.EvaluationOutcome outcome.RuntimeFailure) := do\n"
-    "  let (value, state1) ← eval.source_eval.evaluate.answer state program\n" + answers
+    "  let (value, state) ← eval.source_eval.evaluate.answer initial program steps\n" + answers
 )
 answer = """def eval.source_eval.evaluate.answer
-  (state : eval.state.Evaluation) (program : eval.linear.LinearProgram) :
+  (state : eval.state.Evaluation) (program : eval.linear.LinearProgram) (steps : Usize) :
   Result ((core.result.Result value.Value eval.failure.EvaluationFailure) ×
     eval.state.Evaluation) := do
   let (result, state1, _) ←
-    eval.source_eval.evaluate state program (alloc.vec.Vec.new value.Value)
+    eval.source_eval.evaluate state program (alloc.vec.Vec.new value.Value) steps
   ok (result, state1)"""
 
 parts = [

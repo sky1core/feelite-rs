@@ -153,7 +153,7 @@ private theorem zero_canonical (v : FixedExactDecimal)
   exact ⟨fun _ => ⟨rfl, rfl⟩, fun nz => (nz rfl).elim⟩
 
 private theorem sample_canonical (a : SampleRatioLeaves.Arithmetic)
-    (words : Slice U64) (n : MeanQuotientRunSpec.Divisor) (e : I128) (scale : DecimalScale)
+    (words : Slice U64) (n : SampleRatioCompose.Divisor) (e : I128) (scale : DecimalScale)
     (v : FixedExactDecimal)
     (run : fixed_sqrt.sample_ratio.sample_ratio words n e scale = .ok (.Ok v)) : Canonical v := by
   unfold fixed_sqrt.sample_ratio.sample_ratio at run
@@ -357,9 +357,9 @@ private theorem midpoint_call (a : SampleRatioLeaves.Arithmetic)
       ∀ (_ : PublicClassificationPremises.StorageContracts PublicClassificationPremises.Contracts True) slots span,
         ValidSlots slots → Mapped span (toStr "stddev") slots (evaluate slots input scale span) (.Ok v) := by
   have length : input.val.length = 4 := by simpa [raw] using perm.length_eq
-  obtain ⟨p, divisor, prep, ready⟩ := VariancePreparation.prepared a (by omega) (by omega) valid reads
+  obtain ⟨p, divisor, prep, ready⟩ := VariancePreparation.prepared a (by omega) valid reads
   obtain ⟨num, calculate, encoded⟩ := VarianceCaller.encoded a mac combine iter
-    (by simp [raw, length]) valid ready
+    valid ready
   obtain ⟨v, run, exact⟩ := midpoint_kernel a encoded scale hs d k ties (midpoint_variance perm _ sep)
   have narrow := midpoint_narrow hs (ties.imp And.right And.right) exact (sample_canonical a _ _ _ _ _ run)
   refine ⟨v, ?_, exact, narrow, ?_⟩
@@ -575,7 +575,7 @@ theorem translated :
       rcases ties with ⟨rfl, _⟩ | ⟨rfl, _⟩ <;> norm_num [xs]
     have := places fit mid
     omega
-  · refine ⟨DecimalVariance.encode a _ (by simp [xs]) (by simp [xs]) rawValid, ?_⟩
+  · refine ⟨DecimalVariance.encode a _ (by simp [xs]) (by have := Usize.cMax_bound_concrete.1; simp [xs]; omega) rawValid, ?_⟩
     intro words n divisor exponent encoded
     obtain ⟨v, run, eq⟩ := midpoint_kernel a encoded 38#u8 (by decide) d k ties
       (midpoint_variance perm 38 sep)

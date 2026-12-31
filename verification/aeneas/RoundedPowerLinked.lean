@@ -44,7 +44,7 @@ private theorem stored_execution (stage : KernelStage) (bound : StageBound) (std
     (domain : PublicClassificationPremises.Contracts ∧ PublicClassificationSpec.I64ToI32Contract)
     (integers : feelite.Feelite.IntegerProjectionPremises.Contracts) (exponents : ExponentContracts)
     (lib : PowerLibraryContracts) : StoredExecutionResults := by
-  intro slots stops span base exponent scale remaining left n out validSlots hs hr returned content
+  intro slots stops span base exponent scale remaining left n out validSlots hs returned content
   unfold operate PowerOperation.operateWith at returned
   obtain ⟨⟨request, next⟩, prepared, returned⟩ := NumberStorageProof.bind_returned returned
   simp only [Std.uncurry_apply_pair] at returned
@@ -73,7 +73,7 @@ private theorem stored_execution (stage : KernelStage) (bound : StageBound) (std
         · exact Or.inr store
       obtain ⟨validOut, _, r, within, rounds, holds⟩ :=
         (drive_holds stage bound std domain slots stops span operands _ scale remaining
-          validSlots requests hs hr stageContent).1 (.value n, left) out run
+          validSlots requests hs stageContent).1 (.value n, left) out run
       refine ⟨stored n, rfl, ?_, holds.2, validOut⟩
       change Fits 76 (numberValue (stored n))
       rw [holds.1]
@@ -102,7 +102,6 @@ theorem operate_representation_publication :
     remaining₁ remaining₂ left₁ left₂ a b out₁ out₂,
     ValidSlots slots₁ → ValidSlots slots₂ →
     scale₁.val ≤ 38 → scale₂.val ≤ 38 →
-    remaining₁.val ≤ 2 ^ 20 → remaining₂.val ≤ 2 ^ 20 →
     SameOptionValue base₁ base₂ → SameOptionValue exponent₁ exponent₂ →
     scale₁.val = scale₂.val →
     operate slots₁ stops₁ span base₁ exponent₁ scale₁ remaining₁ = .ok ((.value (some a), left₁), out₁) →
@@ -110,17 +109,17 @@ theorem operate_representation_publication :
     ∃ v w, RestatementView.stored a = v ∧ RestatementView.stored b = w ∧ ValidSlots out₁ ∧ ValidSlots out₂ ∧
       value v = value w ∧ (v.2 = .Ok () ↔ w.2 = .Ok ()) := by
   intro target slots₁ slots₂ stops₁ stops₂ span base₁ base₂ exponent₁ exponent₂ scale₁ scale₂
-    remaining₁ remaining₂ left₁ left₂ a b out₁ out₂ valid₁ valid₂ hs₁ hs₂ hr₁ hr₂
+    remaining₁ remaining₂ left₁ left₂ a b out₁ out₂ valid₁ valid₂ hs₁ hs₂
     base exponent scale run₁ run₂
   have agreement := operate_representation_agreement target slots₁ slots₂ stops₁ stops₂ span base₁ base₂ exponent₁ exponent₂
     scale₁ scale₂ remaining₁ remaining₂ left₁ left₂ (.value (some a)) (.value (some b)) out₁ out₂
-    valid₁ valid₂ hs₁ hs₂ hr₁ hr₂ base exponent scale run₁ run₂ trivial trivial
+    valid₁ valid₂ hs₁ hs₂ base exponent scale run₁ run₂ trivial trivial
   have same : value (stored a) = value (stored b) := by
     simpa [PowerOperation.RepresentationAgreement, BoundaryPowerSpec.numberValue, BoundarySpec.value] using agreement
   obtain ⟨validOut₁, validOut₂, publication⟩ :=
     returned_number_publication_equiv target slots₁ slots₂ stops₁ stops₂ span span base₁ base₂ exponent₁ exponent₂
       scale₁ scale₂ remaining₁ remaining₂ left₁ left₂ a b out₁ out₂
-      valid₁ valid₂ hs₁ hs₂ hr₁ hr₂ run₁ run₂
+      valid₁ valid₂ hs₁ hs₂ run₁ run₂
   exact ⟨stored a, stored b, rfl, rfl, validOut₁, validOut₂, same, publication same⟩
 
 end Feelite.LinkedPower

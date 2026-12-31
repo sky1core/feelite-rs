@@ -30,7 +30,7 @@ fn numeric_text_uses_one_fixed_input_domain_across_public_entries() {
                     .unwrap()
                     .evaluate_value()
                     .unwrap()
-                    .to_json()
+                    .to_json(usize::MAX)
                     .unwrap(),
                 b"-10"
             );
@@ -152,7 +152,7 @@ fn signed_literals_and_grouped_number_inputs_count_only_the_raw_numeric_text() {
                 .unwrap()
                 .evaluate_value()
                 .unwrap()
-                .to_json()
+                .to_json(usize::MAX)
                 .unwrap(),
             b"-10"
         );
@@ -221,6 +221,6 @@ fn signed_token_is_counted_without_moving_unary_precedence() {
         ("--2.000", "2"),
     ] {
         let result = compile(source).unwrap().evaluate_value().unwrap();
-        assert_eq!(result.to_json().unwrap(), value.as_bytes());
+        assert_eq!(result.to_json(usize::MAX).unwrap(), value.as_bytes());
     }
 }

@@ -23,7 +23,7 @@ def Stored (e : Expr) (t : PowerBudgetExtract.eval.state.Evaluation) (out : Outc
   | .error (span, o) => out = .ok (.Err (overflow span (operatorName o)), t)
   | .ok q => ∃ n, Representation e q n ∧ out = .ok (.Ok (.Number n), t)
 
-open OutcomeCall.eval.evaluate_host_aware.closure_4.Insts
+open OutcomeCall.eval.evaluate_host_aware.closure.Insts
   (CoreOpsFunctionFnOnceTupleValueResultValueEvaluationFailure)
 
 abbrev publish (program : LinearProgram) (initial : Outcome Value) :=
@@ -34,14 +34,15 @@ inductive Channel : Outcome Value → Returned → Prop where
   | accept (v : Value) : Channel (.Ok v) (.ok (.Ok (.Value v)))
   | reject (d : Diagnostic) : Channel (.Err (.SemanticStop d)) (.ok (.Ok (.NullWithError d)))
   | stop : Channel (.Err (.Runtime .Cancelled)) (.ok (.Err .Cancelled))
+  | failure (d : Diagnostic) : Channel (.Err (.Failure d)) (.ok (.Err (.Diagnostic d)))
 
 theorem deliver {s t : PowerBudgetExtract.eval.state.Evaluation}
-    {program : LinearProgram} (clean : t.warnings.val = [])
+    {program : LinearProgram} {steps : Usize} (clean : t.warnings.val = [])
     {initial final : Outcome Value} {out : Returned}
-    (run : evaluate.answer s program = .ok (initial, t))
+    (run : evaluate.answer s program steps = .ok (initial, t))
     (check : publish program initial = .ok final)
     (channel : Channel final out) :
-    evaluate_host_aware_from_state s program = out := by
+    evaluate_host_aware_from_state s program steps = out := by
   unfold publish at check
   simp only [evaluate_host_aware_from_state, run, Std.bind_ok, Std.uncurry_apply_pair, check]
   cases channel with
@@ -50,6 +51,12 @@ theorem deliver {s t : PowerBudgetExtract.eval.state.Evaluation}
     simp only [(OutcomeDelivery.semantic t.warnings d).1, OutcomeDelivery.withError, clean,
       List.length_nil, ite_true, Std.bind_ok]
   | stop => rfl
+  | failure d =>
+    simp only [core.convert.IntoFrom.into,
+      OutcomeCall.outcome.RuntimeFailure.Insts.CoreConvertFromDiagnostic.from]
+    change Std.bind (.ok (.Diagnostic d : feelite.outcome.RuntimeFailure))
+      (fun error => (.ok (.Err error) : Returned)) = _
+    rw [Std.bind_ok]
 
 theorem checked {n : Number} {program : LinearProgram} {op : Str} {answer : Outcome Unit}
     (operation : program.origin.operation.text program = .ok op)
@@ -59,7 +66,7 @@ theorem checked {n : Number} {program : LinearProgram} {op : Str} {answer : Outc
   cases answer <;> simp only [publish, OutcomeCall.core.result.Result.and_then,
     CoreOpsFunctionFnOnceTupleValueResultValueEvaluationFailure.call_once,
     operation, OutcomeCall.eval.publication.validate, status, core.result.Result.map, Std.bind_ok,
-    OutcomeCall.eval.evaluate_host_aware.closure_4.closure.Insts.CoreOpsFunctionFnOnceTupleTupleValue.call_once,
+    OutcomeCall.eval.evaluate_host_aware.closure.closure.Insts.CoreOpsFunctionFnOnceTupleTupleValue.call_once,
     bind_tc_ok]
 
 end

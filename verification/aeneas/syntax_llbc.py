@@ -149,10 +149,10 @@ def number_items(c, evaluate, ids, *, maps, references=None):
         read, = (f for f in functions if f and name(f) == "feelite::value::as_number")
         require("Structured" in read["body"], "number projection")
         reader = read["def_id"]
-        size, = (f for f in functions if f and name(f) == "feelite::value::push_checked")
+        push, = (f for f in functions if f and name(f) == "feelite::value::push")
         strlen, = (f for f in functions if f and name(f) == "core::str::len")
         length = strlen["def_id"]
-        callers.append((size, {length: 1}))
+        callers.append((push, {length: 1}))
         callers[0][1][reader] = 4
         callers.append((references, {reader: 1}))
         extrema, = (f for f in functions if f and f["src"] == "Normal" and

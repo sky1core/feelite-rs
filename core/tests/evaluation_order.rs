@@ -10,7 +10,7 @@ type Calls = Arc<Mutex<Vec<String>>>;
 const STOPPED: &str = "<stopped>";
 
 fn json(value: &Value) -> String {
-    String::from_utf8(value.to_json().unwrap()).unwrap()
+    String::from_utf8(value.to_json(usize::MAX).unwrap()).unwrap()
 }
 
 fn recorder(

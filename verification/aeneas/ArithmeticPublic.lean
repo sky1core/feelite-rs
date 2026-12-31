@@ -9,13 +9,11 @@ namespace Feelite.NestedArithmetic
 open Aeneas Aeneas.Std
 open BoundarySpec DecimalStorage
 open RestatementView (Run StoreReturns ValidSlots IsNarrow WideReads stored)
-open PowerBudgetExtract.eval.state (MAX_OPERATION_UNITS)
 open ProgramProof (ProgramTake)
 open OperandCall.value (Value)
 open OutcomeCall.syntax.ast (Expr)
-open LinearArithmeticExtract.eval.linear (LinearProgram)
-open LinearArithmeticExtract.eval.source_eval (evaluate)
-open LinearArithmeticExtract.eval.state (MAX_STEPS)
+open LinearArithmeticExtract.eval.linear (LinearProgram Site)
+open LinearArithmeticExtract.eval.source_eval (Machine evaluate)
 open PowerBudgetExtract.eval.state (Evaluation)
 open PowerBudgetExtract (Polls)
 open ExactOperators (Projection)
@@ -23,6 +21,7 @@ open ExactOperators.Checks (operatorName)
 open ExactStack (explanation)
 open ProgramProof (Label Inputs Unset Viewed DefaultStorage Reports RangeReport OutsideRange)
 open ProgramExtract.program (Program)
+open ProgramExtract.environment (EvaluationLimits)
 open ProgramExtract.evaluation_context (EvaluationContext CancellationSignal)
 open feelite.diagnostic (Diagnostic)
 
@@ -38,25 +37,53 @@ def Answer (id : Label) (e : Expr) (op : Str) (accept : Number → Prop)
         ∃ a, e.kind = .Number a ∧ stored a = stored n) ∧ accept n) ∧
     (¬ Fits 38 q → ∃ d, OutsideRange q d op id e.span ∧ reject d)
 
-def Public (id : Label) (e : Expr) (op : Str) (x : Expected)
-    (out : Returned) : Prop :=
-  Answer id e op
+def StepLimit (p : Program) (i : Inputs p) (ctx : EvaluationContext) (k : Nat)
+    (site : Site) (operation : Str) : Prop :=
+  ∃ limits machine final, ProgramProof.limitsOf p.environment = .ok limits ∧ limits.steps.val < k ∧
+    Machine.new p.program (.new _) = .ok machine ∧
+    let initial := ProgramProof.start i ctx limits
+    Exhausted p.program ⟨initial, machine, ⟨limits.steps⟩⟩ final site operation ∧
+    evaluate.answer initial p.program limits.steps = .ok (.Err (.Failure (limit site.span operation)), final)
+
+def CompletedCalculation (p : Program) (i : Inputs p) (ctx : EvaluationContext)
+    (root : Expr) (x : Expected) : Prop :=
+  ∃ limits machine out final, ProgramProof.limitsOf p.environment = .ok limits ∧
+    Machine.new p.program (.new _) = .ok machine ∧
+    let initial := ProgramProof.start i ctx limits
+    Completion p.program ⟨initial, machine, ⟨limits.steps⟩⟩ out final ∧
+    Stored root final (.ok (out, final)) x
+
+theorem StepLimit.not_completed {p i ctx k site operation root x}
+    (stopped : StepLimit p i ctx k site operation) : ¬ CompletedCalculation p i ctx root x := by
+  obtain ⟨limits, machine, final, configured, _, initialized, _, refused⟩ := stopped
+  rintro ⟨other, first, out, state, otherLimits, otherMachine, completion, _⟩
+  cases Result.ok_injective (otherLimits.symm.trans configured)
+  cases Result.ok_injective (otherMachine.symm.trans initialized)
+  rw [← scheduled_fixed, start_scheduled _ _ _ _ _ _ initialized rfl] at refused
+  have equal := Result.ok_injective (completion.returned.symm.trans refused)
+  cases completion <;> cases equal
+
+def Public (p : Program) (i : Inputs p) (ctx : EvaluationContext) (root : Expr)
+    (k : Nat) (op : Str) (x : Expected) (out : Returned) : Prop :=
+  (CompletedCalculation p i ctx root x ∧ Answer i.source.source_id root op
     (fun n => out = .ok (.Ok (.Value (.Number n))))
-    (fun d => out = .ok (.Ok (.NullWithError d))) x
+    (fun d => out = .ok (.Ok (.NullWithError d))) x) ∨
+  ∃ site operation d, StepLimit p i ctx k site operation ∧
+    Reports d operation i.source.source_id site.span (toStr "RESOURCE_LIMIT") ∧ out = .ok (.Err (.Diagnostic d))
 
 def PublicContent (p : Program) (i : Inputs p) (ctx : EvaluationContext) : Prop :=
-  ∀ fuel, MAX_OPERATION_UNITS = .ok fuel →
-    let s := ProgramProof.start i ctx fuel
-    TreeContent p.program s ∧
-    ∀ n next, evaluate.answer s p.program = .ok (.Ok (.Number n), next) →
+  ∀ limits, ProgramProof.limitsOf p.environment = .ok limits →
+    let s := ProgramProof.start i ctx limits
+    TreeContent p.program s limits.steps ∧
+    ∀ n next, evaluate.answer s p.program limits.steps = .ok (.Ok (.Number n), next) →
       IsNarrow n ∨ WideReads
 
 theorem context_stopped (take : ProgramTake) (p : Program) (i : Inputs p) (ctx : EvaluationContext)
-    (fuel : Usize) (cost : PowerBudgetExtract.eval.state.MAX_OPERATION_UNITS = .ok fuel)
-    (run : evaluate.answer (ProgramProof.start i ctx fuel) p.program =
-      .ok (.Err (.Runtime .Cancelled), ProgramProof.start i ctx fuel)) :
+    (limits : EvaluationLimits) (configured : ProgramProof.limitsOf p.environment = .ok limits)
+    (run : evaluate.answer (ProgramProof.start i ctx limits) p.program limits.steps =
+      .ok (.Err (.Runtime .Cancelled), ProgramProof.start i ctx limits)) :
     Program.evaluate_with_context p none ctx = .ok (.Err .Cancelled) := by
-  have link := ProgramProof.returned take Polls.fixed p i ctx fuel cost
+  have link := ProgramProof.returned take Polls.fixed p i ctx limits configured
   rw [ProgramProof.fixed_program] at link
   rw [fixed_evaluate_host_aware_from_state] at link
   exact link.2.2.2 (deliver rfl run rfl .stop)
@@ -73,16 +100,18 @@ private theorem canonical_public {d : PublicClassificationSpec.FixedExactDecimal
   cases negative : d.negative <;> simpa [negative] using natural
 
 theorem context_published (take : ProgramTake) (projection : Projection) (text : PowerDiagnostics.Text)
-    (p : Program) (i : Inputs p) (ctx : EvaluationContext) (fuel : Usize)
-    (cost : PowerBudgetExtract.eval.state.MAX_OPERATION_UNITS = .ok fuel)
+    (p : Program) (i : Inputs p) (ctx : EvaluationContext) (limits : EvaluationLimits)
+    (configured : ProgramProof.limitsOf p.environment = .ok limits)
     (root : Expr) (op : Str) (x : Expected) (t : Evaluation)
     (site : p.program.origin = ⟨root.span, .Static op⟩)
     (clean : t.warnings.val = [])
-    (outcome : Stored root t (evaluate.answer (ProgramProof.start i ctx fuel) p.program) x)
-    (reads : ∀ n, evaluate.answer (ProgramProof.start i ctx fuel) p.program =
+    (outcome : Stored root t (evaluate.answer (ProgramProof.start i ctx limits) p.program limits.steps) x)
+    (reads : ∀ n, evaluate.answer (ProgramProof.start i ctx limits) p.program limits.steps =
       .ok (.Ok (.Number n), t) → IsNarrow n ∨ WideReads) :
-    Public i.source.source_id root op x (Program.evaluate_with_context p none ctx) := by
-  have link := ProgramProof.returned take Polls.fixed p i ctx fuel cost
+    Answer i.source.source_id root op
+      (fun n => Program.evaluate_with_context p none ctx = .ok (.Ok (.Value (.Number n))))
+      (fun d => Program.evaluate_with_context p none ctx = .ok (.Ok (.NullWithError d))) x := by
+  have link := ProgramProof.returned take Polls.fixed p i ctx limits configured
   rw [ProgramProof.fixed_program] at link
   rw [fixed_evaluate_host_aware_from_state] at link
   have operation : p.program.origin.operation.text p.program = .ok op := by rw [site]; rfl
@@ -126,41 +155,46 @@ def Checks.context : Prop :=
       Calculation root k op x → EvaluationContext.is_cancelled ctx = .ok reply →
       let out := Program.evaluate_with_context p none ctx
       if reply then out = .ok (.Err .Cancelled)
-      else k ≤ MAX_STEPS.val → NumberStorageSpec.ExactStoreContracts PublicClassificationPremises.Contracts →
+      else k < U32.max → NumberStorageSpec.ExactStoreContracts PublicClassificationPremises.Contracts →
         PublicClassificationPremises.StorageContracts True True → PublicContent p i ctx →
-        Run StoreReturns out (fun r => Public i.source.source_id root op x (.ok r))
+        Run StoreReturns out (fun r => Public p i ctx root k op x (.ok r))
+
+def BasicAnswer (p : Program) (i : Inputs p) (root : Expr) (k : Nat) (op : Str) (x : Expected) : Prop :=
+  ((∃ ctx, EvaluationContext.new = .ok ctx ∧
+      Run StoreReturns (Program.evaluate p) (fun _ => CompletedCalculation p i ctx root x)) ∧
+    Answer i.source.source_id root op
+    (fun n => Run StoreReturns (Program.evaluate p) (· = .Ok (.Value (.Number n))) ∧
+      Run StoreReturns (Program.evaluate_value p) (· = .Ok (.Number n)))
+    (fun d => Run StoreReturns (Program.evaluate p) (· = .Ok (.NullWithError d)) ∧
+      Run StoreReturns (Program.evaluate_value p) (· = .Err (.Diagnostic d))) x) ∨
+  ∃ ctx site operation d, EvaluationContext.new = .ok ctx ∧ StepLimit p i ctx k site operation ∧
+    Reports d operation i.source.source_id site.span (toStr "RESOURCE_LIMIT") ∧
+    Run StoreReturns (Program.evaluate p) (· = .Err (.Diagnostic d)) ∧
+    Run StoreReturns (Program.evaluate_value p) (· = .Err (.Runtime (.Diagnostic d)))
 
 def Checks.basic : Prop :=
   ProgramProof.SlotsTake →
   ExactNegation.Conversions → ExactOperators.Calls → PowerDiagnostics.Text → Projection →
   Unset → Viewed (none : Option CancellationSignal) → (∃ a, DefaultStorage = .ok a) →
   ∀ (p : Program) (i : Inputs p) (root : Expr), CompiledCalculation root p →
-    ∀ (k : Nat) (op : Str) (x : Expected), Calculation root k op x → k ≤ MAX_STEPS.val →
+    ∀ (k : Nat) (op : Str) (x : Expected), Calculation root k op x → k < U32.max →
     NumberStorageSpec.ExactStoreContracts PublicClassificationPremises.Contracts →
     PublicClassificationPremises.StorageContracts True True →
     (∀ ctx, EvaluationContext.new = .ok ctx → PublicContent p i ctx) →
-      Answer i.source.source_id root op
-        (fun n => Run StoreReturns (Program.evaluate p) (· = .Ok (.Value (.Number n))) ∧
-          Run StoreReturns (Program.evaluate_value p) (· = .Ok (.Number n)))
-        (fun d => Run StoreReturns (Program.evaluate p) (· = .Ok (.NullWithError d)) ∧
-          Run StoreReturns (Program.evaluate_value p) (· = .Err (.Diagnostic d))) x
+    BasicAnswer p i root k op x
 
-def Answers (p : Program) (i : Inputs p) (root : Expr) (op : Str) (x : Expected) : Prop :=
+def Answers (p : Program) (i : Inputs p) (root : Expr) (k : Nat) (op : Str) (x : Expected) : Prop :=
   (NumberStorageSpec.ExactStoreContracts PublicClassificationPremises.Contracts →
     PublicClassificationPremises.StorageContracts True True →
     (∀ ctx, EvaluationContext.new = .ok ctx → PublicContent p i ctx) →
-    Answer i.source.source_id root op
-      (fun n => Run StoreReturns (Program.evaluate p) (· = .Ok (.Value (.Number n))) ∧
-        Run StoreReturns (Program.evaluate_value p) (· = .Ok (.Number n)))
-      (fun d => Run StoreReturns (Program.evaluate p) (· = .Ok (.NullWithError d)) ∧
-        Run StoreReturns (Program.evaluate_value p) (· = .Err (.Diagnostic d))) x) ∧
+    BasicAnswer p i root k op x) ∧
   ∀ (ctx : EvaluationContext) (reply : Bool), EvaluationContext.is_cancelled ctx = .ok reply →
     let out := Program.evaluate_with_context p none ctx
     match reply with
     | false =>
       NumberStorageSpec.ExactStoreContracts PublicClassificationPremises.Contracts →
       PublicClassificationPremises.StorageContracts True True → PublicContent p i ctx →
-      Run StoreReturns out (fun r => Public i.source.source_id root op x (.ok r))
+      Run StoreReturns out (fun r => Public p i ctx root k op x (.ok r))
     | true => out = .ok (.Err .Cancelled)
 
 def Checks.source : Prop :=
@@ -168,25 +202,26 @@ def Checks.source : Prop :=
   ExactNegation.Conversions → ExactOperators.Calls → PowerDiagnostics.Text → Projection →
   Unset → Viewed (none : Option CancellationSignal) → (∃ a, DefaultStorage = .ok a) →
   ∀ (p : Program) (i : Inputs p) (root : Expr), CompiledCalculation root p → Source root i.text →
-    ∃ k op x, Calculation root k op x ∧ Answers p i root op x
+    ∃ k op x, Calculation root k op x ∧ Answers p i root k op x
 
 open ProgramProof (initial_evaluator emptyWideSlots)
 
 private theorem engine_returned (take : ProgramTake) (p : Program) (i : Inputs p)
-    (ctx : EvaluationContext) (n : Usize) (cost : MAX_OPERATION_UNITS = .ok n)
+    (ctx : EvaluationContext) (limits : EvaluationLimits)
+    (configured : ProgramProof.limitsOf p.environment = .ok limits)
     {r} (run : Program.evaluate_with_context p none ctx = .ok r) :
-    ∃ raw, evaluate.answer (ProgramProof.start i ctx n) p.program = .ok raw := by
+    ∃ raw, evaluate.answer (ProgramProof.start i ctx limits) p.program limits.steps = .ok raw := by
   have view := i.borrowed
   unfold Viewed at view
   rw [← ProgramProof.fixed_program] at run
   simp only [Program.evaluate_with_context.observed, Program.run.observed, initial_evaluator,
     core.option.Option.map, view, Std.bind_ok, Std.bind_assoc] at run
   obtain ⟨⟨reply, regs, slots⟩, returned, _⟩ := NumberStorageProof.bind_returned run
-  have projection := ProgramProof.host take Polls.fixed p.program none p.environment ctx n none
-    i.callbacks cost rfl i.environment
+  have projection := ProgramProof.host take Polls.fixed p.program none p.environment ctx limits none
+    i.callbacks configured rfl i.environment
   change Std.bind (ProgramExtract.eval.evaluate_host_aware.observed Polls.fixed p.program none p.environment
       ctx (.new _) emptyWideSlots) (fun (r, registers, _) => .ok (r, registers)) =
-    Std.bind (OutcomeCall.eval.evaluate_host_aware_from_state.observed Polls.fixed (ProgramProof.start i ctx n) p.program)
+    Std.bind (OutcomeCall.eval.evaluate_host_aware_from_state.observed Polls.fixed (ProgramProof.start i ctx limits) p.program limits.steps)
       (fun r => .ok (r, alloc.vec.Vec.new _)) at projection
   rw [returned, Std.bind_ok] at projection
   obtain ⟨inside, actual, _⟩ := NumberStorageProof.bind_returned projection.symm
@@ -213,48 +248,64 @@ private theorem answer_map {id e op x accept reject accept' reject'}
       obtain ⟨d, report, result⟩ := h.2 outside
       exact ⟨d, report, no d result⟩
 
-private theorem answer_returns {p : Program} {i : Inputs p} {root : Expr} {op x}
-    {out : Returned} (answer : Public i.source.source_id root op x out) :
+private theorem answer_returns {p : Program} {i : Inputs p} {root : Expr} {ctx k op x}
+    {out : Returned} (answer : Public p i ctx root k op x out) :
     ∃ r, out = .ok r := by
-  rcases x with failure | q
-  · obtain ⟨_, _, run⟩ := answer
-    exact ⟨_, run⟩
-  · by_cases fits : Fits 38 q
-    · obtain ⟨_, _, _, _, _, run⟩ := answer.1 fits
+  rcases answer with ⟨_, answer⟩ | ⟨_, _, _, _, _, run⟩
+  · rcases x with failure | q
+    · obtain ⟨_, _, run⟩ := answer
       exact ⟨_, run⟩
-    · obtain ⟨_, _, run⟩ := answer.2 fits
-      exact ⟨_, run⟩
+    · by_cases fits : Fits 38 q
+      · obtain ⟨_, _, _, _, _, run⟩ := answer.1 fits
+        exact ⟨_, run⟩
+      · obtain ⟨_, _, run⟩ := answer.2 fits
+        exact ⟨_, run⟩
+  · exact ⟨_, run⟩
 
 theorem context : Checks.context := by
   intro take std calls text projection p i root compiled ctx reply k op x tree signal
-  obtain ⟨fuel, cost⟩ := ProgramProof.units
-  let s := ProgramProof.start i ctx fuel
+  obtain ⟨limits, configured⟩ := ProgramProof.limits_available p.environment
+  let s := ProgramProof.start i ctx limits
   have take' : ProgramTake := ProgramProof.program_take_of_slots take
   cases reply with
-  | true => exact context_stopped take' p i ctx fuel cost (interrupted tree compiled s signal)
+  | true => exact context_stopped take' p i ctx limits configured (interrupted tree compiled s limits.steps signal)
   | false =>
     simp only [Bool.false_eq_true, ↓reduceIte]
     intro enough storage signStorage content
     obtain ⟨_, _, _, _, _, _, _, _, origin⟩ := lowered_root_plan tree compiled
-    have rules := content fuel cost
+    have rules := content limits configured
     have validSlots : ValidSlots s.wide_slots := by
       change (0 : Nat) < 8
       decide
-    have evaluated := evaluated std calls text tree enough compiled s signal validSlots rules.1 storage signStorage
+    have evaluated := evaluated std calls text tree enough compiled s limits.steps signal validSlots rules.1 storage signStorage
     let out := Program.evaluate_with_context p none ctx
     have publish {result : Outcome Value × Evaluation}
-        (ran : evaluate.answer s p.program = .ok result) :
-        Public i.source.source_id root op x out := by
+        (ran : evaluate.answer s p.program limits.steps = .ok result) :
+        Public p i ctx root k op x out := by
       obtain ⟨reply, final⟩ := result
       have result := evaluated.1 (reply, final) ran
       have clean : final.warnings.val = [] :=
         congrArg (fun state : Evaluation => state.warnings.val) result.2.1
-      have storedResult : Stored root final (evaluate.answer s p.program) x := ran.symm ▸ result.2.2
-      exact context_published take' projection text p i ctx fuel cost root op x final origin clean
-        storedResult (fun n run => rules.2 n final run)
+      obtain ⟨machine, initialized, execution⟩ := result.2.2
+      rcases execution with ⟨completion, storedResult⟩ | ⟨site, operation, stopped, rfl⟩
+      · exact .inl ⟨⟨limits, machine, reply, final, configured, initialized, completion, storedResult⟩,
+          context_published take' projection text p i ctx limits configured root op x final origin clean
+            (ran.symm ▸ storedResult) (fun n run => rules.2 n final run)⟩
+      · let d := limit site.span operation
+        have link := ProgramProof.returned take' Polls.fixed p i ctx limits configured
+        rw [ProgramProof.fixed_program, fixed_evaluate_host_aware_from_state] at link
+        have failed := link.2.2.1 d (deliver clean ran rfl (.failure d))
+        obtain ⟨initial, made, _, pc, _⟩ := machine_initial p.program
+        have zero : machine.pc.val = 0 := by
+          rw [Result.ok_injective (initialized.symm.trans made), pc]
+          rfl
+        have bounded := stopped.before_guard_count tree compiled zero
+        exact .inr ⟨site, operation, ProgramProof.mark i.source.source_id d,
+          ⟨limits, machine, final, configured, bounded, initialized, stopped, ran⟩,
+          Reports.of_borrowed rfl, failed⟩
     refine ⟨?_, ?_⟩
     · intro answer returned
-      obtain ⟨result, ran⟩ := engine_returned take' p i ctx fuel cost returned
+      obtain ⟨result, ran⟩ := engine_returned take' p i ctx limits configured returned
       rw [← returned]
       exact publish ran
     · intro returns
@@ -363,20 +414,21 @@ theorem basic : Checks.basic := by
   have mode {r} (seen : Program.evaluate p = .ok r) {expected} (eq : (.ok r : Returned) = .ok expected) :
       Run StoreReturns (Program.evaluate p) (· = expected) :=
     ⟨fun _ r' => Result.ok_injective (r'.symm.trans (seen.trans eq)), fun _ => ⟨_, seen⟩⟩
-  have result : Answer i.source.source_id root op
-      (fun n => Run StoreReturns (Program.evaluate p) (· = .Ok (.Value (.Number n))))
-      (fun d => Run StoreReturns (Program.evaluate p) (· = .Ok (.NullWithError d))) x := by
-    by_cases returned : ∃ r, Program.evaluate p = .ok r
-    · obtain ⟨r, run⟩ := returned
-      exact answer_map (observed.1 r run) (fun _ => mode run) (fun _ => mode run)
-    · have failed {expected} : Run StoreReturns (Program.evaluate p) (· = expected) :=
-        ⟨fun r seen => (returned ⟨r, seen⟩).elim,
-          fun stores => (returned (observed.2 stores)).elim⟩
-      exact answer_map (answer_of_expected tree i.source.source_id (signStorage.exponent trivial))
-        (fun _ _ => failed) (fun _ _ => failed)
-  exact answer_map result
-    (fun n run => ⟨run, project_run run ((ProgramProof.value_only p).1 (.Number n))⟩)
-    (fun d run => ⟨run, project_run run ((ProgramProof.value_only p).2.1 d)⟩)
+  by_cases returned : ∃ r, Program.evaluate p = .ok r
+  · obtain ⟨r, run⟩ := returned
+    rcases observed.1 r run with ⟨completion, answer⟩ | ⟨site, operation, d, stopped, report, result⟩
+    · exact .inl ⟨⟨ctx, created, ⟨fun _ _ => completion, fun _ => ⟨r, run⟩⟩⟩, answer_map answer
+        (fun n eq => ⟨mode run eq, project_run (mode run eq) ((ProgramProof.value_only p).1 (.Number n))⟩)
+        (fun d eq => ⟨mode run eq, project_run (mode run eq) ((ProgramProof.value_only p).2.1 d)⟩)⟩
+    · have failed := mode run result
+      exact .inr ⟨ctx, site, operation, d, created, stopped, report, failed, project_run failed ((ProgramProof.value_only p).2.2 _)⟩
+  · have failed {expected} : Run StoreReturns (Program.evaluate p) (· = expected) :=
+      ⟨fun r seen => (returned ⟨r, seen⟩).elim,
+        fun stores => (returned (observed.2 stores)).elim⟩
+    exact .inl ⟨⟨ctx, created, ⟨fun r run => (returned ⟨r, run⟩).elim, observed.2⟩⟩,
+      answer_map (answer_of_expected tree i.source.source_id (signStorage.exponent trivial))
+      (fun n _ => ⟨failed, project_run failed ((ProgramProof.value_only p).1 (.Number n))⟩)
+      (fun d _ => ⟨failed, project_run failed ((ProgramProof.value_only p).2.1 d)⟩)⟩
 
 theorem source : Checks.source := by
   intro take std calls text projection unset signal heap p i root compiled layout

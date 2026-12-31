@@ -6,11 +6,12 @@ import NumberStorageProof
 import MedianRank
 import CallLowering
 import AggregatePublic
+import Batteries.Tactic.OpenPrivate
 
 namespace Feelite.RankSingle
 
 open Aeneas Aeneas.Std RestatementView
-open BoundarySpec (Span Classified)
+open BoundarySpec (Span Classified Outcome)
 open AggregateRestatement (toRational)
 open OperandCall.value (Value)
 open OutcomeCall.«syntax».names (Aggregate Builtin)
@@ -24,7 +25,11 @@ open CallLowering (unaryArgs binaryArgs builtinName BorrowedNone ClonedNone)
 open PowerBudgetExtract (Polls)
 open OutcomeCall.«syntax».ast (Expr)
 open LinearAggregateExtract.eval.linear (LinearProgram)
-open AggregatePublic (firstReply)
+open AggregateSum (Guarded WithSteps)
+open AggregateRun (OneSteps)
+open AggregateRun (RefusesOne)
+open RankEvaluation (MemoryRefused)
+open private cancelled_one from AggregateSum
 open SumCost (single OneFold)
 
 noncomputable section
@@ -49,6 +54,14 @@ def singleResult (kind : Aggregate) (a : Number) (v : Value) : Prop :=
 noncomputable abbrev run (s : Evaluation) (kind : Aggregate) (span : Span) (op : Str) (a : Number) :=
   StackExtract.eval.eval_builtin_values s span (RankPair.builtin kind) op ⟨single a, 4#u8, none⟩
 
+def SelectedResult (kind : Aggregate) (s : Evaluation) (span : Span) (op : Str)
+    (a : Number) (reply : Outcome Value × Evaluation) : Prop :=
+  reply.2 = {s with memory_remaining := reply.2.memory_remaining} ∧
+    ((∃ v, reply.1 = .Ok v ∧ singleResult kind a v ∧
+        (kind = .Numeric .Mode → ModeBoundary.HasListMemory s.memory_remaining 1 true)) ∨
+      (RankPair.RefusesMode [a] kind s.memory_remaining ∧
+        reply.1 = .Err (.Failure (ModeLayout.memoryDiagnostic span op))))
+
 def Checks.ranked : Prop :=
   ProgramSum.Contracts → OneFold → SumReader.Filter →
   ∀ (kind : Aggregate), RankPair.Ready kind →
@@ -58,7 +71,7 @@ def Checks.ranked : Prop :=
     (¬ IsNarrow a → WideCopyValue) →
     ∀ (s : Evaluation),
       Run (RestatementView.NumberCloneReturns a) (run s kind span op a)
-        (fun (out, t) => t = s ∧ ∃ v, out = .Ok v ∧ singleResult kind a v)
+        (SelectedResult kind s span op a)
 
 def Checks.calculated : Prop :=
   ProgramSum.Contracts → Ready → MedianPair.SelectionContracts →
@@ -84,20 +97,26 @@ def Publishes (xs : List StoredValue) (v : Value) (op : Str) (p : Program) (i : 
     ∃ d, RangeReport d op i.source.source_id p.program.origin.span why ∧ reject d
 
 def Full (kind : Aggregate) (p : Program) (i : Inputs p)
-    (op : Str) (a : Number) (av : StoredValue) (out : StackDelivery.Returned) : Prop :=
+    (op : Str) (a : Number) (av : StoredValue) (memory : Usize) (out : StackDelivery.Returned) : Prop :=
   (∃ r, out = .ok r) →
-    ∃ v, singleResult kind a v ∧ Publishes [av] v op p i
+    ∃ v, singleResult kind a v ∧
+      (kind = .Numeric .Mode → ModeBoundary.HasListMemory memory 1 true) ∧ Publishes [av] v op p i
       (fun y => returnedAs out (.ok (.Ok (.Value y))))
       (fun d => returnedAs out (.ok (.Ok (.NullWithError d))))
 
 def Both (kind : Aggregate) (p : Program) (i : Inputs p)
-    (op : Str) (a : Number) (av : StoredValue) : Prop :=
+    (op : Str) (a : Number) (av : StoredValue) (memory : Usize) : Prop :=
   ((∃ r, Program.evaluate p = .ok r) ∨ (∃ r, Program.evaluate_value p = .ok r)) →
-    ∃ v, singleResult kind a v ∧ Publishes [av] v op p i
+    ∃ v, singleResult kind a v ∧
+      (kind = .Numeric .Mode → ModeBoundary.HasListMemory memory 1 true) ∧ Publishes [av] v op p i
       (fun y => returnedAs (Program.evaluate p) (.ok (.Ok (.Value y))) ∧
         returnedAs (Program.evaluate_value p) (.ok (.Ok y)))
       (fun d => returnedAs (Program.evaluate p) (.ok (.Ok (.NullWithError d))) ∧
         returnedAs (Program.evaluate_value p) (.ok (.Err (.Diagnostic d))))
+
+def InputReaders (kind : Aggregate) (a : Number) : Prop :=
+  (kind = .Numeric .Median → MedianPair.SelectionContracts) ∧
+  RankPair.SortReads kind ∧ (IsNarrow a ∨ WideReads) ∧ (¬ IsNarrow a → WideCopyValue)
 
 def ObservedWide (kind : Aggregate) : Prop :=
   ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext)
@@ -106,14 +125,16 @@ def ObservedWide (kind : Aggregate) : Prop :=
     e.kind = .Builtin (RankPair.builtin kind) (unaryArgs l) →
     l.kind = .Number a → stored a = av →
     polls 0#u32 ctx = .ok x → (x = false → polls 1#u32 ctx = .ok y) →
+    (x = false → y = false → WithSteps p OneSteps (InputReaders kind a)) →
+    let op := builtinName (RankPair.builtin kind)
     let out := Program.evaluate_with_context.observed polls p none ctx
-    if x then out = .ok (.Err .Cancelled)
-    else if y then Run (constantReturns p 0) out (· = .Err .Cancelled)
-    else
-      (kind = .Numeric .Median → MedianPair.SelectionContracts) →
-      (kind = .Numeric .Mode → WideReads) → (IsNarrow a ∨ WideReads) → (¬ IsNarrow a → WideCopyValue) →
-      Full kind p i (builtinName (RankPair.builtin kind)) a av out ∧
-        (constantReturns p 0 ∧ RestatementView.NumberCloneReturns a → ∃ r, out = .ok r)
+    ∃ limits, limitsOf p.environment = .ok limits ∧
+      Guarded (RefusesOne polls (start i ctx limits) limits.steps e l (RankPair.builtin kind) a)
+        (AggregateRun.EntersOne polls (start i ctx limits) limits.steps)
+        i.source.source_id out
+        ((Full kind p i op a av limits.memory_bytes out ∨
+          MemoryRefused [a] kind limits.memory_bytes i.source.source_id e.span op out) ∧
+          (constantReturns p 0 ∧ RestatementView.NumberCloneReturns a → ∃ r, out = .ok r))
 
 def observedWide : Prop :=
   ProgramSum.Contracts → Ready → ObservedWide (.Numeric .Median)
@@ -131,12 +152,16 @@ def ContextResultWide (kind : Aggregate) : Prop :=
     LinearProgram.lower e = .ok p.program →
     e.kind = .Builtin (RankPair.builtin kind) (unaryArgs l) →
     l.kind = .Number a → stored a = av →  EvaluationContext.is_cancelled ctx = .ok reply →
+    (reply = false → WithSteps p OneSteps (InputReaders kind a)) →
+    let op := builtinName (RankPair.builtin kind)
     let out := Program.evaluate_with_context p none ctx
-    if reply then out = .ok (.Err .Cancelled)
-    else (kind = .Numeric .Median → MedianPair.SelectionContracts) →
-      (kind = .Numeric .Mode → WideReads) → (IsNarrow a ∨ WideReads) → (¬ IsNarrow a → WideCopyValue) →
-      Full kind p i (builtinName (RankPair.builtin kind)) a av out ∧
-        (constantReturns p 0 ∧ RestatementView.NumberCloneReturns a → ∃ r, out = .ok r)
+    ∃ limits, limitsOf p.environment = .ok limits ∧
+      Guarded (RefusesOne Polls.fixed (start i ctx limits) limits.steps e l (RankPair.builtin kind) a)
+        (AggregateRun.EntersOne Polls.fixed (start i ctx limits) limits.steps)
+        i.source.source_id out
+        ((Full kind p i op a av limits.memory_bytes out ∨
+          MemoryRefused [a] kind limits.memory_bytes i.source.source_id e.span op out) ∧
+          (constantReturns p 0 ∧ RestatementView.NumberCloneReturns a → ∃ r, out = .ok r))
 
 def contextWide : Prop :=
   ProgramSum.Contracts → Ready → ContextResultWide (.Numeric .Median)
@@ -154,11 +179,17 @@ def BasicWide (kind : Aggregate) : Prop :=
     LinearProgram.lower e = .ok p.program →
     e.kind = .Builtin (RankPair.builtin kind) (unaryArgs l) →
     l.kind = .Number a → stored a = av →
-    (kind = .Numeric .Median → MedianPair.SelectionContracts) →
-    (kind = .Numeric .Mode → WideReads) → (IsNarrow a ∨ WideReads) → (¬ IsNarrow a → WideCopyValue) →
-    Both kind p i (builtinName (RankPair.builtin kind)) a av ∧
-      (constantReturns p 0 ∧ RestatementView.NumberCloneReturns a →
-        (∃ r, Program.evaluate p = .ok r) ∧ (∃ r, Program.evaluate_value p = .ok r))
+    WithSteps p OneSteps (InputReaders kind a) →
+    let op := builtinName (RankPair.builtin kind)
+    ∃ ctx limits, EvaluationContext.new = .ok ctx ∧ limitsOf p.environment = .ok limits ∧
+      Projects (Program.evaluate p) (Program.evaluate_value p) ∧
+      Guarded (RefusesOne Polls.fixed (start i ctx limits) limits.steps e l (RankPair.builtin kind) a)
+        (AggregateRun.EntersOne Polls.fixed (start i ctx limits) limits.steps)
+        i.source.source_id (Program.evaluate p)
+        ((Both kind p i op a av limits.memory_bytes ∨
+          MemoryRefused [a] kind limits.memory_bytes i.source.source_id e.span op (Program.evaluate p)) ∧
+          (constantReturns p 0 ∧ RestatementView.NumberCloneReturns a →
+            (∃ r, Program.evaluate p = .ok r) ∧ (∃ r, Program.evaluate_value p = .ok r)))
 
 def basicWide : Prop :=
   ProgramSum.Contracts → Ready → BasicWide (.Numeric .Median)
@@ -200,22 +231,23 @@ theorem ranked : Checks.ranked := by
       simpa only [List.mem_singleton, forall_eq] using narrow
     · exact .inr ⟨reads.resolve_left narrow, copy narrow⟩
   have selected := RankPair.select c filter kind ready s span op a [] (single a)
-    rfl (show 1 ≤ ModeLayout.capacity by decide) (SumCost.oneBound span op a)
+    rfl (SumCost.oneBound span op a)
     (SumCost.oneCharge c.projection fold a reads) sortReads access
   refine ⟨?_, ?_⟩
   · intro r returned
-    obtain ⟨v, xs, answer, eq⟩ := selected.1 r returned
-    refine ⟨congrArg Prod.snd eq, v, congrArg Prod.fst eq, ?_⟩
-    cases answer with
-    | @extrema _ x best =>
-      obtain ⟨before, after, cut, _⟩ := best
-      have member : x ∈ [a] := by rw [cut]; simp
-      have same := List.mem_singleton.mp member
-      cases same
-      exact ⟨rfl, rfl⟩
-    | mode modes contains =>
-      cases oneMode modes
-      exact ⟨contains, _, rfl⟩
+    obtain ⟨state, ⟨v, xs, ⟨answer, fits⟩, eq⟩ | refused⟩ := RankPair.delivery (selected.1 r returned)
+    · refine ⟨state, .inl ⟨v, eq, ?_⟩⟩
+      cases answer with
+      | @extrema _ x best =>
+        obtain ⟨before, after, cut, _⟩ := best
+        have member : x ∈ [a] := by rw [cut]; simp
+        have same := List.mem_singleton.mp member
+        cases same
+        exact ⟨⟨rfl, rfl⟩, fun h => by cases h⟩
+      | mode modes contains =>
+        cases oneMode modes
+        exact ⟨⟨contains, _, rfl⟩, fits⟩
+    · exact ⟨state, .inr refused⟩
   · intro returns
     apply selected.2
     intro v xs answer n mem
@@ -250,11 +282,8 @@ theorem calculated : Checks.calculated := by
       run s (.Numeric .Median) span op a = .ok (.Ok (.Number a), s) := by
     have computation : MeanDispatch.median s.wide_slots (single a) s.automatic_scale span op =
           .ok (.Ok (.Number a), s.wide_slots) := by
-      have chosen := MeanDispatch.middle_selection s.wide_slots (single a) s.automatic_scale span op
-      rw [ite_eq_right (show (single a).val.length ≠ 0 by simp [single])] at chosen
-      rw [← chosen, RankDispatch.middle.2 _ _ _ _ _ _ (by simp [single])
-        (medianPair selection a reads), copied]
-      exact Std.bind_ok _ _
+      simp only [MeanDispatch.median, medianPair selection a reads, Std.bind_ok,
+        Std.uncurry_apply_pair, copied]
     have same : { s with wide_slots := s.wide_slots } = s := by cases s; rfl
     simpa only [same] using
       AggregateSum.compute_one RankDispatch.middle.1 c.dispatch ready.fold s span op a
@@ -275,8 +304,7 @@ private theorem median_selected (c : ProgramSum.Contracts) (ready : Ready)
     (selection : MedianPair.SelectionContracts) (reads : IsNarrow a ∨ WideReads)
     (copy : ¬ IsNarrow a → WideCopyValue) :
     Run (RestatementView.NumberCloneReturns a) (run s (.Numeric .Median) span op a)
-      (fun (out, next) => next = s ∧ ∃ v, out = .Ok v ∧
-        singleResult (.Numeric .Median) a v) := by
+      (SelectedResult (.Numeric .Median) s span op a) := by
   have eq : run s (.Numeric .Median) span op a = .ok (.Ok (.Number a), s) := by
     have fact := calculated c ready selection s span op a
     cases a with
@@ -289,7 +317,7 @@ private theorem median_selected (c : ProgramSum.Contracts) (ready : Ready)
   constructor
   · intro result ret
     cases Result.ok_injective (ret.symm.trans eq)
-    exact ⟨rfl, _, rfl, rfl, rfl⟩
+    exact ⟨rfl, .inl ⟨_, rfl, ⟨rfl, rfl⟩, fun h => by cases h⟩⟩
   · intro _
     exact ⟨_, eq⟩
 
@@ -298,7 +326,7 @@ abbrev Selects (kind : Aggregate) : Prop :=
     (kind = .Numeric .Median → MedianPair.SelectionContracts) →
     RankPair.SortReads kind → (IsNarrow a ∨ WideReads) → (¬ IsNarrow a → WideCopyValue) →
     Run (RestatementView.NumberCloneReturns a) (run s kind span op a)
-      (fun (out, t) => t = s ∧ ∃ v, out = .Ok v ∧ singleResult kind a v)
+      (SelectedResult kind s span op a)
 
 private theorem classified_single {a : Number} {why}
     (reason : ProgramProof.Explains [a] why) :
@@ -319,54 +347,54 @@ private theorem selectedFor {kind : Aggregate} (take : ProgramProof.SlotsTake)
     (borrowed : BorrowedNone) (cloned : ClonedNone)
     (rangeClone : CallInstructions.RangeCloned) (asRef : CallInstructions.AsRefNone)
     (c : ProgramSum.Contracts) (select : Selects kind) : ObservedWide kind := by
-  intro p i ctx e l a av polls x y compiled shape lhs fields first second
+  intro p i ctx e l a av polls x y compiled shape lhs fields first second inputs
   subst av
-  dsimp only
   let fn := RankPair.builtin kind
   let op := builtinName fn
-  obtain ⟨n, cost⟩ := units
-  let s := start i ctx n
-  have stopped (stop : (x || y) = true) :
-      Program.evaluate_with_context.observed polls p none ctx = .ok (.Err .Cancelled) := by
-    have body := AggregatePublic.observe_one borrowed cloned rangeClone asRef c.library p i ctx n
-      e l fn a compiled shape lhs polls x y first second (.Ok .Null) s
-      (fun hx hy => by simp [hx, hy] at stop)
-    rw [ite_eq_left stop] at body
-    exact AggregatePublic.cancelled (ProgramProof.program_take_of_slots take) cost body
-  cases x with
-  | true => exact stopped rfl
-  | false =>
-    cases y with
-    | true =>
-      have eq := stopped rfl
-      exact ⟨fun _ ret => Result.ok_injective (ret.symm.trans eq), fun _ => ⟨_, eq⟩⟩
-    | false =>
-      intro median mode reads copy
-      let selected := select s e.span op a median mode reads copy
-      have copies : RestatementView.NumberCloneReturns a := by
-        cases a with
-        | Narrow _ => exact trivial
-        | Wide handle => exact c.library.copyReturns handle
-      obtain ⟨⟨reply, next⟩, ret⟩ := selected.2 copies
-      obtain ⟨rfl, item, rfl, yes⟩ := selected.1 (reply, next) ret
-      obtain ⟨_, origin⟩ := AggregateSum.one_origin borrowed cloned c.library p e l fn a compiled shape lhs
-      have body := AggregatePublic.observe_one borrowed cloned rangeClone asRef c.library p i ctx n
-        e l fn a compiled shape lhs polls false false first second (.Ok item) s (fun _ _ => ret)
+  obtain ⟨limits, cost⟩ := limits_available p.environment
+  let s := start i ctx limits
+  have programTake := program_take_of_slots take
+  refine ⟨limits, cost, ?_⟩
+  rcases AggregateRun.observe_one_guards c.text polls s limits.steps e l fn a x y first second
+    with stopped | ⟨d, limited⟩ | ⟨hx, hy, afterLoad, afterCall, loadPaid, callPaid⟩
+  · exact .inl ⟨stopped, cancelled_one borrowed cloned c.library programTake p i ctx limits cost e l fn a
+      polls compiled shape lhs stopped⟩
+  · exact .inr (.inl ⟨d, limited, AggregatePublic.refused_one borrowed cloned c.library programTake p i ctx
+      limits cost e l fn a polls compiled shape lhs d limited⟩)
+  · refine .inr (.inr ⟨AggregateRun.enters_one first second hx hy ⟨afterLoad, afterCall, loadPaid, callPaid⟩, ?_⟩)
+    obtain ⟨median, mode, reads, copy⟩ := inputs hx hy limits cost ⟨afterLoad, afterCall, loadPaid, callPaid⟩
+    let selected := select s e.span op a median mode reads copy
+    have copies : RestatementView.NumberCloneReturns a := by
+      cases a with
+      | Narrow _ => exact trivial
+      | Wide handle => exact c.library.copyReturns handle
+    obtain ⟨⟨reply, next⟩, ret⟩ := selected.2 copies
+    obtain ⟨state, outcome⟩ := selected.1 (reply, next) ret
+    obtain ⟨_, origin⟩ := AggregateSum.one_origin borrowed cloned c.library p e l fn a compiled shape lhs
+    have body := AggregatePublic.observe_one borrowed cloned rangeClone asRef c.library p i ctx limits
+      e l fn a afterLoad afterCall loadPaid callPaid compiled shape lhs polls x y first second reply next (fun _ _ => ret)
+    simp only [hx, hy, Bool.false_or, Bool.false_eq_true, ↓reduceIte] at body
+    rcases outcome with ⟨item, eq, yes, fits⟩ | ⟨mode, eq⟩
+    · change reply = .Ok item at eq
+      subst reply
       have itemReads (k : Number) (eq : item = .Number k) : IsNarrow k ∨ WideReads := by
         have := selection_contents yes
         rw [eq] at this
         change [a] = [k] at this
         cases (List.cons.inj this).1
         exact reads
-      have full := RankEvaluation.delivered (ProgramProof.program_take_of_slots take) c p i ctx polls n cost s rfl op origin
+      have clean : next.warnings.val = [] := by
+        rw [congrArg (fun s : Evaluation => s.warnings) state]
+        rfl
+      have full := RankEvaluation.delivered programTake c p i ctx polls limits cost next clean op origin
         (fun v xs => singleResult kind a v ∧ xs = [a]) item [a] ⟨yes, rfl⟩
-        (selection_contents yes) itemReads (by simpa only [Bool.false_or, Bool.false_eq_true, ↓reduceIte] using body)
+        (selection_contents yes) itemReads body
       obtain ⟨v, _, ⟨choice, rfl⟩, output⟩ := full
       unfold RankEvaluation.Published at output
       change (match [stored a].findSome? domainError with
         | none => _
         | some why => _) at output
-      refine ⟨fun _ => ⟨v, choice, ?_⟩, fun _ => ?_⟩
+      refine ⟨.inl (fun _ => ⟨v, choice, fits, ?_⟩), fun _ => ?_⟩
       · unfold Publishes
         split at output
         · exact fun _ _ => output
@@ -376,45 +404,56 @@ private theorem selectedFor {kind : Aggregate} (take : ProgramProof.SlotsTake)
         · exact ⟨_, output⟩
         · obtain ⟨_, _, _, returned⟩ := output
           exact ⟨_, returned⟩
+    · change reply = .Err (.Failure (ModeLayout.memoryDiagnostic e.span op)) at eq
+      rw [eq] at body
+      have diagnostic := AggregatePublic.diagnostic programTake cost body
+      exact ⟨.inr ⟨mode, diagnostic⟩, fun _ => ⟨_, diagnostic⟩⟩
 
 private theorem contextFor {kind : Aggregate} (observed : ObservedWide kind) :
     ContextResultWide kind := by
-  intro p i ctx reply e l a av compiled root lhs fields checked
-  have out := observed p i ctx e l a av Polls.fixed reply reply compiled root lhs fields checked (fun _ => checked)
+  intro p i ctx reply e l a av compiled root lhs fields checked inputs
+  have out := observed p i ctx e l a av Polls.fixed reply reply compiled root lhs fields checked
+    (fun _ => checked) (fun h _ => inputs h)
   rw [fixed_program] at out
-  cases reply <;> exact out
+  exact out
 
 private theorem basicFor {kind : Aggregate} (context : ContextResultWide kind) : BasicWide kind := by
-  intro unset signal heap p i e l a av compiled root lhs fields median mode reads copy
+  intro unset signal heap p i e l a av compiled root lhs fields inputs
   obtain ⟨ctx, made, _, check⟩ := fresh unset signal heap
-  have full : Full kind p i (builtinName (RankPair.builtin kind)) a av (Program.evaluate p) ∧
-      (constantReturns p 0 ∧ RestatementView.NumberCloneReturns a → ∃ r, Program.evaluate p = .ok r) := by
+  obtain ⟨limits, cost, execution⟩ := context p i ctx false e l a av compiled root lhs fields check
+    (fun _ => inputs)
+  have eq : Program.evaluate p = Program.evaluate_with_context p none ctx := by
     simp only [Program.evaluate, made, Std.bind_ok]
-    exact context p i ctx false e l a av compiled root lhs fields check median mode reads copy
-  refine ⟨?_, fun returns => ?_⟩
-  · intro either
-    have returned : ∃ r, Program.evaluate p = .ok r := by
-      rcases either with full | ⟨r, value⟩
-      · exact full
-      · unfold Program.evaluate_value at value
-        obtain ⟨r, returned, _⟩ := NumberStorageProof.bind_returned value
-        exact ⟨r, returned⟩
-    obtain ⟨r, returned⟩ := returned
-    obtain ⟨v, correct, publication⟩ := full.1 ⟨r, returned⟩
-    refine ⟨v, correct, ?_⟩
-    unfold Publishes at publication ⊢
-    split at publication
-    · exact ⟨publication, fun _ _ => (value_only p).1 v (publication _ returned)⟩
-    · obtain ⟨why, d, reports, err⟩ := publication
-      exact ⟨why, d, reports, err, fun _ _ => (value_only p).2.1 d (err _ returned)⟩
-  · obtain ⟨r, returned⟩ := full.2 returns
-    refine ⟨⟨r, returned⟩, ?_⟩
-    obtain ⟨v, _, publication⟩ := full.1 ⟨r, returned⟩
-    unfold Publishes at publication
-    split at publication
-    · exact ⟨_, (value_only p).1 v (publication _ returned)⟩
-    · obtain ⟨_, d, _, err⟩ := publication
-      exact ⟨_, (value_only p).2.1 d (err _ returned)⟩
+  rw [← eq] at execution
+  refine ⟨ctx, limits, made, cost, value_only p, ?_⟩
+  rcases execution with stopped | limited | ⟨entered, full | refused, terminates⟩
+  · exact .inl stopped
+  · exact .inr (.inl limited)
+  · refine .inr (.inr ⟨entered, .inl ?_, fun returns => ?_⟩)
+    · intro either
+      have returned : ∃ r, Program.evaluate p = .ok r := by
+        rcases either with full | ⟨r, value⟩
+        · exact full
+        · unfold Program.evaluate_value at value
+          obtain ⟨r, returned, _⟩ := NumberStorageProof.bind_returned value
+          exact ⟨r, returned⟩
+      obtain ⟨r, returned⟩ := returned
+      obtain ⟨v, correct, fits, publication⟩ := full ⟨r, returned⟩
+      refine ⟨v, correct, fits, ?_⟩
+      unfold Publishes at publication ⊢
+      split at publication
+      · exact ⟨publication, fun _ _ => (value_only p).1 v (publication _ returned)⟩
+      · obtain ⟨why, d, reports, err⟩ := publication
+        exact ⟨why, d, reports, err, fun _ _ => (value_only p).2.1 d (err _ returned)⟩
+    · obtain ⟨r, returned⟩ := terminates returns
+      refine ⟨⟨r, returned⟩, ?_⟩
+      obtain ⟨v, _, _, publication⟩ := full ⟨r, returned⟩
+      unfold Publishes at publication
+      split at publication
+      · exact ⟨_, (value_only p).1 v (publication _ returned)⟩
+      · obtain ⟨_, d, _, err⟩ := publication
+        exact ⟨_, (value_only p).2.1 d (err _ returned)⟩
+  · exact .inr (.inr ⟨entered, .inr refused, fun ready => ⟨terminates ready, _, (value_only p).2.2 _ refused.2⟩⟩)
 
 theorem observed (take : ProgramProof.SlotsTake)
     (borrowed : BorrowedNone) (cloned : ClonedNone)

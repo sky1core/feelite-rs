@@ -22,9 +22,11 @@ def Verdict.output : Verdict → Returned
   | .null => .ok (.Ok (.Value .Null))
   | .problem d => .ok (.Ok (.NullWithError d))
   | .stopped => .ok (.Err .Cancelled)
+  | .exhausted d => .ok (.Err (.Diagnostic d))
 
 def Verdict.stamp (id : Label) : Verdict → Verdict
   | .problem d => .problem (mark id d)
+  | .exhausted d => .exhausted (mark id d)
   | v => v
 
 def Verdict.project : Verdict → Projected
@@ -32,6 +34,7 @@ def Verdict.project : Verdict → Projected
   | .null => .ok (.Ok .Null)
   | .problem d => .ok (.Err (.Diagnostic d))
   | .stopped => .ok (.Err (.Runtime .Cancelled))
+  | .exhausted d => .ok (.Err (.Runtime (.Diagnostic d)))
 
 theorem source {id : Label} {outside : Returned} (v : Verdict)
     (link : Relates id v.output outside) : outside = (v.stamp id).output := by
@@ -40,6 +43,7 @@ theorem source {id : Label} {outside : Returned} (v : Verdict)
   | null => exact link.1 .Null rfl
   | problem d => exact link.2.1 d rfl
   | stopped => exact link.2.2.2 rfl
+  | exhausted d => exact link.2.2.1 d rfl
 
 theorem value {short : Projected} (v : Verdict) (link : Projects v.output short) :
     short = v.project := by
@@ -48,12 +52,13 @@ theorem value {short : Projected} (v : Verdict) (link : Projects v.output short)
   | null => exact link.1 .Null rfl
   | problem d => exact link.2.1 d rfl
   | stopped => exact link.2.2 .Cancelled rfl
+  | exhausted d => exact link.2.2 (.Diagnostic d) rfl
 
-theorem finish {s t : Evaluation} {p : LinearProgram} {poll : U32 → Poll}
+theorem finish {s t : Evaluation} {p : LinearProgram} {poll : U32 → Poll} {steps : Usize}
     (v : Verdict) (clean : t.warnings.val = [])
     (origin : ∀ x, v.inside = .Ok x → ∃ text, p.origin.operation.text p = .ok text)
-    (raw : evaluate.answer.observed poll s p = .ok (v.inside, t)) :
-    evaluate_host_aware_from_state.observed poll s p = v.output := by
+    (raw : evaluate.answer.observed poll s p steps = .ok (v.inside, t)) :
+    evaluate_host_aware_from_state.observed poll s p steps = v.output := by
   cases v with
   | truth b =>
     obtain ⟨text, spelling⟩ := origin (.Boolean b) rfl
@@ -75,12 +80,14 @@ theorem finish {s t : Evaluation} {p : LinearProgram} {poll : U32 → Poll}
       List.length_nil, ↓reduceIte] at issue
     exact issue.1
   | stopped => exact OrderingPublication.stopped raw
+  | exhausted _ => exact OrderingPublication.diagnostic raw
 
-theorem finish_run {s : Evaluation} {p : LinearProgram} {poll : U32 → Poll} {returns : Prop}
+theorem finish_run {s : Evaluation} {p : LinearProgram} {poll : U32 → Poll}
+    {steps : Usize} {returns : Prop}
     (v : Verdict) (clean : s.warnings.val = [])
     (origin : ∀ x, v.inside = .Ok x → ∃ text, p.origin.operation.text p = .ok text)
-    (raw : RestatementView.Run returns (evaluate.answer.observed poll s p) (· = (v.inside, s))) :
-    RestatementView.Run returns (evaluate_host_aware_from_state.observed poll s p)
+    (raw : RestatementView.Run returns (evaluate.answer.observed poll s p steps) (· = (v.inside, s))) :
+    RestatementView.Run returns (evaluate_host_aware_from_state.observed poll s p steps)
       (fun r => .ok r = v.output) := by
   constructor
   · intro r done

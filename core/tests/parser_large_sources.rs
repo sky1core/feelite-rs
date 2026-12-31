@@ -28,14 +28,17 @@ fn wide_and_deep_argument_frames_preserve_builtin_results() {
         .unwrap()
         .evaluate_value()
         .unwrap();
-    assert_eq!(result.to_json().unwrap(), count.to_string().as_bytes(),);
+    assert_eq!(
+        result.to_json(usize::MAX).unwrap(),
+        count.to_string().as_bytes(),
+    );
 
     let deep = b"abs(abs(abs(1)))";
     let value = compile_with_options(deep, CompileOptions::default())
         .unwrap()
         .evaluate_value()
         .unwrap();
-    assert_eq!(value.to_json().unwrap(), b"1");
+    assert_eq!(value.to_json(usize::MAX).unwrap(), b"1");
 }
 
 #[test]
@@ -43,7 +46,7 @@ fn wide_source_list_compiles_and_counts_its_values() {
     let count = 17_000;
     let source = format!("count([{}])", vec!["1"; count].join(","));
     let result = compile(&source).unwrap().evaluate_value().unwrap();
-    assert_eq!(result.to_json().unwrap(), b"17000");
+    assert_eq!(result.to_json(usize::MAX).unwrap(), b"17000");
 }
 
 #[test]
@@ -55,5 +58,5 @@ fn wide_context_resolves_earlier_entries_and_the_last_member() {
     }
     source.push_str("}.k4999");
     let result = compile(&source).unwrap().evaluate_value().unwrap();
-    assert_eq!(result.to_json().unwrap(), b"42");
+    assert_eq!(result.to_json(usize::MAX).unwrap(), b"42");
 }

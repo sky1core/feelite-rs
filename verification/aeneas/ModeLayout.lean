@@ -2,20 +2,20 @@ import ValueMask
 import BinaryText
 import ExactPublication
 import RestatementView
+import Batteries.Tactic.OpenPrivate
 
 namespace Feelite.ModeLayout
 
 open Aeneas Aeneas.Std Result
-open BoundarySpec (Number)
+open BoundarySpec (Number Span)
+open PowerBudgetExtract.eval.state (Evaluation)
+open StackExtract.eval.state.Evaluation (spend_memory list_from)
+open private make from PowerDiagnostics
 open RestatementView (stored IsNarrow WideReads)
 open OperandCall.value (Value ValueLayout LayoutUse)
-open StackExtract.iteration.iteration_output (Size)
-open StackExtract.value (SizeLimit ValueKind Kinds)
 open feelite.number.render_segments (DigitDomain)
 
 noncomputable section
-
-def capacity : ℕ := 2^20 / 41
 
 def error (x : Number) : Option DigitDomain :=
   match (stored x).2 with
@@ -27,8 +27,9 @@ def height (n : ℕ) : Usize := if n = 0 then 1#usize else 2#usize
 def kinds (n : ℕ) : U8 := if n = 0 then 0#u8 else 4#u8
 
 def Matches (xs : List Number) (v : ValueLayout) : Prop :=
-  v.usage.items.val = xs.length + 1 ∧ v.usage.bytes.val = 41 * xs.length ∧
-  v.usage.largest_string = 0#usize ∧ v.height = height xs.length ∧
+  v.usage.items.val = min (xs.length + 1) Usize.max ∧
+  v.usage.bytes.val = min (41 * xs.length) Usize.max ∧
+  v.height = height xs.length ∧
   v.projection = kinds xs.length ∧ v.child_kinds = kinds xs.length ∧
   v.contains_function = false ∧ v.numeric_domain = xs.findSome? error
 
@@ -39,7 +40,7 @@ structure Library : Prop where
   first : ∀ a b : Option DigitDomain, StackExtract.core.option.Option.or a b = .ok (a.or b)
 
 def child (x : Number) : ValueLayout :=
-  ⟨⟨1#usize, 41#usize, 0#usize⟩, 1#usize, 0#u8, 0#u8, false, error x⟩
+  ⟨⟨1#usize, 41#usize⟩, 1#usize, 0#u8, 0#u8, false, error x⟩
 
 private theorem number (lib : Library) (x : Number) (reads : IsNarrow x ∨ WideReads) :
     BinaryExtract.value.Value.layout (.Number x) = .ok (child x) := by
@@ -71,54 +72,25 @@ private theorem heightNext (n : ℕ) :
 
 def next (v : ValueLayout) : LayoutUse :=
   ⟨core.num.Usize.saturating_add v.usage.items 1#usize,
-    core.num.Usize.saturating_add (core.num.Usize.saturating_add v.usage.bytes 0#usize) 41#usize,
-    0#usize⟩
+    core.num.Usize.saturating_add (core.num.Usize.saturating_add v.usage.bytes 0#usize) 41#usize⟩
 
 private theorem measured (xs : List Number) (v : ValueLayout) (h : Matches xs v) (x : Number) :
-    StackExtract.value.ValueLayout.with_child_size v (child x) 0#usize =
-      .ok { v with usage := next v, height := 2#usize } := by
-  simp only [StackExtract.value.ValueLayout.with_child_size, StackExtract.value.ValueLayout.child_size,
-    StackExtract.value.LayoutUse.append, child, next, lift, Std.bind_ok, Std.uncurry_apply_pair,
-    h.2.2.1, h.2.2.2.1, heightNext]
-  rfl
+    StackExtract.value.ValueLayout.child_size v (child x) 0#usize = .ok (next v, 2#usize) := by
+  simp only [StackExtract.value.ValueLayout.child_size, StackExtract.value.LayoutUse.append,
+    child, next, lift, Std.bind_ok, h.2.2.1, heightNext]
 
-private theorem growth (xs : List Number) (v : ValueLayout) (h : Matches xs v) (le : xs.length ≤ capacity) :
-    (next v).items.val = xs.length + 2 ∧ (next v).bytes.val = 41 * (xs.length + 1) := by
-  have cap : capacity = 25575 := by decide
-  have space : 1048616 ≤ Usize.max := by scalar_tac
+private theorem capped_add (n add cap : Nat) :
+    min (min n cap + add) cap = min (n + add) cap := by
+  simp only [Nat.min_def]
+  split_ifs <;> omega
+
+private theorem growth (xs : List Number) (v : ValueLayout) (h : Matches xs v) :
+    (next v).items.val = min (xs.length + 2) Usize.max ∧
+      (next v).bytes.val = min (41 * (xs.length + 1)) Usize.max := by
   simp only [next, BinaryText.total, h.1, h.2.1,
-    show (0#usize).val = 0 by rfl, show (1#usize).val = 1 by rfl, show (41#usize).val = 41 by rfl]
-  omega
-
-private theorem bytes : StackExtract.limits.MAX_VALUE_BYTES = .ok 1048576#usize := by
-  have bits : (20 : ℤ) < (System.Platform.numBits : ℤ) := by
-    rcases System.Platform.numBits_eq with h | h <;> rw [h] <;> decide
-  obtain ⟨n, run, value, _⟩ := DivisionProof.checked (UScalar.ShiftLeft_IScalar_spec 1#usize 20#i32
-    (UScalar.size .Usize) (by decide) bits rfl)
-  change n.val = (1 * (2 : ℕ)^20) % UScalar.size .Usize at value
-  have size : 1 * 2^20 < UScalar.size .Usize := by
-    rw [UScalar.size, UScalarTy.Usize_numBits_eq]
-    rcases System.Platform.numBits_eq with h | h <;> rw [h] <;> decide
-  rw [Nat.mod_eq_of_lt size] at value
-  rw [StackExtract.limits.MAX_VALUE_BYTES, run, UScalar.eq_of_val_eq (j := 1048576#usize) value]
-
-private theorem fit (xs : List Number) (v : ValueLayout) (h : Matches xs v) (le : xs.length ≤ capacity) :
-    StackExtract.value.ValueLayout.check_size { v with usage := next v, height := 2#usize } =
-      .ok (if xs.length < capacity then .Ok () else .Err SizeLimit.Bytes) := by
-  obtain ⟨n, hstr, _⟩ := BinaryText.room
-  rw [BinaryExtract.limits.MAX_VALUE_STRING_BYTES] at hstr
-  obtain ⟨count, measure⟩ := growth xs v h le
-  have cap : capacity = 25575 := by decide
-  have num : ¬ (next v).items > StackExtract.limits.MAX_VALUE_ITEMS := by
-    change ¬ 100000 < (next v).items.val
-    omega
-  have fits : (next v).bytes > 1048576#usize ↔ ¬xs.length < capacity := by
-    change 1048576 < (next v).bytes.val ↔ _
-    omega
-  have nil : ¬ (next v).largest_string > n := Nat.not_lt_zero _
-  simp only [StackExtract.value.ValueLayout.check_size, StackExtract.limits.MAX_VALUE_STRING_BYTES, hstr, bytes, num, nil, fits,
-    show ¬ 2#usize > StackExtract.limits.MAX_VALUE_DEPTH by decide, ↓reduceIte, Std.bind_ok]
-  by_cases ok : xs.length < capacity <;> simp [ok]
+    show (0#usize).val = 0 by rfl, show (1#usize).val = 1 by rfl, show (41#usize).val = 41 by rfl,
+    Nat.add_zero, Nat.mul_succ, min_eq_right (min_le_right (41 * xs.length) Usize.max)]
+  constructor <;> rw [min_comm Usize.max, capped_add]
 
 def add (xs : List Number) (v : ValueLayout) (x : Number) : ValueLayout :=
   ⟨next v, 2#usize, 4#u8, 4#u8, false, (xs ++ [x]).findSome? error⟩
@@ -129,11 +101,11 @@ private theorem pushed (lib : Library) (xs : List Number) (v : ValueLayout)
       .ok (add xs v x) := by
   have other : StackExtract.value.ValueKind.Insts.CoreCmpPartialEqValueKind.eq .Number .List =
       .ok false := by
-    simp [ValueKind.Insts.CoreCmpPartialEqValueKind.eq, ValueKind.read_discriminant]
-  have mask : Kinds.union (kinds xs.length) 4#u8 = .ok 4#u8 := by
+    simp [StackExtract.value.ValueKind.Insts.CoreCmpPartialEqValueKind.eq, StackExtract.value.ValueKind.read_discriminant]
+  have mask : StackExtract.value.Kinds.union (kinds xs.length) 4#u8 = .ok 4#u8 := by
     unfold kinds
-    split <;> simp only [Kinds.union, lift, Std.bind_ok] <;> rfl
-  obtain ⟨_, _, _, _, proj, direct, funs, bad⟩ := h
+    split <;> simp only [StackExtract.value.Kinds.union, lift, Std.bind_ok] <;> rfl
+  obtain ⟨_, _, _, proj, direct, funs, bad⟩ := h
   simp only [StackExtract.value.ValueLayout.push_sized, child, core.option.Option.is_none, Option.isNone_none, other,
     Bool.false_eq_true, ↓reduceIte,
     SumArguments.number_mask, Std.bind_ok, Std.uncurry_apply_pair, proj, direct, mask,
@@ -141,27 +113,89 @@ private theorem pushed (lib : Library) (xs : List Number) (v : ValueLayout)
   cases error x <;> rfl
 
 def Checks.append : Prop :=
-  Library → ∀ (xs : List Number) (v : ValueLayout) (x : Number), Matches xs v → xs.length ≤ capacity →
+  Library → ∀ (xs : List Number) (v : ValueLayout) (x : Number), Matches xs v →
     (IsNarrow x ∨ WideReads) →
-    Size.check_value ⟨v⟩ (.Number x) =
-      .ok (if xs.length < capacity then (.Ok (), ⟨add xs v x⟩) else (.Err SizeLimit.Bytes, ⟨v⟩)) ∧
+    (do
+      let item ← BinaryExtract.value.Value.layout (.Number x)
+      StackExtract.value.ValueLayout.push v item .Number none) = .ok (add xs v x) ∧
+    StackExtract.value.ValueLayout.check_depth (add xs v x) = .ok (.Ok ()) ∧
     Matches (xs ++ [x]) (add xs v x)
 
 theorem append : Checks.append := by
-  intro lib xs v x h le reads
-  obtain ⟨ni, nb⟩ := growth xs v h le
-  constructor
-  · simp only [Size.check_value, number lib x reads, StackExtract.value.Value.kind, Std.bind_ok,
-      Size.check_child_layout, StackExtract.value.ValueLayout.push_checked, lib.key, measured xs v h,
-      fit xs v h le]
-    split
-    · simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, pushed lib xs v h,
-        Std.uncurry_apply_pair]
-    · simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok,
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, core.convert.FromSame.from,
-        bind_tc_ok, Std.uncurry_apply_pair]
+  intro lib xs v x h reads
+  obtain ⟨ni, nb⟩ := growth xs v h
+  refine ⟨?_, rfl, ?_⟩
+  · simp only [number lib x reads, bind_tc_ok, Std.bind_ok, StackExtract.value.ValueLayout.push, lib.key,
+      measured xs v h, Std.uncurry_apply_pair, pushed lib xs v h]
   · simp [Matches, height, kinds, add, ni, nb]
-    exact ⟨rfl, rfl⟩
+    rfl
+
+def memoryDiagnostic (span : Span) (operation : Str) : feelite.diagnostic.Diagnostic :=
+  ⟨span, .Borrowed (toStr "RESOURCE_LIMIT"), operation,
+    toStr "evaluation memory limit exceeded", none, toStr ""⟩
+
+abbrev MemoryOption := BoundaryCallerPremises.OkOrElsePremise @StackExtract.core.option.Option.ok_or_else
+
+theorem memory_refused (text : PowerDiagnostics.Text) (option : MemoryOption) (state : Evaluation) (span : Span)
+    (op : Str) (bytes : Usize) (closed : Usize.checked_sub state.memory_remaining bytes = none) :
+    spend_memory state span op bytes = .ok (.Err (.Failure (memoryDiagnostic span op)), state) := by
+  have diagnostic : StackExtract.eval.state.memory_diagnostic span op = .ok (memoryDiagnostic span op) := by
+    simp only [StackExtract.eval.state.memory_diagnostic, make text, Std.bind_ok,
+      feelite.diagnostic.Diagnostic.at_operation, core.convert.IntoFrom.into, text.2.1, memoryDiagnostic]
+  have missing : StackExtract.core.option.Option.ok_or_else
+      StackExtract.eval.state.Evaluation.spend_memory.closure.Insts.CoreOpsFunctionFnOnceTupleDiagnostic
+      (none : Option Usize) (span, op) = .ok (.Err (memoryDiagnostic span op)) := by
+    erw [option _ _ _]
+    change Std.bind (StackExtract.eval.state.memory_diagnostic span op)
+      (fun d => .ok (core.result.Result.Err d)) = _
+    rw [diagnostic, Std.bind_ok]
+  simp only [spend_memory, closed, lift, Std.bind_ok]
+  erw [missing]
+  simp only [Std.bind_ok, core.result.Result.Insts.CoreOpsTry.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+    BinaryExtract.eval.failure.EvaluationFailure.Insts.CoreConvertFromDiagnostic.from, Std.bind_tc_eq]
+  have converted : BinaryExtract.eval.failure.EvaluationFailure.Insts.CoreConvertFromDiagnostic.from
+      (memoryDiagnostic span op) = .ok (.Failure (memoryDiagnostic span op)) := by rfl
+  change Std.bind (Std.bind
+    (BinaryExtract.eval.failure.EvaluationFailure.Insts.CoreConvertFromDiagnostic.from (memoryDiagnostic span op))
+    (fun v => .ok (core.result.Result.Err (T := Unit) v)))
+    (fun r => .ok (r, state)) = _
+  rw [converted, Std.bind_ok, Std.bind_ok]
+
+theorem memory_admitted (option : MemoryOption) (state : Evaluation) (span : Span) (op : Str) (bytes left : Usize)
+    (paid : Usize.checked_sub state.memory_remaining bytes = some left) :
+    spend_memory state span op bytes = .ok (.Ok (), { state with memory_remaining := left }) := by
+  simp only [spend_memory, paid, lift, Std.bind_ok]
+  erw [option _ _ _]
+  simp only [BoundaryCallerPremises.okOrElseModel, Std.bind_ok,
+    core.result.Result.Insts.CoreOpsTry.branch]
+
+theorem list_backing_refused (text : PowerDiagnostics.Text) (option : MemoryOption) {T : Type}
+    (build : core.ops.function.FnOnce T Unit (alloc.vec.Vec Value × ValueLayout))
+    (state : Evaluation) (span : Span) (op : Str) (rows : Usize) (args : T)
+    (header : Usize)
+    (size : StackExtract.core.mem.size_of (OperandCall.value.CollectionBacking Value) = .ok header)
+    (closed : Usize.checked_sub state.memory_remaining header = none) :
+    list_from build state span op rows args = .ok (.Err (.Failure (memoryDiagnostic span op)), state) := by
+  simp [list_from, size, memory_refused text option state span op header closed,
+    core.result.Result.Insts.CoreOpsTry.branch, core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+    core.convert.FromSame.from, Std.bind_ok]
+
+theorem list_rows_refused (text : PowerDiagnostics.Text) (option : MemoryOption) {T : Type}
+    (build : core.ops.function.FnOnce T Unit (alloc.vec.Vec Value × ValueLayout))
+    (state : Evaluation) (span : Span) (op : Str) (rows : Usize) (args : T)
+    (header rowSize used left : Usize)
+    (size : StackExtract.core.mem.size_of (OperandCall.value.CollectionBacking Value) = .ok header)
+    (row : StackExtract.core.mem.size_of Value = .ok rowSize)
+    (payload : feelite.core.num.Usize.saturating_mul rows rowSize = .ok used)
+    (paid : Usize.checked_sub state.memory_remaining header = some left)
+    (closed : Usize.checked_sub left used = none) :
+    list_from build state span op rows args =
+      .ok (.Err (.Failure (memoryDiagnostic span op)), { state with memory_remaining := left }) := by
+  simp [list_from, size, row, payload, memory_admitted option state span op header left paid,
+    memory_refused text option { state with memory_remaining := left } span op _ closed,
+    core.result.Result.Insts.CoreOpsTry.branch, core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+    core.convert.FromSame.from, Std.bind_ok]
 
 end
 end Feelite.ModeLayout

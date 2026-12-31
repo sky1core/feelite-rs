@@ -16,7 +16,7 @@ fn two_thousand_nonrecursive_calls_fit_the_fixed_limits() {
             .unwrap()
             .evaluate_value()
             .unwrap()
-            .to_json()
+            .to_json(usize::MAX)
             .unwrap(),
         b"1"
     );
@@ -51,7 +51,10 @@ fn non_tail_call_chain_preserves_numeric_continuations() {
         source.push_str(&format!(", result:f{}()}}.result", depth - 1));
         assert!(source.len() <= 65536);
         let value = compile(&source).unwrap().evaluate_value().unwrap();
-        assert_eq!(value.to_json().unwrap(), depth.to_string().as_bytes());
+        assert_eq!(
+            value.to_json(usize::MAX).unwrap(),
+            depth.to_string().as_bytes()
+        );
     }
 }
 
@@ -84,7 +87,7 @@ fn nested_source_calls_keep_evaluation_off_the_native_stack() {
                 1
             };
             assert_eq!(
-                value.to_json().unwrap(),
+                value.to_json(usize::MAX).unwrap(),
                 expected.to_string().as_bytes(),
                 "{shape} at depth {depth}"
             );
@@ -101,7 +104,7 @@ fn repeated_function_calls_keep_root_entries_and_iteration_bindings_separate() {
     .unwrap()
     .evaluate_value()
     .unwrap();
-    assert_eq!(value.to_json().unwrap(), b"[[5,7],[6]]");
+    assert_eq!(value.to_json(usize::MAX).unwrap(), b"[[5,7],[6]]");
 }
 
 // A definition is the value of an entry of the outermost context, and
@@ -161,7 +164,11 @@ fn a_definition_is_accepted_or_refused_by_its_position() {
             let source = program.replace("DEF", definition);
             match (compile(&source), accepted) {
                 (Ok(program), Some(expected)) => assert_eq!(
-                    program.evaluate_value().unwrap().to_json().unwrap(),
+                    program
+                        .evaluate_value()
+                        .unwrap()
+                        .to_json(usize::MAX)
+                        .unwrap(),
                     expected.as_bytes(),
                     "{source}"
                 ),

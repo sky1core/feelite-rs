@@ -9,7 +9,6 @@ open BoundarySpec DecimalStorage
 open OutcomeCall.syntax.ast (Expr)
 open ExactOperators.Checks (symbol)
 open AtomExtract.compile_options (MAX_SOURCE_BYTES)
-open LinearArithmeticExtract.eval.state (MAX_STEPS)
 
 noncomputable section
 
@@ -63,7 +62,7 @@ theorem locate {e : Expr} (layout : Located e) :
     obtain ⟨_, _, _, right, length⟩ := ihr
     exact ⟨_, _, _, .apply kind left right, by omega⟩
 
-theorem source_room : ∃ limit, MAX_SOURCE_BYTES = .ok limit ∧ limit.val ≤ MAX_STEPS.val := by
+theorem source_room : ∃ limit, MAX_SOURCE_BYTES = .ok limit ∧ limit.val < U32.max := by
   have bits : (10 : ℤ) < (System.Platform.numBits : ℤ) := by
     rcases System.Platform.numBits_eq with h | h <;> rw [h] <;> decide
   have spec := UScalar.ShiftLeft_IScalar_spec 64#usize 10#i32 (UScalar.size .Usize)
@@ -74,7 +73,7 @@ theorem source_room : ∃ limit, MAX_SOURCE_BYTES = .ok limit ∧ limit.val ≤ 
   | ret k =>
     have value := ((WP.spec_ok k).1 spec).1
     change k.val = (64 * (2 : ℕ)^10) % UScalar.size .Usize at value
-    exact ⟨k, rfl, value.le.trans ((Nat.mod_le _ _).trans (by unfold MAX_STEPS; decide))⟩
+    exact ⟨k, rfl, value.le.trans_lt ((Nat.mod_le _ _).trans_lt (by rw [U32.max_eq]; decide))⟩
   | vis _ _ => simp only [WP.spec_vis] at spec
   | div => simp only [WP.spec_div] at spec
 
@@ -83,7 +82,7 @@ def Source (e : Expr) (text : Str) : Prop :=
     ∀ limit, MAX_SOURCE_BYTES = .ok limit → text.val.length ≤ limit.val
 
 theorem sufficient {e : Expr} {text : Str} (input : Source e text) :
-    ∃ k tag expected, Calculation e k tag expected ∧ k ≤ MAX_STEPS.val := by
+    ∃ k tag expected, Calculation e k tag expected ∧ k < U32.max := by
   obtain ⟨layout, inText, accepted⟩ := input
   obtain ⟨k, label, answer, tree, fits⟩ := locate layout
   obtain ⟨limit, run, space⟩ := source_room
@@ -95,7 +94,7 @@ theorem guard_room {e : Expr} {text : Str} (input : Source e text)
     {destination : Option U32} {out : LinearArithmeticExtract.eval.linear.Operand}
     {code : List (LinearArithmeticExtract.eval.linear.Instr × LinearArithmeticExtract.eval.linear.Site)}
     (order : Order e destination out code) :
-    code.length ≤ e.span.end.val - e.span.start.val ∧ code.length ≤ MAX_STEPS.val := by
+    code.length ≤ e.span.end.val - e.span.start.val ∧ code.length < U32.max := by
   obtain ⟨layout, inText, accepted⟩ := input
   obtain ⟨size, _, _, sameTree, fits⟩ := locate layout
   obtain ⟨rfl, _, _⟩ := unique tree sameTree

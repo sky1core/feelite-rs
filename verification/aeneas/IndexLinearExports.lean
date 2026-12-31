@@ -11,3 +11,4 @@ import IndexPublic
 #print axioms Feelite.IndexPublic.basic_selected
 #print axioms Feelite.IndexPublic.index
 #print axioms Feelite.IndexPublic.host_selected
+#print axioms Feelite.IndexPublic.literal_singleton

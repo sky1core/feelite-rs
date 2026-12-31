@@ -1,7 +1,7 @@
 import Std
 
 namespace Feelite.DistinctRows
-variable {α σ β ε : Type}
+variable {α σ : Type}
 abbrev Row (α : Type) := Nat × α
 
 def Seen (r : α → α → Prop) (xs : List α) (x : α) : Prop :=
@@ -175,59 +175,6 @@ theorem index_membership {r : α → α → Prop} [DecidableRel r]
         have same : i + (j+1) = i+1+j := by omega
         simp [same, ih, List.reverse_cons, List.append_assoc]
 
-def pushSeq (push : β → α → Except ε β) : β → List (Row α) → Except ε β
-  | b, [] => .ok b
-  | b, (_, x) :: tail =>
-    match push b x with
-    | .error e => .error e
-    | .ok b' => pushSeq push b' tail
-
-def stream {r : α → α → Prop} (I : Index r σ) (push : β → α → Except ε β) :
-    σ → β → Nat → List α → Except ε β
-  | _, b, _, [] => .ok b
-  | s, b, i, a :: tail =>
-    let (fresh, t) := I.insert s a
-    if fresh then
-      match push b a with
-      | .error e => .error e
-      | .ok b' => stream I push t b' (i+1) tail
-    else stream I push t b (i+1) tail
-
-theorem stream_indexed {r : α → α → Prop} (I : Index r σ) (push : β → α → Except ε β)
-    (rows : List α) (s : σ) (b : β) (i : Nat) :
-    stream I push s b i rows = pushSeq push b (indexed I s i rows) := by
-  induction rows generalizing s b i with
-  | nil => rfl
-  | cons a tail ih =>
-    simp only [stream, indexed]
-    split
-    · simp only [pushSeq]
-      split
-      · rfl
-      · exact ih _ _ _
-    · exact ih _ _ _
-
-theorem stream_flatten_correct {r : α → α → Prop} [DecidableRel r] (I : Index r σ)
-    (push : β → α → Except ε β) (b : β) (args : List (List α)) :
-    stream I push I.empty b 0 args.flatten =
-      pushSeq push b (specification r [] 0 args.flatten) := by
-  rw [stream_indexed, indexed_correct I I.empty [] 0 args.flatten (covers_empty I)]
-
-theorem push_first_error (push : β → α → Except ε β) (b b' : β)
-    (before after : List (Row α)) (j : Nat) (x : α) (e : ε)
-    (hp : pushSeq push b before = .ok b') (he : push b' x = .error e) :
-    pushSeq push b (before ++ (j,x) :: after) = .error e := by
-  induction before generalizing b with
-  | nil =>
-    simp [pushSeq] at hp
-    simp [pushSeq, hp, he]
-  | cons p tail ih =>
-    cases h : push b p.2 with
-    | error e' => simp [pushSeq, h] at hp
-    | ok c =>
-      have ht : pushSeq push c tail = .ok b' := by simpa [pushSeq, h] using hp
-      simpa [pushSeq, h] using ih c ht
-
 theorem first_index_iff {r : α → α → Prop} [DecidableRel r]
     (I : Index r σ) (rows : List α) (j : Nat) (x : α) :
     (j, x) ∈ indexed I I.empty 0 rows ↔
@@ -272,6 +219,4 @@ def witnessIndex (r : α → α → Prop) [DecidableRel r] (he : Equivalence r) 
 #print axioms preserves_input_order
 #print axioms indexed_correct
 #print axioms index_membership
-#print axioms stream_flatten_correct
-#print axioms push_first_error
 end Feelite.DistinctRows

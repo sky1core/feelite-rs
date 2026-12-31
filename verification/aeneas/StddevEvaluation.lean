@@ -39,7 +39,9 @@ open CallLowering (binaryArgs builtinName)
 
 open LinearAggregateExtract.eval.linear (LinearProgram)
 
-open AggregatePublic (firstReply)
+open AggregateSum (Guarded WithSteps)
+open AggregateRun (TwoSteps)
+open AggregateRun (RefusesTwo)
 
 open SumCost (builtin pair)
 
@@ -265,7 +267,7 @@ private theorem empty_publication (span : Span) (op : Str) (d : FixedExactDecima
 private theorem empty_sample_result (lib : StddevBoundary.Contracts)
     (s : feelite.feelite_decnum.DecimalScale) (span : Span) (op : Str)
     (v : RootCall.eval.builtin_aggregate.variance.VarianceNumerator)
-    (d : MeanQuotientRunSpec.Divisor) (y : DivisionSpec.FixedExactDecimal)
+    (d : SampleRatioCompose.Divisor) (y : DivisionSpec.FixedExactDecimal)
     (returned : feelite_decnum.fixed_sqrt.sample_ratio.sample_ratio v.words.slice d v.exponent s = .ok (.Ok y))
     (fit : Fits 76 (exactValue y))
     (content : ¬ SelectsNarrow (SumLink.fixed y) → WideNewValue) :
@@ -315,7 +317,7 @@ theorem published : Checks.published := by
     ((stored_value a).symm ▸ ha) ((stored_value b).symm ▸ hb)
   obtain ⟨v, d, r, report, returned, ⟨u, v', pos, eq, correct⟩, computed⟩ :=
     StddevBoundary.input_sample lib.calculation lib.filter (pair a b) [a, b] scale nums hs
-      (by simp) (by simp) valid readable
+      (by simp) valid readable
   have computeEq :
       compute slots (pair a b) scale span op = stddev slots v d scale op span :=
     computed slots span op
@@ -416,7 +418,6 @@ def ProgramContent (p : Program) (a b : Number) : Prop :=
     SelectsNarrow (SumLink.fixed y) ∨ WideReads
 
 def BothRun (p : Program) (i : Inputs p) (op : Str) (a b : Number) : Prop :=
-  ProgramContent p a b →
   Run (ProgramReturns p a b) (Program.evaluate p) (fun r => Full p i op a b (.ok r)) ∧
   Run (ProgramReturns p a b) (Program.evaluate_value p)
     (fun r => ∃ slots, initialSlots = .ok slots ∧ ValidSlots slots ∧ Publishes slots p i op a b
@@ -432,14 +433,13 @@ def Checks.observed : Prop :=
     (scaleOf p.environment).val ≤ 38 →
     polls 0#u32 ctx = .ok x → (x = false → polls 1#u32 ctx = .ok y) →
     (x = false → y = false → polls 2#u32 ctx = .ok z) →
+    (x = false → y = false → z = false → WithSteps p TwoSteps (ProgramContent p a b)) →
     let out := Program.evaluate_with_context.observed polls p none ctx
-    match firstReply x y z with
-    | false => ProgramContent p a b →
-      Run (ProgramReturns p a b) out (fun r => Full p i (builtinName (builtin .Stddev)) a b (.ok r))
-    | true =>
-        (x = true → out = .ok (.Err .Cancelled)) ∧
-        (x = false → y = true → Run (ConstantReturns p.program.constants.val 0) out (· = .Err .Cancelled)) ∧
-        (x = false → y = false → Run (ConstantReturns p.program.constants.val 0 ∧ ConstantReturns p.program.constants.val 1) out (· = .Err .Cancelled))
+    ∃ limits, limitsOf p.environment = .ok limits ∧
+      Guarded (RefusesTwo polls (start i ctx limits) limits.steps e l r (builtin .Stddev) a b)
+        (AggregateRun.EntersTwo polls (start i ctx limits) limits.steps)
+        i.source.source_id out
+        (Run (ProgramReturns p a b) out (fun r => Full p i (builtinName (builtin .Stddev)) a b (.ok r)))
 
 def Checks.context : Prop :=
   SlotsTake → Contracts → ProgramSum.Contracts → ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (reply : Bool)
@@ -448,11 +448,13 @@ def Checks.context : Prop :=
     e.kind = .Builtin (builtin .Stddev) (binaryArgs l r) →
     l.kind = .Number a → r.kind = .Number b → Fits 38 (BoundarySpec.value (stored a)) → Fits 38 (BoundarySpec.value (stored b)) →
     (scaleOf p.environment).val ≤ 38 → EvaluationContext.is_cancelled ctx = .ok reply →
+    (reply = false → WithSteps p TwoSteps (ProgramContent p a b)) →
     let out := Program.evaluate_with_context p none ctx
-    match reply with
-    | false => ProgramContent p a b →
-      Run (ProgramReturns p a b) out (fun r => Full p i (builtinName (builtin .Stddev)) a b (.ok r))
-    | true => out = .ok (.Err .Cancelled)
+    ∃ limits, limitsOf p.environment = .ok limits ∧
+      Guarded (RefusesTwo Polls.fixed (start i ctx limits) limits.steps e l r (builtin .Stddev) a b)
+        (AggregateRun.EntersTwo Polls.fixed (start i ctx limits) limits.steps)
+        i.source.source_id out
+        (Run (ProgramReturns p a b) out (fun r => Full p i (builtinName (builtin .Stddev)) a b (.ok r)))
 
 def Checks.basic : Prop :=
   SlotsTake → Contracts → ProgramSum.Contracts → Unset → Viewed (none : Option CancellationSignal) → (∃ a, DefaultStorage = .ok a) →
@@ -461,7 +463,13 @@ def Checks.basic : Prop :=
     e.kind = .Builtin (builtin .Stddev) (binaryArgs l r) →
     l.kind = .Number a → r.kind = .Number b → Fits 38 (BoundarySpec.value (stored a)) → Fits 38 (BoundarySpec.value (stored b)) →
     (scaleOf p.environment).val ≤ 38 →
-    BothRun p i (builtinName (builtin .Stddev)) a b
+    WithSteps p TwoSteps (ProgramContent p a b) →
+    ∃ ctx limits, EvaluationContext.new = .ok ctx ∧ limitsOf p.environment = .ok limits ∧
+      Projects (Program.evaluate p) (Program.evaluate_value p) ∧
+      Guarded (RefusesTwo Polls.fixed (start i ctx limits) limits.steps e l r (builtin .Stddev) a b)
+        (AggregateRun.EntersTwo Polls.fixed (start i ctx limits) limits.steps)
+        i.source.source_id (Program.evaluate p)
+        (BothRun p i (builtinName (builtin .Stddev)) a b)
 
 private theorem initial_slots : initialSlots = .ok emptyWideSlots := by
   simp only [initialSlots, ProgramExtract.number.WideSlots.Insts.CoreDefaultDefault.default,
@@ -499,7 +507,7 @@ private theorem computation_reads (lib : Contracts) (text : PowerDiagnostics.Tex
   obtain ⟨nums, valid⟩ := SumCost.numbers a b ha hb
   obtain ⟨v, d, r, report, returned, _, computed⟩ :=
     StddevBoundary.input_sample lib.calculation lib.filter (pair a b) [a, b] scale nums hs
-      (by simp) (by simp) valid content.2.1.1
+      (by simp) valid content.2.1.1
   have storedRun := StddevBoundary.stored lib.calculation.digits text emptyWideSlots v d scale span op r
     valid_initial returned
   rw [computed] at run
@@ -574,18 +582,21 @@ private theorem exists_program_result {p : Program} {i : Inputs p} {op : Str} {a
 
 theorem observed (borrowed : CallLowering.BorrowedNone) (cloned : CallLowering.ClonedNone)
     (rangeClone : CallInstructions.RangeCloned) (asRef : CallInstructions.AsRefNone) : Checks.observed := by
-  intro take lib c p i ctx e l r a b polls x y z compiled shape lhs rhs ha hb hs first second third
+  intro take lib c p i ctx e l r a b polls x y z compiled shape lhs rhs ha hb hs first second third inputs
   let op := builtinName (builtin .Stddev)
-  have routed := ProgramSum.observedFor borrowed cloned rangeClone asRef StddevDispatch.selected_dispatch (ProgramProof.program_take_of_slots take)
-    c p i ctx e l r a b polls x y z compiled shape lhs rhs first second third
-  cases x <;> cases y <;> cases z <;>
-    simp only [firstReply, Bool.or_false,
-      Bool.or_true, ↓reduceIte, Bool.false_eq_true, Bool.true_eq_false, true_implies,
-      false_implies, true_and, and_true] at routed ⊢
-  all_goals try exact routed
-  intro content
+  obtain ⟨limits, cost, routed⟩ := ProgramSum.observedFor borrowed cloned rangeClone asRef StddevDispatch.selected_dispatch
+    (ProgramProof.program_take_of_slots take) c p i ctx e l r a b polls x y z compiled shape lhs rhs first second third
+    (fun hx hy hz lim configured paid => by
+      have content := inputs hx hy hz lim configured paid
+      have access := input_content content
+      exact ⟨access.2.1, access.2.2, computation_reads lib c.text p op a b ha hb hs content⟩)
+  refine ⟨limits, cost, ?_⟩
+  rcases routed with stopped | limited | ⟨entered, hx, hy, hz, delivers⟩
+  · exact .inl stopped
+  · exact .inr (.inl limited)
+  refine .inr (.inr ⟨entered, ?_⟩)
+  have content := inputs hx hy hz limits cost entered.2.2.2
   have access := input_content content
-  have delivers := routed access.2.1 access.2.2 (computation_reads lib c.text p op a b ha hb hs content)
   have publish := published lib c.text p i op a b (by rwa [← stored_value a])
     (by rwa [← stored_value b]) hs access.1
   refine ⟨?_, ?_⟩
@@ -600,23 +611,30 @@ theorem observed (borrowed : CallLowering.BorrowedNone) (cloned : CallLowering.C
 
 theorem context (borrowed : CallLowering.BorrowedNone) (cloned : CallLowering.ClonedNone)
     (rangeClone : CallInstructions.RangeCloned) (asRef : CallInstructions.AsRefNone) : Checks.context := by
-  intro take lib c p i ctx reply e l r a b compiled shape lhs rhs ha hb hs checked
+  intro take lib c p i ctx reply e l r a b compiled shape lhs rhs ha hb hs checked inputs
   have result := observed borrowed cloned rangeClone asRef take lib c p i ctx e l r a b
     Polls.fixed reply reply reply compiled shape lhs rhs ha hb hs
-    checked (fun _ => checked) (fun _ _ => checked)
-  rw [fixed_program, AggregatePublic.firstReply_fixed] at result
-  cases reply
-  · exact result
-  · exact result.1 rfl
+    checked (fun _ => checked) (fun _ _ => checked) (fun h _ _ => inputs h)
+  rw [fixed_program] at result
+  exact result
 
 theorem basic (borrowed : CallLowering.BorrowedNone) (cloned : CallLowering.ClonedNone)
     (rangeClone : CallInstructions.RangeCloned) (asRef : CallInstructions.AsRefNone) : Checks.basic := by
-  intro take lib c unset signal heap p i e l r a b compiled shape lhs rhs ha hb hs content
+  intro take lib c unset signal heap p i e l r a b compiled shape lhs rhs ha hb hs inputs
   let op := builtinName (builtin .Stddev)
+  obtain ⟨ctx, limits, made, cost, projects, routed⟩ := ProgramSum.basicFor borrowed cloned rangeClone asRef
+    StddevDispatch.selected_dispatch (ProgramProof.program_take_of_slots take) c
+    unset signal heap p i e l r a b compiled shape lhs rhs (fun lim configured paid => by
+      have content := inputs lim configured paid
+      have access := input_content content
+      exact ⟨access.2.1, access.2.2, computation_reads lib c.text p op a b ha hb hs content⟩)
+  refine ⟨ctx, limits, made, cost, projects, ?_⟩
+  rcases routed with stopped | limited | ⟨entered, delivers⟩
+  · exact .inl stopped
+  · exact .inr (.inl limited)
+  refine .inr (.inr ⟨entered, ?_⟩)
+  have content := inputs limits cost entered.2.2.2
   have access := input_content content
-  have delivers := ProgramSum.basicFor borrowed cloned rangeClone asRef StddevDispatch.selected_dispatch (ProgramProof.program_take_of_slots take) c
-    unset signal heap p i e l r a b compiled shape lhs rhs access.2.1 access.2.2
-    (computation_reads lib c.text p op a b ha hb hs content)
   have publish := published lib c.text p i op a b (by rwa [← stored_value a])
     (by rwa [← stored_value b]) hs access.1
   have publication := publish _ _ delivers
@@ -669,14 +687,13 @@ def Checks.observedFromWords : Prop :=
     (scaleOf p.environment).val ≤ 38 →
     polls 0#u32 ctx = .ok x → (x = false → polls 1#u32 ctx = .ok y) →
     (x = false → y = false → polls 2#u32 ctx = .ok z) →
+    (x = false → y = false → z = false → WithSteps p TwoSteps (ProgramContent p a b)) →
     let out := Program.evaluate_with_context.observed polls p none ctx
-    match firstReply x y z with
-    | false => ProgramContent p a b →
-      Run (ProgramReturns p a b) out (fun r => Full p i (builtinName (builtin .Stddev)) a b (.ok r))
-    | true =>
-        (x = true → out = .ok (.Err .Cancelled)) ∧
-        (x = false → y = true → Run (ConstantReturns p.program.constants.val 0) out (· = .Err .Cancelled)) ∧
-        (x = false → y = false → Run (ConstantReturns p.program.constants.val 0 ∧ ConstantReturns p.program.constants.val 1) out (· = .Err .Cancelled))
+    ∃ limits, limitsOf p.environment = .ok limits ∧
+      Guarded (RefusesTwo polls (start i ctx limits) limits.steps e l r (builtin .Stddev) a b)
+        (AggregateRun.EntersTwo polls (start i ctx limits) limits.steps)
+        i.source.source_id out
+        (Run (ProgramReturns p a b) out (fun r => Full p i (builtinName (builtin .Stddev)) a b (.ok r)))
 
 def Checks.contextFromWords : Prop :=
   SlotsTake → StddevBoundary.ArithmeticCalls → Filter →
@@ -686,11 +703,13 @@ def Checks.contextFromWords : Prop :=
     e.kind = .Builtin (builtin .Stddev) (binaryArgs l r) →
     l.kind = .Number a → r.kind = .Number b → Fits 38 (BoundarySpec.value (stored a)) → Fits 38 (BoundarySpec.value (stored b)) →
     (scaleOf p.environment).val ≤ 38 → EvaluationContext.is_cancelled ctx = .ok reply →
+    (reply = false → WithSteps p TwoSteps (ProgramContent p a b)) →
     let out := Program.evaluate_with_context p none ctx
-    match reply with
-    | false => ProgramContent p a b →
-      Run (ProgramReturns p a b) out (fun r => Full p i (builtinName (builtin .Stddev)) a b (.ok r))
-    | true => out = .ok (.Err .Cancelled)
+    ∃ limits, limitsOf p.environment = .ok limits ∧
+      Guarded (RefusesTwo Polls.fixed (start i ctx limits) limits.steps e l r (builtin .Stddev) a b)
+        (AggregateRun.EntersTwo Polls.fixed (start i ctx limits) limits.steps)
+        i.source.source_id out
+        (Run (ProgramReturns p a b) out (fun r => Full p i (builtinName (builtin .Stddev)) a b (.ok r)))
 
 def Checks.basicFromWords : Prop :=
   SlotsTake → StddevBoundary.ArithmeticCalls → Filter →
@@ -700,7 +719,13 @@ def Checks.basicFromWords : Prop :=
     e.kind = .Builtin (builtin .Stddev) (binaryArgs l r) →
     l.kind = .Number a → r.kind = .Number b → Fits 38 (BoundarySpec.value (stored a)) → Fits 38 (BoundarySpec.value (stored b)) →
     (scaleOf p.environment).val ≤ 38 →
-    BothRun p i (builtinName (builtin .Stddev)) a b
+    WithSteps p TwoSteps (ProgramContent p a b) →
+    ∃ ctx limits, EvaluationContext.new = .ok ctx ∧ limitsOf p.environment = .ok limits ∧
+      Projects (Program.evaluate p) (Program.evaluate_value p) ∧
+      Guarded (RefusesTwo Polls.fixed (start i ctx limits) limits.steps e l r (builtin .Stddev) a b)
+        (AggregateRun.EntersTwo Polls.fixed (start i ctx limits) limits.steps)
+        i.source.source_id (Program.evaluate p)
+        (BothRun p i (builtinName (builtin .Stddev)) a b)
 
 theorem publishedFromWords : Checks.publishedFromWords :=
   fun c filter => published ⟨StddevBoundary.contracts c, filter⟩

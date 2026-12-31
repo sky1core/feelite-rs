@@ -15,7 +15,11 @@ fn operators_preserve_text_numeric_and_member_values() {
         ("2 in [1,2]", "true"),
     ] {
         let actual = compile(source).unwrap().evaluate_value().unwrap();
-        assert_eq!(actual.to_json().unwrap(), expected.as_bytes(), "{source}");
+        assert_eq!(
+            actual.to_json(usize::MAX).unwrap(),
+            expected.as_bytes(),
+            "{source}"
+        );
     }
 }
 
@@ -32,7 +36,11 @@ fn instance_of_binds_tighter_than_arithmetic_and_comparison() {
         ("1 instance of string or 1 instance of number", "true"),
     ] {
         let actual = compile(source).unwrap().evaluate_value().unwrap();
-        assert_eq!(actual.to_json().unwrap(), expected.as_bytes(), "{source}");
+        assert_eq!(
+            actual.to_json(usize::MAX).unwrap(),
+            expected.as_bytes(),
+            "{source}"
+        );
     }
     for (source, operation) in [
         ("1 + 2 instance of number", "+"),
@@ -93,7 +101,7 @@ fn number_conversion_rejects_incomplete_decimal_and_preserves_valid_value() {
     );
 
     let value = compile(r#"number("1")"#).unwrap().evaluate_value().unwrap();
-    assert_eq!(value.to_json().unwrap(), b"1");
+    assert_eq!(value.to_json(usize::MAX).unwrap(), b"1");
 }
 
 #[test]
@@ -105,7 +113,11 @@ fn structural_equality_requires_equal_list_lengths() {
         ("index of([[1,2],[1],[1,2]],[1])", "[2]"),
     ] {
         let actual = compile(source).unwrap().evaluate_value().unwrap();
-        assert_eq!(actual.to_json().unwrap(), expected.as_bytes(), "{source}");
+        assert_eq!(
+            actual.to_json(usize::MAX).unwrap(),
+            expected.as_bytes(),
+            "{source}"
+        );
     }
 }
 
@@ -117,7 +129,11 @@ fn structural_equality_resumes_outer_siblings_after_inner_frame() {
         ("list contains([[[1,2],3]],[[1,2],4])", "false"),
     ] {
         let actual = compile(source).unwrap().evaluate_value().unwrap();
-        assert_eq!(actual.to_json().unwrap(), expected.as_bytes(), "{source}");
+        assert_eq!(
+            actual.to_json(usize::MAX).unwrap(),
+            expected.as_bytes(),
+            "{source}"
+        );
     }
 }
 
@@ -134,7 +150,11 @@ fn point_relations_compare_every_code_point() {
         (r#"coincides("a\u0000","a\u0000")"#, "true"),
     ] {
         let actual = compile(source).unwrap().evaluate_value().unwrap();
-        assert_eq!(actual.to_json().unwrap(), expected.as_bytes(), "{source}");
+        assert_eq!(
+            actual.to_json(usize::MAX).unwrap(),
+            expected.as_bytes(),
+            "{source}"
+        );
     }
 }
 
@@ -208,7 +228,11 @@ fn operators_use_singleton_lists_as_lists() {
         ("[[1,2]]=[1,2]", "false"),
     ] {
         let actual = compile(source).unwrap().evaluate_value().unwrap();
-        assert_eq!(actual.to_json().unwrap(), expected.as_bytes(), "{source}");
+        assert_eq!(
+            actual.to_json(usize::MAX).unwrap(),
+            expected.as_bytes(),
+            "{source}"
+        );
     }
 }
 
@@ -273,7 +297,7 @@ fn every_pair_of_operand_kinds_has_one_outcome() {
                 let outcome = compile(&source).unwrap().evaluate().unwrap();
                 let matched = match &expected {
                     Some(value) => matches!(&outcome, EvaluationOutcome::Value(actual)
-                        if actual.to_json().unwrap() == value.as_bytes()),
+                        if actual.to_json(usize::MAX).unwrap() == value.as_bytes()),
                     None => matches!(&outcome, EvaluationOutcome::NullWithError(error)
                         if error.code == "TYPE_MISMATCH" && error.operation.as_ref() == operation),
                 };
@@ -313,6 +337,10 @@ fn context_equality_compares_values_in_key_order() {
         ("{a:1,b:2}={b:2,a:1}", "true"),
     ] {
         let actual = compile(source).unwrap().evaluate_value().unwrap();
-        assert_eq!(actual.to_json().unwrap(), expected.as_bytes(), "{source}");
+        assert_eq!(
+            actual.to_json(usize::MAX).unwrap(),
+            expected.as_bytes(),
+            "{source}"
+        );
     }
 }

@@ -12,7 +12,7 @@ from prepare_bindings import decl
 def qualify(code):
     for namespace, pattern in (
         ("OperandCall", r"value\.(?:CollectionBacking|LayoutUse(?!\.(?:scalar|ATOM_BYTES|append))|"
-         r"ValueLayout(?!\.(?:scalar|empty|push_sized|child_size|with_child_size|check_size|push_checked))|"
+         r"ValueLayout(?!\.(?:scalar|empty|push_sized|child_size|with_child_size|check_depth|push_checked))|"
          r"Value(?!\.(?:layout|kind))|Collection(?!\.(?:as_slice|layout|with_layout)))"),
         ("BinaryExtract", r"alloc\.rcs\.arc\.Arc\.Insts\.CoreOpsDerefDeref\.deref|"
          r"eval\.failure\.EvaluationFailure(?=\.Insts)"),
@@ -30,14 +30,13 @@ def qualify(code):
 
 LAYOUT = (
     "value.Kinds.EMPTY", "value.ValueLayout.scalar", "value.LayoutUse.scalar",
-    "value.ValueLayout.empty", "value.SizeLimit", "value.LayoutUse.ATOM_BYTES",
+    "value.ValueLayout.empty", "value.DepthLimit", "value.LayoutUse.ATOM_BYTES",
     "number.LOGICAL_NUMBER_BYTES", "number.Number.public_domain", "value.Value.layout",
     "value.ValueKind", "value.ValueKind.Insts.CoreCmpPartialEqValueKind.eq",
     "value.Collection.layout", "value.Value.kind", "value.Kinds.union", "value.Kinds.of",
-    "value.ValueLayout.push_sized", "limits.MAX_VALUE_BYTES",
-    "limits.MAX_VALUE_ITEMS", "limits.MAX_VALUE_DEPTH", "limits.MAX_VALUE_STRING_BYTES",
+    "value.ValueLayout.push_sized", "limits.MAX_VALUE_DEPTH",
     "value.LayoutUse.append", "value.ValueLayout.child_size",
-    "value.ValueLayout.with_child_size", "value.ValueLayout.check_size",
+    "value.ValueLayout.with_child_size", "value.ValueLayout.check_depth",
     "value.ValueLayout.push_checked", "iteration.iteration_output.Size.check_child_layout",
     "iteration.iteration_output.Size.check_value",
 )
@@ -46,13 +45,11 @@ LAYOUT = (
 SHARED_INPUT = (
     "value.Kinds", "value.LayoutUse", "value.ValueLayout", "value.Collection",
     "value.CollectionBacking", "value.Value", "value.ValueLayout.scalar",
-    "value.LayoutUse.scalar", "value.SizeLimit", "value.LayoutUse.ATOM_BYTES",
+    "value.LayoutUse.scalar", "value.LayoutUse.ATOM_BYTES",
     "number.LOGICAL_NUMBER_BYTES", "number.Number.public_domain", "number.NarrowFlags.public_domain",
     "number.Number", "number.Repr", "number.NarrowNumber", "number.NarrowFlags", "number.WideNumber",
     "alloc.rcs.arc.Arc.Insts.CoreOpsDerefDeref.deref",
-    "value.Value.layout", "value.Collection.layout", "limits.MAX_VALUE_BYTES",
-    "limits.MAX_VALUE_ITEMS", "limits.MAX_VALUE_DEPTH", "limits.MAX_VALUE_STRING_BYTES",
-    "value.ValueLayout.check_size",
+    "value.Value.layout", "value.Collection.layout",
 )
 
 
@@ -63,7 +60,7 @@ def link(source, input_model):
         "Tuple.Insts.CoreOpsFunctionFnOnceTupleShared0StrUsize.call_once",
         "iteration.iteration_output.Size",
         "value.Collection.as_slice", "value.Collection.layout", "value.Collection.with_layout",
-        "eval.collection_size_limit",
+        "eval.collection_depth_limit",
     )
     extracted = statements(source)
     for key in SHARED_INPUT:
@@ -84,7 +81,7 @@ def link(source, input_model):
             if key == "value.ValueKind":
                 head = "@[discriminant isize]\n" + head
             if key == "iteration.iteration_output.Size.check_value":
-                tail = re.sub(r"(?<![.\w])value\.(?:SizeLimit|Value\.(?:layout|kind))\b",
+                tail = re.sub(r"(?<![.\w])value\.(?:DepthLimit|Value\.(?:layout|kind))\b",
                               lambda match: "StackExtract." + match[0], tail)
             if key == "number.Number.public_domain":
                 tail = re.sub(r"(?<![.\w])(?:number\.(?:Repr|NarrowFlags)\.\w+|"

@@ -108,7 +108,7 @@ fn defined_rounding_and_exact_intermediate_values_remain_distinct() {
             .unwrap()
             .evaluate_value()
             .unwrap();
-        assert_eq!(value.to_json().unwrap(), b"0", "{expr}");
+        assert_eq!(value.to_json(usize::MAX).unwrap(), b"0", "{expr}");
     }
     for expr in [
         "divround(hi,0.1)",
@@ -179,7 +179,7 @@ fn operation_storage_precedes_consumers_and_excludes_partial_aggregates() {
             .evaluate_value()
             .unwrap_or_else(|e| panic!("{expression}: {e}"));
         assert_eq!(
-            value.to_json().unwrap(),
+            value.to_json(usize::MAX).unwrap(),
             expected.as_bytes(),
             "{expression}"
         );

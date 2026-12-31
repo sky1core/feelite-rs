@@ -1,5 +1,6 @@
 Rust path	Documented behavior
 `core::num::nonzero::ZeroablePrimitive<u64, core::num::niche_types::NonZeroU64Inner>`	A marker trait for primitive types which can be zero. This is an implementation detail for `NonZero<T>` which may disappear or be replaced at any time.
+`core::num::nonzero::ZeroablePrimitive<u128, core::num::niche_types::NonZeroU128Inner>`	A marker trait for primitive types which can be zero. This is an implementation detail for `NonZero<T>` which may disappear or be replaced at any time.
 `unicode_ident::is_xid_continue`	Whether the character has the Unicode property XID\_Continue.
 `unicode_ident::is_xid_start`	Whether the character has the Unicode property XID\_Start.
 `unicode_normalization::quick_check::is_nfc`	Authoritatively check if a string is in NFC.

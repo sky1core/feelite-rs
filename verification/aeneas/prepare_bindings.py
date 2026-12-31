@@ -118,7 +118,8 @@ def bindings(here, direct, *, host_module=None):
     program = source_path(here, "ProgramInputs.lean").read_text()
     core = source_path(here, "NumberDomainProbe.lean").read_text()
     shared = ("std.collections.hash.map.HashMap",
-              "environment.EnvironmentIdentity", "environment.Environment", "environment.PreparedInputData",
+              "environment.EnvironmentIdentity", "environment.EvaluationLimits",
+              "environment.Environment", "environment.PreparedInputData",
               "environment.PreparedInput", "host_shapes.Shape", "host_callbacks.ValidHostFunction",
               "alloc.rcs.arc.Arc.Insts.CoreOpsDerefDeref.deref", "feelite_decnum.DecimalScale")
     require_same(source, program, shared + ("core.hash.BuildHasherDefault", "slot_map.SlotHasher"))
@@ -194,7 +195,7 @@ def bindings(here, direct, *, host_module=None):
         number_aliases.append(f"namespace {key}\nexport feelite.{key} ({cases})\nend {key}")
     region("/-- [feelite::value::Kinds]", "/-- [feelite::slot_map::SlotHasher]",
            "\n\n".join(f"abbrev value.{key} := OperandCall.value.{key}" for key in
-                       ("LayoutUse", "Kinds", "ValueLayout", "Collection", "FunctionValue", "Value")) +
+                       ("LayoutUse", "Kinds", "ValueLayout", "Collection", "FunctionValue", "Value", "Entry")) +
            "\n\nnamespace value.Value\nexport OperandCall.value.Value (Null String Number Boolean List Context Function)\n"
            "end value.Value\n\n" + "\n\n".join(number_aliases))
     if host_module is None:

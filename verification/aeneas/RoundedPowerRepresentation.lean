@@ -113,14 +113,14 @@ private def toLogicalOutcome : Ended → Option (Option ℚ ⊕ Failure)
 private theorem logical_result_of_observed (target : OperationTarget)
     {slots out : WideSlots} {stops : ℕ → Bool} {span : Span} {base exponent : Option Number}
     {scale : DecimalScale} {remaining left : Usize} {outcome : Ended}
-    (hs : scale.val ≤ 38) (hr : remaining.val ≤ 2 ^ 20)
+    (hs : scale.val ≤ 38)
     (validSlots : ValidSlots slots)
     (run : operate slots stops span base exponent scale remaining = .ok ((outcome, left), out))
     (settled : Settled outcome) :
     ∃ observed, toLogicalOutcome outcome = some observed ∧
       logicalResult span scale.val (logicalPower (base.map valueFromNumber) (exponent.map valueFromNumber)) = .ok observed := by
   classical
-  have proof := (operate_observed_outcomes target hs hr validSlots run).2
+  have proof := (operate_observed_outcomes target hs validSlots run).2
   cases outcome with
   | stopped => exact False.elim settled
   | limit => exact False.elim settled
@@ -189,7 +189,6 @@ def RepresentationTarget (run : WideSlots → (ℕ → Bool) → Span → Option
     remaining₁ remaining₂ left₁ left₂ first second out₁ out₂,
     ValidSlots slots₁ → ValidSlots slots₂ →
     scale₁.val ≤ 38 → scale₂.val ≤ 38 →
-    remaining₁.val ≤ 2 ^ 20 → remaining₂.val ≤ 2 ^ 20 →
     SameOptionValue base₁ base₂ → SameOptionValue exponent₁ exponent₂ →
     scale₁.val = scale₂.val →
     run slots₁ stops₁ span base₁ exponent₁ scale₁ remaining₁ = .ok ((first, left₁), out₁) →
@@ -199,10 +198,10 @@ def RepresentationTarget (run : WideSlots → (ℕ → Bool) → Span → Option
 
 theorem operate_representation_agreement : OperationTarget → RepresentationTarget operate := by
   intro target slots₁ slots₂ stops₁ stops₂ span base₁ base₂ exponent₁ exponent₂ scale₁ scale₂
-    remaining₁ remaining₂ left₁ left₂ first second out₁ out₂ valid₁ valid₂ hs₁ hs₂ hr₁ hr₂
+    remaining₁ remaining₂ left₁ left₂ first second out₁ out₂ valid₁ valid₂ hs₁ hs₂
     base exponent scale run₁ run₂ settled₁ settled₂
-  obtain ⟨a, va, ra⟩ := logical_result_of_observed target hs₁ hr₁ valid₁ run₁ settled₁
-  obtain ⟨b, vb, rb⟩ := logical_result_of_observed target hs₂ hr₂ valid₂ run₂ settled₂
+  obtain ⟨a, va, ra⟩ := logical_result_of_observed target hs₁ valid₁ run₁ settled₁
+  obtain ⟨b, vb, rb⟩ := logical_result_of_observed target hs₂ valid₂ run₂ settled₂
   change base₁.map valueFromNumber = base₂.map valueFromNumber at base
   change exponent₁.map valueFromNumber = exponent₂.map valueFromNumber at exponent
   rw [base, exponent, scale] at ra
@@ -215,7 +214,6 @@ def PublicationEquivalenceTarget (run : WideSlots → (ℕ → Bool) → Span �
     remaining₁ remaining₂ left₁ left₂ a b out₁ out₂,
     ValidSlots slots₁ → ValidSlots slots₂ →
     scale₁.val ≤ 38 → scale₂.val ≤ 38 →
-    remaining₁.val ≤ 2 ^ 20 → remaining₂.val ≤ 2 ^ 20 →
     run slots₁ stops₁ span₁ base₁ exponent₁ scale₁ remaining₁ = .ok ((.value (some a), left₁), out₁) →
     run slots₂ stops₂ span₂ base₂ exponent₂ scale₂ remaining₂ = .ok ((.value (some b), left₂), out₂) →
     ValidSlots out₁ ∧ ValidSlots out₂ ∧
@@ -224,9 +222,9 @@ def PublicationEquivalenceTarget (run : WideSlots → (ℕ → Bool) → Span �
 theorem returned_number_publication_equiv :
     OperationTarget → PublicationEquivalenceTarget operate := by
   intro target slots₁ slots₂ stops₁ stops₂ span₁ span₂ base₁ base₂ exponent₁ exponent₂ scale₁ scale₂
-    remaining₁ remaining₂ left₁ left₂ a b out₁ out₂ valid₁ valid₂ hs₁ hs₂ hr₁ hr₂ run₁ run₂
-  obtain ⟨validOut₁, v, read₁, _, _, _, ha⟩ := operate_number_publication target hs₁ hr₁ valid₁ run₁
-  obtain ⟨validOut₂, w, read₂, _, _, _, hb⟩ := operate_number_publication target hs₂ hr₂ valid₂ run₂
+    remaining₁ remaining₂ left₁ left₂ a b out₁ out₂ valid₁ valid₂ hs₁ hs₂ run₁ run₂
+  obtain ⟨validOut₁, v, read₁, _, _, _, ha⟩ := operate_number_publication target hs₁ valid₁ run₁
+  obtain ⟨validOut₂, w, read₂, _, _, _, hb⟩ := operate_number_publication target hs₂ valid₂ run₂
   cases read₁
   cases read₂
   refine ⟨validOut₁, validOut₂, fun same => ?_⟩

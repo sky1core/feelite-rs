@@ -2,6 +2,8 @@ import LinearLibrary
 import BoundarySpec
 import NumberInputs
 import DecimalObservations
+import PowerDiagnostics
+import Batteries.Tactic.OpenPrivate
 
 namespace Feelite.DecimalProgram
 
@@ -60,6 +62,8 @@ open LinearDecimalExtract.eval.linear (Instr LinearProgram Site Lower)
 open LinearDecimalExtract.eval.source_eval (Machine Progress evaluate run_next step step_refusal)
 open LinearDecimalExtract.eval.state (StepBudget)
 open PowerBudgetExtract (Poll Polls)
+open feelite.diagnostic (Diagnostic)
+open private make from PowerDiagnostics
 
 def copySite (span : Span) : Site :=
   ⟨span, .Static (toStr "evaluate")⟩
@@ -165,39 +169,43 @@ def enterAt (poll : Poll) (budget : StepBudget) (context : PowerBudgetExtract.ev
     | .Err refusal => Std.bind (step_refusal refusal site program) fun failure =>
       .ok (.Err failure, next))
 
-def initialBudget : StepBudget := ⟨1000000#usize⟩
+def initialBudget (steps : Usize) : StepBudget := ⟨steps⟩
 
-private theorem start_budget : StepBudget.new = .ok initialBudget := by
-  simp [StepBudget.new, LinearDecimalExtract.eval.state.MAX_STEPS, initialBudget]
+private theorem start_budget (steps : Usize) : StepBudget.new steps = .ok (initialBudget steps) := rfl
 
-private theorem initial_sub : Usize.checked_sub 1000000#usize 1#usize = some 999999#usize := by
-  have sound := Usize.checked_sub_bv_spec 1000000#usize 1#usize
-  cases sub : Usize.checked_sub 1000000#usize 1#usize with
-  | none =>
-    rw [sub] at sound
-    exfalso
-    scalar_tac
-  | some left =>
-    rw [sub] at sound
-    congr 1
-    apply UScalar.eq_of_val_eq
-    have value := sound.2.1
-    scalar_tac
+def resourceLimit (span : Span) : Diagnostic :=
+  ⟨span, .Borrowed (toStr "RESOURCE_LIMIT"), toStr "evaluate",
+    toStr "evaluated expression limit exceeded", none, toStr ""⟩
+
+theorem refusal_limit (text : PowerDiagnostics.Text) (span : Span) (n : Number) :
+    step_refusal .Limit (copySite span) (literalProgram span n) = .ok (.Failure (resourceLimit span)) := by
+  simp only [step_refusal, make text, copySite, LinearDecimalExtract.eval.linear.Operation.text,
+    feelite.diagnostic.Diagnostic.at_operation, core.convert.IntoFrom.into, text.2.1, Std.bind_ok, resourceLimit]
+  rfl
 
 theorem initial_admitted (poll : Poll) (ctx : PowerBudgetExtract.evaluation_context.EvaluationContext)
-    (site : Site) (program : LinearProgram) (running : poll ctx = .ok false) :
-    enterAt poll initialBudget ctx site program = .ok (.Ok (), ⟨999999#usize⟩) := by
+    (site : Site) (program : LinearProgram) (steps left : Usize)
+    (running : poll ctx = .ok false) (sub : steps.checked_sub 1#usize = some left) :
+    enterAt poll (initialBudget steps) ctx site program = .ok (.Ok (), ⟨left⟩) := by
   simp only [enterAt, guard, StepBudget.spend_step.observed, running, Std.bind_ok,
-    Bool.false_eq_true, ↓reduceIte, lift, initialBudget, initial_sub, Std.uncurry_apply_pair]
+    Bool.false_eq_true, ↓reduceIte, lift, initialBudget, sub, Std.uncurry_apply_pair]
+
+theorem initial_exhausted (poll : Poll) (ctx : PowerBudgetExtract.evaluation_context.EvaluationContext)
+    (text : PowerDiagnostics.Text) (span : Span) (n : Number) (steps : Usize)
+    (running : poll ctx = .ok false) (sub : steps.checked_sub 1#usize = none) :
+    enterAt poll (initialBudget steps) ctx (copySite span) (literalProgram span n) =
+      .ok (.Err (.Failure (resourceLimit span)), initialBudget steps) := by
+  simp only [enterAt, guard, StepBudget.spend_step.observed, running, Std.bind_ok,
+    Bool.false_eq_true, ↓reduceIte, lift, initialBudget, sub, Std.uncurry_apply_pair, refusal_limit text]
 
 theorem refusal_cancelled (site : Site) (program : LinearProgram) :
     step_refusal .Cancelled site program = .ok (.Runtime .Cancelled) := by
   rfl
 
 theorem initial_cancelled (poll : Poll) (ctx : PowerBudgetExtract.evaluation_context.EvaluationContext)
-    (site : Site) (program : LinearProgram) (stopped : poll ctx = .ok true) :
-    enterAt poll initialBudget ctx site program = .ok (.Err (.Runtime .Cancelled), initialBudget) := by
-  simp [enterAt, guard, StepBudget.spend_step.observed, stopped, refusal_cancelled, initialBudget, initial_sub, lift]
+    (site : Site) (program : LinearProgram) (steps : Usize) (stopped : poll ctx = .ok true) :
+    enterAt poll (initialBudget steps) ctx site program = .ok (.Err (.Runtime .Cancelled), initialBudget steps) := by
+  simp [enterAt, guard, StepBudget.spend_step.observed, stopped, refusal_cancelled, initialBudget, lift]
 
 private def machineAt (pc : U32) (v : Value) : Machine :=
   {
@@ -303,22 +311,31 @@ private theorem take_finished (value : Value) :
   simp only [machineAt, Machine.take_temp, lift, cast_zero, zero_usize_add,
     vec_replace_first, core.mem.replace, Std.bind_ok, Std.uncurry_apply_pair]
 
-theorem run (poll : Poll) (s : Evaluation)
-    (span : Span) (n : Number) (reply : Bool)
+theorem run (poll : Poll) (s : Evaluation) (text : PowerDiagnostics.Text)
+    (span : Span) (n : Number) (steps : Usize) (reply : Bool)
     (response : poll s.context = .ok reply)
     (copied : reply = false → LinearDecimalExtract.number.Number.Insts.CoreCloneClone.clone n = .ok n) :
-    evaluate.answer.observed poll s (literalProgram span n) =
-      if reply then .ok (.Err (.Runtime .Cancelled), s) else .ok (.Ok (.Number n), s) := by
+    evaluate.answer.observed poll s (literalProgram span n) steps =
+      if reply then .ok (.Err (.Runtime .Cancelled), s)
+      else match steps.checked_sub 1#usize with
+        | none => .ok (.Err (.Failure (resourceLimit span)), s)
+        | some _ => .ok (.Ok (.Number n), s) := by
   simp only [evaluate.answer.observed_start, start_machine, start_budget, Std.bind_ok]
   rw [run_next.answer.observed_next]
   cases reply with
   | false =>
-    simp only [Bool.false_eq_true, ↓reduceIte, step_copy, initial_admitted _ _ _ _ response, copied rfl,
-      Std.bind_ok, Std.uncurry_apply_pair, core.result.Result.Insts.CoreOpsTry.branch]
-    rw [run_next.answer.observed_next]
-    simp [step_finish, take_finished, core.result.Result.Insts.CoreOpsTry.branch]
+    cases sub : steps.checked_sub 1#usize with
+    | none =>
+      simp [step_copy, initial_exhausted _ _ text _ _ _ response sub,
+        core.result.Result.Insts.CoreOpsTry.branch,
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, bind_tc_ok]
+    | some left =>
+      simp only [Bool.false_eq_true, ↓reduceIte, step_copy, initial_admitted _ _ _ _ _ _ response sub, copied rfl,
+        Std.bind_ok, Std.uncurry_apply_pair, core.result.Result.Insts.CoreOpsTry.branch]
+      rw [run_next.answer.observed_next]
+      simp [step_finish, take_finished, core.result.Result.Insts.CoreOpsTry.branch]
   | true =>
-    simp [step_copy, initial_cancelled _ _ _ _ response, core.result.Result.Insts.CoreOpsTry.branch,
+    simp [step_copy, initial_cancelled _ _ _ _ _ response, core.result.Result.Insts.CoreOpsTry.branch,
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, bind_tc_ok]
 
 theorem fixed_enter :
@@ -326,7 +343,7 @@ theorem fixed_enter :
 
 theorem fixed_result :
     OutcomeCall.eval.evaluate_host_aware_from_state.observed Polls.fixed = OutcomeCall.eval.evaluate_host_aware_from_state := by
-  funext s program
+  funext s program steps
   simp only [OutcomeCall.eval.evaluate_host_aware_from_state.observed, OutcomeCall.eval.evaluate_host_aware_from_state,
     evaluate.answer.observed_fixed, OutcomeCall.eval.source_eval.evaluate.answer]
 

@@ -87,8 +87,8 @@ theorem min_run (p : MeanQuotientRunSpec.Premises) : ∃ one : MeanQuotientRunSp
   rfl
 
 theorem arguments (p : SampleRatio.Premises) (input : FixedExactDecimal) (scale : DecimalScale) :
-    ∃ (s : Slice U64) (one : MeanQuotientRunSpec.Divisor),
-      core.num.nonzero.NonZero.get MeanQuotientRunSpec.word one = ok 1#u64 ∧
+    ∃ (s : Slice U64) (one : SampleRatioCompose.Divisor),
+      core.num.nonzero.NonZero.get SampleRatioCompose.divisorWord one = ok 1#u128 ∧
       wordsValue s.val = wordsValue input.coefficient.val ∧ s.val.length ≤ 4 ∧
       fixed_sqrt.decimal_sqrt input scale =
         fixed_sqrt.sample_ratio.sample_ratio s one
@@ -109,7 +109,11 @@ theorem arguments (p : SampleRatio.Premises) (input : FixedExactDecimal) (scale 
     have four : input.coefficient.val.length = 4 := input.coefficient.property
     rw [sVal, List.length_take, sliceVal]
     exact (Nat.min_le_right _ _).trans (le_of_eq four)
-  obtain ⟨one, minRun, getOne⟩ := min_run p.mean
+  obtain ⟨one, made, getOne⟩ := p.nonzero.wrap 1#u128 (by decide)
+  have minRun : core.num.nonzero.NonZeroU128NonZeroU128Inner.MIN = ok one := by
+    unfold core.num.nonzero.NonZeroU128NonZeroU128Inner.MIN
+    simp only [made, Std.bind_ok, core.option.Option.unwrap]
+    rfl
   refine ⟨s, one, getOne, sValue, sLen, ?_⟩
   have indexRun' : core.slice.index.Slice.index
       (core.slice.index.SliceIndexRangeToUsizeSlice U64) (Array.to_slice input.coefficient)
@@ -151,7 +155,7 @@ theorem traced (p : SampleRatio.Premises) :
         · rw [eq, U64.max_eq]; decide
       omega
   obtain ⟨out, run, correct⟩ :=
-    SampleRatio.traced p s one 1#u64 _ scale getOne inputs
+    SampleRatio.traced p s one 1#u128 _ scale getOne inputs
   refine ⟨out, call.trans run, ?_⟩
   have shiftEq : SampleRatioScalingSpec.shift
       (core.convert.num.FromI128I64.from input.exponent) scale = shift input scale := by

@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
-from copy import deepcopy
+import hashlib
 import json
 import sys
 from pathlib import Path
 
-from syntax_llbc import (boolean_test, call, clone, copied, fresh_ids, invoke, local, moved,
-                         name, nodes, projection, ref_to, require, sequence, statements, variants)
+from syntax_llbc import (call, copied, invoke, local, moved, name, nodes, projection,
+                         ref_to, require, sequence, statements, variants)
 
 
 RUNS = "feelite::eval::builtin_aggregate::numeric_runs"
@@ -183,160 +183,16 @@ def link_lifetimes(c, fun):
     for f in (step, once):
         shared_result(c, f, number).update(free(4))
     regions[:2] = regions[3:]
-    return closure["id"], step
-
-
-def dead(*indices):
-    return [{"StorageDead": i} for i in indices]
-
-
-def drops(seq):
-    return [(local(s["kind"]["Drop"]["place"]), s["kind"]["Drop"]["kind"]) for s in seq
-            if "Drop" in s["kind"]]
-
-
-def check_loop(c, fun, closure, method):
-    seq = statements(fun)
-    require(len(seq) == 66 and seq[0]["kind"] == {"StorageLive": 0} and
-            kinds(seq[36:40]) == dead(18, 16, 15, 12) and
-            kinds(seq[59:]) == dead(11, 5, 4, 3, 2, 1) + ["Return"], "mode entry and return")
-    invoke(c, seq[2], "feelite::iteration::iteration_output::new", 4, [])
-    require(kinds(sequence(seq[2]["kind"]["Call"]["on_unwind"])) ==
-            dead(3, 2, 1) + ["UnwindResume"], "mode call unwind")
-    for i, dest, slot in ((9, 9, 8), (28, 14, 13)):
-        borrow(seq[i], "Shared", dest, 1, "Deref")
-        source = seq[i]["kind"]["Assign"][1]["Ref"]
-        require(local(projection(source["ptr_metadata"]["Read"], "PtrMetadata")) == 1,
-                "complete order slice")
-        invoke(c, seq[i + 1], RUNS, slot, [dest])
-    invoke(c, seq[14], ITERATOR + "map", 7, [8, 10])
-    invoke(c, seq[17], ITERATOR + "max", 6, [7])
-    default, _, _ = call(c, seq[19], "core::option::unwrap_or")
-    some, zero = default["call"]["args"]
-    require(local(default["dest"]) == 5 and local(some["Move"]) == 6 and
-            zero["Const"]["Untagged"]["kind"]["Integer"]["Unsigned"] == ["Usize", "0"], "empty maximum")
-    invoke(c, seq[23], "alloc::vec::new", 11, [])
-    invoke(c, seq[31], "core::iter::traits::collect::into_iter", 12, [13])
-    moved(seq[34], 15, 12)
-    loop = sequence(seq[35]["kind"]["Loop"])
-    require(len(loop) == 25 and kinds(loop[19:]) == dead(21, 20, 19, 18, 16) + [{"Continue": 0}],
-            "mode continue")
-    borrow(loop[3], "Mut", 18, 15)
-    borrow(loop[4], "TwoPhaseMut", 17, 18, "Deref")
-    item = invoke(c, loop[5], SOURCE + "next", 16, [17])
-    generator(c, loop[5], "next", closure, method)
-    done, more = arms(c, loop[7], item, "core::option::Option", ["None", "Some"])
-    require(kinds(done) == [{"Break": 0}] and not more, "only None breaks")
-    copy(loop[9], 19, 16, {"Field": [1, 0]}, {"Field": [None, 0]})
-    copy(loop[11], 20, 16, {"Field": [1, 0]}, {"Field": [None, 1]})
-    copy(loop[14], 22, 20)
-    copy(loop[16], 23, 5)
-    cond, expr = loop[17]["kind"]["Assign"]
-    op, lhs, rhs = expr["BinaryOp"]
-    require(local(cond) == 21 and op == "Eq" and local(lhs["Move"]) == 22 and local(rhs["Move"]) == 23,
-            "count equals maximum")
-    take, skip = boolean_test(loop[18], cond)
-    require(len(take) == 55 and kinds(skip) == dead(23, 22), "mode selection")
-    borrow(take[5], "Shared", 26, 19, "Deref")
-    invoke(c, take[6], "feelite::number::clone", 25, [26])
-    aggregate(take[8], 24, [25], 2)
-    borrow(take[16], "TwoPhaseMut", 30, 4)
-    borrow(take[19], "Shared", 32, 24)
-    borrow(take[20], "Shared", 31, 32, "Deref")
-    invoke(c, take[21], "feelite::iteration::iteration_output::check_value", 29, [30, 31])
-    borrow(take[26], "Shared", 34, 3)
-    borrow(take[28], "Shared", 35, 2, "Deref")
-    aggregate(take[29], 33, [34, 35])
-    invoke(c, take[32], "core::result::map_err", 28, [29, 33])
-    result = invoke(c, take[35], "core::result::branch", 27, [28])
-    ok, err = arms(c, take[37], result, "core::ops::control_flow::ControlFlow", ["Continue", "Break"])
-    require(not ok and len(err) == 28 and kinds(err[-7:]) == dead(11, 5, 4, 3, 2, 1) + ["Return"]
-            and drops(err) == [(i, "Conditional") for i in (36, 27, 24, 11)], "mode early return")
-    invoke(c, err[4], "core::result::from_residual", 0, [37])
-    borrow(take[46], "TwoPhaseMut", 40, 11)
-    moved(take[48], 41, 24)
-    invoke(c, take[49], "alloc::vec::push", 39, [40, 41])
-    moved(seq[43], 44, 11)
-    borrow(seq[46], "Shared", 46, 4)
-    invoke(c, seq[47], "feelite::iteration::iteration_output::collection_layout", 45, [46])
-    invoke(c, seq[49], "feelite::value::with_layout", 43, [44, 45])
-    aggregate(seq[52], 42, [43], 4)
-    aggregate(seq[55], 0, [42], 0)
-    require(drops(take) == [(i, "Conditional") for i in (25, 27, 24)] and
-            drops(seq) == [(i, "Conditional") for i in (43, 42, 11)], "mode result drops")
-    transfers = [s["kind"] for s in nodes(seq) if s.get("kind") == "Return" or
-                 (isinstance(s.get("kind"), dict) and s["kind"].keys() & {"Break", "Continue", "Loop"})]
-    require(transfers == [seq[35]["kind"], {"Break": 0}, "Return", {"Continue": 0}, "Return"],
-            "mode control transfers")
-
-
-def split(c, f, runs):
-    seq = statements(f)
-    loop = deepcopy(sequence(seq[35]["kind"]["Loop"]))
-    work = deepcopy(f)
-    functions = c["fun_decls"]
-    work["def_id"] = len(functions)
-    method = {"Ident": ["mode_next", 0]}
-    work["item_meta"]["name"][-1] = method
-    work["item_meta"]["source_text"] = None
-    ident = {"Fun": work["def_id"]}
-    for key in ("short_names", "item_names"):
-        row, = (r for r in c[key] if r["key"] == {"Fun": f["def_id"]})
-        c[key].append({"key": ident, "value": [*row["value"][:-1], method]})
-    pos = c["ordered_decls"].index({"Fun": {"NonRec": f["def_id"]}})
-    c["ordered_decls"].insert(pos, {"Fun": {"Rec": [work["def_id"]]}})
-    functions.append(work)
-    info = work["body"]["Structured"]["locals"]
-    slots = info["locals"]
-    args = [15, 2, 3, 4, 5, 11]
-    sig = work["signature"]
-    sig["inputs"] = [deepcopy(runs["signature"]["output"])] + sig["inputs"][1:] + [
-        slots[i]["ty"] for i in (4, 5, 11)]
-    iterator = adt(c, slots[15]["ty"], SOURCE + "FromFn")
-    inner, = iterator["generics"]["types"]
-    capture = adt(c, inner, RUNS)
-    regions = capture["generics"]["regions"]
-    require(len(regions) == 5 and all("Body" in r for r in regions), "mode iterator regions")
-
-    def place(i):
-        return {"kind": {"Local": i}, "ty": slots[i]["ty"]}
-
-    def enter(origin):
-        template = deepcopy(seq[2]["kind"]["Call"])
-        call = template["call"]
-        call["func"]["Regular"] = {"kind": ident, "generics": {
-            "regions": regions[3:] + [slots[2]["ty"]["Untagged"]["Ref"][0]],
-            "types": [], "const_generics": [], "trait_refs": []}}
-        call["args"] = [{"Move": place(i)} for i in args]
-        template["dest"] = place(0)
-        return dict(origin, kind={"Call": template})
-
-    done, _ = loop[7]["kind"]["Switch"]["branches"]
-    done["statements"] = deepcopy(seq[36:])
-    cleanup = seq[38:40] + seq[59:]
-    ids = fresh_ids(c)
-    part = clone(seq[:1] + loop[:-1] + [enter(loop[-1])] + cleanup, ids)
-    kept = [0] + args + list(range(16, len(slots)))
-    for block in nodes({"statements": part}):
-        if "statements" in block:
-            stmts = sequence(block)
-            stmts[:] = [r for r in stmts if r["kind"] not in dead(1, 12)]
-    for v in nodes(part):
-        for key in ("StorageDead", "StorageLive", "Local"):
-            if key in v:
-                v[key] = kept.index(v[key])
-    info["arg_count"] = len(args)
-    info["locals"] = [dict(slots[i], index=j) for j, i in enumerate(kept)]
-    work["body"]["Structured"]["body"]["statements"] = part
-    seq[35:] = clone([enter(seq[35])] + cleanup, ids)
 
 
 def prepare(c):
     runs, = (f for f in c["fun_decls"] if f and f["src"] == "Normal" and name(f) == RUNS)
     mode, = (f for f in c["fun_decls"] if f and f["src"] == "Normal" and
              name(f) == "feelite::eval::builtin_aggregate::mode")
-    check_loop(c, mode, *link_lifetimes(c, runs))
-    split(c, mode, runs)
+    require(hashlib.sha256(mode["item_meta"]["source_text"].encode()).hexdigest() ==
+            "c4601636e8b6d42e51f44ba884464003639906e941605bad1cf503b0545c75ad",
+            "mode source")
+    link_lifetimes(c, runs)
 
 
 if __name__ == "__main__":

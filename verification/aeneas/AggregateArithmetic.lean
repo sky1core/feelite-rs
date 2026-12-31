@@ -17,10 +17,11 @@ structure Calls : Prop where
   orderingEq : ∀ a b : Ordering,
     core.cmp.Ordering.Insts.CoreCmpPartialEqOrdering.eq a b = .ok (decide (a = b))
   view : MeanFinish.Scratch
+  nonzero : SampleRatioCompose.NonZero
 
 theorem arithmetic (c : Calls) : SampleRatioLeaves.Arithmetic :=
   ⟨AggregateDivision.contracts c.mean, c.carry, c.borrow, c.intoIter,
     DivisionWordOrder.equalWidth c.iterator (SignedSumAccumulator.reference core.cmp.OrdU64), c.orderingEq,
-    c.view⟩
+    c.view, c.nonzero⟩
 
 end Feelite.AggregateArithmetic

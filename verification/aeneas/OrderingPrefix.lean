@@ -1,6 +1,7 @@
 import OrderingLowering
 import OrderingLoop
 import NumberInputs
+import Batteries.Tactic.OpenPrivate
 
 namespace Feelite.OrderingEvaluation
 
@@ -11,9 +12,12 @@ open OperandCall.syntax.ast (Op)
 open OperandCall.value (Value)
 open OutcomeCall.syntax.ast (Expr)
 open LinearOrderingExtract.eval.linear (Instr LinearProgram Site)
-open LinearOrderingExtract.eval.source_eval (Machine evaluate run_next)
+open LinearOrderingExtract.eval.source_eval (Machine evaluate run_next step_refusal)
 open LinearOrderingExtract.eval.state (StepBudget)
 open PowerBudgetExtract (Poll)
+open PowerBudgetExtract.evaluation_context (EvaluationContext)
+open feelite.diagnostic (Diagnostic)
+open private make from PowerDiagnostics
 open PowerBudgetExtract.eval.state (Evaluation)
 
 noncomputable section
@@ -40,8 +44,7 @@ private theorem initial_machine (p : LinearProgram) :
   simp only [lift, Std.bind_ok, made]
   exact ⟨_, rfl, rfl, rfl, by rw [values, List.length_replicate]⟩
 
-theorem initial_budget : StepBudget.new = .ok ⟨1000000#usize⟩ := by
-  simp [StepBudget.new, LinearOrderingExtract.eval.state.MAX_STEPS]
+theorem initial_budget (steps : Usize) : StepBudget.new steps = .ok ⟨steps⟩ := rfl
 
 theorem budget_debit (n left : Usize) (count : left.val + 1 = n.val) :
     Usize.checked_sub n 1#usize = some left := by
@@ -58,31 +61,74 @@ theorem budget_debit (n left : Usize) (count : left.val + 1 = n.val) :
     have val := sound.2.1
     scalar_tac
 
+def limitDiagnostic (span : Span) (op : Str) : Diagnostic :=
+  ⟨span, .Borrowed (toStr "RESOURCE_LIMIT"), op,
+    toStr "evaluated expression limit exceeded", none, toStr ""⟩
+
+theorem guard_limit {poll : Poll} {ctx : EvaluationContext} {b : StepBudget}
+    (text : PowerDiagnostics.Text) (site : Site) (p : LinearProgram) (op : Str)
+    (spelling : site.operation.text p = .ok op)
+    (active : poll ctx = .ok false) (spent : b.remaining.checked_sub 1#usize = none) :
+    checked poll b ctx site p = .ok (.Err (.Failure (limitDiagnostic site.span op)), b) := by
+  have refusal : step_refusal .Limit site p = .ok (.Failure (limitDiagnostic site.span op)) := by
+    simp only [step_refusal, make text, spelling, feelite.diagnostic.Diagnostic.at_operation,
+      core.convert.IntoFrom.into, text.2.1, Std.bind_ok, limitDiagnostic]
+    rfl
+  simp only [checked, StepBudget.spend_step.observed, active, Std.bind_ok, Std.uncurry_apply_pair,
+    Bool.false_eq_true, ↓reduceIte, spent, lift, refusal]
+
+def firstLimit (root lhs rhs : Span) (op : Str) : OperandShape → OperandShape → Diagnostic
+  | .input _ _, _ => limitDiagnostic lhs (toStr "evaluate")
+  | _, .input _ _ => limitDiagnostic rhs (toStr "evaluate")
+  | _, _ => limitDiagnostic root op
+
 private theorem first_instruction (root lhs rhs : Span) (op : Op) (spelling : Str)
     (left right : OperandShape) (m : Machine) (pc : m.pc = 0#u32) :
     let p := orderedProgram root lhs rhs op spelling left right
-    (∃ dst slot key site, Loaded p m (.Input dst slot key) site) ∨
-      (∃ dst a z site, Loaded p m (.Binary op dst a z) site) := by
+    (∃ dst slot key span opName, Loaded p m (.Input dst slot key) ⟨span, .Static opName⟩ ∧
+      firstLimit root lhs rhs spelling left right = limitDiagnostic span opName) ∨
+    (Loaded p m (.Binary op 0#u32 (.Constant 0#u32) (.Constant 1#u32)) ⟨root, .Static spelling⟩ ∧
+      firstLimit root lhs rhs spelling left right = limitDiagnostic root spelling) := by
   cases left <;> cases right <;>
     simp only [orderedProgram, Loaded, pc, OperandShape.code, OperandShape.sites,
-      List.nil_append, List.cons_append, index_zero] <;>
-    first | exact Or.inl ⟨_, _, _, _, rfl, rfl⟩ | exact Or.inr ⟨_, _, _, _, rfl, rfl⟩
+      List.nil_append, List.cons_append, index_zero, firstLimit] <;>
+    first
+    | exact Or.inl ⟨_, _, _, _, _, ⟨rfl, rfl⟩, rfl⟩
+    | exact Or.inr (by simp [OperandShape.operand, OperandShape.constants])
 
-theorem ordered_initial_cancelled (s : Evaluation) (poll : U32 → Poll)
+theorem ordered_initial_cancelled (s : Evaluation) (poll : U32 → Poll) (steps : Usize)
     (root lhs rhs : Span) (op : Op) (spelling : Str) (left right : OperandShape)
     (stop : poll 0#u32 s.context = .ok true) :
-    evaluate.answer.observed poll s (orderedProgram root lhs rhs op spelling left right) =
+    evaluate.answer.observed poll s (orderedProgram root lhs rhs op spelling left right) steps =
       .ok (.Err (.Runtime .Cancelled), s) := by
   let p := orderedProgram root lhs rhs op spelling left right
   obtain ⟨m, made, pc, _, _⟩ := initial_machine p
-  apply start_run made initial_budget
+  apply start_run made (initial_budget steps)
   have stopAt : poll m.pc s.context = .ok true := pc ▸ stop
   rcases first_instruction root lhs rhs op spelling left right m pc with
-    ⟨dest, slot, key, site, input⟩ | ⟨dest, a, z, site, binary⟩
+    ⟨dest, slot, key, span, opName, input, _⟩ | ⟨binary, _⟩
   · exact input_cancelled input stopAt
   · exact binary_cancelled binary stopAt
 
+theorem ordered_initial_exhausted (s : Evaluation) (poll : U32 → Poll) (steps : Usize)
+    (root lhs rhs : Span) (op : Op) (spelling : Str) (left right : OperandShape)
+    (active : poll 0#u32 s.context = .ok false) (spent : steps.checked_sub 1#usize = none)
+    (text : PowerDiagnostics.Text) :
+    evaluate.answer.observed poll s (orderedProgram root lhs rhs op spelling left right) steps =
+      .ok (.Err (.Failure (firstLimit root lhs rhs spelling left right)), s) := by
+  let p := orderedProgram root lhs rhs op spelling left right
+  obtain ⟨m, made, pc, _, _⟩ := initial_machine p
+  apply start_run made (initial_budget steps)
+  have activeAt : poll m.pc s.context = .ok false := pc ▸ active
+  rcases first_instruction root lhs rhs op spelling left right m pc with
+    ⟨dest, slot, key, span, opName, input, report⟩ | ⟨binary, report⟩
+  · rw [report]
+    exact input_refused input (guard_limit text _ _ opName rfl activeAt spent)
+  · rw [report]
+    exact binary_refused binary (guard_limit text _ _ spelling rfl activeAt spent)
+
 theorem initial_input_missing (s : Evaluation) (poll : U32 → Poll)
+    (steps after : Usize) (paid : steps.checked_sub 1#usize = some after)
     (p : LinearProgram) (site : Site) (dest slot keyIndex : U32) (key : Key) (nameText : Str)
     (code : readIndex p.code 0#u32 = .ok (.Input dest slot keyIndex))
     (atSite : readIndex p.sites 0#u32 = .ok site)
@@ -90,37 +136,63 @@ theorem initial_input_missing (s : Evaluation) (poll : U32 → Poll)
     (active : poll 0#u32 s.context = .ok false) (named : readName key = .ok nameText)
     (absent : Reads s.input (UScalar.cast .Usize slot) none)
     (text : PowerDiagnostics.Text) :
-    evaluate.answer.observed poll s p = .ok (.Err (.SemanticStop (missing site.span nameText)), s) := by
+    evaluate.answer.observed poll s p steps = .ok (.Err (.SemanticStop (missing site.span nameText)), s) := by
   obtain ⟨m, made, pc, _, _⟩ := initial_machine p
-  apply start_run made initial_budget
+  apply start_run made (initial_budget steps)
   have input : Loaded p m (.Input dest slot keyIndex) site := ⟨pc ▸ code, pc ▸ atSite⟩
   have advance : (m.pc + 1#u32 : Result U32) = .ok 1#u32 := by rw [pc]; rfl
-  exact input_failed input (guard_active site p (pc ▸ active) (budget_debit 1000000#usize 999999#usize (by scalar_tac)))
+  exact input_failed input (guard_active site p (pc ▸ active) paid)
     advance keyAt named absent text
 
+theorem initial_input_exhausted (s : Evaluation) (poll : U32 → Poll) (steps : Usize)
+    (p : LinearProgram) (site : Site) (dest slot key : U32)
+    (code : readIndex p.code 0#u32 = .ok (.Input dest slot key))
+    (atSite : readIndex p.sites 0#u32 = .ok site)
+    (active : poll 0#u32 s.context = .ok false) (spent : steps.checked_sub 1#usize = none)
+    (text : PowerDiagnostics.Text) :
+    evaluate.answer.observed poll s p steps =
+      Std.bind (site.operation.text p) (fun op => .ok (.Err (.Failure (limitDiagnostic site.span op)), s)) := by
+  obtain ⟨m, made, pc, _, _⟩ := initial_machine p
+  rw [start_run_result made (initial_budget steps)]
+  have input : Loaded p m (.Input dest slot key) site := ⟨pc ▸ code, pc ▸ atSite⟩
+  have go : poll m.pc s.context = .ok false := pc ▸ active
+  cases site with
+  | mk span operation =>
+    cases operation with
+    | Static op =>
+      simp only [LinearOrderingExtract.eval.linear.Operation.text, Std.bind_ok]
+      exact input_refused input (guard_limit text _ p op rfl go spent)
+    | Name index =>
+      rw [run_next.answer.observed_next, step_input input]
+      simp only [checked, StepBudget.spend_step.observed, go, Std.bind_ok, Std.uncurry_apply_pair,
+        Bool.false_eq_true, ↓reduceIte, spent, lift, step_refusal, make text,
+        LinearOrderingExtract.eval.linear.Operation.text, Aeneas.Std.bind_fail]
+
 theorem ordered_left_missing (s : Evaluation) (poll : U32 → Poll)
+    (steps after : Usize) (paid : steps.checked_sub 1#usize = some after)
     (root lhs rhs : Span) (op : Op) (spelling : Str)
     (slot : Usize) (key : Key) (keyText : Str) (right : OperandShape)
     (active : poll 0#u32 s.context = .ok false) (named : readName key = .ok keyText)
     (absent : Reads s.input (UScalar.cast .Usize (UScalar.cast .U32 slot)) none)
     (text : PowerDiagnostics.Text) :
-    evaluate.answer.observed poll s (orderedProgram root lhs rhs op spelling (.input slot key) right) =
+    evaluate.answer.observed poll s (orderedProgram root lhs rhs op spelling (.input slot key) right) steps =
       .ok (.Err (.SemanticStop (missing lhs keyText)), s) :=
-  initial_input_missing s poll _ ⟨lhs, .Static (toStr "evaluate")⟩ 1#u32 _ 0#u32 key keyText
+  initial_input_missing s poll steps after paid _ ⟨lhs, .Static (toStr "evaluate")⟩ 1#u32 _ 0#u32 key keyText
     (index_zero _ _ _) (index_zero _ _ _) (index_zero _ _ _) active named absent text
 
 theorem ordered_first_right_missing (s : Evaluation) (poll : U32 → Poll)
+    (steps after : Usize) (paid : steps.checked_sub 1#usize = some after)
     (root lhs rhs : Span) (op : Op) (spelling : Str)
     (left : OperandShape) (literal : left.names = []) (slot : Usize) (key : Key) (keyText : Str)
     (active : poll 0#u32 s.context = .ok false) (named : readName key = .ok keyText)
     (absent : Reads s.input (UScalar.cast .Usize (UScalar.cast .U32 slot)) none)
     (text : PowerDiagnostics.Text) :
-    evaluate.answer.observed poll s (orderedProgram root lhs rhs op spelling left (.input slot key)) =
+    evaluate.answer.observed poll s (orderedProgram root lhs rhs op spelling left (.input slot key)) steps =
       .ok (.Err (.SemanticStop (missing rhs keyText)), s) := by
   cases left with
   | input j k => simp [OperandShape.names] at literal
   | number | null | boolean =>
-    exact initial_input_missing s poll _ ⟨rhs, .Static (toStr "evaluate")⟩ 1#u32 _ 0#u32 key keyText
+    exact initial_input_missing s poll steps after paid _ ⟨rhs, .Static (toStr "evaluate")⟩ 1#u32 _ 0#u32 key keyText
       (index_zero _ _ _) (index_zero _ _ _) (index_zero _ _ _) active named absent text
 
 private def machineAt (pc : U32) (first second : Value) : Machine :=
@@ -223,10 +295,9 @@ private theorem write_temporary (m : Machine) (value : Value) (reg : U32)
   · change (m.registers.slice.set index value).val.length = m.registers.slice.val.length
     rw [Slice.set_val_eq, List.length_set]
 
-private def afterFirst : StepBudget := ⟨999999#usize⟩
-
 private theorem left_loaded (share : SharedCopy)
     (s : Evaluation) (poll : U32 → Poll)
+    (steps afterFirst : Usize) (paid : steps.checked_sub 1#usize = some afterFirst)
     (root lhs rhs : Span) (op : Op) (spelling : Str) (right : OperandShape)
     (slot : Usize) (key : Key) (keyText : Str) (value : Value)
     (active : poll 0#u32 s.context = .ok false) (named : readName key = .ok keyText)
@@ -235,8 +306,8 @@ private theorem left_loaded (share : SharedCopy)
     let p := orderedProgram root lhs rhs op spelling (.input slot key) right
     ∃ m, m.pc = 1#u32 ∧ m.base = 0#usize ∧ m.registers.val.length = 3 ∧
       ∀ {returns : Prop} {post : Outcome Value × Evaluation → Prop},
-        RestatementView.Run returns (run_next.answer.observed poll s p m afterFirst) post →
-        RestatementView.Run (ValueCopyReturns value ∧ returns) (evaluate.answer.observed poll s p) post := by
+        RestatementView.Run returns (run_next.answer.observed poll s p m ⟨afterFirst⟩) post →
+        RestatementView.Run (ValueCopyReturns value ∧ returns) (evaluate.answer.observed poll s p steps) post := by
   let p := orderedProgram root lhs rhs op spelling (.input slot key) right
   let site : Site := ⟨lhs, .Static (toStr "evaluate")⟩
   obtain ⟨m, made, pc, base, size⟩ := initial_machine p
@@ -255,13 +326,14 @@ private theorem left_loaded (share : SharedCopy)
     write_temporary { m with pc := 1#u32 } value 1#u32 base (by scalar_tac)
   refine ⟨loaded, atOne, atBase.trans base, length.trans size3, ?_⟩
   intro returns post run
-  rw [start_run_result made initial_budget]
+  rw [start_run_result made (initial_budget steps)]
   exact input_continues input
-    (guard_active site p activeAt (budget_debit 1000000#usize 999999#usize (by scalar_tac)))
+    (guard_active site p activeAt paid)
     advance keyAt named bound (value_copy share value content) write run
 
 theorem ordered_right_lookup (share : SharedCopy)
     (s : Evaluation) (poll : U32 → Poll)
+    (steps afterFirst : Usize) (paid : steps.checked_sub 1#usize = some afterFirst)
     (root lhs rhs : Span) (op : Op) (spelling : Str)
     (leftSlot rightSlot : Usize) (leftKey rightKey : Key) (leftText rightText : Str) (value : Value)
     (active : poll 0#u32 s.context = .ok false) (namedLeft : readName leftKey = .ok leftText)
@@ -270,15 +342,18 @@ theorem ordered_right_lookup (share : SharedCopy)
     (text : PowerDiagnostics.Text) :
     let p := orderedProgram root lhs rhs op spelling (.input leftSlot leftKey) (.input rightSlot rightKey)
     (poll 1#u32 s.context = .ok true →
-      RestatementView.Run (ValueCopyReturns value) (evaluate.answer.observed poll s p)
+      RestatementView.Run (ValueCopyReturns value) (evaluate.answer.observed poll s p steps)
         (· = (.Err (.Runtime .Cancelled), s))) ∧
     (poll 1#u32 s.context = .ok false → readName rightKey = .ok rightText →
       Reads s.input (UScalar.cast .Usize (UScalar.cast .U32 rightSlot)) none →
-      RestatementView.Run (ValueCopyReturns value) (evaluate.answer.observed poll s p)
-        (· = (.Err (.SemanticStop (missing rhs rightText)), s))) := by
+      RestatementView.Run (ValueCopyReturns value) (evaluate.answer.observed poll s p steps)
+        (fun result => result =
+          (match afterFirst.checked_sub 1#usize with
+           | none => .Err (.Failure (limitDiagnostic rhs (toStr "evaluate")))
+           | some _ => .Err (.SemanticStop (missing rhs rightText)), s))) := by
   let p := orderedProgram root lhs rhs op spelling (.input leftSlot leftKey) (.input rightSlot rightKey)
   let site : Site := ⟨rhs, .Static (toStr "evaluate")⟩
-  obtain ⟨m, pc, _, _, next⟩ := left_loaded share s poll root lhs rhs op spelling (.input rightSlot rightKey)
+  obtain ⟨m, pc, _, _, next⟩ := left_loaded share s poll steps afterFirst paid root lhs rhs op spelling (.input rightSlot rightKey)
     leftSlot leftKey leftText value active namedLeft bound content
   have input : Loaded p m (.Input 2#u32 (UScalar.cast .U32 rightSlot) 1#u32) site := by
     simp only [p, site, orderedProgram, Loaded, pc, OperandShape.code, OperandShape.sites,
@@ -291,11 +366,15 @@ theorem ordered_right_lookup (share : SharedCopy)
   · intro proceed named absent
     have keyAt : readIndex p.names 1#u32 = .ok rightKey := index_one _ _ _ _
     have advance : (m.pc + 1#u32 : Result U32) = .ok 2#u32 := by rw [pc]; rfl
-    have debit : Usize.checked_sub afterFirst.remaining 1#usize = some 999998#usize :=
-      budget_debit _ _ (by show (999998#usize).val + 1 = (999999#usize).val; scalar_tac)
-    exact run_returns (next (run_of_eq (returns := True)
-      (input_failed input (guard_active site p (pc ▸ proceed) debit) advance keyAt named absent text)))
-      (fun h => ⟨h, trivial⟩)
+    cases debit : afterFirst.checked_sub 1#usize with
+    | none =>
+      exact run_returns (next (run_of_eq (returns := True)
+        (input_refused input (guard_limit text site p (toStr "evaluate") rfl (pc ▸ proceed) debit))))
+        (fun h => ⟨h, trivial⟩)
+    | some _ =>
+      exact run_returns (next (run_of_eq (returns := True)
+        (input_failed input (guard_active site p (pc ▸ proceed) debit) advance keyAt named absent text)))
+        (fun h => ⟨h, trivial⟩)
 
 private theorem index_two {T : Type} (a z x : T) (xs : List T)
     (bound : (a :: z :: x :: xs).length ≤ Usize.max) :
@@ -312,6 +391,7 @@ private theorem index_two {T : Type} (a z x : T) (xs : List T)
 
 theorem ordered_two_then_cancelled (share : SharedCopy)
     (s : Evaluation) (poll : U32 → Poll)
+    (steps afterFirst : Usize) (paid : steps.checked_sub 1#usize = some afterFirst)
     (root lhs rhs : Span) (op : Op) (spelling : Str)
     (leftSlot rightSlot : Usize) (leftKey rightKey : Key) (leftText rightText : Str) (left right : Value)
     (active : poll 0#u32 s.context = .ok false) (proceed : poll 1#u32 s.context = .ok false)
@@ -319,13 +399,18 @@ theorem ordered_two_then_cancelled (share : SharedCopy)
     (namedLeft : readName leftKey = .ok leftText) (namedRight : readName rightKey = .ok rightText)
     (boundLeft : Reads s.input (UScalar.cast .Usize (UScalar.cast .U32 leftSlot)) (some left))
     (boundRight : Reads s.input (UScalar.cast .Usize (UScalar.cast .U32 rightSlot)) (some right))
-    (leftContent : ValueCopyContent left) (rightContent : ValueCopyContent right) :
+    (leftContent : ValueCopyContent left) (rightContent : ValueCopyContent right)
+    (text : PowerDiagnostics.Text) :
     let p := orderedProgram root lhs rhs op spelling (.input leftSlot leftKey) (.input rightSlot rightKey)
     RestatementView.Run (ValueCopyReturns left ∧ ValueCopyReturns right)
-      (evaluate.answer.observed poll s p) (· = (.Err (.Runtime .Cancelled), s)) := by
+      (evaluate.answer.observed poll s p steps)
+      (fun result => result =
+        (match afterFirst.checked_sub 1#usize with
+         | none => .Err (.Failure (limitDiagnostic rhs (toStr "evaluate")))
+         | some _ => .Err (.Runtime .Cancelled), s)) := by
   let p := orderedProgram root lhs rhs op spelling (.input leftSlot leftKey) (.input rightSlot rightKey)
   let site : Site := ⟨rhs, .Static (toStr "evaluate")⟩
-  obtain ⟨m, pc, base, size, next⟩ := left_loaded share s poll root lhs rhs op spelling (.input rightSlot rightKey)
+  obtain ⟨m, pc, base, size, next⟩ := left_loaded share s poll steps afterFirst paid root lhs rhs op spelling (.input rightSlot rightKey)
     leftSlot leftKey leftText left active namedLeft boundLeft leftContent
   have input : Loaded p m (.Input 2#u32 (UScalar.cast .U32 rightSlot) 1#u32) site := by
     unfold Loaded
@@ -333,21 +418,26 @@ theorem ordered_two_then_cancelled (share : SharedCopy)
     exact ⟨index_one _ _ _ _, index_one _ _ _ _⟩
   have keyAt : readIndex p.names 1#u32 = .ok rightKey := index_one _ _ _ _
   have advance : (m.pc + 1#u32 : Result U32) = .ok 2#u32 := by rw [pc]; rfl
-  have debit : Usize.checked_sub afterFirst.remaining 1#usize = some 999998#usize :=
-    budget_debit _ _ (by show (999998#usize).val + 1 = (999999#usize).val; scalar_tac)
-  obtain ⟨loaded, write, atTwo, _, _⟩ :=
-    write_temporary { m with pc := 2#u32 } right 2#u32 base (by scalar_tac)
-  have binary : Loaded p loaded (.Binary op 0#u32 (.Temp 1#u32) (.Temp 2#u32)) ⟨root, .Static spelling⟩ := by
-    unfold Loaded
-    rw [atTwo]
-    exact ⟨index_two _ _ _ _ _, index_two _ _ _ _ _⟩
-  exact run_returns (next (input_continues input (guard_active site p (pc ▸ proceed) debit)
-    advance keyAt namedRight boundRight (value_copy share right rightContent) write
-    (run_of_eq (returns := True) (binary_cancelled binary (atTwo ▸ stop)))))
-    (fun h => ⟨h.1, h.2, trivial⟩)
+  cases debit : afterFirst.checked_sub 1#usize with
+  | none =>
+    exact run_returns (next (run_of_eq (returns := True)
+      (input_refused input (guard_limit text site p (toStr "evaluate") rfl (pc ▸ proceed) debit))))
+      (fun h => ⟨h.1, trivial⟩)
+  | some _ =>
+    obtain ⟨loaded, write, atTwo, _, _⟩ :=
+      write_temporary { m with pc := 2#u32 } right 2#u32 base (by scalar_tac)
+    have binary : Loaded p loaded (.Binary op 0#u32 (.Temp 1#u32) (.Temp 2#u32)) ⟨root, .Static spelling⟩ := by
+      unfold Loaded
+      rw [atTwo]
+      exact ⟨index_two _ _ _ _ _, index_two _ _ _ _ _⟩
+    exact run_returns (next (input_continues input (guard_active site p (pc ▸ proceed) debit)
+      advance keyAt namedRight boundRight (value_copy share right rightContent) write
+      (run_of_eq (returns := True) (binary_cancelled binary (atTwo ▸ stop)))))
+      (fun h => ⟨h.1, h.2, trivial⟩)
 
 theorem ordered_left_then_cancelled (share : SharedCopy)
     (s : Evaluation) (poll : U32 → Poll)
+    (steps afterFirst : Usize) (paid : steps.checked_sub 1#usize = some afterFirst)
     (root lhs rhs : Span) (op : Op) (spelling : Str)
     (slot : Usize) (key : Key) (keyText : Str) (value : Value) (right : OperandShape)
     (literal : right.names = []) (active : poll 0#u32 s.context = .ok false)
@@ -355,10 +445,10 @@ theorem ordered_left_then_cancelled (share : SharedCopy)
     (bound : Reads s.input (UScalar.cast .Usize (UScalar.cast .U32 slot)) (some value))
     (content : ValueCopyContent value) :
     let p := orderedProgram root lhs rhs op spelling (.input slot key) right
-    RestatementView.Run (ValueCopyReturns value) (evaluate.answer.observed poll s p)
+    RestatementView.Run (ValueCopyReturns value) (evaluate.answer.observed poll s p steps)
       (· = (.Err (.Runtime .Cancelled), s)) := by
   let p := orderedProgram root lhs rhs op spelling (.input slot key) right
-  obtain ⟨m, pc, _, _, next⟩ := left_loaded share s poll root lhs rhs op spelling right
+  obtain ⟨m, pc, _, _, next⟩ := left_loaded share s poll steps afterFirst paid root lhs rhs op spelling right
     slot key keyText value active named bound content
   have binary : Loaded p m (.Binary op 0#u32 (.Temp 1#u32) (.Constant 0#u32)) ⟨root, .Static spelling⟩ := by
     unfold Loaded
@@ -373,6 +463,7 @@ theorem ordered_left_then_cancelled (share : SharedCopy)
 
 theorem ordered_right_then_cancelled (share : SharedCopy)
     (s : Evaluation) (poll : U32 → Poll)
+    (steps afterFirst : Usize) (paid : steps.checked_sub 1#usize = some afterFirst)
     (root lhs rhs : Span) (op : Op) (spelling : Str)
     (slot : Usize) (key : Key) (keyText : Str) (value : Value) (left : OperandShape)
     (literal : left.names = []) (active : poll 0#u32 s.context = .ok false)
@@ -380,13 +471,13 @@ theorem ordered_right_then_cancelled (share : SharedCopy)
     (bound : Reads s.input (UScalar.cast .Usize (UScalar.cast .U32 slot)) (some value))
     (content : ValueCopyContent value) :
     let p := orderedProgram root lhs rhs op spelling left (.input slot key)
-    RestatementView.Run (ValueCopyReturns value) (evaluate.answer.observed poll s p)
+    RestatementView.Run (ValueCopyReturns value) (evaluate.answer.observed poll s p steps)
       (· = (.Err (.Runtime .Cancelled), s)) := by
   let p := orderedProgram root lhs rhs op spelling left (.input slot key)
   let site : Site := ⟨rhs, .Static (toStr "evaluate")⟩
-  change RestatementView.Run _ (evaluate.answer.observed poll s p) _
+  change RestatementView.Run _ (evaluate.answer.observed poll s p steps) _
   obtain ⟨m, made, pc, base, size⟩ := initial_machine p
-  rw [start_run_result made initial_budget]
+  rw [start_run_result made (initial_budget steps)]
   have loaded : Loaded p m (.Input 1#u32 (UScalar.cast .U32 slot) 0#u32) site := by
     unfold Loaded
     rw [pc]
@@ -417,7 +508,7 @@ theorem ordered_right_then_cancelled (share : SharedCopy)
     | null => exact ⟨index_one _ _ _ _, index_one _ _ _ _⟩
     | boolean b => exact ⟨index_one _ _ _ _, index_one _ _ _ _⟩
   exact run_returns (input_continues loaded
-    (guard_active site p (pc ▸ active) (budget_debit 1000000#usize 999999#usize (by scalar_tac)))
+    (guard_active site p (pc ▸ active) paid)
     advance keyAt named bound (value_copy share value content) write
     (run_of_eq (returns := True) (binary_cancelled binary (atOne ▸ stop))))
     (fun h => ⟨h, trivial⟩)
@@ -444,28 +535,29 @@ private theorem take_first (pc : U32) (a z : Value) :
     Std.bind_ok, Std.uncurry_apply_pair, core.mem.replace]
 
 theorem ordered_numbers (s t : Evaluation) (poll : U32 → Poll)
+    (steps left : Usize) (paid : steps.checked_sub 1#usize = some left)
     (root lhs rhs : Span) (op : Op) (spelling : Str) (a z : Number) (out : Outcome Value)
     (leftReturns : ValueCopyReturns (.Number a)) (leftContent : ValueCopyContent (.Number a))
     (rightReturns : ValueCopyReturns (.Number z)) (rightContent : ValueCopyContent (.Number z))
     (active : poll 0#u32 s.context = .ok false)
     (binary : operate_binary s root op (.Number a) (.Number z) = .ok (out, t)) :
-    evaluate.answer.observed poll s (orderedProgram root lhs rhs op spelling (.number a) (.number z)) =
+    evaluate.answer.observed poll s (orderedProgram root lhs rhs op spelling (.number a) (.number z)) steps =
       .ok (out, t) := by
   let p := orderedProgram root lhs rhs op spelling (.number a) (.number z)
   let site : Site := ⟨root, .Static spelling⟩
   let before := machineAt 0#u32 .Null .Null
   let ready := machineAt 1#u32 .Null .Null
-  let after : StepBudget := ⟨999999#usize⟩
+  let after : StepBudget := ⟨left⟩
   have execute : Loaded p before (.Binary op 0#u32 (.Constant 0#u32) (.Constant 1#u32)) site :=
     ⟨index_zero _ _ _, index_zero _ _ _⟩
-  have guard : checked (poll before.pc) ⟨1000000#usize⟩ s.context site p = .ok (.Ok (), after) :=
-    guard_active site p active (budget_debit 1000000#usize 999999#usize (by scalar_tac))
+  have guard : checked (poll before.pc) ⟨steps⟩ s.context site p = .ok (.Ok (), after) :=
+    guard_active site p active paid
   have pc : (before.pc + 1#u32 : Result U32) = .ok 1#u32 := rfl
   have left : Machine.read ready p (.Constant 0#u32) = .ok (.Number a, ready) :=
     read_constant p ready 0#u32 _ (index_zero _ _ _) (numeric_copy_returned a leftReturns leftContent)
   have right : Machine.read ready p (.Constant 1#u32) = .ok (.Number z, ready) :=
     read_constant p ready 1#u32 _ (index_one _ _ _ _) (numeric_copy_returned z rightReturns rightContent)
-  apply start_run (initial_two p rfl) initial_budget
+  apply start_run (initial_two p rfl) (initial_budget steps)
   cases out with
   | Err f => exact binary_failed execute guard pc left right binary
   | Ok value =>

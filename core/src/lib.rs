@@ -40,7 +40,7 @@ mod host_callback_integration_tests;
 
 pub use compile_options::CompileOptions;
 pub use diagnostic::{Diagnostic, Span};
-pub use environment::{BindingError, DivisionMode, Environment, PreparedInput};
+pub use environment::{BindingError, DivisionMode, Environment, EvaluationLimits, PreparedInput};
 pub use evaluation_context::{CancellationSignal, ContextKey, EvaluationContext};
 pub use expression::{Argument, BinaryOperator, Call, CalledFunction, Expression, ExpressionKind};
 pub use host_callbacks::{

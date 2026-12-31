@@ -3,6 +3,7 @@ import SumDispatch
 import ExactPublication
 import PowerAccountSpend
 import DivisionProof
+import BinaryText
 
 namespace Feelite.SumCost
 
@@ -20,12 +21,12 @@ noncomputable section
 
 private theorem freeUnits (items bytes : Usize) (few : items.val < 64) (small : bytes.val < 256) :
     BinaryExtract.eval.data_units items bytes = .ok 0#usize := by
-  obtain ⟨i, hi, iv⟩ := DivisionProof.checked (Usize.div_spec items (y := 64#usize) (by decide))
-  obtain ⟨j, hj, jv⟩ := DivisionProof.checked (Usize.div_spec bytes (y := 256#usize) (by decide))
-  obtain ⟨v, hv, h⟩ := DivisionProof.checked (Usize.add_spec (x := i) (y := j) (by scalar_tac))
-  rw [BinaryExtract.eval.data_units, hi, Std.bind_ok, hj, Std.bind_ok, hv]
+  obtain ⟨u, run, measured⟩ := BinaryText.data_units items bytes
+  have unsaturated : ¬ (items.val = Usize.max ∨ bytes.val = Usize.max) := by scalar_tac
+  rw [BinaryText.unitCount, ite_eq_right unsaturated, Nat.div_eq_of_lt few, Nat.div_eq_of_lt small] at measured
+  rw [run]
   congr 1
-  scalar_tac
+  exact UScalar.eq_of_val_eq measured
 
 def pair (a b : Number) : Slice Value :=
   Slice.from [.Number a, .Number b] (by simp; scalar_tac)

@@ -1,6 +1,7 @@
 import PublicClassificationPremises
 import BoundaryCallerPremises
 import MeanPair
+import SumResult
 import MeanDispatch
 import AggregatePublic
 import CallLowering
@@ -22,6 +23,11 @@ open OutcomeCall.«syntax».ast (Expr)
 open OutcomeCall.«syntax».names (NumericAggregate)
 open ProgramExtract
 open program (Program)
+open environment (EvaluationLimits)
+open AggregateSum (Guarded WithSteps)
+open AggregateRun (TwoSteps)
+open AggregateRun (RefusesTwo)
+open private pairChecked from SumResult
 open evaluation_context (EvaluationContext CancellationSignal)
 open ProgramProof
 open CallLowering (binaryArgs builtinName BorrowedNone ClonedNone)
@@ -96,18 +102,17 @@ ProgramSum.Contracts → ProgramProof.SlotsTake → ∀ (p : Program) (i : Input
     (scaleOf p.environment).val ≤ 38 →
     polls 0#u32 ctx = .ok x → (x = false → polls 1#u32 ctx = .ok y) →
     (x = false → y = false → polls 2#u32 ctx = .ok z) →
+    (x = false → y = false → z = false → WithSteps p TwoSteps (
+      Feelite.PublicClassificationPremises.StorageContracts DecimalClassificationProved.Calls True ∧
+      BoundaryCallerPremises.OkOrElsePremise BoundaryCallerPremises.extractedOkOrElse ∧
+      MedianSelectionFor kind ∧ PairContent kind p a b)) →
     let out := Program.evaluate_with_context.observed polls p none ctx
-    if x then out = .ok (.Err .Cancelled)
-    else if y then
-      Run (ConstantReturns p 0) out (· = .Err .Cancelled)
-    else if z then
-      Run (ConstantReturns p 0 ∧ ConstantReturns p 1) out (· = .Err .Cancelled)
-    else
-      Feelite.PublicClassificationPremises.StorageContracts DecimalClassificationProved.Calls True →
-      BoundaryCallerPremises.OkOrElsePremise BoundaryCallerPremises.extractedOkOrElse →
-      MedianSelectionFor kind → PairContent kind p a b →
-      Run (ConstantReturns p 0 ∧ ConstantReturns p 1 ∧ PairStoreReturns kind p a b) out
-        (fun reply => Full p i (builtinName (builtin kind)) a b (.ok reply))
+    ∃ limits, limitsOf p.environment = .ok limits ∧
+      Guarded (RefusesTwo polls (start i ctx limits) limits.steps e l r (builtin kind) a b)
+        (AggregateRun.EntersTwo polls (start i ctx limits) limits.steps)
+        i.source.source_id out
+        (Run (ConstantReturns p 0 ∧ ConstantReturns p 1 ∧ PairStoreReturns kind p a b) out
+          (fun reply => Full p i (builtinName (builtin kind)) a b (.ok reply)))
 
 def ContextResult (kind : NumericAggregate) : Prop :=
 ProgramSum.Contracts → ProgramProof.SlotsTake → ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (reply : Bool)
@@ -117,13 +122,17 @@ ProgramSum.Contracts → ProgramProof.SlotsTake → ∀ (p : Program) (i : Input
     l.kind = .Number a → r.kind = .Number b →
     Fits 38 (toRational (stored a)) → Fits 38 (toRational (stored b)) →
     (scaleOf p.environment).val ≤ 38 → EvaluationContext.is_cancelled ctx = .ok reply →
+    (reply = false → WithSteps p TwoSteps (
+      Feelite.PublicClassificationPremises.StorageContracts DecimalClassificationProved.Calls True ∧
+      BoundaryCallerPremises.OkOrElsePremise BoundaryCallerPremises.extractedOkOrElse ∧
+      MedianSelectionFor kind ∧ PairContent kind p a b)) →
     let out := Program.evaluate_with_context p none ctx
-    if reply then out = .ok (.Err .Cancelled)
-    else Feelite.PublicClassificationPremises.StorageContracts DecimalClassificationProved.Calls True →
-      BoundaryCallerPremises.OkOrElsePremise BoundaryCallerPremises.extractedOkOrElse →
-      MedianSelectionFor kind → PairContent kind p a b →
-      Run (ConstantReturns p 0 ∧ ConstantReturns p 1 ∧ PairStoreReturns kind p a b) out
-        (fun r => Full p i (builtinName (builtin kind)) a b (.ok r))
+    ∃ limits, limitsOf p.environment = .ok limits ∧
+      Guarded (RefusesTwo Polls.fixed (start i ctx limits) limits.steps e l r (builtin kind) a b)
+        (AggregateRun.EntersTwo Polls.fixed (start i ctx limits) limits.steps)
+        i.source.source_id out
+        (Run (ConstantReturns p 0 ∧ ConstantReturns p 1 ∧ PairStoreReturns kind p a b) out
+          (fun r => Full p i (builtinName (builtin kind)) a b (.ok r)))
 
 def Basic (kind : NumericAggregate) : Prop :=
 ProgramSum.Contracts → ProgramProof.SlotsTake → Unset → Viewed (none : Option CancellationSignal) →
@@ -134,15 +143,21 @@ ProgramSum.Contracts → ProgramProof.SlotsTake → Unset → Viewed (none : Opt
     l.kind = .Number a → r.kind = .Number b →
     Fits 38 (toRational (stored a)) → Fits 38 (toRational (stored b)) →
     (scaleOf p.environment).val ≤ 38 →
-    Feelite.PublicClassificationPremises.StorageContracts DecimalClassificationProved.Calls True →
-    BoundaryCallerPremises.OkOrElsePremise BoundaryCallerPremises.extractedOkOrElse →
-    MedianSelectionFor kind → PairContent kind p a b →
+    WithSteps p TwoSteps (Feelite.PublicClassificationPremises.StorageContracts DecimalClassificationProved.Calls True ∧
+      BoundaryCallerPremises.OkOrElsePremise BoundaryCallerPremises.extractedOkOrElse ∧
+      MedianSelectionFor kind ∧ PairContent kind p a b) →
     let returns := ConstantReturns p 0 ∧ ConstantReturns p 1 ∧ PairStoreReturns kind p a b
-    Publishes p i (builtinName (builtin kind)) a b
-      (fun n => Run returns (Program.evaluate p) (· = .Ok (.Value (.Number n))) ∧
-        Run returns (Program.evaluate_value p) (· = .Ok (.Number n)))
-      (fun d => Run returns (Program.evaluate p) (· = .Ok (.NullWithError d)) ∧
-        Run returns (Program.evaluate_value p) (· = .Err (.Diagnostic d)))
+    ∃ ctx limits, EvaluationContext.new = .ok ctx ∧ limitsOf p.environment = .ok limits ∧
+      Projects (Program.evaluate p) (Program.evaluate_value p) ∧
+      Guarded (RefusesTwo Polls.fixed (start i ctx limits) limits.steps e l r (builtin kind) a b)
+        (AggregateRun.EntersTwo Polls.fixed (start i ctx limits) limits.steps)
+        i.source.source_id (Program.evaluate p)
+        (Publishes p i (builtinName (builtin kind)) a b
+          (fun n => Run returns (Program.evaluate p) (· = .Ok (.Value (.Number n))) ∧
+            Run returns (Program.evaluate_value p) (· = .Ok (.Number n)))
+          (fun d => Run returns (Program.evaluate p) (· = .Ok (.NullWithError d)) ∧
+            Run returns (Program.evaluate_value p) (· = .Err (.Diagnostic d))))
+
 
 def Complete (kind : NumericAggregate) : Prop :=
   Observed kind ∧ ContextResult kind ∧ Basic kind
@@ -413,14 +428,11 @@ private def PairReturnLinks : Prop :=
       l.kind = .Number a → r.kind = .Number b →
       (IsNarrow a ∨ WideCopyValue ∧ WideReads) → (IsNarrow b ∨ WideCopyValue ∧ WideReads) →
       let op := builtinName (builtin kind)
-      (∀ (ctx : EvaluationContext) (polls : Polls),
+      ∀ (ctx : EvaluationContext) (polls : Polls) (limits : EvaluationLimits),
+        limitsOf p.environment = .ok limits → AggregateRun.TwoSteps limits.steps →
         polls 0#u32 ctx = .ok false → polls 1#u32 ctx = .ok false → polls 2#u32 ctx = .ok false →
-        ReturnsPair compute p op a b (Program.evaluate_with_context.observed polls p none ctx)) ∧
-      (∀ (ctx : EvaluationContext), EvaluationContext.is_cancelled ctx = .ok false →
-        ReturnsPair compute p op a b (Program.evaluate_with_context p none ctx)) ∧
-      (Unset → Viewed (none : Option CancellationSignal) → (∃ a, DefaultStorage = .ok a) →
-        ReturnsPair compute p op a b (Program.evaluate p) ∧
-        ReturnsPair compute p op a b (Program.evaluate_value p))
+        ReturnsPair compute p op a b (Program.evaluate_with_context.observed polls p none ctx)
+
 
 private theorem output_reads {kind compute} {p : Program} {a b : Number}
     (output : PairOutput kind compute p a b) : ProgramSum.CalculationReads compute p (builtinName (builtin kind)) a b := by
@@ -486,11 +498,11 @@ private theorem builtin_pair_returned
     (root left right : Expr) (fn : Builtin) (a b : feelite.number.Number)
     (kind : root.kind = .Builtin fn (binaryArgs left right))
     (lhs : left.kind = .Number a) (rhs : right.kind = .Number b)
-    (s : Evaluation) (polls : Polls)
+    (s : Evaluation) (polls : Polls) (steps : Usize) (paid : AggregateRun.TwoSteps steps)
     (first : polls 0#u32 s.context = .ok false) (second : polls 1#u32 s.context = .ok false)
     (third : polls 2#u32 s.context = .ok false)
     (program : LinearProgram) (lowered : LinearProgram.lower root = .ok program)
-    (returned : ∃ reply, evaluate.answer.observed polls s program = .ok reply) :
+    (returned : ∃ reply, evaluate.answer.observed polls s program steps = .ok reply) :
     ∃ reply, eval_builtin_values s root.span fn (builtinName fn)
       ⟨twoArguments (.Number a) (.Number b), 4#u8, none⟩ = .ok reply := by
   let p := builtinTwo root left right fn (.Number a) (.Number b)
@@ -507,12 +519,13 @@ private theorem builtin_pair_returned
   have copyArg (n : feelite.number.Number) :
       LinearAggregateExtract.value.Value.Insts.CoreCloneClone.clone (.Number n) = .ok (.Number n) := by
     simp only [LinearAggregateExtract.value.Value.Insts.CoreCloneClone.clone, copy lib, Std.bind_ok]
+  obtain ⟨afterLeft, afterRight, afterCall, payL, payR, payC⟩ := paid
   have copyLeft := copy_admitted (next := 1#u32) load argLeft (copyArg a)
     (items := [.Null, .Null, .Null]) (bound := by simp; scalar_tac) (offset := 1) rfl
-    (by scalar_tac) (admitted polls 0#u32 s 1000000#usize 999999#usize (by scalar_tac) first) rfl
+    (by scalar_tac) (admitted polls 0#u32 s steps afterLeft payL first) rfl
   have copyRight := copy_admitted (next := 2#u32) loadRight argRight (copyArg b)
     (items := [.Null, .Number a, .Null]) (bound := by simp; scalar_tac) (offset := 2) rfl
-    (by scalar_tac) (admitted polls 1#u32 s 999999#usize 999998#usize (by scalar_tac) second) rfl
+    (by scalar_tac) (admitted polls 1#u32 s afterLeft afterRight payR second) rfl
   rw [evaluate.answer.observed_start, initial_three (program := p) rfl, initial_budget,
     Std.bind_ok, Std.bind_ok, run_next.answer.observed_next] at h
   rw [copyLeft] at h
@@ -523,12 +536,12 @@ private theorem builtin_pair_returned
     ⟨index_vector _ _ rfl rfl, index_vector _ _ rfl rfl⟩
   have entry : Index p.calls 0#u32 = .ok ⟨.Builtin fn, 2#u32, none⟩ :=
     index_vector _ _ rfl rfl
-  have call := step_builtin (polls := polls) rangeClone asRef s ⟨999998#usize⟩
+  have call := step_builtin (polls := polls) rangeClone asRef s ⟨afterRight⟩
     0#u32 1#u32 0#u32 2#u32 fn (builtinName fn)
     twoWindow (twoArguments (.Number a) (.Number b)) callAt entry rfl
     (double_window 2#u32 .Null (.Number a) (.Number b))
   rw [guarded_admitted (pc := 3#u32)
-    (admitted polls 2#u32 s 999998#usize 999997#usize (by scalar_tac) third) rfl] at call
+    (admitted polls 2#u32 s afterRight afterCall payC third) rfl] at call
   rw [run_next.answer.observed_next, call] at h
   obtain ⟨_, callResult, _⟩ := bind_returned h
   unfold callOutcome at callResult
@@ -537,17 +550,17 @@ private theorem builtin_pair_returned
   exact ⟨result, found⟩
 
 private theorem observed_inner_returned (take : ProgramTake) (polls : Polls)
-    (p : Program) (i : Inputs p) (ctx : EvaluationContext) (n : Usize)
-    (cost : PowerBudgetExtract.eval.state.MAX_OPERATION_UNITS = .ok n)
+    (p : Program) (i : Inputs p) (ctx : EvaluationContext) (limits : EvaluationLimits)
+    (cost : limitsOf p.environment = .ok limits)
     (returned : ∃ reply, Program.evaluate_with_context.observed polls p none ctx = .ok reply) :
-    ∃ reply, evaluate.answer.observed polls (start i ctx n) p.program = .ok reply := by
+    ∃ reply, evaluate.answer.observed polls (start i ctx limits) p.program limits.steps = .ok reply := by
   obtain ⟨reply, returned⟩ := returned
   have opt := i.borrowed
   unfold Viewed at opt
   simp only [Program.evaluate_with_context.observed, Program.run.observed, core.option.Option.map,
     initial_evaluator, opt, Std.bind_ok, Std.bind_assoc] at returned
   obtain ⟨⟨r, regs, slots⟩, actual, _⟩ := bind_returned returned
-  have projected := host take polls p.program none p.environment ctx n none i.callbacks
+  have projected := host take polls p.program none p.environment ctx limits none i.callbacks
     cost rfl i.environment
   change Std.bind (ProgramExtract.eval.evaluate_host_aware.observed polls p.program none
     p.environment ctx (.new _) emptyWideSlots) _ = _ at projected
@@ -558,46 +571,26 @@ private theorem observed_inner_returned (take : ProgramTake) (polls : Polls)
   exact ⟨value, ran⟩
 
 private theorem pair_return_links : PairReturnLinks := by
-  intro kind compute dispatch borrowed cloned rangeClone asRef c take p i e l r a b compiled shape lhs rhs readsA readsB
+  intro kind compute dispatch borrowed cloned rangeClone asRef c take p i e l r a b compiled shape lhs rhs
+    readsA readsB
   dsimp only
-  have observed (ctx : EvaluationContext) (polls : Polls)
-      (first : polls 0#u32 ctx = .ok false) (second : polls 1#u32 ctx = .ok false)
-      (third : polls 2#u32 ctx = .ok false)
-      (ret : ∃ reply, Program.evaluate_with_context.observed polls p none ctx = .ok reply) :
-      ∃ answer, AggregateSum.result compute p (builtinName (builtin kind)) a b = .ok answer := by
-    obtain ⟨n, cost⟩ := units
-    let s := start i ctx n
-    have inner := observed_inner_returned (ProgramProof.program_take_of_slots take) polls p i ctx n cost ret
-    obtain ⟨answer, call⟩ := builtin_pair_returned borrowed cloned rangeClone asRef c.library
-      e l r (builtin kind) a b shape lhs rhs s polls first second third p.program compiled inner
-    have args : twoArguments (.Number a) (.Number b) = pair a b := rfl
-    rw [args] at call
-    have free := SumCost.charge c.projection c.fold a b (readsA.imp_right And.right) (readsB.imp_right And.right)
-    rw [dispatch c.text c.backing c.transpose, SumCost.bound] at call
-    change Std.bind (SumDispatch.cost (pair a b)) _ = .ok answer at call
-    rw [free, Std.bind_ok, PowerAccountSpend.zero, Std.bind_ok] at call
-    have nonempty : (pair a b).val.length ≠ 0 := by simp [pair]
-    simp only [Std.uncurry_apply_pair, ite_eq_right nonempty] at call
-    obtain ⟨result, returned, _⟩ := bind_returned call
-    have origin := (AggregateSum.pair_origin borrowed cloned c.library p e l r (builtin kind) a b
-      compiled shape lhs rhs).1
-    exact ⟨result, by simpa only [AggregateSum.result, origin, s, start, initial] using returned⟩
-  have context (ctx : EvaluationContext) (poll : EvaluationContext.is_cancelled ctx = .ok false)
-      (ret : ∃ reply, Program.evaluate_with_context p none ctx = .ok reply) :
-      ∃ answer, AggregateSum.result compute p (builtinName (builtin kind)) a b = .ok answer := by
-    rw [← fixed_program] at ret
-    exact observed ctx Polls.fixed poll poll poll ret
-  refine ⟨observed, context, ?_⟩
-  intro unset view heap
-  obtain ⟨ctx, made, _, poll⟩ := fresh unset view heap
-  have full (ret : ∃ reply, Program.evaluate p = .ok reply) :
-      ∃ answer, AggregateSum.result compute p (builtinName (builtin kind)) a b = .ok answer := by
-    exact context ctx poll (by simpa only [Program.evaluate, made, Std.bind_ok] using ret)
-  refine ⟨full, ?_⟩
-  rintro ⟨reply, returned⟩
-  unfold Program.evaluate_value at returned
-  obtain ⟨r, call, _⟩ := bind_returned returned
-  exact full ⟨r, call⟩
+  intro ctx polls limits cost paid first second third ret
+  let s := start i ctx limits
+  have inner := observed_inner_returned (ProgramProof.program_take_of_slots take) polls p i ctx limits cost ret
+  obtain ⟨answer, call⟩ := builtin_pair_returned borrowed cloned rangeClone asRef c.library
+    e l r (builtin kind) a b shape lhs rhs s polls limits.steps paid first second third p.program compiled inner
+  have args : twoArguments (.Number a) (.Number b) = pair a b := rfl
+  rw [args] at call
+  have free := SumCost.charge c.projection c.fold a b (readsA.imp_right And.right) (readsB.imp_right And.right)
+  rw [dispatch c.text c.backing c.transpose, SumCost.bound] at call
+  change Std.bind (SumDispatch.cost (pair a b)) _ = .ok answer at call
+  rw [free, Std.bind_ok, PowerAccountSpend.zero, Std.bind_ok] at call
+  have nonempty : (pair a b).val.length ≠ 0 := by simp [pair]
+  simp only [Std.uncurry_apply_pair, ite_eq_right nonempty] at call
+  obtain ⟨result, returned, _⟩ := bind_returned call
+  have origin := (AggregateSum.pair_origin borrowed cloned c.library p e l r (builtin kind) a b
+    compiled shape lhs rhs).1
+  exact ⟨result, by simpa only [AggregateSum.result, origin, s, start, initial] using returned⟩
 
 end
 
@@ -609,25 +602,26 @@ private theorem observed_for {kind compute}
     (which : PublicClassificationPremises.StorageContracts DecimalClassificationProved.Calls True → Operation kind compute) :
     Observed kind := by
   intro c take p i ctx e l r a b
-    polls x y z compiled shape lhs rhs ha hb scale first second third
-  dsimp only
-  have run := ProgramSum.observedFor borrowed cloned rangeClone asRef dispatch
+    polls x y z compiled shape lhs rhs ha hb scale first second third inputs
+  obtain ⟨limits, cost, run⟩ := ProgramSum.observedFor borrowed cloned rangeClone asRef dispatch
     (ProgramProof.program_take_of_slots take) c p i ctx e l r a b polls x y z compiled shape lhs rhs first second third
-  cases x with
-  | true => exact run
-  | false =>
-    cases y with
-    | true => exact ⟨run.1, fun c => run.2 (constants_at.mp c)⟩
-    | false =>
-      cases z with
-      | true => exact ⟨run.1, fun c => run.2 ⟨constants_at.mp c.1, constants_at.mp c.2⟩⟩
-      | false =>
-        intro digits option selection content
-        obtain ⟨readsA, readsB⟩ := input_content content
-        have pair := bounded_pair_output_of_kernel kernel (which digits) c.text digits option p a b ha hb scale selection content
-        have ret := (pair_return_links dispatch borrowed cloned rangeClone asRef c take p i e l r a b
-          compiled shape lhs rhs readsA readsB).1 ctx polls first (second rfl) (third rfl rfl)
-        exact publish_full pair ret (run readsA readsB (output_reads pair))
+    (fun hx hy hz lim configured paid => by
+      obtain ⟨digits, option, selection, content⟩ := inputs hx hy hz lim configured paid
+      obtain ⟨ra, rb⟩ := input_content content
+      have pair := bounded_pair_output_of_kernel kernel (which digits) c.text digits option p a b ha hb scale selection content
+      exact ⟨ra, rb, output_reads pair⟩)
+  refine ⟨limits, cost, ?_⟩
+  rcases run with stopped | limited | ⟨_, _, _, _, full⟩
+  · exact .inl stopped
+  · exact .inr (.inl limited)
+  refine pairChecked borrowed cloned kind (ProgramProof.program_take_of_slots take) p i ctx e l r a b
+    polls x y z limits cost c compiled shape lhs rhs first second third (fun hx hy hz paid => ?_)
+  obtain ⟨digits, option, selection, content⟩ := inputs hx hy hz limits cost paid
+  obtain ⟨ra, rb⟩ := input_content content
+  have pair := bounded_pair_output_of_kernel kernel (which digits) c.text digits option p a b ha hb scale selection content
+  have ret := pair_return_links dispatch borrowed cloned rangeClone asRef c take p i e l r a b
+    compiled shape lhs rhs ra rb ctx polls limits cost paid (hx ▸ first) (hy ▸ second hx) (hz ▸ third hx hy)
+  exact publish_full pair ret full
 
 private theorem context_for {kind compute}
     (kernel : BoundedPairAt kind compute PairKernelOutput)
@@ -637,19 +631,12 @@ private theorem context_for {kind compute}
     (which : PublicClassificationPremises.StorageContracts DecimalClassificationProved.Calls True → Operation kind compute) :
     ContextResult kind := by
   intro c take p i ctx reply e l r a b
-    compiled shape lhs rhs ha hb scale poll
-  dsimp only
-  have run := ProgramSum.contextFor borrowed cloned rangeClone asRef dispatch
-    (ProgramProof.program_take_of_slots take) c p i ctx reply e l r a b compiled shape lhs rhs poll
-  cases reply with
-  | true => exact run
-  | false =>
-    intro digits option selection content
-    obtain ⟨readsA, readsB⟩ := input_content content
-    have pair := bounded_pair_output_of_kernel kernel (which digits) c.text digits option p a b ha hb scale selection content
-    have ret := (pair_return_links dispatch borrowed cloned rangeClone asRef c take p i e l r a b
-      compiled shape lhs rhs readsA readsB).2.1 ctx poll
-    exact publish_full pair ret (run readsA readsB (output_reads pair))
+    compiled shape lhs rhs ha hb scale poll inputs
+  have run := observed_for kernel borrowed cloned rangeClone asRef dispatch which c take p i ctx e l r a b
+    Polls.fixed reply reply reply compiled shape lhs rhs ha hb scale poll (fun _ => poll) (fun _ _ => poll)
+    (fun h _ _ => inputs h)
+  rw [fixed_program] at run
+  exact run
 
 private theorem basic_for {kind compute}
     (kernel : BoundedPairAt kind compute PairKernelOutput)
@@ -659,14 +646,40 @@ private theorem basic_for {kind compute}
     (which : PublicClassificationPremises.StorageContracts DecimalClassificationProved.Calls True → Operation kind compute) :
     Basic kind := by
   intro c take unset view heap p i e l r a b
-    compiled shape lhs rhs ha hb scale digits option selection content
+    compiled shape lhs rhs ha hb scale inputs
+  obtain ⟨ctx, limits, created, cost, projects, routed⟩ := ProgramSum.basicFor borrowed cloned rangeClone asRef dispatch
+    (ProgramProof.program_take_of_slots take) c unset view heap p i e l r a b compiled shape lhs rhs (fun lim configured paid => by
+      obtain ⟨digits, option, selection, content⟩ := inputs lim configured paid
+      obtain ⟨readsA, readsB⟩ := input_content content
+      have pair := bounded_pair_output_of_kernel kernel (which digits) c.text digits option p a b ha hb scale selection content
+      exact ⟨readsA, readsB, output_reads pair⟩)
+  refine ⟨ctx, limits, created, cost, projects, ?_⟩
+  rcases routed with stopped | limited | ⟨_, delivery⟩
+  · exact .inl stopped
+  · exact .inr (.inl limited)
+  obtain ⟨freshCtx, freshRun, _, poll⟩ := fresh unset view heap
+  have same := Result.ok_injective (freshRun.symm.trans created)
+  subst ctx
+  have evaluated : Program.evaluate p = Program.evaluate_with_context.observed Polls.fixed p none freshCtx := by
+    rw [fixed_program]
+    simp only [Program.evaluate, created, Std.bind_ok]
+  rw [evaluated]
+  refine pairChecked borrowed cloned kind (ProgramProof.program_take_of_slots take) p i freshCtx e l r a b
+    Polls.fixed false false false limits cost c compiled shape lhs rhs poll (fun _ => poll) (fun _ _ => poll)
+    (fun _ _ _ paid => ?_)
+  rw [← evaluated]
+  obtain ⟨digits, option, selection, content⟩ := inputs limits cost paid
   obtain ⟨readsA, readsB⟩ := input_content content
   have pair := bounded_pair_output_of_kernel kernel (which digits) c.text digits option p a b ha hb scale selection content
-  have delivery := ProgramSum.basicFor borrowed cloned rangeClone asRef dispatch
-    (ProgramProof.program_take_of_slots take) c unset view heap p i e l r a b compiled shape lhs rhs readsA readsB
-    (output_reads pair)
-  have ret := (pair_return_links dispatch borrowed cloned rangeClone asRef c take p i e l r a b
-    compiled shape lhs rhs readsA readsB).2.2 unset view heap
+  have observed := pair_return_links dispatch borrowed cloned rangeClone asRef c take p i e l r a b
+    compiled shape lhs rhs readsA readsB freshCtx Polls.fixed limits cost paid poll poll poll
+  have direct : ReturnsPair compute p (builtinName (builtin kind)) a b (Program.evaluate p) :=
+    fun r => observed (evaluated ▸ r)
+  have projected : ReturnsPair compute p (builtinName (builtin kind)) a b (Program.evaluate_value p) := by
+    rintro ⟨reply, returned⟩
+    unfold Program.evaluate_value at returned
+    obtain ⟨r, call, _⟩ := NumberStorageProof.bind_returned returned
+    exact direct ⟨r, call⟩
   obtain ⟨k, n, rounded, value, classified, readsOut, body⟩ := pair
   refine ⟨k, rounded, ?_⟩
   by_cases call : ∃ actual, AggregateSum.result compute p (builtinName (builtin kind)) a b = .ok actual
@@ -694,7 +707,7 @@ private theorem basic_for {kind compute}
     constructor
     · intro fit
       exact ⟨n, value, classified, (ExactStack.classifies held).mpr (value.symm ▸ fit),
-        impossible ret.1, impossible ret.2⟩
+        impossible direct, impossible projected⟩
     · intro outside
       obtain ⟨why, _, allowed, _⟩ := ExactStack.explanation c.projection c.text p.program.origin.span
         (builtinName (builtin kind)) n (toRational (stored n)) held (value.symm ▸ outside) readsOut
@@ -702,7 +715,7 @@ private theorem basic_for {kind compute}
         builtinName (builtin kind), ExactStack.reason why, none, toStr "DMN-1.6/numeric-semantics"⟩
       have report : RangeReport d (builtinName (builtin kind)) i.source.source_id p.program.origin.span why :=
         (Reports.of_borrowed rfl).range rfl
-      exact ⟨d, ⟨why, value ▸ allowed, report⟩, impossible ret.1, impossible ret.2⟩
+      exact ⟨d, ⟨why, value ▸ allowed, report⟩, impossible direct, impossible projected⟩
 
 private theorem observed_of_outputs (kernel : BoundedPairKernel)
     (borrowed : BorrowedNone) (cloned : ClonedNone)

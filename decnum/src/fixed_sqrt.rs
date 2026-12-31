@@ -4,7 +4,7 @@
 use crate::payload::compare_equal_width as compare;
 #[cfg(verus_keep_ghost)]
 use crate::payload::{magnitude as mag, power2};
-use core::{cmp::Ordering, num::NonZeroU64};
+use core::{cmp::Ordering, num::NonZeroU128};
 #[cfg(verus_keep_ghost)]
 use vstd::prelude::*;
 mod sample_ratio;
@@ -79,7 +79,7 @@ pub fn decimal_sqrt(
     let used = crate::payload::integer_words(words);
     sample_ratio(
         &words[..used],
-        NonZeroU64::MIN,
+        NonZeroU128::MIN,
         i128::from(input.exponent),
         scale,
     )

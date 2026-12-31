@@ -8,20 +8,28 @@ open Aeneas Aeneas.Std Result ControlFlow
 open DivisionCorePremises (wordsValue radix)
 open DivisionProof (checked Trimmed)
 open AggregateDecimalExpansionSpec (blocks)
-open MeanQuotientRunSpec (Divisor word Premises)
+open MeanQuotientRunSpec (Premises)
 open SampleRatioScalingSpec (shift gained lost numerator denominator Chosen)
 open SampleRatioSpec (Correct Inputs)
-open SampleRatioCompose (ScaledCase)
+open SampleRatioCompose (Divisor divisorWord DivisorPositive ScaledCase)
 open SampleRatioScaling (scale_run neg_run)
 open SampleRatioScaledPrepare (Direction scaled_run)
 open SampleRatioScaledTail (rounded_tail)
 open feelite_decnum
 open feelite_decnum.fixed_sqrt.sample_ratio
 
-theorem rounded_case (p : Premises) (contracts : ScaledRadicandSpec.Contracts) :
-  ∀ (words : Slice U64) (n : Divisor) (d : U64) (e : I128) (scale : DecimalScale)
+set_option linter.auxLemma false in
+private theorem midpoint_match {T : Type} (o : Ordering) (lo eq hi : Unit → T) :
+    SampleRatioScaledTail.increment.match_1 (fun _ => T) o lo eq hi =
+      sample_ratio.match_1 (fun _ => T) o lo eq hi := by
+  cases o <;> rfl
+
+theorem rounded_case (p : Premises) (contracts : ScaledRadicandSpec.Contracts)
+    (positive : DivisorPositive) (comparison : SignedSumAccumulatorSpec.Comparison)
+    (combine : TranscendentalIntervalKernelSpec.Combine radix_carry.combine_equal_width.byOp) :
+  ∀ (words : Slice U64) (n : Divisor) (d : U128) (e : I128) (scale : DecimalScale)
     (grid : ScaleDirection),
-    core.num.nonzero.NonZero.get word n = .ok d → Inputs words e scale →
+    core.num.nonzero.NonZero.get divisorWord n = .ok d → Inputs words e scale →
     wordsValue words.val ≠ 0 →
     ratio_scaling words e scale = .ok (.Scaled grid) →
     Chosen words (shift e scale) (.Scaled grid) →
@@ -91,7 +99,7 @@ theorem rounded_case (p : Premises) (contracts : ScaledRadicandSpec.Contracts) :
   have sLen : s.val.length ≤ words.val.length := by
     rw [sVal, List.length_take]; exact Nat.min_le_right _ _
   have room : (s.val.length + blocks (i - j)) * 32 ≤ Usize.max := by omega
-  obtain ⟨val, k, a, prepareRun, _, prepared⟩ := scaled_run p contracts get s
+  obtain ⟨val, k, a, prepareRun, _, prepared⟩ := scaled_run p contracts positive comparison combine get s
     grid i j way (by omega) limit
   have slice : alloc.vec.Vec.deref val.input = val.input.slice := by
     apply Slice.ext
@@ -99,11 +107,12 @@ theorem rounded_case (p : Premises) (contracts : ScaledRadicandSpec.Contracts) :
     rfl
   have index : val.input.val.length * 32 ≤ Usize.max :=
     (Nat.mul_le_mul_right 32 prepared.length).trans room
-  rw [← slice] at prepared
+  have scaled := prepared.scale
+  rw [← slice] at scaled
   have tmin : -38 ≤ target.val := by rw [targetScale]; omega
   have tmax : target.val ≤ 0 := by rw [targetScale]; exact neg_nonpos.mpr (Int.natCast_nonneg _)
-  obtain ⟨out, tailRun, correct⟩ := rounded_tail p contracts get val target s i j k
-    (i - j) a tmin tmax prepared index
+  obtain ⟨out, tailRun, correct⟩ := rounded_tail p contracts get val target s i j k.val
+    a tmin tmax prepared.parts scaled index
   refine ⟨out, ?_, ?_⟩
   · unfold sample_ratio
     have wide : lift (core.convert.num.FromI128I32.from c) =
@@ -111,30 +120,36 @@ theorem rounded_case (p : Premises) (contracts : ScaledRadicandSpec.Contracts) :
     simp only [used, Std.bind_ok, SampleRatioCompose.bounded inputs.upper fun h => (valueNe h).elim]
     simp only [hu, ite_false, scalingRun, scaleRun, wide, negRun, same, indexRun', prepareRun,
       Std.bind_ok]
-    simp only [SampleRatioScaledTail.tail, SampleRatioScaledTail.increment, Std.bind_assoc,
-      Std.bind_ok, Std.uncurry_apply_pair] at tailRun
-    exact tailRun
+    simpa only [SampleRatioScaledTail.tail, SampleRatioScaledTail.increment, divisorWord,
+      midpoint_match,
+      Std.bind_tc_eq, Std.bind_assoc, Std.bind_ok, Std.uncurry_apply_pair, Std.lift] using tailRun
   · unfold numerator denominator
     rw [iDef, jDef, ← sValue, ← targetScale]
     exact correct
 
-theorem scaled_case (p : Premises) (contracts : ScaledRadicandSpec.Contracts) : ScaledCase := by
+theorem scaled_case (p : Premises) (contracts : ScaledRadicandSpec.Contracts)
+    (positive : DivisorPositive) (comparison : SignedSumAccumulatorSpec.Comparison)
+    (combine : TranscendentalIntervalKernelSpec.Combine radix_carry.combine_equal_width.byOp) : ScaledCase := by
   intro words n d e scale grid get inputs valueNe scalingRun chosen
   obtain ⟨out, run, full⟩ :=
-    rounded_case p contracts words n d e scale grid get inputs valueNe scalingRun chosen
+    rounded_case p contracts positive comparison combine words n d e scale grid get inputs valueNe scalingRun chosen
   exact ⟨out, run, full⟩
 
 theorem traced (p : Premises) (contracts : ScaledRadicandSpec.Contracts)
+    (positive : DivisorPositive) (comparison : SignedSumAccumulatorSpec.Comparison)
+    (combine : TranscendentalIntervalKernelSpec.Combine radix_carry.combine_equal_width.byOp)
     (scaling : SampleRatioScalingSpec.Target ratio_scaling) :
     SampleRatioCompose.tracedAtScale :=
-  SampleRatioCompose.composed p contracts.2.1 scaling (scaled_case p contracts)
+  SampleRatioCompose.composed positive contracts.2.1 scaling (scaled_case p contracts positive comparison combine)
 
 /-- `sample_ratio` meets its statement whenever `ratio_scaling` meets its own. -/
 theorem statement (p : Premises) (contracts : ScaledRadicandSpec.Contracts)
+    (positive : DivisorPositive) (comparison : SignedSumAccumulatorSpec.Comparison)
+    (combine : TranscendentalIntervalKernelSpec.Combine radix_carry.combine_equal_width.byOp)
     (scaling : SampleRatioScalingSpec.Target ratio_scaling) :
     SampleRatioCompose.targetAtScale sample_ratio := by
   intro words n d e scale get inputs
-  obtain ⟨out, run, correct⟩ := traced p contracts scaling words n d e scale get inputs
+  obtain ⟨out, run, correct⟩ := traced p contracts positive comparison combine scaling words n d e scale get inputs
   exact ⟨out, run, SampleRatioCompose.correctAtScale correct⟩
 
 #print axioms statement

@@ -8,13 +8,12 @@ open DivisionCorePremises (wordsValue)
 open DivisionSpec (exactValue decimalValue FixedExactDecimal)
 open feelite_decnum
 open feelite_decnum.fixed_sqrt.sample_ratio
-open SampleRatioCompose (onGrid outsideRange nearestAtScale)
-open MeanQuotientRunSpec (word Divisor)
+open SampleRatioCompose (onGrid outsideRange nearestAtScale divisorWord Divisor)
 open SampleRatioScalingSpec (numerator denominator shift)
 
 theorem ratio (arithmetic : SampleRatioLeaves.Arithmetic)
-    (words : Slice U64) (n : Divisor) (d : U64) (e : I128) (scale : DecimalScale)
-    (get : core.num.nonzero.NonZero.get word n = ok d) (inputs : SampleRatioSpec.Inputs words e scale) :
+    (words : Slice U64) (n : Divisor) (d : U128) (e : I128) (scale : DecimalScale)
+    (get : core.num.nonzero.NonZero.get divisorWord n = ok d) (inputs : SampleRatioSpec.Inputs words e scale) :
     let a := numerator (wordsValue words.val) (shift e scale)
     let b := denominator d.val (shift e scale)
     ∃ out, sample_ratio words n e scale = ok out ∧
@@ -23,11 +22,7 @@ theorem ratio (arithmetic : SampleRatioLeaves.Arithmetic)
         ∃ (y : FixedExactDecimal) (k : ℕ), out = .Ok y ∧ k < 10 ^ 76 ∧
           exactValue y = decimalValue k (-(scale.val : ℤ))) := by
   let p := SampleRatioLeaves.premises arithmetic
-  have dpos : 0 < d.val := by
-    obtain ⟨v, gv, nz⟩ := p.mean.nonzero.positive n
-    rw [get, Result.ok.injEq] at gv
-    subst v
-    exact Nat.pos_of_ne_zero nz
+  have dpos : 0 < d.val := p.nonzero.divisorPositive n d get
   let a := numerator (wordsValue words.val) (shift e scale)
   let b := denominator d.val (shift e scale)
   have pos : 0 < b := Nat.mul_pos dpos (Nat.pow_pos (by decide))
@@ -103,7 +98,7 @@ theorem sqrt (arithmetic : SampleRatioLeaves.Arithmetic)
     unfold a b shift
     rw [same, ev, DecimalSqrt.radicand, ← value]
     exact magnitude r (value ▸ pos)
-  obtain ⟨out, run, _, valid⟩ := ratio arithmetic w n 1#u64 e scale get inputs
+  obtain ⟨out, run, _, valid⟩ := ratio arithmetic w n 1#u128 e scale get inputs
   obtain ⟨y, k, rfl, limit, result⟩ :=
     valid (off hp identity miss) (DecimalRoot.fits_range hs hp fits identity)
   exact ⟨r, y, reduce, call.trans run, storage hs limit result⟩

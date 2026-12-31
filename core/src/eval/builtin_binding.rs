@@ -369,7 +369,7 @@ mod tests {
             ("count([])", &b"0"[..]),
         ] {
             let value = crate::compile(source).unwrap().evaluate_value().unwrap();
-            assert_eq!(value.to_json().unwrap(), expected, "{source}");
+            assert_eq!(value.to_json(usize::MAX).unwrap(), expected, "{source}");
         }
     }
 
@@ -382,7 +382,7 @@ mod tests {
             ("any([])", &b"false"[..]),
         ] {
             let value = crate::compile(source).unwrap().evaluate_value().unwrap();
-            assert_eq!(value.to_json().unwrap(), expected, "{source}");
+            assert_eq!(value.to_json(usize::MAX).unwrap(), expected, "{source}");
         }
         for (source, expected) in [
             ("append()", "INVALID_ARITY"),
@@ -415,7 +415,7 @@ mod tests {
             ),
         ] {
             let value = crate::compile(source).unwrap().evaluate_value().unwrap();
-            assert_eq!(value.to_json().unwrap(), expected, "{source}");
+            assert_eq!(value.to_json(usize::MAX).unwrap(), expected, "{source}");
         }
         // A number has the scalar shape but is not a valid key in either form.
         let source = "context put({}, 7, true)";

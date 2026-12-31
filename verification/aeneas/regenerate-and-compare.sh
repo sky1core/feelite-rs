@@ -107,7 +107,7 @@ needs() {
         LinearProbe|LinearExact|LinearArithmetic|LinearDecimal) echo NumberDomainProbe OperationBudgetProbe OperandProbe BinaryProbe OutcomeProbe HostProbe PrepareInputProbe PublicationProbe FailureConversions ;;
         LinearIndex) echo NumberDomainProbe OperationBudgetProbe OperandProbe BinaryProbe OutcomeProbe HostProbe LinearOrdering CollectionIndexCallees PrepareInputProbe PublicationProbe FailureConversions ;;
         LinearInterval) echo NumberDomainProbe OperationBudgetProbe OperandProbe BinaryProbe OutcomeProbe HostProbe LinearExact LinearOrdering CollectionIndexCallees PrepareInputProbe PublicationProbe FailureConversions ;;
-        AggregateCaller) echo NumberDomainProbe OperationBudgetProbe PrepareInputProbe BinaryProbe OutcomeProbe ScalarCaller RootCallerProbe BandSplitProbe ContentProbe LinearProbe VariancePrepareProbe DivisionProbe SampleRatio StoreSum MeanCalculate ProductCallees ;;
+        AggregateCaller) echo NumberDomainProbe OperationBudgetProbe PrepareInputProbe BinaryProbe OutcomeProbe ScalarCaller RootCallerProbe BandSplitProbe ContentProbe LinearProbe VariancePrepareProbe DivisionProbe SampleRatio StoreSum MeanCalculate ProductCallees PowerDriverCallees ;;
         ContentProbe) echo NumberDomainProbe PrepareInputProbe PublicationProbe BinaryProbe ;;
         LiteralProbe) echo NumberDomainProbe ;;
         AtomProbe) echo NumberDomainProbe OutcomeProbe PrepareInputProbe LiteralProbe CursorProbe ReadProbe DeclaredProbe OptionsProbe ;;
@@ -128,7 +128,7 @@ needs() {
         OrderedProbe) echo DivisionProbe ;;
         MeanCalculate) echo DivisionProbe ;;
         ProductCallees) echo DivisionProbe ;;
-        SampleRatio) echo DivisionProbe MeanCalculate ;;
+        SampleRatio) echo DivisionProbe MeanCalculate MeanDivisorProbe ;;
         RootCallerProbe) echo NumberDomainProbe MeanCalculate SampleRatio DivisionProbe ;;
         MedianComparatorProbe) echo NumberDomainProbe ;;
         LimbDigitsProbe) echo DivisionProbe ;;
@@ -695,7 +695,7 @@ probe() (
         sha "$dir/ProductCalleesLinked.lean" || fail 'Cannot hash regenerated ExactProductCallees'
     elif [[ "$name" == SampleRatio ]]; then
         python3 "$here/check-root-calls.py" "$dir/$name.llbc" || fail "Unexpected root call paths in $name"
-        python3 "$here/link-sample-ratio.py" "$dir/SampleRatio.lean" "$dir/NonZeroConstruction.lean" \
+        python3 "$here/link-sample-ratio.py" "$dir/SampleRatio.lean" "$seen/MeanDivisorProbe/MeanDivisorProbe.lean" "$dir/NonZeroConstruction.lean" \
             "$dir/SampleRatioProbe.lean" || fail 'Cannot link the sample-ratio extraction'
         same "$dir/NonZeroConstruction.lean" "$here/NonZeroConstruction.lean" ||
             fail 'Regenerated NonZeroConstruction does not match'
@@ -703,6 +703,8 @@ probe() (
         same "$dir/SampleRatioProbe.lean" "$here/SampleRatioProbe.lean" ||
             fail 'Regenerated SampleRatioProbe does not match'
         sha "$dir/SampleRatioProbe.lean" || fail 'Cannot hash regenerated SampleRatioProbe'
+    elif [[ "$name" == MeanDivisorProbe ]]; then
+        [[ -s "$dir/$name.lean" ]] || fail 'Missing nonzero minimum extraction'
     elif [[ "$name" == DecimalScaleProbe ]]; then
         [[ -s "$dir/$name.lean" ]] || fail 'Missing decimal scale extraction'
     elif [[ "$name" == OperationBudgetProbe ]]; then
@@ -805,15 +807,6 @@ probe() (
             fail 'Regenerated OutcomeCalls does not match'
         sha "$dir/OutcomeCalls.lean" || fail 'Cannot hash regenerated OutcomeCalls'
     elif [[ "$name" == OutcomeExecution ]]; then
-        grep -F 'because of 2 errors, including 1 unique errors' "$dir/aeneas.log" >/dev/null &&
-            [[ "$(grep -c "Can't end abstraction .* as it is set as non-endable" "$dir/aeneas.log")" == 2 ]] &&
-            grep -F 'closure#1' "$dir/aeneas.log" >/dev/null &&
-            grep -F 'closure#3' "$dir/aeneas.log" >/dev/null ||
-            fail 'Unexpected diagnostic in the outcome state initialization'
-        python3 -B "$here/link-outcome-execution.py" "$dir/$name.lean" "$dir/linked.lean" ||
-            fail 'Cannot link the lowered outcome delivery'
-        same "$dir/linked.lean" "$here/$name.lean" || fail 'Regenerated outcome execution does not match'
-        sha "$dir/linked.lean" || fail 'Cannot hash regenerated outcome execution'
         host="$dir/host"
         mkdir "$host" || fail 'Cannot isolate the host-aware wrapper'
         python3 -B "$here/prepare-program-llbc.py" --host-projections "$model" "$host/HostWrapper.llbc" ||
@@ -823,6 +816,10 @@ probe() (
         }
         python3 -B "$here/drop-source-line-spans.py" "$host/HostWrapper.lean" ||
             fail 'Cannot normalize the host-aware wrapper'
+        python3 -B "$here/link-outcome-execution.py" "$host/HostWrapper.lean" "$dir/linked.lean" ||
+            fail 'Cannot link the lowered outcome delivery'
+        same "$dir/linked.lean" "$here/$name.lean" || fail 'Regenerated outcome execution does not match'
+        sha "$dir/linked.lean" || fail 'Cannot hash regenerated outcome execution'
     elif [[ "$name" == ScalarProbe ]]; then
         python3 -B "$here/link-scalar.py" "$dir/$name.lean" \
             "$seen/OperandProbe/OperandProbe.lean" "$dir/ScalarCalls.lean" ||
@@ -1149,7 +1146,8 @@ launch StringProbe 0 feelite \
     --start-from crate::eval::finish_conversion --include crate::eval::finish_conversion \
     --include crate::syntax::ast::Conversion --include crate::syntax::ast::ScalarConversion --include crate::syntax::ast::_::text \
     --include crate::eval::conversion::render_string --include crate::eval::conversion::StringRendering --include crate::eval::conversion::RenderStep \
-    --include crate::eval::conversion::_::advance --include crate::eval::conversion::_::write --include crate::eval::conversion::_::limited \
+    --include crate::eval::conversion::_::advance --include crate::eval::conversion::_::write --include crate::eval::state::memory_diagnostic \
+    --include crate::eval::state::_::string --include crate::eval::reserve_string_append \
     --include crate::eval::conversion::function_string_error --include crate::eval::failure::EvaluationFailure --include crate::eval::failure::arity_error \
     --include crate::number::render_segments::fits_output --include crate::value::_::is_null --include crate::value::_::layout \
     --include crate::value::_::scalar --include crate::value::_::as_slice \
@@ -1161,7 +1159,7 @@ launch StringProbe 0 feelite \
     --include crate::number::_::render_checked_digits --include crate::number::_::public_domain --include crate::number::decimal_text::_::as_bytes \
     --include crate::number::decimal_text::_::as_str \
     --include crate::number::LOGICAL_NUMBER_BYTES \
-    --include crate::diagnostic::Span --include crate::limits::MAX_VALUE_STRING_BYTES \
+    --include crate::diagnostic::Span \
     --include crate::eval::publication::validate --include crate::eval::failure::semantic_stop --include crate::eval::failure::type_error \
     --include crate::eval::numeric::NUMERIC_CAUSE --include crate::number::_::diagnostic_fields --include crate::number::NUMERIC_RANGE_MESSAGE \
     --include crate::value::_::EMPTY --include crate::value::_::ATOM_BYTES \
@@ -1172,10 +1170,11 @@ launch JsonProbe 0 feelite \
     --no-dedup-serialized-ast --opaque crate \
     --start-from crate::value::Value::to_json --start-from crate::value::Value::to_tagged_json \
     --include crate::json_interchange \
+    --include crate::number::render_segments::fits_output \
     --include crate::json_wire::Format --include crate::json_wire::WireError --include crate::json_wire::VERSION \
     --include crate::json_wire::Writer --include crate::json_wire::_::new --include crate::json_wire::_::put \
     --include crate::json_wire::_::finish --include crate::json_wire::_::quoted_decimal --include crate::json_wire::_::quoted \
-    --include crate::json_wire::_::eq --include crate::value::_::check_size --include crate::value::SizeLimit --include crate::limits \
+    --include crate::json_wire::_::eq --include crate::json_wire::_::len \
     --include crate::number::literal::DECIMAL_CAUSE --include crate::number::_::diagnostic_fields --include crate::number::NUMERIC_RANGE_MESSAGE \
     --include crate::value::_::layout --include core::result::_::map_err \
     --include crate::value::_::scalar --include crate::value::_::as_slice \
@@ -1186,7 +1185,7 @@ launch JsonProbe 0 feelite \
     --include crate::number::_::render_checked_digits --include crate::number::_::public_domain --include crate::number::decimal_text::_::as_bytes \
     --include crate::number::decimal_text::render_number \
     --include crate::number::LOGICAL_NUMBER_BYTES \
-    --include crate::diagnostic::Span --include crate::limits::MAX_VALUE_STRING_BYTES \
+    --include crate::diagnostic::Span \
     --include crate::value::_::EMPTY --include crate::value::_::ATOM_BYTES \
     --include crate::diagnostic::Diagnostic --include crate::diagnostic::_::new --include crate::diagnostic::_::at_operation --include crate::diagnostic::_::with_cause
 launch IntegerValueProbe 0 feelite \
@@ -1384,6 +1383,9 @@ launch PowerDriverCallees 0 feelite \
     --start-from 'feelite_decnum::rounded_power::_::doubled' \
     --include feelite_decnum \
     --opaque feelite_decnum::fixed_decimal_coefficient::coefficient_into_decimal
+launch MeanDivisorProbe 0 feelite --opaque crate \
+    --start-from 'core::num::nonzero::_::MIN' \
+    --include 'core::num::nonzero::_::MIN'
 launch SampleRatio 0 feelite-decnum \
     --start-from crate::fixed_sqrt::sample_ratio::sample_ratio \
     --start-from crate::fixed_sqrt::decimal_sqrt \
@@ -1478,8 +1480,7 @@ launch PrepareInputProbe 0 feelite --start-from crate::environment::_::prepare_i
     --opaque crate::host_shapes::Shape \
     --opaque crate::host_callbacks::ValidHostFunction \
     --opaque crate::host_shapes::_::plan_match \
-    --opaque crate::host_shapes::_::conforms \
-    --opaque crate::host_shapes::ShapeMatch \
+    --opaque crate::host_shapes::_::matches \
     --include feelite_decnum
 launch SlotHasherProbe 0 feelite \
     --start-from '{impl core::default::Default for crate::slot_map::SlotHasher}' \
@@ -1591,6 +1592,7 @@ launch OutcomeExecution 1 feelite \
     --include crate::number::WideSlots --include crate::number::_::default \
     --include crate::eval::evaluate_host_aware --include crate::eval::semantic_outcome \
     --include crate::eval::state::Evaluation \
+    --include crate::eval::state::_::start \
     --include crate::eval::linear::LinearProgram --include crate::eval::linear::Site \
     --include crate::eval::linear::Operation --include crate::eval::linear::_::text \
     --include crate::eval::linear::Instr --include crate::eval::linear::Outlined --include crate::eval::linear::Operand \
@@ -1599,13 +1601,16 @@ launch OutcomeExecution 1 feelite \
     --include crate::eval::linear::Function --include crate::eval::linear::SelectionSite \
     --include crate::eval::linear::FilterSite --include crate::eval::linear::IterationSite \
     --include crate::environment::Environment --include crate::environment::PreparedInputData \
-    --include crate::environment::DivisionMode --include crate::environment::_::default \
+    --include crate::environment::DivisionMode --include crate::environment::EvaluationLimits \
+    --include crate::environment::_::default --include crate::environment::_::_::call_once \
+    --start-from '{impl core::default::Default for crate::environment::DivisionMode}' \
     --include crate::value::Value --include crate::value::Collection \
     --include crate::value::CollectionBacking --include crate::value::FunctionValue \
     --include crate::diagnostic::Span --include crate::outcome::EvaluationOutcome \
     --include crate::outcome::RuntimeFailure --include crate::outcome::_::from \
     --include crate::eval::failure::EvaluationFailure \
-    --include core::result::_::and_then --include core::option::_::map_or
+    --include core::result::_::and_then --include core::option::_::map_or \
+    --include core::option::_::map --include core::option::_::map_or_else
 launch HostProbe 0 feelite \
     --start-from crate::eval::eval_host --no-dedup-serialized-ast \
     --opaque 'crate::slot_map::SlotHasher' \
@@ -1696,7 +1701,7 @@ linear_args=(
     --include crate::eval::failure::subset_stop --opaque crate::eval::failure::_::from \
     --include crate::eval::state::Evaluation --include crate::eval::state::StepBudget \
     --include crate::eval::state::StepRefusal --include crate::eval::state::_::spend_step \
-    --include crate::eval::state::_::new --include crate::eval::state::MAX_STEPS \
+    --include crate::eval::state::_::new \
     "${number_repr_args[@]}" --include crate::number::_::clone \
     --include crate::number::render_segments::DigitDomain \
     --include crate::number::render_segments::_::clone \
@@ -1742,7 +1747,7 @@ linear_named_args+=(--include core::iter::traits::iterator::Iterator::map
     --include core::iter::adapters::map::Map)
 launch LinearStringNamed 0 feelite "${linear_named_args[@]}" "${linear_opaque_index[@]}"
 launch CollectionIndexCallees 0 feelite --no-dedup-serialized-ast --opaque crate \
-    --start-from crate::eval::collection_size_limit --include crate::eval::collection_size_limit \
+    --start-from crate::eval::collection_depth_limit --include crate::eval::collection_depth_limit \
     --start-from crate::iteration::iteration_output::_::check_value \
     --include crate::iteration::iteration_output::Size \
     --include crate::iteration::iteration_output::_::check_value \
@@ -1750,7 +1755,7 @@ launch CollectionIndexCallees 0 feelite --no-dedup-serialized-ast --opaque crate
     --start-from crate::value::_::with_layout --include crate::value::_::with_layout \
     --start-from crate::value::_::as_slice --include crate::value::_::as_slice \
     --include crate::value::Value --include crate::value::Collection --include crate::value::CollectionBacking \
-    --include crate::value::ValueLayout --include crate::value::LayoutUse --include crate::value::SizeLimit \
+    --include crate::value::ValueLayout --include crate::value::LayoutUse --include crate::value::DepthLimit \
     --include crate::value::Kinds --include crate::value::ValueKind \
     --include crate::value::_::kind --include crate::value::_::union \
     --include crate::value::_::eq "${number_repr_args[@]}" \
@@ -1760,21 +1765,20 @@ launch CollectionIndexCallees 0 feelite --no-dedup-serialized-ast --opaque crate
     --include crate::value::_::layout --include crate::value::_::empty \
     --include crate::value::_::scalar --include crate::value::_::ATOM_BYTES \
     --include crate::value::_::push_checked --include crate::value::_::with_child_size \
-    --include crate::value::_::check_size --include crate::value::_::child_size \
+    --include crate::value::_::check_depth --include crate::value::_::child_size \
     --include crate::value::_::push_sized --include crate::value::_::append \
     --include core::str::_::_::call_once \
     --include crate::number::LOGICAL_NUMBER_BYTES --include crate::number::_::public_domain \
-    --include crate::limits::MAX_VALUE_ITEMS --include crate::limits::MAX_VALUE_DEPTH \
-    --include crate::limits::MAX_VALUE_STRING_BYTES --include crate::limits::MAX_VALUE_BYTES \
+    --include crate::limits::MAX_VALUE_DEPTH \
     --include crate::diagnostic::Span --include crate::eval::failure::EvaluationFailure \
     --start-from crate::value::_::empty
 launch LinearInterval 0 feelite "${linear_args[@]}" "${linear_opaque_index[@]}" \
     --include crate::eval::iteration_operation \
     --include crate::eval::truth --include crate::eval::truth_value \
     --include crate::eval::builtin_collection::_::new \
-    --include crate::eval::builtin_collection::_::with_capacity \
     --include crate::eval::builtin_collection::_::push \
-    --include crate::eval::builtin_collection::_::finish
+    --include crate::eval::builtin_collection::_::finish \
+    --include crate::eval::state::_::list_from
 launch LinearIndex 0 feelite "${linear_args[@]}" \
     --include feelite_decnum::fixed_index::FixedI64 \
     --include crate::number::_::exact_operand \
@@ -1849,14 +1853,14 @@ launch AggregateCaller 0 feelite "${caller_args[@]}" \
     --include crate::eval::builtin_aggregate::_::improves \
     --include crate::comparison::compare_strings \
     --include crate::eval::builtin_aggregate::mode --include crate::eval::builtin_aggregate::numeric_runs \
-    --include crate::iteration::iteration_output::Size --include crate::iteration::iteration_output::_::new \
-    --include crate::iteration::iteration_output::_::check_value --include crate::iteration::iteration_output::_::check_child_layout \
-    --include crate::iteration::iteration_output::_::collection_layout --include crate::eval::collection_size_limit \
-    --include crate::value::SizeLimit --include crate::value::_::push_checked --include crate::value::_::with_child_size \
-    --include crate::value::_::check_size --include crate::value::_::child_size --include crate::value::_::push_sized \
+    --include crate::eval::state::_::list --include crate::eval::state::_::list_from \
+    --include crate::eval::state::_::spend_memory --include crate::eval::state::memory_diagnostic \
+    --include crate::eval::collection_depth_limit --include crate::value::_::push \
+    --include crate::value::DepthLimit --include crate::value::_::push_checked --include crate::value::_::with_child_size \
+    --include crate::value::_::check_depth --include crate::value::_::child_size --include crate::value::_::push_sized \
     --include crate::value::_::append --include crate::value::_::eq --include crate::value::_::ATOM_BYTES \
-    --include crate::number::LOGICAL_NUMBER_BYTES --include crate::limits::MAX_VALUE_ITEMS \
-    --include crate::limits::MAX_VALUE_DEPTH --include crate::limits::MAX_VALUE_STRING_BYTES --include crate::limits::MAX_VALUE_BYTES \
+    --include crate::number::LOGICAL_NUMBER_BYTES \
+    --include crate::limits::MAX_VALUE_DEPTH \
     --include core::str::_::_::call_once
 launch ProgramProbe 0 feelite \
     --start-from crate::program::Program::evaluate_value --start-from crate::program::Program::evaluate_prepared_value \
@@ -1872,6 +1876,7 @@ launch ProgramProbe 0 feelite \
     --include crate::outcome::ValueEvaluationError --include crate::outcome::EvaluationOutcome --include crate::outcome::RuntimeFailure \
     --include crate::evaluation_context::_::new \
     --include crate::environment::Environment --include crate::environment::EnvironmentIdentity --include crate::environment::PreparedInput \
+    --include crate::environment::EvaluationLimits \
     --include crate::environment::PreparedInputData \
     --include crate::value::Value --include crate::value::Collection --include crate::value::CollectionBacking --include crate::value::FunctionValue \
     --include feelite_decnum::DecimalScale \
@@ -2007,6 +2012,7 @@ launch LexerProbe 0 feelite \
 launch CompiledProbe 0 feelite \
     --no-dedup-serialized-ast --start-from crate::environment::Environment::compile \
     --start-from crate::program::Program::source --opaque crate --include crate::environment::Environment \
+    --include crate::environment::EvaluationLimits \
     --include crate::environment::EnvironmentIdentity --include crate::environment::_::compile \
     --include crate::environment::_::compile_with_options --include crate::environment::_::parse \
     --include crate::program::parse_input --include crate::program::ParsedExpression \

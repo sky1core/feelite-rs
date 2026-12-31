@@ -365,7 +365,11 @@ mod tests {
             let crate::EvaluationOutcome::Value(value) = outcome else {
                 panic!("{expr}: {outcome:?}");
             };
-            assert_eq!(value.to_json().unwrap(), expected.as_bytes(), "{expr}");
+            assert_eq!(
+                value.to_json(usize::MAX).unwrap(),
+                expected.as_bytes(),
+                "{expr}"
+            );
         }
     }
 

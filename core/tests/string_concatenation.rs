@@ -5,7 +5,12 @@ use feelite::{Environment, EvaluationContext, EvaluationOutcome, RuntimeFailure,
 // Cancellation prevents concatenation from producing a result.
 #[test]
 fn concatenation_checks_result_shape_and_independent_cancellation() {
-    let env = Environment::new(["x"]).unwrap();
+    let env = Environment::new(["x"])
+        .unwrap()
+        .with_evaluation_limits(feelite::EvaluationLimits {
+            memory_bytes: 60_000,
+            ..Default::default()
+        });
     let program = env.compile("x+x").unwrap();
     let text = "한😀a".repeat(3_500);
     assert_eq!(text.len(), 28_000);

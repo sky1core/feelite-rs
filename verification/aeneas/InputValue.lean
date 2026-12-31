@@ -56,15 +56,58 @@ theorem function_flag (reads : ReadsContents) {item : Value} {layout : ValueLayo
     cases Result.ok_injective run
     rfl
 
-def SizeAllowed (item : Value) : Prop :=
-  ∃ layout, item.layout = .ok layout ∧ layout.check_size = .ok (.Ok ())
+open host_shapes (ShapeMatch)
 
-def Matches (shape : Shape) (item : Value) (result : Bool) : Prop :=
-  ∃ plan, shape.plan_match item = .ok plan ∧ plan.conforms = .ok result
+def Traverses : ShapeMatch → Prop
+  | .List _ _ | .Context _ _ _ => True
+  | .Invalid | .Valid => False
 
-theorem accepted_iff (reads : ReadsContents) (shape : Shape) (item : Value) :
-    shape.check_prepared_value item = .ok (.Ok ()) ↔
-      hasFunction item = false ∧ SizeAllowed item ∧ Matches shape item true := by
+def Admitted (plan : ShapeMatch) (usage : value.LayoutUse) (cap : Usize) : Prop :=
+  ¬ Traverses plan ∨ ∃ units, eval.data_units usage.items usage.bytes = .ok units ∧ units ≤ cap
+
+def Exceeds (plan : ShapeMatch) (usage : value.LayoutUse) (cap : Usize) : Prop :=
+  Traverses plan ∧ ∃ units, eval.data_units usage.items usage.bytes = .ok units ∧ cap < units
+
+theorem conforms (plan : ShapeMatch) (usage : value.LayoutUse) (cap : Usize)
+    (admitted : Admitted plan usage cap) (fits : Bool) (matched : plan.matches = .ok fits) :
+    plan.conforms usage cap = .ok (if fits then .Ok () else .Err .InvalidValue) := by
+  rcases admitted with flat | ⟨units, measured, within⟩
+  · cases plan <;> cases fits <;> simp_all [Traverses, ShapeMatch.conforms, Std.bind_ok]
+  · have allowed : ¬ cap.val < units.val := not_lt_of_ge within
+    cases plan <;> cases fits <;> simp [ShapeMatch.conforms, Std.bind_ok, measured, allowed, matched]
+
+theorem exceeds (plan : ShapeMatch) (usage : value.LayoutUse) (cap : Usize)
+    (large : Exceeds plan usage cap) :
+    plan.conforms usage cap = .ok (.Err .ResourceLimit) := by
+  obtain ⟨recursive, units, measured, over⟩ := large
+  cases plan <;> simp_all [Traverses, ShapeMatch.conforms, Std.bind_ok]
+
+theorem conforms_ok (plan : ShapeMatch) (usage : value.LayoutUse) (cap : Usize)
+    (run : plan.conforms usage cap = .ok (.Ok ())) :
+    Admitted plan usage cap ∧ plan.matches = .ok true := by
+  cases plan <;> simp only [ShapeMatch.conforms, Std.bind_ok, Bool.false_eq_true, ↓reduceIte] at run
+  case Invalid | Valid =>
+    obtain ⟨matched, read, rest⟩ := unbind run
+    cases matched
+    · simp at rest
+    · exact ⟨.inl (by simp [Traverses]), read⟩
+  all_goals
+    obtain ⟨units, measured, rest⟩ := unbind run
+    by_cases over : cap < units
+    · simp [over] at rest
+    · rw [ite_eq_right over] at rest
+      obtain ⟨matched, read, result⟩ := unbind rest
+      cases matched
+      · simp at result
+      · exact ⟨.inr ⟨units, measured, le_of_not_gt over⟩, read⟩
+
+def Matches (shape : Shape) (item : Value) (cap : Usize) (result : Bool) : Prop :=
+  ∃ layout plan, item.layout = .ok layout ∧ shape.plan_match item = .ok plan ∧
+    Admitted plan layout.usage cap ∧ plan.matches = .ok result
+
+theorem accepted_iff (reads : ReadsContents) (shape : Shape) (item : Value) (cap : Usize) :
+    shape.check_prepared_value item cap = .ok (.Ok ()) ↔
+      hasFunction item = false ∧ Matches shape item cap true := by
   constructor
   · intro run
     unfold Shape.check_prepared_value at run
@@ -73,106 +116,44 @@ theorem accepted_iff (reads : ReadsContents) (shape : Shape) (item : Value) :
     | true => simp [flag] at rest
     | false =>
       simp only [flag, Bool.false_eq_true, ite_false] at rest
-      obtain ⟨size, test, check⟩ := unbind rest
-      cases size with
-      | Err e =>
-        simp [core.result.Result.map_err, core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok,
-          Shape.check_prepared_value.closure.Insts.CoreOpsFunctionFnOnceTupleSizeLimitBindingError.call_once,
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual] at check
-      | Ok u =>
-        cases u
-        refine ⟨(function_flag reads read).symm.trans flag, ⟨layout, read, test⟩, ?_⟩
-        simp only [core.result.Result.map_err, core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok] at check
-        obtain ⟨plan, build, tail⟩ := unbind check
-        obtain ⟨allowed, decision, outcome⟩ := unbind tail
-        cases allowed
-        · simp at outcome
-        · exact ⟨plan, build, decision⟩
-  · rintro ⟨noFn, ⟨layout, read, fits⟩, ⟨plan, build, yes⟩⟩
+      obtain ⟨plan, build, tail⟩ := unbind rest
+      obtain ⟨admit, matched⟩ := conforms_ok plan layout.usage cap tail
+      exact ⟨(function_flag reads read).symm.trans flag, layout, plan, read, build, admit, matched⟩
+  · rintro ⟨noFn, layout, plan, read, build, admit, matched⟩
     simp only [Shape.check_prepared_value, read, Std.bind_ok, function_flag reads read,
-      noFn, Bool.false_eq_true, ite_false, fits]
-    simp only [core.result.Result.map_err, core.result.Result.Insts.CoreOpsTry.branch,
-      Std.bind_ok, build, yes, ite_true]
+      noFn, Bool.false_eq_true, build, conforms plan layout.usage cap admit true matched,
+      ↓reduceIte]
 
-def OverSize (item : Value) : Prop :=
-  ∃ layout strings total, item.layout = .ok layout ∧
-    limits.MAX_VALUE_STRING_BYTES = .ok strings ∧ limits.MAX_VALUE_BYTES = .ok total ∧
-    (layout.height > limits.MAX_VALUE_DEPTH ∨ layout.usage.items > limits.MAX_VALUE_ITEMS ∨
-      layout.usage.largest_string > strings ∨ layout.usage.bytes > total)
+inductive Refusal (shape : Shape) (item : Value) (cap : Usize) : BindingError → Prop
+  | data (clean : hasFunction item = false) (layout : ValueLayout) (plan : ShapeMatch)
+      (read : item.layout = .ok layout) (build : shape.plan_match item = .ok plan)
+      (large : Exceeds plan layout.usage cap) : Refusal shape item cap .ResourceLimit
+  | function (has : hasFunction item = true) (layout : ValueLayout)
+      (read : item.layout = .ok layout) : Refusal shape item cap .InvalidValue
+  | mismatch (clean : hasFunction item = false) (bad : Matches shape item cap false) :
+      Refusal shape item cap .InvalidValue
 
-theorem exceeds {item : Value} (large : OverSize item) :
-    ∃ layout reason, item.layout = .ok layout ∧ layout.check_size = .ok (.Err reason) := by
-  obtain ⟨layout, strings, total, read, stringMax, byteMax, over⟩ := large
-  refine ⟨layout, ?_⟩
-  simp only [value.ValueLayout.check_size, stringMax, byteMax, Std.bind_ok]
-  split_ifs with depth count length bytes
-  · exact ⟨_, read, rfl⟩
-  · exact ⟨_, read, rfl⟩
-  · exact ⟨_, read, rfl⟩
-  · exact ⟨_, read, rfl⟩
-  · exact False.elim (by tauto)
-
-inductive Refusal (shape : Shape) (item : Value) : BindingError → Prop
-  | size (large : OverSize item) (clean : hasFunction item = false)
-      (matchesShape : Matches shape item true) : Refusal shape item .ResourceLimit
-  | invalid (fits : SizeAllowed item) (bad : hasFunction item = true ∨ Matches shape item false) :
-      Refusal shape item .InvalidValue
-
-theorem rejected (reads : ReadsContents) {shape : Shape} {item : Value} {reason : BindingError}
-    (bad : Refusal shape item reason) : shape.check_prepared_value item = .ok (.Err reason) := by
+theorem rejected (reads : ReadsContents) {shape : Shape} {item : Value} {cap : Usize} {reason : BindingError}
+    (bad : Refusal shape item cap reason) : shape.check_prepared_value item cap = .ok (.Err reason) := by
   cases bad with
-  | size large clean =>
-    obtain ⟨_, _, read, exceeded⟩ := exceeds large
-    simp [Shape.check_prepared_value, read, function_flag reads read, clean, exceeded,
-      core.result.Result.map_err, core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok,
-      Shape.check_prepared_value.closure.Insts.CoreOpsFunctionFnOnceTupleSizeLimitBindingError.call_once,
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
-  | invalid fits bad =>
-    obtain ⟨layout, read, test⟩ := fits
-    simp only [Shape.check_prepared_value, read, function_flag reads read, Std.bind_ok]
-    rcases bad with funValue | ⟨plan, build, mismatch⟩
-    · simp only [funValue, ite_true]
-    · cases hasFunction item <;> simp [test, build, mismatch, core.result.Result.map_err,
-        core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
+  | data clean layout plan read build large =>
+    simp only [Shape.check_prepared_value, read, Std.bind_ok, function_flag reads read, clean,
+      Bool.false_eq_true, ite_false, build, exceeds plan layout.usage cap large]
+  | function has layout read =>
+    simp only [Shape.check_prepared_value, read, Std.bind_ok, function_flag reads read, has,
+      ↓reduceIte]
+  | mismatch clean bad =>
+    obtain ⟨layout, plan, read, build, admit, matched⟩ := bad
+    simp only [Shape.check_prepared_value, read, Std.bind_ok, function_flag reads read, clean,
+      Bool.false_eq_true, ite_false, build, conforms plan layout.usage cap admit false matched]
 
-private theorem defined_shift (x : Usize) (y : I32) (lo : 0 ≤ y.val)
-    (hi : y.val < (System.Platform.numBits : Int)) :
-    ∃ n, (x <<< y : Result Usize) = .ok n := by
-  have step := Usize.ShiftLeft_IScalar_spec x y lo hi
-  cases run : (x <<< y : Result Usize) with
-  | ret z => exact ⟨z, rfl⟩
-  | vis _ _ => simp only [run, WP.spec_vis] at step
-  | div => simp only [run, WP.spec_div] at step
-
-def StringLength : Prop :=
-  ∀ s : Str, ∃ n, core.str.Str.len s = .ok n ∧ n.val = s.val.length
-
-theorem oversized_string (reads : ReadsContents) (len : StringLength)
-    (text : alloc.rcs.arc.Arc Str) (shape : Shape) (valid : Matches shape (.String text) true) :
-    ∃ limit, limits.MAX_VALUE_STRING_BYTES = .ok limit ∧
-      (limit.val < text.val.val.length → Refusal shape (.String text) .ResourceLimit) := by
-  have bits := System.Platform.numBits_eq
-  obtain ⟨strings, cap⟩ : ∃ n, limits.MAX_VALUE_STRING_BYTES = .ok n := by
-    unfold limits.MAX_VALUE_STRING_BYTES
-    apply defined_shift
-    · decide
-    · change (10 : Int) < (System.Platform.numBits : Int)
-      omega
-  obtain ⟨total, byteMax⟩ : ∃ n, limits.MAX_VALUE_BYTES = .ok n := by
-    unfold limits.MAX_VALUE_BYTES
-    apply defined_shift
-    · decide
-    · change (20 : Int) < (System.Platform.numBits : Int)
-      omega
-  refine ⟨strings, cap, fun large => .size ?_ rfl valid⟩
-  obtain ⟨n, measure, size⟩ := len text.val
-  unfold ReadsContents at reads
-  have exceeds : n > strings := by
-    change strings.val < n.val
-    rwa [size]
-  simp only [OverSize, Value.layout, reads, Std.bind_ok, measure, ValueLayout.scalar,
-    value.LayoutUse.scalar]
-  exact ⟨_, _, _, rfl, cap, byteMax, .inr (.inr (.inl exceeds))⟩
+theorem accepted_without_traversal (reads : ReadsContents) (shape : Shape) (item : Value)
+    (layout : ValueLayout) (cap : Usize) (plan : ShapeMatch)
+    (clean : hasFunction item = false) (read : item.layout = .ok layout)
+    (build : shape.plan_match item = .ok plan) (flat : ¬ Traverses plan)
+    (matched : plan.matches = .ok true) :
+    shape.check_prepared_value item cap = .ok (.Ok ()) :=
+  (accepted_iff reads shape item cap).2 ⟨clean, layout, plan, read, build, .inl flat, matched⟩
 
 variable {env : Environment} {ctx : Lookup env} {table : ShapeTable ctx}
   {T I : Type} {it : InputIt T I} {input : T} {cur next : I}
@@ -182,16 +163,16 @@ theorem accept_row (reads : ReadsContents) (before : Prefix it input ctx table c
     (step : it.iteratorInst.next cur = .ok (some (key, item), next))
     (found : ctx.Slot key i) (fresh : ¬ Present seen i)
     (idx : table.values.val[i.val]? = some shape)
-    (clean : hasFunction item = false) (fits : SizeAllowed item) (valid : Matches shape item true) :
+    (clean : hasFunction item = false) (valid : Matches shape item env.evaluation_limits.data_units true) :
     Prefix it input ctx table next ((i, item) :: seen) :=
-  before.accept step found fresh idx ((accepted_iff reads shape item).2 ⟨clean, fits, valid⟩)
+  before.accept step found fresh idx ((accepted_iff reads shape item env.evaluation_limits.data_units).2 ⟨clean, valid⟩)
 
 theorem refuse_row (reads : ReadsContents) (memory : MapCalls)
     (before : Prefix it input ctx table cur seen)
     (step : it.iteratorInst.next cur = .ok (some (key, item), next))
     (found : ctx.Slot key i) (fresh : ¬ Present seen i)
     (idx : table.values.val[i.val]? = some shape)
-    {reason : BindingError} (bad : Refusal shape item reason) :
+    {reason : BindingError} (bad : Refusal shape item env.evaluation_limits.data_units reason) :
     Environment.prepare_input it env input = .ok (.Err reason) := by
   have reached := (prefix_result memory before).1
   obtain ⟨s, pos, fail, _⟩ := ((serve reached ctx table step).2 i found).2 fresh
@@ -201,13 +182,13 @@ theorem refuse_row (reads : ReadsContents) (memory : MapCalls)
 
 theorem stored_values (reads : ReadsContents) (before : Prefix it input ctx table cur seen) :
     ∀ binding ∈ seen, ∃ s, table.values.val[binding.1.val]? = some s ∧
-      hasFunction binding.2 = false ∧ SizeAllowed binding.2 ∧ Matches s binding.2 true := by
+      hasFunction binding.2 = false ∧ Matches s binding.2 env.evaluation_limits.data_units true := by
   induction before with
   | start => simp
   | accept before step found fresh idx valid ih =>
     intro binding present
     rcases List.mem_cons.mp present with rfl | prior
-    · exact ⟨_, idx, (accepted_iff reads _ _).1 valid⟩
+    · exact ⟨_, idx, (accepted_iff reads _ _ _).1 valid⟩
     · exact ih binding prior
 
 end
@@ -220,4 +201,4 @@ end Feelite.PrepareInput
 #print axioms Feelite.PrepareInput.accept_row
 #print axioms Feelite.PrepareInput.refuse_row
 #print axioms Feelite.PrepareInput.stored_values
-#print axioms Feelite.PrepareInput.oversized_string
+#print axioms Feelite.PrepareInput.accepted_without_traversal

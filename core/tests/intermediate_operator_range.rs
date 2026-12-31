@@ -37,7 +37,7 @@ fn rounding_operators_leave_intermediate_magnitude_to_final_publication() {
     let root = format!("sqrt(4*{a}*{a}+0.8*{a}+1)");
     let source = format!("{{r:{root}, pair:[r-2*{m}, r/2-{m}]}}.pair");
     let value = compile(&source).unwrap().evaluate_value().unwrap();
-    let text = String::from_utf8(value.to_json().unwrap()).unwrap();
+    let text = String::from_utf8(value.to_json(usize::MAX).unwrap()).unwrap();
     assert!(
         [
             "[-0.0000000000000000001,0]",

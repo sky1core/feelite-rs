@@ -19,37 +19,17 @@ open ProgramProof
 noncomputable section
 
 open LinearExactExtract.eval.source_eval (evaluate step run_next)
-open PowerBudgetExtract.eval.state (MAX_OPERATION_UNITS)
-open private start_machine start_budget machineAt cast_zero vec_index from ExactStack
+open environment (EvaluationLimits)
 
 theorem cancelled_before_operands (take : ProgramTake) (p : Program) (i : Inputs p)
-    (ctx : EvaluationContext) (n : Usize) (cost : MAX_OPERATION_UNITS = .ok n)
+    (ctx : EvaluationContext) (limits : EvaluationLimits) (configured : limitsOf p.environment = .ok limits)
     (e l r : Expr) (a b : Number) (poll : Polls)
     (compiled : LinearProgram.lower e = .ok p.program)
     (root : e.kind = .Binary .Divide l r) (lhs : l.kind = .Number a)
     (rhs : r.kind = .Number b) (check : poll ctx = .ok true) :
-    Program.evaluate_with_context.observed poll p none ctx = .ok (.Err .Cancelled) := by
-  rw [ExactStack.lowering e l r .Divide (toStr "/") a b root lhs rhs rfl] at compiled
-  let copy := LinearExactExtract.number.Number.Insts.CoreCloneClone.clone
-  change Std.bind (copy a) (fun a' =>
-    Std.bind (copy b) (fun b' => .ok (ExactStack.binaryProgram e.span .Divide (toStr "/") a' b'))) =
-      .ok p.program at compiled
-  obtain ⟨a', _, rest⟩ := NumberStorageProof.bind_returned compiled
-  obtain ⟨b', _, packed⟩ := NumberStorageProof.bind_returned rest
-  have program := (Result.ok_injective packed).symm
-  let s := start i ctx n
-  have raw : evaluate.answer.observed poll s p.program =
-      .ok (.Err (.Runtime .Cancelled), s) := by
-    rw [program, evaluate.answer.observed_start, start_machine, start_budget]
-    simp only [Std.bind_ok]
-    rw [run_next.answer.observed_next]
-    simp only [step.observed, ExactStack.binaryProgram, machineAt, cast_zero, Std.lift, Std.bind_ok,
-      vec_index, show (0#usize).val = 0 by scalar_tac, List.getElem?_cons_zero,
-      LinearExactExtract.eval.state.StepBudget.spend_step.observed, show poll s.context = .ok true from check, ite_true,
-      Std.uncurry_apply_pair, ExactStack.refusal_cancelled, core.result.Result.Insts.CoreOpsTry.branch,
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, core.convert.FromSame.from,
-      bind_tc_ok]
-  exact (returned take poll p i ctx n cost).2.2.2 (StackDelivery.stopped raw)
+    Program.evaluate_with_context.observed poll p none ctx = .ok (.Err .Cancelled) :=
+  (returned take poll p i ctx limits configured).2.2.2
+    (cancelled p i ctx limits poll e l r .Divide (toStr "/") a b compiled root lhs rhs rfl check)
 
 open ExactStack (lowering binaryProgram)
 open BinaryExtract.eval (operate_binary)
@@ -90,30 +70,31 @@ private theorem literal_division {p : Program} {e l r : Expr} {a b : Number}
   exact ⟨by simpa only [ea, eb] using (Result.ok_injective packed).symm, sameA, sameB⟩
 
 theorem rejected_division (take : ProgramTake) (p : Program) (i : Inputs p)
-    (ctx : EvaluationContext) (n : Usize) (cost : MAX_OPERATION_UNITS = .ok n)
+    (ctx : EvaluationContext) (limits : EvaluationLimits) (configured : limitsOf p.environment = .ok limits)
     {e l r : Expr} {a b : Number} (poll : Polls)
     (compiled : LinearProgram.lower e = .ok p.program)
     (root : e.kind = .Binary .Divide l r) (lhs : l.kind = .Number a)
     (rhs : r.kind = .Number b) (entered : poll ctx = .ok false)
+    (leftSteps : Usize) (charged : Usize.checked_sub limits.steps 1#usize = some leftSteps)
     (copies : WideCopyValue ∨ IsNarrow a ∧ IsNarrow b)
     (code message : Str)
-    (rejected : operate_binary (start i ctx n) p.program.origin.span .Divide (.Number a) (.Number b) =
-      .ok (.Err (numeric p.program.origin.span (toStr "/") code message), start i ctx n)) :
+    (rejected : operate_binary (start i ctx limits) p.program.origin.span .Divide (.Number a) (.Number b) =
+      .ok (.Err (numeric p.program.origin.span (toStr "/") code message), start i ctx limits)) :
     ∃ d, ProgramProof.Reports d (toStr "/") i.source.source_id p.program.origin.span code ∧
       Program.evaluate_with_context.observed poll p none ctx = .ok (.Ok (.NullWithError d)) := by
   obtain ⟨layout, left, right⟩ := literal_division compiled root lhs rhs copies
   have span : p.program.origin.span = e.span := by rw [layout]; rfl
-  have step : evaluate.answer.observed poll (start i ctx n) p.program =
-      .ok (.Err (numeric p.program.origin.span (toStr "/") code message), start i ctx n) := by
-    conv => lhs; rw [layout, ExactStack.compute_copied poll _ _ _ _ _ _ entered left right, ← span]
+  have step : evaluate.answer.observed poll (start i ctx limits) p.program limits.steps =
+      .ok (.Err (numeric p.program.origin.span (toStr "/") code message), start i ctx limits) := by
+    conv => lhs; rw [layout, ExactStack.compute_copied poll _ limits.steps leftSteps _ _ _ _ _ entered charged left right, ← span]
     exact rejected
   have result := (StackDelivery.failed step).1
   let raw : Diagnostic :=
     ⟨p.program.origin.span, .Borrowed code, toStr "/", message, none, toStr "DMN-1.6/numeric-semantics"⟩
-  have inner : OutcomeCall.eval.evaluate_host_aware_from_state.observed poll (start i ctx n) p.program =
+  have inner : OutcomeCall.eval.evaluate_host_aware_from_state.observed poll (start i ctx limits) p.program limits.steps =
       .ok (.Ok (.NullWithError raw)) := by
     simpa [OutcomeDelivery.withError, start, ProgramProof.initial, raw] using result
-  exact ⟨ProgramProof.mark i.source.source_id raw, ⟨rfl, rfl, rfl, rfl⟩, (returned take poll p i ctx n cost).2.1 _ inner⟩
+  exact ⟨ProgramProof.mark i.source.source_id raw, ⟨rfl, rfl, rfl, rfl⟩, (returned take poll p i ctx limits configured).2.1 _ inner⟩
 
 private def firstSlot (value : RestatementView.Pointer) : WideSlots :=
   ⟨Array.make 8#usize (some value :: List.replicate 7 none), 1#usize⟩
@@ -210,6 +191,9 @@ def QuotientReturns (p : Program) (a b : Number) : Prop :=
       SelectsNarrow (toFixed d) ∨
         (∀ w, SumBoundary.storageChoice d = .ok (some (.Wide w)) → StoreReturnsFor w)
 
+private def divisionLimit (p : Program) (i : Inputs p) (e : Expr) : Diagnostic :=
+  mark i.source.source_id (ExactStack.limit e.span (toStr "/"))
+
 def Checks.observed : Prop :=
   ProgramProof.SlotsTake →
   feelite.Feelite.DivisionCorePremises.Contracts →
@@ -222,15 +206,17 @@ def Checks.observed : Prop :=
     e.kind = .Binary .Divide l r → l.kind = .Number a → r.kind = .Number b →
     poll ctx = .ok reply →
     let out := Program.evaluate_with_context.observed poll p none ctx
-    match reply with
-    | false =>
-      (WideReads ∨ IsNarrow a ∧ IsNarrow b) → (WideCopyValue ∨ IsNarrow a ∧ IsNarrow b) →
-      (∀ d, Feelite.BinaryArithmetic.divisionKernel (mode p) a b = .ok (.Ok d) →
-        ¬ SelectsNarrow (toFixed d) → WideNewValue ∧ WideCopyValue ∧ WideReads) →
-        ProgramResult p i a b
-          (fun n => Run (QuotientReturns p a b) out (· = .Ok (.Value (.Number n))))
-          (fun d => Run (QuotientReturns p a b) out (· = .Ok (.NullWithError d)))
-    | true => out = .ok (.Err .Cancelled)
+    ∃ limits, limitsOf p.environment = .ok limits ∧
+      match reply, Usize.checked_sub limits.steps 1#usize with
+      | true, _ => out = .ok (.Err .Cancelled)
+      | false, none => out = .ok (.Err (.Diagnostic (divisionLimit p i e)))
+      | false, some _ =>
+        (WideReads ∨ IsNarrow a ∧ IsNarrow b) → (WideCopyValue ∨ IsNarrow a ∧ IsNarrow b) →
+        (∀ d, Feelite.BinaryArithmetic.divisionKernel (mode p) a b = .ok (.Ok d) →
+          ¬ SelectsNarrow (toFixed d) → WideNewValue ∧ WideCopyValue ∧ WideReads) →
+          ProgramResult p i a b
+            (fun n => Run (QuotientReturns p a b) out (· = .Ok (.Value (.Number n))))
+            (fun d => Run (QuotientReturns p a b) out (· = .Ok (.NullWithError d)))
 
 def Checks.context : Prop :=
   ProgramProof.SlotsTake →
@@ -244,15 +230,17 @@ def Checks.context : Prop :=
     e.kind = .Binary .Divide l r → l.kind = .Number a → r.kind = .Number b →
     EvaluationContext.is_cancelled ctx = .ok reply →
     let out := Program.evaluate_with_context p none ctx
-    match reply with
-    | false =>
-      (WideReads ∨ IsNarrow a ∧ IsNarrow b) → (WideCopyValue ∨ IsNarrow a ∧ IsNarrow b) →
-      (∀ d, Feelite.BinaryArithmetic.divisionKernel (mode p) a b = .ok (.Ok d) →
-        ¬ SelectsNarrow (toFixed d) → WideNewValue ∧ WideCopyValue ∧ WideReads) →
-        ProgramResult p i a b
-          (fun n => Run (QuotientReturns p a b) out (· = .Ok (.Value (.Number n))))
-          (fun d => Run (QuotientReturns p a b) out (· = .Ok (.NullWithError d)))
-    | true => out = .ok (.Err .Cancelled)
+    ∃ limits, limitsOf p.environment = .ok limits ∧
+      match reply, Usize.checked_sub limits.steps 1#usize with
+      | true, _ => out = .ok (.Err .Cancelled)
+      | false, none => out = .ok (.Err (.Diagnostic (divisionLimit p i e)))
+      | false, some _ =>
+        (WideReads ∨ IsNarrow a ∧ IsNarrow b) → (WideCopyValue ∨ IsNarrow a ∧ IsNarrow b) →
+        (∀ d, Feelite.BinaryArithmetic.divisionKernel (mode p) a b = .ok (.Ok d) →
+          ¬ SelectsNarrow (toFixed d) → WideNewValue ∧ WideCopyValue ∧ WideReads) →
+          ProgramResult p i a b
+            (fun n => Run (QuotientReturns p a b) out (· = .Ok (.Value (.Number n))))
+            (fun d => Run (QuotientReturns p a b) out (· = .Ok (.NullWithError d)))
 
 def Checks.basic : Prop :=
   ProgramProof.SlotsTake →
@@ -267,11 +255,18 @@ def Checks.basic : Prop :=
     (WideReads ∨ IsNarrow a ∧ IsNarrow b) → (WideCopyValue ∨ IsNarrow a ∧ IsNarrow b) →
     (∀ d, Feelite.BinaryArithmetic.divisionKernel (mode p) a b = .ok (.Ok d) →
       ¬ SelectsNarrow (toFixed d) → WideNewValue ∧ WideCopyValue ∧ WideReads) →
-    ProgramResult p i a b
-      (fun n => Run (QuotientReturns p a b) (Program.evaluate p) (· = .Ok (.Value (.Number n))) ∧
-        Run (QuotientReturns p a b) (Program.evaluate_value p) (· = .Ok (.Number n)))
-      (fun d => Run (QuotientReturns p a b) (Program.evaluate p) (· = .Ok (.NullWithError d)) ∧
-        Run (QuotientReturns p a b) (Program.evaluate_value p) (· = .Err (.Diagnostic d)))
+    ∃ limits, limitsOf p.environment = .ok limits ∧
+      match Usize.checked_sub limits.steps 1#usize with
+      | none =>
+        let d := divisionLimit p i e
+        Program.evaluate p = .ok (.Err (.Diagnostic d)) ∧
+          Program.evaluate_value p = .ok (.Err (.Runtime (.Diagnostic d)))
+      | some _ =>
+        ProgramResult p i a b
+          (fun n => Run (QuotientReturns p a b) (Program.evaluate p) (· = .Ok (.Value (.Number n))) ∧
+            Run (QuotientReturns p a b) (Program.evaluate_value p) (· = .Ok (.Number n)))
+          (fun d => Run (QuotientReturns p a b) (Program.evaluate p) (· = .Ok (.NullWithError d)) ∧
+            Run (QuotientReturns p a b) (Program.evaluate_value p) (· = .Err (.Diagnostic d)))
 
 def Checks.observedFromWords : Prop :=
   ProgramProof.SlotsTake →
@@ -284,15 +279,17 @@ def Checks.observedFromWords : Prop :=
     e.kind = .Binary .Divide l r → l.kind = .Number a → r.kind = .Number b →
     poll ctx = .ok reply →
     let out := Program.evaluate_with_context.observed poll p none ctx
-    match reply with
-    | false =>
-      (WideReads ∨ IsNarrow a ∧ IsNarrow b) → (WideCopyValue ∨ IsNarrow a ∧ IsNarrow b) →
-      (∀ d, Feelite.BinaryArithmetic.divisionKernel (mode p) a b = .ok (.Ok d) →
-        ¬ SelectsNarrow (toFixed d) → WideNewValue ∧ WideCopyValue ∧ WideReads) →
-        ProgramResult p i a b
-          (fun n => Run (QuotientReturns p a b) out (· = .Ok (.Value (.Number n))))
-          (fun d => Run (QuotientReturns p a b) out (· = .Ok (.NullWithError d)))
-    | true => out = .ok (.Err .Cancelled)
+    ∃ limits, limitsOf p.environment = .ok limits ∧
+      match reply, Usize.checked_sub limits.steps 1#usize with
+      | true, _ => out = .ok (.Err .Cancelled)
+      | false, none => out = .ok (.Err (.Diagnostic (divisionLimit p i e)))
+      | false, some _ =>
+        (WideReads ∨ IsNarrow a ∧ IsNarrow b) → (WideCopyValue ∨ IsNarrow a ∧ IsNarrow b) →
+        (∀ d, Feelite.BinaryArithmetic.divisionKernel (mode p) a b = .ok (.Ok d) →
+          ¬ SelectsNarrow (toFixed d) → WideNewValue ∧ WideCopyValue ∧ WideReads) →
+          ProgramResult p i a b
+            (fun n => Run (QuotientReturns p a b) out (· = .Ok (.Value (.Number n))))
+            (fun d => Run (QuotientReturns p a b) out (· = .Ok (.NullWithError d)))
 
 def Checks.contextFromWords : Prop :=
   ProgramProof.SlotsTake →
@@ -305,15 +302,17 @@ def Checks.contextFromWords : Prop :=
     e.kind = .Binary .Divide l r → l.kind = .Number a → r.kind = .Number b →
     EvaluationContext.is_cancelled ctx = .ok reply →
     let out := Program.evaluate_with_context p none ctx
-    match reply with
-    | false =>
-      (WideReads ∨ IsNarrow a ∧ IsNarrow b) → (WideCopyValue ∨ IsNarrow a ∧ IsNarrow b) →
-      (∀ d, Feelite.BinaryArithmetic.divisionKernel (mode p) a b = .ok (.Ok d) →
-        ¬ SelectsNarrow (toFixed d) → WideNewValue ∧ WideCopyValue ∧ WideReads) →
-        ProgramResult p i a b
-          (fun n => Run (QuotientReturns p a b) out (· = .Ok (.Value (.Number n))))
-          (fun d => Run (QuotientReturns p a b) out (· = .Ok (.NullWithError d)))
-    | true => out = .ok (.Err .Cancelled)
+    ∃ limits, limitsOf p.environment = .ok limits ∧
+      match reply, Usize.checked_sub limits.steps 1#usize with
+      | true, _ => out = .ok (.Err .Cancelled)
+      | false, none => out = .ok (.Err (.Diagnostic (divisionLimit p i e)))
+      | false, some _ =>
+        (WideReads ∨ IsNarrow a ∧ IsNarrow b) → (WideCopyValue ∨ IsNarrow a ∧ IsNarrow b) →
+        (∀ d, Feelite.BinaryArithmetic.divisionKernel (mode p) a b = .ok (.Ok d) →
+          ¬ SelectsNarrow (toFixed d) → WideNewValue ∧ WideCopyValue ∧ WideReads) →
+          ProgramResult p i a b
+            (fun n => Run (QuotientReturns p a b) out (· = .Ok (.Value (.Number n))))
+            (fun d => Run (QuotientReturns p a b) out (· = .Ok (.NullWithError d)))
 
 def Checks.basicFromWords : Prop :=
   ProgramProof.SlotsTake →
@@ -327,11 +326,18 @@ def Checks.basicFromWords : Prop :=
     (WideReads ∨ IsNarrow a ∧ IsNarrow b) → (WideCopyValue ∨ IsNarrow a ∧ IsNarrow b) →
     (∀ d, Feelite.BinaryArithmetic.divisionKernel (mode p) a b = .ok (.Ok d) →
       ¬ SelectsNarrow (toFixed d) → WideNewValue ∧ WideCopyValue ∧ WideReads) →
-    ProgramResult p i a b
-      (fun n => Run (QuotientReturns p a b) (Program.evaluate p) (· = .Ok (.Value (.Number n))) ∧
-        Run (QuotientReturns p a b) (Program.evaluate_value p) (· = .Ok (.Number n)))
-      (fun d => Run (QuotientReturns p a b) (Program.evaluate p) (· = .Ok (.NullWithError d)) ∧
-        Run (QuotientReturns p a b) (Program.evaluate_value p) (· = .Err (.Diagnostic d)))
+    ∃ limits, limitsOf p.environment = .ok limits ∧
+      match Usize.checked_sub limits.steps 1#usize with
+      | none =>
+        let d := divisionLimit p i e
+        Program.evaluate p = .ok (.Err (.Diagnostic d)) ∧
+          Program.evaluate_value p = .ok (.Err (.Runtime (.Diagnostic d)))
+      | some _ =>
+        ProgramResult p i a b
+          (fun n => Run (QuotientReturns p a b) (Program.evaluate p) (· = .Ok (.Value (.Number n))) ∧
+            Run (QuotientReturns p a b) (Program.evaluate_value p) (· = .Ok (.Number n)))
+          (fun d => Run (QuotientReturns p a b) (Program.evaluate p) (· = .Ok (.NullWithError d)) ∧
+            Run (QuotientReturns p a b) (Program.evaluate_value p) (· = .Err (.Diagnostic d)))
 
 private theorem ResultAt.map {op id span k a b accept reject accept' reject'}
     (h : ResultAt op id span k a b accept reject)
@@ -398,12 +404,13 @@ private theorem stored_quotient_witness {r : ℚ} (fit : Fits 76 r)
 private theorem complete (take : ProgramTake) (division : feelite.Feelite.DivisionCorePremises.Contracts)
     (storage : NumberStorageSpec.ExactStoreContracts DecimalClassificationProved.Calls)
     (text : Text) (projection : Projection)
-    (p : Program) (i : Inputs p) (ctx : EvaluationContext) (n : Usize)
-    (cost : MAX_OPERATION_UNITS = .ok n) (poll : Polls)
+    (p : Program) (i : Inputs p) (ctx : EvaluationContext) (limits : EvaluationLimits)
+    (configured : limitsOf p.environment = .ok limits) (poll : Polls)
     {e l r : Expr} {a b : Number} (scale : (scaleOf p.environment).val ≤ 38)
     (compiled : LinearProgram.lower e = .ok p.program)
     (root : e.kind = .Binary .Divide l r) (lhs : l.kind = .Number a) (rhs : r.kind = .Number b)
     (entered : poll ctx = .ok false)
+    (leftSteps : Usize) (charged : Usize.checked_sub limits.steps 1#usize = some leftSteps)
     (reads : WideReads ∨ IsNarrow a ∧ IsNarrow b)
     (copies : WideCopyValue ∨ IsNarrow a ∧ IsNarrow b)
     (content : ∀ d, BinaryArithmetic.divisionKernel (mode p) a b = .ok (.Ok d) →
@@ -429,12 +436,13 @@ private theorem complete (take : ProgramTake) (division : feelite.Feelite.Divisi
       · exact .inr ⟨read, copied⟩
       · exact .inl narrow
     · exact .inl narrow
-  have output := result take division digits text projection p i ctx n cost e l r a b poll
+  have output := result take division digits text projection p i ctx limits configured e l r a b poll
     scale compiled root lhs rhs entered input
     (fun d checked => ⟨storage.2, fun w wide =>
       let h := content d checked (wide_of_selected storage wide)
       ⟨h.1, h.2.1⟩⟩)
     (fun d _ checked wide => (content d checked (wide_of_selected storage wide)).2.2)
+  simp only [charged] at output
   have returns (h : QuotientReturns p a b) : ∃ answer, out = .ok answer := by
     apply output.2
     refine ⟨h.1, h.2.1, ?_⟩
@@ -457,15 +465,15 @@ private theorem complete (take : ProgramTake) (division : feelite.Feelite.Divisi
   refine ⟨?_, ?_, ?_⟩
   · intro zeroDivisor
     have run := BinaryArithmetic.division_by_zero digits.classification.search text
-      (start i ctx n) span a b zeroDivisor reads
-    obtain ⟨_, _, ran⟩ := rejected_division take p i ctx n cost poll compiled root lhs rhs
-      entered copies _ _ run
+      (start i ctx limits) span a b zeroDivisor reads
+    obtain ⟨_, _, ran⟩ := rejected_division take p i ctx limits configured poll compiled root lhs rhs
+      entered leftSteps charged copies _ _ run
     exact (returned ⟨_, ran⟩).elim
   · intro nonzero modeExact infinite
     have run := BinaryArithmetic.nonterminating digits.classification.search text division
-      (start i ctx n) span a b modeExact nonzero infinite reads
-    obtain ⟨_, _, ran⟩ := rejected_division take p i ctx n cost poll compiled root lhs rhs
-      entered copies _ _ run
+      (start i ctx limits) span a b modeExact nonzero infinite reads
+    obtain ⟨_, _, ran⟩ := rejected_division take p i ctx limits configured poll compiled root lhs rhs
+      entered leftSteps charged copies _ _ run
     exact (returned ⟨_, ran⟩).elim
   intro nz finite
   obtain ⟨q, quotient⟩ := DivisionPrecision.quotient_exists (mode p) (value (stored a) / value (stored b)) finite
@@ -489,10 +497,18 @@ private theorem complete (take : ProgramTake) (division : feelite.Feelite.Divisi
 
 theorem observed : Checks.observed := by
   intro take division storage text projection p i ctx e l r a b poll reply scale compiled root lhs rhs check
-  obtain ⟨n, cost⟩ := units
+  obtain ⟨limits, configured⟩ := limits_available p.environment
+  refine ⟨limits, configured, ?_⟩
+  have take := ProgramProof.program_take_of_slots take
   cases reply with
-  | true => exact cancelled_before_operands (ProgramProof.program_take_of_slots take) p i ctx n cost e l r a b poll compiled root lhs rhs check
-  | false => exact complete (ProgramProof.program_take_of_slots take) division storage text projection p i ctx n cost poll scale compiled root lhs rhs check
+  | true => exact cancelled_before_operands take p i ctx limits configured e l r a b poll compiled root lhs rhs check
+  | false =>
+    cases charged : Usize.checked_sub limits.steps 1#usize
+    · exact (returned take poll p i ctx limits configured).2.2.1 _
+        (step_refused text p i ctx limits poll e l r .Divide (toStr "/") a b compiled root lhs rhs rfl check charged)
+    rename_i leftSteps
+    exact complete take division storage text projection p i ctx limits configured poll scale compiled root lhs rhs
+      check leftSteps charged
 
 theorem context : Checks.context := by
   intro take division storage text projection p i ctx reply e l r a b scale compiled root lhs rhs check
@@ -523,15 +539,21 @@ theorem basic : Checks.basic := by
   intro take division storage text projection unset viewed heap p i e l r a b scale compiled root lhs rhs
     reads copies content
   obtain ⟨ctx, created, _, check⟩ := fresh unset viewed heap
-  have answer := context take division storage text projection p i ctx false e l r a b
-    scale compiled root lhs rhs check reads copies content
+  obtain ⟨limits, configured, answer⟩ :=
+    context take division storage text projection p i ctx false e l r a b scale compiled root lhs rhs check
   have evaluated : Program.evaluate p = Program.evaluate_with_context p none ctx := by
     simp only [Program.evaluate, created, Std.bind_ok]
   rw [← evaluated] at answer
-  apply programResult_iff.mpr
-  exact ResultAt.map (programResult_iff.mp answer)
-    (fun m h => ⟨h, project_run h ((value_only p).1 (.Number m))⟩)
-    (fun d h => ⟨h, project_run h ((value_only p).2.1 d)⟩)
+  refine ⟨limits, configured, ?_⟩
+  cases charged : Usize.checked_sub limits.steps 1#usize
+  · have refusal : Program.evaluate p = .ok (.Err (.Diagnostic (divisionLimit p i e))) := by
+      simpa only [charged] using answer
+    exact ⟨refusal, (value_only p).2.2 _ refusal⟩
+  · simp only [charged] at answer
+    apply programResult_iff.mpr
+    exact ResultAt.map (programResult_iff.mp (answer reads copies content))
+      (fun m h => ⟨h, project_run h ((value_only p).1 (.Number m))⟩)
+      (fun d h => ⟨h, project_run h ((value_only p).2.1 d)⟩)
 
 theorem observedFromWords : Checks.observedFromWords :=
   fun take c text projection storage => observed take (DivisionStorage.Core.contracts c) storage text projection

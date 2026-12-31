@@ -6,7 +6,7 @@ namespace Feelite.ProgramPower
 
 open Aeneas Aeneas.Std
 open BoundarySpec DecimalStorage
-open PowerBudgetExtract.eval.state (Evaluation MAX_OPERATION_UNITS)
+open PowerBudgetExtract.eval.state (Evaluation)
 open PowerOperation (Ended)
 open PowerCompletion (Correct)
 open PowerBinary (reports)
@@ -15,6 +15,7 @@ open PowerDiagnostics (Text)
 open BinaryExtract.eval (operate_binary)
 open OperandCall.value (Value)
 open ProgramExtract
+open environment (EvaluationLimits)
 open program (Program)
 open evaluation_context (EvaluationContext)
 open ProgramProof
@@ -59,42 +60,41 @@ open private Feelite.PowerBinary.simulation_returns from PowerLoop
 
 def Computed (span : Span) (s : Scale) (a b : Number) (v : Evaluation) (e : Ended) : Prop :=
   Correct (fun _ => false) span (some a) (some b) s e ∧
-    ∃ n left slots, MAX_OPERATION_UNITS = .ok n ∧
-      LinkedPower.operate v.wide_slots (fun _ => false) span (some a) (some b) s n = .ok ((e, left), slots) ∧
+    ∃ left slots, LinkedPower.operate v.wide_slots (fun _ => false) span (some a) (some b) s v.operations = .ok ((e, left), slots) ∧
       ValidSlots slots
 
 def ComputeTarget : Prop :=
-  Contracts → ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (n : Usize) (a b : Number),
-    MAX_OPERATION_UNITS = .ok n → PowerScaleInputs.Selected (scaleOf p.environment) →
+  Contracts → ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (limits : EvaluationLimits) (a b : Number),
+    PowerScaleInputs.Selected (scaleOf p.environment) →
     EvaluationContext.is_cancelled ctx = .ok false →
-    let v := start i ctx n
+    let v := start i ctx limits
     let span := p.program.origin.span
     PowerRead (some a) (some b) →
-    (NoWide v.wide_slots (fun _ => false) span (some a) (some b) v.automatic_scale n ∨ StoreValue) →
-    Run (PowerReturns v.wide_slots (StoreReturnsAt v.wide_slots) (fun _ => false) span (some a) (some b) v.automatic_scale n)
+    (NoWide v.wide_slots (fun _ => false) span (some a) (some b) v.automatic_scale v.operations ∨ StoreValue) →
+    Run (PowerReturns v.wide_slots (StoreReturnsAt v.wide_slots) (fun _ => false) span (some a) (some b) v.automatic_scale v.operations)
       (operate_binary v span .Power (.Number a) (.Number b))
       (fun (reply, out) =>
         ∃ e left, Computed span v.automatic_scale a b v e ∧ PowerBinary.StateAfter v out left ∧
           reports span (toStr "**") reply e)
 
 theorem compute : ComputeTarget := by
-  intro c p i ctx n a b cost scale clear v span reads content
+  intro c p i ctx limits a b scale clear v span reads content
   have kernel := PowerAgreement.premises c.scan c.stageStd c.digitsRPosition c.digitsMapOr c.writerRPosition
     ⟨c.padding.fromU32Holds, c.padding.kernel⟩
     c.scale c.first c.stageCmp c.stageOrd c.divisionCmp c.mul c.carry c.borrow c.orderingCopyWithin c.widen
-  have init := create none ctx (scaleOf p.environment) n cost
+  have init := create none ctx (scaleOf p.environment) limits
   have valid : ValidSlots v.wide_slots := by
     change (0#usize).val < 8
     decide
   have complete := PowerCompletion.complete c.text c.integers c.exponents c.powerLibrary
     kernel c.gap c.units ⟨PowerPreparation.classification_contracts c.classification.1, c.classification.2⟩
     c.stageStd (CoreByteSearch.premise c.coreRPosition)
-    (start := initial ctx (scaleOf p.environment) .Div empty n) c.checked scale init
-    (PowerAccountResults.Accounted.nil _ n) (fun _ => false) span (some a) (some b)
+    (start := initial ctx (scaleOf p.environment) .Div empty limits) c.checked scale init
+    (PowerAccountResults.Accounted.nil _ limits.data_units) (fun _ => false) span (some a) (some b)
     valid reads content
   have test : PowerAccountSpend.Checked v false := clear
   have replay {e left slots}
-      (run : LinkedPower.operate v.wide_slots (fun _ => false) span (some a) (some b) v.automatic_scale n =
+      (run : LinkedPower.operate v.wide_slots (fun _ => false) span (some a) (some b) v.automatic_scale v.operations =
         .ok ((e, left), slots)) :
       ∃ reply, operate_binary v span .Power (.Number a) (.Number b) =
         .ok (reply, {v with operations := left, wide_slots := slots}) ∧ reports span (toStr "**") reply e := by
@@ -114,7 +114,7 @@ theorem compute : ComputeTarget := by
     obtain ⟨validOut, _, correct⟩ := complete.1 _ run
     obtain ⟨reply', returned, report⟩ := replay run
     cases Result.ok_injective (evaluated.symm.trans returned)
-    exact ⟨e, left, ⟨correct, n, left, slots, cost, run, validOut⟩, ⟨rfl, validOut⟩, report⟩
+    exact ⟨e, left, ⟨correct, left, slots, run, validOut⟩, ⟨rfl, validOut⟩, report⟩
   · intro returns
     obtain ⟨⟨⟨e, left⟩, slots⟩, run⟩ := complete.2 returns
     obtain ⟨reply, returned, _⟩ := replay run

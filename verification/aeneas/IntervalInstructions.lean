@@ -38,10 +38,10 @@ def afterOutlined (s : Evaluation) (m : Machine) (b : StepBudget)
     .ok (.Err failure, s, m, budget)
   | .Ok () => do
     let pc ← m.pc + 1#u32
-    let (r, updated) ← step_outlined p {m with pc} site instr
+    let (r, state, updated) ← step_outlined s p {m with pc} site instr
     match r with
-    | .Ok () => .ok (.Ok .Continue, s, updated, budget)
-    | .Err failure => .ok (.Err failure, s, updated, budget)
+    | .Ok () => .ok (.Ok .Continue, state, updated, budget)
+    | .Err failure => .ok (.Err failure, state, updated, budget)
 
 theorem step_beginIteration (s : Evaluation) (p : LinearProgram)
     (m : Machine) (b : StepBudget) (site : Site) (dest id : U32) (operand : Operand)
@@ -61,7 +61,7 @@ theorem step_beginIteration (s : Evaluation) (p : LinearProgram)
     funext pc
     congr 1
     funext output
-    rcases output with ⟨outcome, updated⟩
+    rcases output with ⟨outcome, state, updated⟩
     cases outcome with
     | Ok u =>
       cases u
@@ -89,7 +89,7 @@ theorem step_iterationNext (s : Evaluation) (p : LinearProgram)
     funext pc
     congr 1
     funext output
-    rcases output with ⟨outcome, updated⟩
+    rcases output with ⟨outcome, state, updated⟩
     cases outcome with
     | Ok u =>
       cases u
@@ -99,17 +99,17 @@ theorem step_iterationNext (s : Evaluation) (p : LinearProgram)
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
         core.convert.FromSame.from]
 
-theorem outlined_admitted {s : Evaluation} {p : LinearProgram}
+theorem outlined_admitted {s state : Evaluation} {p : LinearProgram}
     {m advanced updated : Machine} {before after : StepBudget} {site : Site} {instr : Outlined}
     {pc : U32} {outcome : Outcome Unit}
     (instruction : step s p m before = afterOutlined s m before p site instr)
     (spent : before.spend_step s.context = .ok (.Ok (), after))
     (next : (m.pc + 1#u32 : Result U32) = .ok pc)
     (advancedAt : advanced = {m with pc})
-    (ran : step_outlined p advanced site instr = .ok (outcome, updated)) :
+    (ran : step_outlined s p advanced site instr = .ok (outcome, state, updated)) :
     step s p m before = .ok ((match outcome with
       | .Ok () => .Ok .Continue
-      | .Err error => .Err error), s, updated, after) := by
+      | .Err error => .Err error), state, updated, after) := by
   subst advanced
   rw [instruction]
   cases outcome with
@@ -149,7 +149,7 @@ theorem guard_exhausted (b : StepBudget) (ctx : EvaluationContext)
   | none => rfl
   | some left => simp only [sub] at bound; scalar_tac
 
-theorem begin_firstRow (p : LinearProgram) (m readSrc readEnd bound : Machine)
+theorem begin_firstRow (s : Evaluation) (p : LinearProgram) (m readSrc readEnd bound : Machine)
     (site : Site) (point : IterationSite) (dest id : U32) (operand : Operand)
     (first item : Value) (ending : Option (Span × Value)) (opened queued : Iteration)
     (rows : alloc.vec.Vec Iteration)
@@ -164,8 +164,8 @@ theorem begin_firstRow (p : LinearProgram) (m readSrc readEnd bound : Machine)
     (next : opened.next = .ok (some item, queued))
     (write : readEnd.write point.binding item = .ok bound)
     (push : alloc.vec.Vec.push bound.iterations queued = .ok rows) :
-    step_outlined p m site (.BeginIteration dest operand id) =
-      .ok (.Ok (), {bound with iterations := rows}) := by
+    step_outlined s p m site (.BeginIteration dest operand id) =
+      .ok (.Ok (), s, {bound with iterations := rows}) := by
   unfold iterationAt at slot
   cases stop : point.end with
   | none =>
@@ -180,7 +180,7 @@ theorem begin_firstRow (p : LinearProgram) (m readSrc readEnd bound : Machine)
     simp only [step_outlined, label, lift, slot, sourceRead, stop, read, openedAt,
       next, write, push, Std.bind_ok, Std.uncurry_apply_pair, core.result.Result.Insts.CoreOpsTry.branch]
 
-theorem next_bind (p : LinearProgram) (m read bound : Machine)
+theorem next_bind (s state : Evaluation) (p : LinearProgram) (m read bound : Machine)
     (site : Site) (point : IterationSite) (dest id : U32) (operand : Operand)
     (v item : Value) (row recorded queued : Iteration)
     (view : Slice Iteration) (restore : Slice Iteration → alloc.vec.Vec Iteration)
@@ -189,18 +189,18 @@ theorem next_bind (p : LinearProgram) (m read bound : Machine)
     (body : m.read p operand = .ok (v, read))
     (stack : alloc.vec.Vec.deref_mut read.iterations = (view, restore))
     (top : LinearIntervalExtract.core.slice.Slice.last_mut view = .ok (some row, replaceLast))
-    (record : row.record site.span v = .ok (.Ok false, recorded))
+    (record : row.record s site.span v = .ok (.Ok false, recorded, state))
     (next : recorded.next = .ok (some item, queued))
     (write : Machine.write {read with iterations := restore (replaceLast (some queued))}
       point.binding item = .ok bound) :
-    step_outlined p m site (.IterationNext dest operand id) =
-      .ok (.Ok (), {bound with pc := point.body}) := by
+    step_outlined s p m site (.IterationNext dest operand id) =
+      .ok (.Ok (), state, {bound with pc := point.body}) := by
   unfold iterationAt at slot
   simp only [step_outlined, lift, body, slot, stack, top, record, next, write,
     Std.bind_ok, Std.uncurry_apply_pair, core.result.Result.Insts.CoreOpsTry.branch,
     Bool.false_eq_true, ↓reduceIte]
 
-theorem next_complete (p : LinearProgram) (m read cleared finished : Machine)
+theorem next_complete (s recordedState finishedState : Evaluation) (p : LinearProgram) (m read cleared finished : Machine)
     (site : Site) (point : IterationSite) (dest id : U32) (operand : Operand)
     (v result : Value) (row recorded queued : Iteration)
     (view : Slice Iteration) (restore : Slice Iteration → alloc.vec.Vec Iteration)
@@ -209,20 +209,43 @@ theorem next_complete (p : LinearProgram) (m read cleared finished : Machine)
     (body : m.read p operand = .ok (v, read))
     (stack : alloc.vec.Vec.deref_mut read.iterations = (view, restore))
     (top : LinearIntervalExtract.core.slice.Slice.last_mut view = .ok (some row, replaceLast))
-    (record : row.record site.span v = .ok (.Ok false, recorded))
+    (record : row.record s site.span v = .ok (.Ok false, recorded, recordedState))
     (lastRow : recorded.next = .ok (none, queued))
     (pop : LinearIntervalExtract.alloc.vec.Vec.pop alloc.alloc.Global
       (restore (replaceLast (some queued))) = .ok (some queued, outer))
     (clear : Machine.write {read with iterations := outer} point.binding .Null = .ok cleared)
-    (finish : queued.finish = .ok result)
+    (finish : queued.finish recordedState site.span = .ok (.Ok result, finishedState))
     (write : cleared.write dest result = .ok finished) :
-    step_outlined p m site (.IterationNext dest operand id) = .ok (.Ok (), finished) := by
+    step_outlined s p m site (.IterationNext dest operand id) = .ok (.Ok (), finishedState, finished) := by
   unfold iterationAt at slot
   simp only [step_outlined, lift, body, slot, stack, top, record, lastRow, clear, pop, finish, write,
     Std.bind_ok, Std.uncurry_apply_pair, core.result.Result.Insts.CoreOpsTry.branch,
     core.option.Option.expect, Result.ofOption, Bool.false_eq_true, ↓reduceIte]
 
-theorem next_record_refused (p : LinearProgram) (m read : Machine)
+theorem next_finish_refused (s recordedState finishedState : Evaluation) (p : LinearProgram) (m read cleared : Machine)
+    (site : Site) (point : IterationSite) (dest id : U32) (operand : Operand)
+    (v : Value) (failure : Failure) (row recorded queued : Iteration)
+    (view : Slice Iteration) (restore : Slice Iteration → alloc.vec.Vec Iteration)
+    (replaceLast : Option Iteration → Slice Iteration) (outer : alloc.vec.Vec Iteration)
+    (slot : iterationAt p id point)
+    (body : m.read p operand = .ok (v, read))
+    (stack : alloc.vec.Vec.deref_mut read.iterations = (view, restore))
+    (top : LinearIntervalExtract.core.slice.Slice.last_mut view = .ok (some row, replaceLast))
+    (record : row.record s site.span v = .ok (.Ok false, recorded, recordedState))
+    (lastRow : recorded.next = .ok (none, queued))
+    (pop : LinearIntervalExtract.alloc.vec.Vec.pop alloc.alloc.Global
+      (restore (replaceLast (some queued))) = .ok (some queued, outer))
+    (clear : Machine.write {read with iterations := outer} point.binding .Null = .ok cleared)
+    (finish : queued.finish recordedState site.span = .ok (.Err failure, finishedState)) :
+    step_outlined s p m site (.IterationNext dest operand id) = .ok (.Err failure, finishedState, cleared) := by
+  unfold iterationAt at slot
+  simp only [step_outlined, lift, body, slot, stack, top, record, lastRow, clear, pop, finish,
+    Std.bind_ok, Std.uncurry_apply_pair, core.result.Result.Insts.CoreOpsTry.branch,
+    core.option.Option.expect, Result.ofOption, Bool.false_eq_true, ↓reduceIte,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+    core.convert.FromSame.from, bind_tc_ok]
+
+theorem next_record_refused (s state : Evaluation) (p : LinearProgram) (m read : Machine)
     (site : Site) (point : IterationSite) (dest id : U32) (operand : Operand)
     (v : Value) (row recorded : Iteration) (failure : Failure)
     (view : Slice Iteration) (restore : Slice Iteration → alloc.vec.Vec Iteration)
@@ -231,9 +254,9 @@ theorem next_record_refused (p : LinearProgram) (m read : Machine)
     (body : m.read p operand = .ok (v, read))
     (stack : alloc.vec.Vec.deref_mut read.iterations = (view, restore))
     (top : LinearIntervalExtract.core.slice.Slice.last_mut view = .ok (some row, replaceLast))
-    (record : row.record site.span v = .ok (.Err failure, recorded)) :
-    step_outlined p m site (.IterationNext dest operand id) =
-      .ok (.Err failure, {read with iterations := restore (replaceLast (some recorded))}) := by
+    (record : row.record s site.span v = .ok (.Err failure, recorded, state)) :
+    step_outlined s p m site (.IterationNext dest operand id) =
+      .ok (.Err failure, state, {read with iterations := restore (replaceLast (some recorded))}) := by
   unfold iterationAt at slot
   simp only [step_outlined, lift, body, slot, stack, top, record, Std.bind_ok, Std.uncurry_apply_pair,
     core.result.Result.Insts.CoreOpsTry.branch, core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
@@ -299,7 +322,7 @@ theorem next_exhausted (text : PowerDiagnostics.Text) (s : Evaluation) (p : Line
   simp only [afterOutlined, guard_exhausted b s.context poll empty, Std.bind_ok,
     Std.uncurry_apply_pair, refusal_limit text site p operation label]
 
-theorem begin_open_refused (p : LinearProgram) (m readSrc readEnd : Machine)
+theorem begin_open_refused (s : Evaluation) (p : LinearProgram) (m readSrc readEnd : Machine)
     (site : Site) (point : IterationSite) (dest id : U32) (operand : Operand)
     (first : Value) (ending : Option (Span × Value)) (failure : Failure)
     (slot : iterationAt p id point)
@@ -310,7 +333,7 @@ theorem begin_open_refused (p : LinearProgram) (m readSrc readEnd : Machine)
     (operation : Str) (label : site.operation.text p = .ok operation)
     (openedAt : LinearIntervalExtract.eval.source_eval.open_iteration point operation first ending =
       .ok (.Err failure)) :
-    step_outlined p m site (.BeginIteration dest operand id) = .ok (.Err failure, readEnd) := by
+    step_outlined s p m site (.BeginIteration dest operand id) = .ok (.Err failure, s, readEnd) := by
   unfold iterationAt at slot
   cases stop : point.end with
   | none =>

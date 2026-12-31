@@ -180,7 +180,7 @@ fn general_result_beside_unpublishable_candidates_is_the_publishable_one_or_over
     let source = "exp(0.000000000000000000000000000000000001)";
     match env.compile(source).unwrap().evaluate().unwrap() {
         EvaluationOutcome::Value(value) => assert_eq!(
-            value.to_json().unwrap(),
+            value.to_json(usize::MAX).unwrap(),
             b"1.000000000000000000000000000000000001"
         ),
         EvaluationOutcome::NullWithError(d) => {

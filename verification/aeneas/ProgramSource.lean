@@ -7,12 +7,12 @@ open Aeneas Aeneas.Std
 open ProgramExtract
 open program (Program SourceRecord)
 open evaluation_context (EvaluationContext ContextValue)
-open environment (Environment)
+open environment (Environment EvaluationLimits)
 open OutcomeCall.«syntax».ast (Expr)
 open LinearExactExtract.eval.linear (LinearProgram)
 open OperandCall.value (Value)
 open feelite.diagnostic (Diagnostic)
-open PowerBudgetExtract.eval.state (Evaluation MAX_OPERATION_UNITS)
+open PowerBudgetExtract.eval.state (Evaluation)
 
 noncomputable section
 
@@ -81,8 +81,8 @@ structure Inputs (p : Program) where
   environment : callbacksOf p.environment = .ok callbacks
   cloned : Copied source.source_id
 
-def start {p : Program} (i : Inputs p) (ctx : EvaluationContext) (n : Usize) : Evaluation :=
-  initial ctx (scaleOf p.environment) (modeOf p.environment) i.callbacks n
+def start {p : Program} (i : Inputs p) (ctx : EvaluationContext) (limits : EvaluationLimits) : Evaluation :=
+  initial ctx (scaleOf p.environment) (modeOf p.environment) i.callbacks limits
 
 theorem compiled_run {T : Type} {e : Expr} {p : Program}
     (compiled : LinearProgram.lower e = .ok p.program) (run : LinearProgram → Result T) :
@@ -108,18 +108,18 @@ def Relates (id : Label) (inside outside : Returned) : Prop :=
 
 theorem host_result (take : ProgramTake) (polls : PowerBudgetExtract.Polls)
     (p : Program) (i : Inputs p) (ctx : EvaluationContext)
-    (n : Usize) (cost : MAX_OPERATION_UNITS = .ok n)
+    (limits : EvaluationLimits) (configured : limitsOf p.environment = .ok limits)
     (reply : core.result.Result EvaluationOutcome RuntimeFailure)
-    (run : OutcomeCall.eval.evaluate_host_aware_from_state.observed polls (start i ctx n) p.program = .ok reply) :
+    (run : OutcomeCall.eval.evaluate_host_aware_from_state.observed polls (start i ctx limits) p.program limits.steps = .ok reply) :
     ∃ slots, ProgramExtract.eval.evaluate_host_aware.observed polls p.program none p.environment
       ctx (.new _) emptyWideSlots = .ok (reply, .new _, slots) := by
-  have projected := host take polls p.program none p.environment ctx n none i.callbacks
-    cost rfl i.environment
+  have projected := host take polls p.program none p.environment ctx limits none i.callbacks
+    configured rfl i.environment
   change (do
     let (r, registers, _) ← ProgramExtract.eval.evaluate_host_aware.observed polls p.program none
       p.environment ctx (.new _) emptyWideSlots
     .ok (r, registers)) = (do
-      let r ← OutcomeCall.eval.evaluate_host_aware_from_state.observed polls (start i ctx n) p.program
+      let r ← OutcomeCall.eval.evaluate_host_aware_from_state.observed polls (start i ctx limits) p.program limits.steps
       .ok (r, .new _)) at projected
   rw [run, Std.bind_ok] at projected
   obtain ⟨⟨r, regs, slots⟩, actual, same⟩ := NumberStorageProof.bind_returned projected
@@ -128,18 +128,18 @@ theorem host_result (take : ProgramTake) (polls : PowerBudgetExtract.Polls)
 
 theorem returned : ProgramTake → ∀ (polls : PowerBudgetExtract.Polls)
     (p : Program) (i : Inputs p) (ctx : EvaluationContext)
-    (n : Usize), MAX_OPERATION_UNITS = .ok n →
+    (limits : EvaluationLimits), limitsOf p.environment = .ok limits →
     Relates i.source.source_id
-      (OutcomeCall.eval.evaluate_host_aware_from_state.observed polls (start i ctx n) p.program)
+      (OutcomeCall.eval.evaluate_host_aware_from_state.observed polls (start i ctx limits) p.program limits.steps)
       (Program.evaluate_with_context.observed polls p none ctx) := by
-  intro take polls p i ctx n cost
+  intro take polls p i ctx limits configured
   have opt := i.borrowed
   unfold Viewed at opt
   have stamp := stamped p i
   unfold applySource at stamp
   unfold Relates
   refine ⟨?_, ?_, ?_, ?_⟩ <;> (first | intro x h | intro h) <;>
-    obtain ⟨_, run⟩ := host_result take polls p i ctx n cost _ h
+    obtain ⟨_, run⟩ := host_result take polls p i ctx limits configured _ h
   all_goals simp only [Program.evaluate_with_context.observed, Program.run.observed, core.option.Option.map,
     initial_evaluator, opt, run, Std.bind_ok, Std.uncurry_apply_pair, stamp]
 

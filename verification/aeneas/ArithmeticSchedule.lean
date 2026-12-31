@@ -6,7 +6,7 @@ namespace Feelite.NestedArithmetic
 open Aeneas Aeneas.Std
 open LinearArithmeticExtract.eval.linear (Instr Site LinearProgram)
 open LinearArithmeticExtract.eval.source_eval (Machine)
-open LinearArithmeticExtract.eval.state (StepBudget MAX_STEPS)
+open LinearArithmeticExtract.eval.state (StepBudget)
 open BoundarySpec (Outcome)
 open PowerBudgetExtract.eval.state (Evaluation)
 
@@ -86,21 +86,19 @@ theorem cancelled_at_guard {schedule program count first last e dest out code}
   obtain ⟨site, body, guard⟩ := guarded_position order instructions locations position beforeFinish
   exact cancelled_after visited site body guard cancelled
 
-theorem source_guard_admitted {schedule program count first last e dest out code}
+theorem guarded_position_admitted {schedule program count first last e dest out code}
     (visited : Prefix schedule program count first last)
     (order : Order e dest out code) (instructions : code.map Prod.fst <+: program.code.val)
     (locations : code.map Prod.snd <+: program.sites.val)
     (position : last.machine.pc.val = count) (beforeFinish : count < code.length)
-    (source : Source e src) (initial : StepBudget.new = .ok first.budget)
+    (available : count < first.budget.remaining.val)
     (active : schedule last.machine.pc last.state.context = .ok false) :
     ∃ next : StepBudget, next.remaining.val + 1 = last.budget.remaining.val ∧
       ∃ body : Machine → StepBudget → Result StepResult, scheduleStep schedule program last =
         (do let pc ← last.machine.pc + 1#u32; body { last.machine with pc } next) := by
-  obtain ⟨_, _, _, tree, _⟩ := sufficient source
-  have covering := (guard_room source tree order).2
-  have budget : first.budget.remaining = MAX_STEPS := by
-    exact congrArg StepBudget.remaining (Result.ok_injective initial).symm
-  have positive := visited.count_available beforeFinish (by rw [budget]; exact covering)
+  have positive : 0 < last.budget.remaining.val := by
+    have spent := visited.remaining
+    omega
   obtain ⟨site, body, guard⟩ := guarded_position order instructions locations position beforeFinish
   obtain ⟨next, debit, admitted⟩ := guard_admitted _ _ _ _ _ site body active positive
   exact ⟨next, debit, body, guard.trans admitted⟩

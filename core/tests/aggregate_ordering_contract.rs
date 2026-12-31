@@ -86,7 +86,11 @@ fn equal_numeric_representations_have_equal_numeric_results() {
         ("mode([2.0,1,2.00,1.00,0])", "[1,2]"),
     ] {
         let value = compile(source).unwrap().evaluate_value().unwrap();
-        assert_eq!(value.to_json().unwrap(), expected.as_bytes(), "{source}");
+        assert_eq!(
+            value.to_json(usize::MAX).unwrap(),
+            expected.as_bytes(),
+            "{source}"
+        );
     }
 
     // Equal numbers keep input order, so the result is the first one. Debug shows the exponent.

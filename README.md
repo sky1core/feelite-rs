@@ -98,7 +98,10 @@ For cancellation, call
 `program.evaluate_with_context(Some(&input), &context)`. Use `None` for a
 program without prepared input. `EvaluationContext::cancellable()` returns
 a context and a cancellation signal. Evaluation returns
-`RuntimeFailure::Cancelled` when it observes that the signal is set. Resource limits are fixed.
+`RuntimeFailure::Cancelled` when it observes that the signal is set. Set evaluation memory, steps, and data throughput with
+`Environment::with_evaluation_limits`. The defaults are 256 MiB, 100,000,000
+steps, and 104,857,600 data units. Values have a nesting limit of 512 and can
+contain any number of items or bytes. JSON encoding takes an output byte cap.
 
 A host function returns `HostCallReport::Success { value, warnings }` or
 `HostCallReport::Failure { warnings, error }` inside `Ok`. A callback that

@@ -103,16 +103,14 @@ def split_loop(fn):
 
 
 def lift_run(crate, fn, fresh):
-    check_source(fn, "f54c2a532a12a06f182b6d00df0712fe2c465dd3c9cd9f8c1995bcc423fbf7a3")
+    check_source(fn, "3758ed2a629c80a889383fb80db7f3fe1bb10ab920e07551d131cca06e986b27")
     head, stmt, loop, tail = split_loop(fn)
     body = fn["body"]["Structured"]
     slots = body["locals"]["locals"]
-    require(body["locals"]["arg_count"] == 3 and
+    require(body["locals"]["arg_count"] == 4 and
             [arg["name"] for arg in slots[1:5]] == ["state", "program", "machine", "budget"] and
             [arg["index"] for arg in slots[:5]] == list(range(5)), "run arguments")
-    require([kind(s) for s in head] == ["StorageLive", "StorageLive", "Call", "Borrowck"] and
-            head[0]["kind"] == {"StorageLive": 0} and
-            calls(crate, head) == ["feelite::eval::state::new"], "run setup")
+    require([s["kind"] for s in head] == [{"StorageLive": 0}], "run setup")
     require(calls(crate, loop) == ["feelite::eval::source_eval::step", "core::result::branch",
                                   "core::result::from_residual", "feelite::eval::source_eval::take_temp"],
             "run calls")
@@ -128,9 +126,7 @@ def lift_run(crate, fn, fresh):
     helper["item_meta"]["name"][-1] = label
     helper["item_meta"]["source_text"] = None
     carried = (1, 2, 3, 4)
-    helper["signature"]["inputs"].append(deepcopy(slots[4]["ty"]))
     helper_body = helper["body"]["Structured"]
-    helper_body["locals"]["arg_count"] = len(carried)
     item, = (v for v in crate["item_names"] if v["key"] == {"Fun": fn["def_id"]})
     crate["item_names"].append({"key": ident, "value": [*item["value"][:-1], label]})
     short_names = [v for v in crate["short_names"] if v["key"] == {"Fun": fn["def_id"]}]
@@ -145,10 +141,12 @@ def lift_run(crate, fn, fresh):
     def place(index):
         return {"kind": {"Local": index}, "ty": slots[index]["ty"]}
 
+    template = next(s["kind"]["Call"] for s in loop if kind(s) == "Call")
+
     def recurse(source):
         reference = {"kind": ident, "generics": {
             "regions": regions, "types": [], "const_generics": [], "trait_refs": []}}
-        operation = deepcopy(head[2]["kind"]["Call"])
+        operation = deepcopy(template)
         operation["dest"] = place(0)
         operation["call"]["func"] = {"Regular": reference}
         operation["call"]["args"] = [{"Move": place(i)} for i in carried]

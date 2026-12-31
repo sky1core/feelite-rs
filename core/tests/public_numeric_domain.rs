@@ -30,7 +30,7 @@ fn publication_rejects_unsupported_values_without_changing_intermediates() {
         .unwrap()
         .evaluate_value()
         .unwrap()
-        .to_json()
+        .to_json(usize::MAX)
         .unwrap();
     assert_eq!(got, tiny.as_bytes());
 }
@@ -40,8 +40,13 @@ fn publication_rejects_unsupported_values_without_changing_intermediates() {
 fn public_division_modes_keep_exact_and_rounded_results_distinct() {
     use feelite::{DivisionMode, Environment};
 
-    let value_text =
-        |program: feelite::Program| program.evaluate_value().unwrap().to_json().unwrap();
+    let value_text = |program: feelite::Program| {
+        program
+            .evaluate_value()
+            .unwrap()
+            .to_json(usize::MAX)
+            .unwrap()
+    };
     assert_eq!(value_text(compile("1 / 8").unwrap()), b"0.125");
     assert_eq!(
         match compile("1 / 3").unwrap().evaluate_value() {
@@ -79,7 +84,7 @@ fn public_numeric_text_accepts_the_plain_input_boundary_without_rounding() {
         Value::from_json(plain.as_bytes()).unwrap(),
         Value::from_tagged_json(tagged.as_bytes()).unwrap(),
     ] {
-        assert_eq!(value.to_json().unwrap(), plain.as_bytes());
+        assert_eq!(value.to_json(usize::MAX).unwrap(), plain.as_bytes());
     }
 
     let too_long = format!("{plain}0");
@@ -158,13 +163,13 @@ fn numeric_ingress_preserves_canonical_value_across_all_five_lanes() {
         let verify = |lane: &str, value: Value, check_plain| {
             if check_plain {
                 assert_eq!(
-                    value.to_json().unwrap(),
+                    value.to_json(usize::MAX).unwrap(),
                     canonical.as_bytes(),
                     "{lane}: {text}"
                 );
             }
             assert_eq!(
-                value.to_tagged_json().unwrap(),
+                value.to_tagged_json(usize::MAX).unwrap(),
                 canonical_wire.as_bytes(),
                 "{lane}: {text}"
             );
@@ -227,7 +232,7 @@ fn unsupported_numeric_literal_is_rejected_even_in_an_unselected_branch() {
         .unwrap()
         .evaluate_value()
         .unwrap();
-    assert_eq!(value.to_json().unwrap(), b"1");
+    assert_eq!(value.to_json(usize::MAX).unwrap(), b"1");
 }
 
 // Comparison orders exact intermediate numbers before
@@ -242,7 +247,7 @@ fn order_intermediates_when_decimal_alignment_exceeds_four_limbs() {
         "-0.001 > -(2*(10**37)*(10**37))",
     ] {
         let value = feelite::compile(source).unwrap().evaluate_value().unwrap();
-        assert_eq!(value.to_json().unwrap(), b"true", "{source}");
+        assert_eq!(value.to_json(usize::MAX).unwrap(), b"true", "{source}");
     }
 }
 

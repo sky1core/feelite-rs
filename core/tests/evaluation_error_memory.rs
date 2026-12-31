@@ -41,7 +41,7 @@ fn an_evaluator_reuses_wide_slots_after_a_division_error() {
         let EvaluationOutcome::Value(value) = outcome.unwrap() else {
             panic!("expected a numeric result");
         };
-        assert_eq!(value.to_json().unwrap(), large.as_bytes());
+        assert_eq!(value.to_json(usize::MAX).unwrap(), large.as_bytes());
         allocations
     };
 

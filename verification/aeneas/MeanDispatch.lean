@@ -22,17 +22,17 @@ open BoundarySpec (Span)
 open PowerBudgetExtract.eval.state (Evaluation)
 
 def emptyMedian : Prop :=
-  ∀ (slots : WideSlots) (values : Slice Value) (scale : DecimalScale) (span : Span) (op : Str),
+  ∀ (state : Evaluation) (values : Slice Value) (span : Span) (op : Str),
     values.val = [] →
-    evaluate slots (.Numeric .Median values) scale span op = .ok (.Ok .Null, slots)
+    evaluate state (.Numeric .Median values) span op = .ok (.Ok .Null, state)
 
 def middle_selectionOdd : Prop :=
-  ∀ (slots : WideSlots) (values : Slice Value) (scale : DecimalScale) (span : Span) (op : Str) high,
+  ∀ (state : Evaluation) (values : Slice Value) (span : Span) (op : Str) high,
     values.val ≠ [] → median_pair values = .ok (high, none) →
-    evaluate slots (.Numeric .Median values) scale span op =
+    evaluate state (.Numeric .Median values) span op =
       (do
         let n ← LinearExactExtract.number.Number.Insts.CoreCloneClone.clone high
-        .ok (.Ok (.Number n), slots))
+        .ok (.Ok (.Number n), state))
 
 noncomputable def medianEvenKernel (low high : feelite.number.Number) (scale : DecimalScale) :
     Result (core.result.Result feelite.feelite_decnum.fixed_exact.normalized.ExactDecimal
@@ -49,12 +49,12 @@ noncomputable def medianEvenKernel (low high : feelite.number.Number) (scale : D
     2#usize it (.Rounded two) scale
 
 def middle_selectionEven : Prop :=
-  ∀ slots (values : Slice Value) scale span op high low,
+  ∀ state (values : Slice Value) span op high low,
     values.val ≠ [] → median_pair values = .ok (high, some low) →
-    evaluate slots (.Numeric .Median values) scale span op =
-      (do
-        let r ← medianEvenKernel low high scale
-        SumBoundary.publishSum slots span op r)
+    evaluate state (.Numeric .Median values) span op =
+      SumDispatch.with_slots state (do
+        let r ← medianEvenKernel low high state.automatic_scale
+        SumBoundary.publishSum state.wide_slots span op r)
 
 noncomputable def median (slots : WideSlots) (values : Slice Value) (scale : DecimalScale)
     (span : Span) (op : Str) : BoundarySpec.SlotOutcome Value := do
@@ -69,9 +69,9 @@ noncomputable def median (slots : WideSlots) (values : Slice Value) (scale : Dec
 
 def Selected (kind : NumericAggregate)
     (calculate : WideSlots → Slice Value → DecimalScale → Span → Str → BoundarySpec.SlotOutcome Value) : Prop :=
-  ∀ slots (values : Slice Value) scale span op,
-    evaluate slots (.Numeric kind values) scale span op =
-      if values.val.length = 0 then .ok (.Ok .Null, slots) else calculate slots values scale span op
+  ∀ state (values : Slice Value) span op,
+    evaluate state (.Numeric kind values) span op =
+      if values.val.length = 0 then .ok (.Ok .Null, state) else SumDispatch.with_slots state (calculate state.wide_slots values state.automatic_scale span op)
 
 noncomputable def count (k : U64) : Result MeanQuotientRunSpec.Divisor := do
   let n ← StackExtract.core.num.nonzero.NonZeroU64NonZeroU64Inner.MIN
@@ -115,7 +115,7 @@ def Dispatch (kind : NumericAggregate) (compute : SumDispatch.Calculation) : Pro
             let (out, slots) ← compute t.wide_slots xs t.automatic_scale span op
             .ok (out, { t with wide_slots := slots })
 
-private theorem publish_mapped (slots : WideSlots) (span : Span) (op : Str)
+private theorem publish_mapped (state : Evaluation) (span : Span) (op : Str)
     (result : core.result.Result feelite.feelite_decnum.fixed_exact.normalized.ExactDecimal
       feelite.feelite_decnum.fixed_exact.normalized.FixedExactError) :
     (do
@@ -125,22 +125,25 @@ private theorem publish_mapped (slots : WideSlots) (span : Span) (op : Str)
       let branch ← core.result.Result.Insts.CoreOpsTry.branch r
       match branch with
       | .Continue value =>
-        let (stored, next) ← feelite.eval.numeric.store_exact slots span op value
+        let (stored, next) ← feelite.eval.numeric.store_exact state.wide_slots span op value
         let value ← core.result.Result.map StackExtract.Tuple.Insts.CoreOpsFunctionFnOnceTupleNumberValue stored ()
-        .ok (value, next)
+        .ok (value, { state with wide_slots := next })
       | .Break residual =>
         let rejected ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
           Value (core.convert.FromSame _) residual
-        .ok (rejected, slots)) = SumBoundary.publishSum slots span op result := by
-  simp only [SumBoundary.publishSum]
+        .ok (rejected, state)) =
+      SumDispatch.with_slots state (SumBoundary.publishSum state.wide_slots span op result) := by
+  simp only [SumDispatch.with_slots, SumBoundary.publishSum]
   cases result with
   | Ok d =>
-    simp only [core.result.Result.map_err, core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
+    simp only [core.result.Result.map_err, core.result.Result.Insts.CoreOpsTry.branch,
+      Std.bind_ok, Std.bind_assoc]
     refine congrArg (Std.bind _) (funext fun ⟨result, next⟩ => ?_)
+    simp only [Std.uncurry_apply_pair, Std.bind_ok]
     change Std.bind
       (core.result.Result.map StackExtract.Tuple.Insts.CoreOpsFunctionFnOnceTupleNumberValue result ())
-      (fun mapped => .ok (mapped, next)) =
-      .ok ((match result with | .Ok n => .Ok (.Number n) | .Err e => .Err e), next)
+      (fun mapped => .ok (mapped, { state with wide_slots := next })) =
+      .ok ((match result with | .Ok n => .Ok (.Number n) | .Err e => .Err e), { state with wide_slots := next })
     cases result <;> simp only [core.result.Result.map,
       StackExtract.Tuple.Insts.CoreOpsFunctionFnOnceTupleNumberValue,
       StackExtract.Tuple.Insts.CoreOpsFunctionFnOnceTupleNumberValue.call_once,
@@ -155,7 +158,7 @@ private theorem publish_mapped (slots : WideSlots) (span : Span) (op : Str)
       core.convert.FromSame.from, bind_tc_eq, Std.bind_assoc, Std.bind_ok, Std.uncurry_apply_pair]
 
 theorem emptyMedian_holds : emptyMedian := by
-  intro slots xs scale span op empty
+  intro state xs span op empty
   have notOne : Slice.len xs ≠ 1#usize := by
     intro h
     have len := congrArg UScalar.val h
@@ -163,52 +166,54 @@ theorem emptyMedian_holds : emptyMedian := by
   simp [evaluate, core.slice.Slice.is_empty, empty, notOne, SumDispatch.numericEq, Std.bind_ok]
 
 def Checks.average : Prop :=
-  ∀ slots (values : Slice Value) scale span op,
-    evaluate slots (.Numeric .Mean values) scale span op =
-      if values.val.length = 0 then .ok (.Ok .Null, slots) else mean slots values scale span op
+  ∀ state (values : Slice Value) span op,
+    evaluate state (.Numeric .Mean values) span op =
+      if values.val.length = 0 then .ok (.Ok .Null, state) else SumDispatch.with_slots state (mean state.wide_slots values state.automatic_scale span op)
 
 theorem average : Checks.average := by
-  intro slots xs scale span op
+  intro state xs span op
   by_cases one : Slice.len xs = 1#usize <;>
     simp only [evaluate, core.slice.Slice.is_empty, SumDispatch.numericEq, reduceCtorEq, Std.bind_ok,
       one, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq, mean, kernelMean, divisor, count,
-      SumDispatch.kernel, SumBoundary.publishSum, lift, Std.bind_assoc]
+      SumDispatch.kernel, SumDispatch.with_slots, lift, Std.bind_assoc]
   all_goals
     split
     · rfl
     · simp only [Std.bind_tc_eq, Std.bind_assoc]
       iterate 6 refine congrArg (Std.bind _) (funext fun _ => ?_)
-      exact publish_mapped slots span op _
+      exact publish_mapped state span op _
 
 def Checks.middle_selection : Prop := Selected .Median median
 
 theorem middle_selection : Checks.middle_selection := by
-  intro slots xs scale span op
+  intro state xs span op
   by_cases one : Slice.len xs = 1#usize <;>
     simp only [evaluate, core.slice.Slice.is_empty, SumDispatch.numericEq, reduceCtorEq, Std.bind_ok,
-      one, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq, median]
+      one, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq, median, SumDispatch.with_slots, Std.bind_assoc]
   all_goals
     split
     · rfl
     · refine congrArg (Std.bind _) (funext fun ⟨high, low⟩ => ?_)
       cases low with
-      | none => rfl
+      | none =>
+        simp only [Std.bind_assoc, Std.bind_ok, Std.uncurry_apply_pair]
       | some low =>
-        simp only [medianEvenKernel, Std.bind_assoc]
+        simp only [medianEvenKernel, Std.uncurry_apply_pair, Std.bind_assoc]
         iterate 4 refine congrArg (Std.bind _) (funext fun _ => ?_)
-        exact publish_mapped slots span op _
+        exact publish_mapped state span op _
 
 theorem middle_selectionOdd_holds : middle_selectionOdd := by
-  intro slots xs scale span op high nonempty picked
-  rw [middle_selection slots xs scale span op]
+  intro state xs span op high nonempty picked
+  rw [middle_selection state xs span op]
   have length : xs.val.length ≠ 0 := by simpa using nonempty
-  simp only [length, ↓reduceIte, median, picked, Std.bind_ok, Std.uncurry_apply_pair]
+  simp only [length, ↓reduceIte, median, picked, Std.bind_ok, Std.uncurry_apply_pair, SumDispatch.with_slots,
+    Std.bind_assoc]
 
 theorem middle_selectionEven_holds : middle_selectionEven := by
-  intro slots xs scale span op high low nonempty picked
-  rw [middle_selection slots xs scale span op]
+  intro state xs span op high low nonempty picked
+  rw [middle_selection state xs span op]
   have length : xs.val.length ≠ 0 := by simpa using nonempty
-  simp only [length, ↓reduceIte, median, picked, Std.bind_ok, Std.uncurry_apply_pair]
+  simp only [length, ↓reduceIte, median, picked, Std.bind_ok, Std.uncurry_apply_pair, SumDispatch.with_slots]
 
 def Checks.meanDispatch : Prop := Dispatch .Mean mean
 

@@ -253,7 +253,7 @@ def DriverReturns (returns : feelite.number.WideNumber → Prop)
 
 def DriveTargets (finish : Finish) (kernel : Stage) : Prop :=
   ∀ slots stops span operands q scale remaining,
-    ValidSlots slots → Requests operands q scale → scale.val ≤ 38 → remaining.val ≤ 2 ^ 20 →
+    ValidSlots slots → Requests operands q scale → scale.val ≤ 38 →
     let before := driveBeforeStorage kernel stops operands remaining
     let run := driveWith finish slots stops span operands remaining
     (NoWideStorage before operands.negative ∨ StoreValue) →

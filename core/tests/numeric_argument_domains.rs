@@ -53,7 +53,7 @@ fn wide_mean_treats_exactly_equal_spellings_alike() {
                 .unwrap();
             match program.evaluate_prepared(&input) {
                 Ok(EvaluationOutcome::Value(value)) => {
-                    assert_eq!(value.to_json().unwrap(), expected, "{source}");
+                    assert_eq!(value.to_json(usize::MAX).unwrap(), expected, "{source}");
                     true
                 }
                 Err(RuntimeFailure::Diagnostic(d)) if d.code == "RESOURCE_LIMIT" => false,

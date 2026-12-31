@@ -14,8 +14,8 @@ def replace(text, before, after, count=1):
 def observe(text):
     regions = []
     for name, called, target, count in (
-        ("eval.evaluate_host_aware", "eval.source_eval.evaluate\n",
-         "LinearExactExtract.eval.source_eval.evaluate.observed polls\n", 1),
+        ("eval.evaluate_host_aware", "eval.source_eval.evaluate e program registers steps",
+         "LinearExactExtract.eval.source_eval.evaluate.observed polls e program registers steps", 1),
         ("program.Program.run", "eval.evaluate_host_aware ",
          "eval.evaluate_host_aware.observed polls ", 2),
         ("program.Program.evaluate_with_context", "program.Program.run self",

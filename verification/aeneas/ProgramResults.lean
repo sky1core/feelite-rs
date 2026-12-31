@@ -7,12 +7,12 @@ open Aeneas Aeneas.Std
 open ProgramExtract
 open program (Program SourceRecord)
 open evaluation_context (EvaluationContext ContextValue)
-open environment (Environment)
+open environment (Environment EvaluationLimits)
 open OutcomeCall.«syntax».ast (Expr)
 open OperandCall.value (Value)
 open OperandCall.«syntax».ast (Op)
 open feelite.diagnostic (Diagnostic)
-open PowerBudgetExtract.eval.state (Evaluation MAX_OPERATION_UNITS)
+open PowerBudgetExtract.eval.state (Evaluation)
 
 noncomputable section
 
@@ -59,12 +59,12 @@ abbrev Full (id : Label) (e : Expr) (o : Operation) (a b : Number) (r : Returned
 
 def Checks.computed : Prop :=
   ∀ (_take : ProgramTake) (polls : Polls)
-    (p : Program) (i : Inputs p) (ctx : EvaluationContext) (n : Usize)
-    (_cost : MAX_OPERATION_UNITS = .ok n)
+    (p : Program) (i : Inputs p) (ctx : EvaluationContext) (limits : EvaluationLimits)
+    (_configured : limitsOf p.environment = .ok limits)
     {v : Evaluation} {e : Expr} {o : Operation} {a b : Number},
     v.warnings.val = [] →
-    Delivered (evaluate.answer.observed polls (start i ctx n) p.program)
-      (evaluate_host_aware_from_state.observed polls (start i ctx n) p.program) v e o a b →
+    Delivered (evaluate.answer.observed polls (start i ctx limits) p.program limits.steps)
+      (evaluate_host_aware_from_state.observed polls (start i ctx limits) p.program limits.steps) v e o a b →
     (WideReads ∨ IsNarrow a ∧ IsNarrow b) →
     (WideCopyValue ∨ IsNarrow a ∧ IsNarrow b) →
     ValidSlots v.wide_slots →
@@ -130,8 +130,8 @@ private theorem full_returns {id : Label} {e : Expr} {o : Operation} {a b : Numb
     exact ⟨_, outcome⟩
 
 theorem computed : Checks.computed := by
-  intro take polls p i ctx n cost v e o a b clean run reads copies valid content outputReads
-  have link := returned take polls p i ctx n cost
+  intro take polls p i ctx limits configured v e o a b clean run reads copies valid content outputReads
+  have link := returned take polls p i ctx limits configured
   let q := combined o (RestatementView.value (stored a).1) (RestatementView.value (stored b).1)
   have delivered := run reads copies
   simp only [BoundarySpec.value, ← BoundaryFinalStatementTypes.storage_value_eq] at delivered
@@ -139,8 +139,8 @@ theorem computed : Checks.computed := by
   · have accepted := ((delivered.1 fits content valid).2 outputReads)
     refine ⟨?_, ?_⟩
     · intro r actual
-      obtain ⟨inside, insideRun⟩ := inside_of_returned take p i ctx n cost polls actual
-      obtain ⟨raw, rawRun⟩ := engine_of_returned take p i ctx n cost polls actual
+      obtain ⟨inside, insideRun⟩ := inside_of_returned take p i ctx limits configured polls actual
+      obtain ⟨raw, rawRun⟩ := engine_of_returned take p i ctx limits configured polls actual
       have published := accepted.1 raw inside rawRun insideRun
       rw [← rawRun, ← insideRun] at published
       simpa only [actual] using full_of_published clean fits published link
@@ -153,7 +153,7 @@ theorem computed : Checks.computed := by
   · have rejected := (delivered.2.2 fits).2
     refine ⟨?_, ?_⟩
     · intro r actual
-      obtain ⟨inside, insideRun⟩ := inside_of_returned take p i ctx n cost polls actual
+      obtain ⟨inside, insideRun⟩ := inside_of_returned take p i ctx limits configured polls actual
       have report := rejected.1 inside insideRun
       change StackDelivery.reports v.warnings (.ok inside)
         (PowerDiagnostics.overflow e.span (operatorName o)) at report

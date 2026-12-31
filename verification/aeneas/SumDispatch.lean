@@ -95,16 +95,40 @@ theorem numericEq (kind other : NumericAggregate) :
     simp [StackExtract.«syntax».names.NumericAggregate.Insts.CoreCmpPartialEqNumericAggregate.eq,
       read_discriminant, NumericAggregate.read_discriminant]
 
+def with_slots (state : Evaluation) (run : SlotOutcome Value) : Result (Outcome Value × Evaluation) := do
+  let (result, slots) ← run
+  .ok (result, { state with wide_slots := slots })
+
+theorem with_slots_project (state : Evaluation) (run : SlotOutcome Value) :
+    (do let (out, next) ← with_slots state run; .ok (out, next.wide_slots)) = run := by
+  unfold with_slots
+  rw [Std.bind_assoc]
+  have project : (fun pair : Outcome Value × WideSlots => do
+      let (out, next) ← .ok (pair.1, { state with wide_slots := pair.2 })
+      .ok (out, next.wide_slots)) = Result.ok := by
+    funext ⟨out, slots⟩
+    exact bind_tc_ok _ _
+  exact (congrArg (Std.bind run) project).trans (Std.bind_pure run)
+
+theorem with_slots_state (state : Evaluation) (run : SlotOutcome Value)
+    {out : Outcome Value} {next : Evaluation}
+    (returned : with_slots state run = .ok (out, next)) :
+    next = { state with wide_slots := next.wide_slots } := by
+  obtain ⟨⟨reply, slots⟩, _, h⟩ := NumberStorageProof.bind_returned returned
+  obtain ⟨_, rfl⟩ := Prod.mk.inj (Result.ok_injective h)
+  rfl
+
 def Checks.selection : Prop :=
-  ∀ slots (values : Slice Value) scale span op,
-    evaluate slots (.Numeric .Sum values) scale span op =
-      if values.val.length = 0 then .ok (.Ok .Null, slots) else sum slots values scale span op
+  ∀ state (values : Slice Value) span op,
+    evaluate state (.Numeric .Sum values) span op =
+      if values.val.length = 0 then .ok (.Ok .Null, state)
+      else with_slots state (sum state.wide_slots values state.automatic_scale span op)
 
 theorem selection : Checks.selection := by
-  intro slots values scale span op
+  intro state values span op
   by_cases one : Slice.len values = 1#usize <;>
     simp only [evaluate, core.slice.Slice.is_empty, numericEq, reduceCtorEq, Std.bind_ok, one,
-      ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq, sum, kernel, SumBoundary.publishSum,
+      ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq, with_slots, sum, kernel, SumBoundary.publishSum,
       Std.bind_assoc]
   all_goals
     split
@@ -114,12 +138,14 @@ theorem selection : Checks.selection := by
       refine congrArg (Std.bind _) (funext fun result => ?_)
       cases result with
       | Ok d =>
-        simp only [core.result.Result.map_err, core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
+        simp only [core.result.Result.map_err, core.result.Result.Insts.CoreOpsTry.branch,
+          Std.bind_assoc, Std.bind_ok]
         refine congrArg (Std.bind _) (funext fun ⟨result, next⟩ => ?_)
+        simp only [Std.uncurry_apply_pair, Std.bind_ok]
         change Std.bind
           (core.result.Result.map StackExtract.Tuple.Insts.CoreOpsFunctionFnOnceTupleNumberValue result ())
-          (fun mapped => .ok (mapped, next)) =
-          .ok ((match result with | .Ok n => .Ok (.Number n) | .Err e => .Err e), next)
+          (fun mapped => .ok (mapped, { state with wide_slots := next })) =
+          .ok ((match result with | .Ok n => .Ok (.Number n) | .Err e => .Err e), { state with wide_slots := next })
         cases result <;> simp only [core.result.Result.map,
           StackExtract.Tuple.Insts.CoreOpsFunctionFnOnceTupleNumberValue,
           StackExtract.Tuple.Insts.CoreOpsFunctionFnOnceTupleNumberValue.call_once,
@@ -136,7 +162,7 @@ theorem selection : Checks.selection := by
 abbrev Calculation := WideSlots → Slice Value → DecimalScale → Span → Str → SlotOutcome Value
 
 def account (s : Evaluation) (span : Span) (op : Str) (xs : Slice Value)
-    (run : WideSlots → DecimalScale → SlotOutcome Value) :
+    (run : Evaluation → Result (Outcome Value × Evaluation)) :
     Result (Outcome Value × Evaluation) := do
   let units ← cost xs
   let (budget, t) ← PowerBudgetExtract.eval.account_data s span op units
@@ -144,13 +170,12 @@ def account (s : Evaluation) (span : Span) (op : Str) (xs : Slice Value)
   | .Err failure =>
     let e ← convert failure
     .ok (.Err e, t)
-  | .Ok () =>
-    let (result, slots) ← run t.wide_slots t.automatic_scale
-    .ok (result, { t with wide_slots := slots })
+  | .Ok () => run t
 
 def charge (compute : Calculation) (s : Evaluation) (span : Span) (op : Str) (xs inputs : Slice Value) :=
-  account s span op xs fun slots scale =>
-    if inputs.val.length = 0 then .ok (.Ok .Null, slots) else compute slots inputs scale span op
+  account s span op xs fun state =>
+    if inputs.val.length = 0 then .ok (.Ok .Null, state)
+    else with_slots state (compute state.wide_slots inputs state.automatic_scale span op)
 
 def Dispatch (kind : NumericAggregate) (compute : Calculation) : Prop :=
   PowerDiagnostics.Text → SumArguments.Backing → Transpose →
@@ -173,10 +198,10 @@ def Dispatch (kind : NumericAggregate) (compute : Calculation) : Prop :=
 
 theorem route {I : Type} (kind : Aggregate) (s : Evaluation) (span : Span) (op : Str)
     (args : BuiltinArguments) (accepted : Outcome I) (bound : I → BoundAggregate)
-    (run : I → WideSlots → DecimalScale → SlotOutcome Value) (lib : Transpose)
+    (run : I → Evaluation → Result (Outcome Value × Evaluation)) (lib : Transpose)
     (validation : StackExtract.eval.builtin_aggregate.inputs kind span args op =
       .ok (match accepted with | .Err e => .Err e | .Ok x => .Ok (bound x)))
-    (choose : ∀ x slots scale, evaluate slots (bound x) scale span op = run x slots scale) :
+    (choose : ∀ x state, evaluate state (bound x) span op = run x state) :
     eval_builtin_values s span (.Regular (.Aggregate kind)) op args =
       match (generalizing := false) accepted with
       | .Err e => .ok (.Err e, s)
@@ -197,17 +222,19 @@ theorem route {I : Type} (kind : Aggregate) (s : Evaluation) (span : Span) (op :
     rcases pair with ⟨(_ | failure), state⟩ <;>
       simp only [Std.uncurry_apply_pair,
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-        choose x state.wide_slots state.automatic_scale, convert, Std.bind_tc_eq, Std.bind_assoc, Std.bind_ok]
+        choose x state, convert, Std.bind_tc_eq, Std.bind_assoc, Std.bind_ok]
 
 theorem dispatch_of_selection (kind : NumericAggregate) (compute : Calculation)
-    (choose : ∀ slots xs scale span op, evaluate slots (.Numeric kind xs) scale span op =
-      if xs.val.length = 0 then .ok (.Ok .Null, slots) else compute slots xs scale span op) :
+    (choose : ∀ state xs span op, evaluate state (.Numeric kind xs) span op =
+      if xs.val.length = 0 then .ok (.Ok .Null, state)
+      else with_slots state (compute state.wide_slots xs state.automatic_scale span op)) :
     Dispatch kind compute := by
   intro text access lib s span op args
   have actual := route (.Numeric kind) s span op args (request span op args) (.Numeric kind)
-    (fun xs slots scale => if xs.val.length = 0 then .ok (.Ok .Null, slots) else compute slots xs scale span op)
+    (fun xs state => if xs.val.length = 0 then .ok (.Ok .Null, state)
+      else with_slots state (compute state.wide_slots xs state.automatic_scale span op))
     lib (by rw [numericBinding text access]; cases request span op args <;> rfl)
-    (fun xs slots scale => choose slots xs scale span op)
+    (fun xs state => choose state xs span op)
   rw [actual]
   cases request span op args with
   | Err _ => rfl
@@ -222,7 +249,7 @@ theorem dispatch_of_selection (kind : NumericAggregate) (compute : Calculation)
     | Ok paid =>
       cases paid
       simp only [Std.uncurry_apply_pair]
-      split <;> simp only [Std.bind_ok, Std.uncurry_apply_pair]
+      split <;> rfl
 
 def Checks.dispatch : Prop := Dispatch .Sum sum
 

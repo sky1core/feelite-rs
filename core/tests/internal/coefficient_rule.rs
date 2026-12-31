@@ -108,8 +108,8 @@ fn exported_json_matches_canonical_bytes_and_round_trips() {
         let value = compile(source).unwrap().evaluate_value().unwrap();
         let expected = (base.pow(power) + 1).to_string();
         let expected_tagged = format!(r#"["feelite/v1",["number","{expected}"]]"#);
-        let plain = value.to_json().unwrap();
-        let tagged = value.to_tagged_json().unwrap();
+        let plain = value.to_json(usize::MAX).unwrap();
+        let tagged = value.to_tagged_json(usize::MAX).unwrap();
         assert_eq!(plain, expected.as_bytes(), "{source}: standard");
         assert_eq!(tagged, expected_tagged.as_bytes(), "{source}: tagged");
         plain_numeric_assert::equal_exact(&Value::from_json(&plain).unwrap(), &expected, source);

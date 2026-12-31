@@ -137,7 +137,12 @@ fn conditional_precedence_depth_and_delimiters() {
 // Input identity errors and unsupported exponents have distinct outcomes.
 #[test]
 fn observed_prepared_keeps_nonsemantic_failures_distinct() {
-    let env = Environment::new(["flag", "x"]).unwrap();
+    let env = Environment::new(["flag", "x"])
+        .unwrap()
+        .with_evaluation_limits(feelite::EvaluationLimits {
+            memory_bytes: 8 << 10,
+            ..Default::default()
+        });
     let foreign = Environment::new(["flag", "x"]).unwrap();
     let own = input(&env, "true", "41");
     let other = input(&foreign, "true", "41");
@@ -159,11 +164,9 @@ fn observed_prepared_keeps_nonsemantic_failures_distinct() {
         .unwrap();
     assert!(matches!(
         program.evaluate_prepared(&own),
-        Ok(EvaluationOutcome::Value(value)) if value.to_json().unwrap() == b"[[true,true],[true,true]]"
+        Ok(EvaluationOutcome::Value(value)) if value.to_json(usize::MAX).unwrap() == b"[[true,true],[true,true]]"
     ));
 
-    // Sharing does not discount repeated list occurrences. 300 × (400 + one list root) far
-    // exceeds the fixed item cap.
     let values = vec!["true"; 400].join(",");
     let references = vec!["a"; 300].join(",");
     let source = format!("if flag then {{a:[{values}],b:[{references}]}}.b else x");

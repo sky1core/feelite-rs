@@ -162,7 +162,7 @@ fn concatenated_layout_preserves_nested_member_values() {
         .unwrap()
         .evaluate_value()
         .unwrap();
-    assert_eq!(value.to_json().unwrap(), b"[[2],[],3]");
+    assert_eq!(value.to_json(usize::MAX).unwrap(), b"[[2],[],3]");
 }
 
 // Nulls add neither text nor separators.
@@ -176,10 +176,15 @@ fn joined_text_skips_nulls_and_preserves_empty_strings() {
 // Result bytes include nested values and count each occurrence independently, even when it was
 // read from the same binding.
 #[test]
-fn value_byte_limit_counts_nested_and_repeated_occurrences() {
+fn evaluation_memory_counts_new_rows_with_shared_children() {
     use feelite::RuntimeFailure;
 
-    let env = Environment::new(["x"]).unwrap();
+    let env = Environment::new(["x"])
+        .unwrap()
+        .with_evaluation_limits(feelite::EvaluationLimits {
+            memory_bytes: 100 << 10,
+            ..Default::default()
+        });
     let input = env
         .prepare_input([("x", Value::new_string("a".repeat(1000).as_bytes()).unwrap())])
         .unwrap();
@@ -199,7 +204,7 @@ fn value_byte_limit_counts_nested_and_repeated_occurrences() {
     let value = twice.evaluate_prepared_value(&input).unwrap();
     assert_eq!(value.as_list().unwrap().len(), 2);
     assert!(matches!(
-        env.compile("for i in 1..1500 return {z:x}").unwrap().evaluate_with_context(Some(&input), &context),
+        env.compile("for i in 1..3000 return {z:x}").unwrap().evaluate_with_context(Some(&input), &context),
         Err(RuntimeFailure::Diagnostic(d)) if d.code == "RESOURCE_LIMIT"
     ));
 }

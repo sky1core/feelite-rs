@@ -17,14 +17,10 @@ def observe_calls(source, name):
     source = import_module("prepare-expression").observed_calls(source, "polls")
     source = re.sub(r"\bguarded (state|s)\b", r"guarded (polls := polls) \1", source)
     if name == "CallInstructions":
-        source = once(source, "StepBudget.spend_step budget state.context\n",
-                      "StepBudget.spend_step.observed (polls machine.pc) budget state.context\n")
-        source = once(source, "StepBudget.spend_step budget state.context = .ok (.Ok (), nextBudget)",
-                      "StepBudget.spend_step.observed (polls machine.pc) budget state.context = .ok (.Ok (), nextBudget)")
-        source = once(source, "StepBudget.spend_step budget state.context = .ok (.Err .Cancelled, nextBudget)",
-                      "StepBudget.spend_step.observed (polls machine.pc) budget state.context = .ok (.Err .Cancelled, nextBudget)")
-        source = once(source, "StepBudget.spend_step budget state.context = .ok (.Err .Cancelled, after)",
-                      "StepBudget.spend_step.observed (polls machine.pc) budget state.context = .ok (.Err .Cancelled, after)")
+        guard = "StepBudget.spend_step budget state.context"
+        if source.count(guard) != 6:
+            raise ValueError("Unexpected instruction guard call sites")
+        source = source.replace(guard, "StepBudget.spend_step.observed (polls machine.pc) budget state.context")
     if name == "BuiltinCallInstruction":
         source = source.split("\ntheorem step_negate", 1)[0] + "\nend\nend Feelite.ScheduledCallInstructions\n"
         source = once(source, "Std.bind (StepBudget.spend_step budget state.context))\n  funext ⟨reply, b⟩\n  cases reply with",
@@ -57,6 +53,17 @@ def prepare(here, parent, out):
     for name in ("CallInstructions", "CallRegisters", "CallExecution", "BuiltinCallInstruction", "BuiltinCallRun"):
         source = source_path(here, f"{name}.lean").read_text()
         (out / f"Scheduled{name}.lean").write_text(observe_calls(source, name))
+
+    guards = source_path(here, "AggregateRun.lean").read_text()
+    for original, selected in (
+        ("AggregateRun", "ScalarRun"),
+        ("LinearAggregateExtract", "LinearScalarExtract"),
+        ("BuiltinCallRun", "ScheduledBuiltinCallRun"),
+        ("CallInstructions", "ScheduledCallInstructions"),
+        ("CallExecution", "ScheduledCallExecution"),
+    ):
+        guards = re.sub(rf"\b{original}\b", selected, guards)
+    (out / "ScalarRun.lean").write_text(guards)
 
     delivery = (here / "DivisionDelivery.lean").read_text()
     (out / "DivisionDelivery.lean").write_text(delivery.replace("LinearExactExtract", "LinearScalarExtract"))

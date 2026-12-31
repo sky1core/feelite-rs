@@ -28,7 +28,7 @@ open DivisionSpec (FixedExactDecimal exactValue)
 
 open SampleVarianceMomentSpec (variance)
 
-open MeanQuotientRunSpec (Divisor)
+open SampleRatioCompose (Divisor)
 
 open DecimalStorage (Fits)
 
@@ -156,7 +156,7 @@ def ResultContent (xs : List Number) (report : Result RootOutcome.Outcome) : Pro
 def ResultOf.calculated : Prop :=
   Text → ∀ slots (n : Usize) (src : Filtered) (xs : List Number) (s : DecimalScale) (span : Span) (op : Str),
     AggregateTerms.Reads (SumLink.source (reader adapter)) src (xs.map SumLink.number) →
-    n.val = xs.length → s.val ≤ 38 → 2 ≤ xs.length → xs.length ≤ 2 ^ 20 →
+    n.val = xs.length → s.val ≤ 38 → 2 ≤ xs.length →
     (∀ x ∈ raw xs, Fits 76 (exactValue x)) →
     ValidSlots slots → (WideReads ∨ ∀ n ∈ xs, IsNarrow n) →
     let report := StddevDispatch.sampleReport n src s
@@ -170,7 +170,7 @@ def Checks.calculated : Prop :=
 private theorem checked_sample (lib : Contracts) (n : Usize) (src : Filtered)
     (xs : List Number) (s : DecimalScale)
     (observed : AggregateTerms.Reads (SumLink.source (reader adapter)) src (xs.map SumLink.number))
-    (len : n.val = xs.length) (hs : s.val ≤ 38) (two : 2 ≤ xs.length) (size : xs.length ≤ 2 ^ 20)
+    (len : n.val = xs.length) (hs : s.val ≤ 38) (two : 2 ≤ xs.length)
     (valid : ∀ x ∈ raw xs, Fits 76 (exactValue x)) (reads : WideReads ∨ ∀ n ∈ xs, IsNarrow n) :
     ∃ (v : VarianceNumerator) (d : Divisor) (r : RootOutcome.Outcome),
       StddevDispatch.sampleReport n src s = .ok r ∧
@@ -179,10 +179,9 @@ private theorem checked_sample (lib : Contracts) (n : Usize) (src : Filtered)
       ∀ slots span op, StddevDispatch.sample slots n src s span op = stddev slots v d s op span := by
   rw [show xs.map SumLink.number = xs from List.map_id xs] at observed
   obtain ⟨p, d, build, ready⟩ := VariancePlan.prepared lib.library lib.arithmetic
-    observed n len two size valid (Or.comm.mp reads)
-  have bound : (raw xs).length ≤ 2 ^ 20 := by simpa [raw] using size
+    observed n len two valid (Or.comm.mp reads)
   obtain ⟨v, run, encoded⟩ :=
-    VarianceCaller.encoded lib.arithmetic lib.mac lib.combine lib.library.iter bound valid ready
+    VarianceCaller.encoded lib.arithmetic lib.mac lib.combine lib.library.iter valid ready
   obtain ⟨pos, ratio, r, returned, correct⟩ := DecimalVariance.sample lib.arithmetic encoded s hs
   refine ⟨v, p.denominator, r, ?_, returned, ⟨_, _, pos, ratio, correct⟩, ?_⟩
   · simp only [StddevDispatch.sampleReport, StackExtract.eval.builtin_aggregate.variance.Plan.prepare,
@@ -193,9 +192,9 @@ private theorem checked_sample (lib : Contracts) (n : Usize) (src : Filtered)
       StackExtract.eval.builtin_aggregate.variance.Plan.calculate, SumLink.plan, build, run, Std.bind_tc_ok]
 
 theorem calculated : Checks.calculated := by
-  intro lib text slots n src xs s span op observed len hs two size valid validSlots reads
+  intro lib text slots n src xs s span op observed len hs two valid validSlots reads
   obtain ⟨v, d, r, report, returned, ⟨_, _, pos, ratio, correct⟩, eval⟩ :=
-    checked_sample lib n src xs s observed len hs two size valid reads
+    checked_sample lib n src xs s observed len hs two valid reads
   dsimp only
   rw [report, eval slots span op]
   intro content
@@ -228,7 +227,7 @@ def Answer (s : DecimalScale) (span : Span) (op : Str) (xs : List Number) (out :
 
 theorem input_sample (lib : Contracts) (filter : Filter)
     (input : Slice Value) (xs : List Number) (s : DecimalScale)
-    (nums : Numbers input xs) (hs : s.val ≤ 38) (many : 2 ≤ xs.length) (size : xs.length ≤ 2 ^ 20)
+    (nums : Numbers input xs) (hs : s.val ≤ 38) (many : 2 ≤ xs.length)
     (valid : ∀ n ∈ xs, Fits 76 (value (RestatementView.stored n)))
     (reads : WideReads ∨ ∀ n ∈ xs, IsNarrow n) :
     ∃ (v : VarianceNumerator) (d : Divisor) (r : RootOutcome.Outcome),
@@ -248,7 +247,7 @@ theorem input_sample (lib : Contracts) (filter : Filter)
     exact valid n hn
   obtain ⟨v, d, r, report, returned, observed, run⟩ :=
     checked_sample lib input.len src xs s read (by rw [Slice.len_val, Slice.length, len])
-      hs many size fit reads
+      hs many fit reads
   refine ⟨v, d, r, ?_, returned, observed, ?_⟩
   · simpa only [StddevDispatch.inputReport, core.slice.Slice.iter, made, Std.bind_ok] using report
   · intro slots span op
@@ -256,27 +255,35 @@ theorem input_sample (lib : Contracts) (filter : Filter)
     simpa only [StddevDispatch.compute, ite_eq_right enough, core.slice.Slice.iter, made, Std.bind_ok]
       using run slots span op
 
+open PowerBudgetExtract.eval.state (Evaluation)
+
+def Evaluated (state : Evaluation) (inputs : Slice Value) (span : Span) (op : Str)
+    (xs : List Number) (run : Result (Outcome Value × Evaluation)) : Prop :=
+  let report := StddevDispatch.inputReport inputs state.automatic_scale
+  (xs.length < 2 → run = .ok (.Ok .Null, state)) ∧
+  (2 ≤ xs.length → (WideReads ∨ ∀ n ∈ xs, IsNarrow n) →
+    ResultStorageContent report →
+    Run (ResultReturns (PublicationReturns state.wide_slots) report) run (fun (out, next) =>
+      next = { state with wide_slots := next.wide_slots } ∧ ValidSlots next.wide_slots ∧
+        (ResultStorageContent report → Answer state.automatic_scale span op xs out)))
+
 def ResultOf.evaluated : Prop :=
   Text → Filter →
-  ∀ slots (input : Slice Value) (s : DecimalScale) (span : Span) (op : Str) (xs : List Number),
-    Numbers input xs → s.val ≤ 38 → xs.length ≤ 2 ^ 20 → (∀ n ∈ xs, Fits 76 (value (RestatementView.stored n))) →
-    ValidSlots slots →
-    let run := evaluate slots (.Numeric .Stddev input) s span op
-    let report := StddevDispatch.inputReport input s
-    (xs.length < 2 → run = .ok (.Ok .Null, slots)) ∧
-    (2 ≤ xs.length → (WideReads ∨ ∀ n ∈ xs, IsNarrow n) →
-      ResultStorageContent report →
-      Run (ResultReturns (PublicationReturns slots) report) run (fun (out, next) => ValidSlots next ∧ (ResultStorageContent report → Answer s span op xs out)))
+  ∀ (state : Evaluation) (input : Slice Value) (span : Span) (op : Str) (xs : List Number),
+    Numbers input xs → state.automatic_scale.val ≤ 38 →
+    (∀ n ∈ xs, Fits 76 (value (RestatementView.stored n))) → ValidSlots state.wide_slots →
+    Evaluated state input span op xs (evaluate state (.Numeric .Stddev input) span op)
 
 def Checks.evaluated : Prop :=
   Contracts → ResultOf.evaluated
 
 theorem evaluated : Checks.evaluated := by
-  intro lib text filter slots input s span op xs nums hs size valid slotsValid
+  intro lib text filter state input span op xs nums hs valid slotsValid
+  let s := state.automatic_scale
   have len : input.val.length = xs.length := by rw [nums, List.length_map]
   constructor
   · intro few
-    exact StddevDispatch.short slots input s span op (by rwa [len])
+    exact StddevDispatch.short state input span op (by rwa [len])
   · intro many readable content
     obtain ⟨src, it, made, started, items⟩ := SumReader.read filter input xs nums
     have read : AggregateTerms.Reads (SumLink.source (reader adapter)) src (xs.map SumLink.number) := by
@@ -291,17 +298,35 @@ theorem evaluated : Checks.evaluated := by
     have report : StddevDispatch.inputReport input s = StddevDispatch.sampleReport input.len src s := by
       simp only [StddevDispatch.inputReport, core.slice.Slice.iter, made, Std.bind_ok]
     have enough : ¬ input.val.length < 2 := by omega
-    have run : evaluate slots (.Numeric .Stddev input) s span op =
-        StddevDispatch.sample slots input.len src s span op := by
-      rw [StddevDispatch.selection slots input s span op, StddevDispatch.compute, ite_eq_right enough]
-      simp only [core.slice.Slice.iter, Std.bind_ok, made]
-    have call := calculated lib text slots input.len src xs s span op read
-      (by rw [Slice.len_val, Slice.length, len]) hs many size fit slotsValid readable
+    have run : evaluate state (.Numeric .Stddev input) span op =
+        SumDispatch.with_slots state (StddevDispatch.sample state.wide_slots input.len src s span op) := by
+      rw [StddevDispatch.selection state input span op, StddevDispatch.compute, ite_eq_right enough]
+      simp only [core.slice.Slice.iter, Std.bind_ok, made, s]
+    have call := calculated lib text state.wide_slots input.len src xs s span op read
+      (by rw [Slice.len_val, Slice.length, len]) hs many fit slotsValid readable
     change ResultStorageContent (StddevDispatch.inputReport input s) at content
     rw [report] at content
-    simpa only [report, run, Answer, ite_eq_right (Nat.not_lt.mpr many)] using (call content)
-
-open PowerBudgetExtract.eval.state (Evaluation)
+    have mapped := NumberStorageProof.run_map (call content)
+      (f := fun (out, slots) => (out, { state with wide_slots := slots }))
+      (out := fun (out, next) => next = { state with wide_slots := next.wide_slots } ∧
+        ValidSlots next.wide_slots ∧
+        (ResultStorageContent (StddevDispatch.sampleReport input.len src s) → Answer s span op xs out))
+      (by
+        rintro ⟨out, next⟩ ⟨valid', result⟩
+        exact ⟨rfl, valid', by simpa only [Answer, ite_eq_right (Nat.not_lt.mpr many)] using result⟩)
+    change Run _ (evaluate state (.Numeric .Stddev input) span op) _
+    rw [run]
+    have written : SumDispatch.with_slots state
+          (StddevDispatch.sample state.wide_slots input.len src s span op) =
+        Std.bind (StddevDispatch.sample state.wide_slots input.len src s span op) (fun pair =>
+          .ok (pair.1, { state with wide_slots := pair.2 })) := by
+      unfold SumDispatch.with_slots
+      apply congrArg (Std.bind _)
+      funext pair
+      cases pair
+      rfl
+    rw [written]
+    simpa only [report, s] using mapped
 
 open StackExtract.eval (BuiltinArguments eval_builtin_values)
 
@@ -318,42 +343,24 @@ def ResultOf.delivered : Prop :=
     SumArguments.request span op args = .Ok inputs →
     cost args.values = .ok units →
     PowerBudgetExtract.eval.account_data s span op units = .ok (.Ok (), t) →
-    Numbers inputs xs → t.automatic_scale.val ≤ 38 → xs.length ≤ 2 ^ 20 → (∀ n ∈ xs, Fits 76 (value (RestatementView.stored n))) →
+    Numbers inputs xs → t.automatic_scale.val ≤ 38 → (∀ n ∈ xs, Fits 76 (value (RestatementView.stored n))) →
     ValidSlots t.wide_slots →
-    let run := eval_builtin_values s span function op args
-    let report := StddevDispatch.inputReport inputs t.automatic_scale
-    (xs.length < 2 → run = .ok (.Ok .Null, t)) ∧
-    (2 ≤ xs.length → (WideReads ∨ ∀ n ∈ xs, IsNarrow n) →
-      ResultStorageContent report →
-      Run (ResultReturns (PublicationReturns t.wide_slots) report) run (fun (out, next) =>
-        next = { t with wide_slots := next.wide_slots } ∧ ValidSlots next.wide_slots ∧
-          (ResultStorageContent report → Answer t.automatic_scale span op xs out)))
+    Evaluated t inputs span op xs (eval_builtin_values s span function op args)
 
 def Checks.delivered : Prop :=
   Contracts → ResultOf.delivered
 
 theorem delivered : Checks.delivered := by
   intro lib text filter access transpose s t span op args inputs xs units accepted count paid
-    nums hs size valid slotsValid
+    nums hs valid slotsValid
   have routed := StddevDispatch.dispatch text access transpose s span op args
   rw [accepted] at routed
   simp only [count, paid, Std.bind_ok, Std.uncurry_apply_pair] at routed
-  dsimp only
-  rw [function, routed, ← StddevDispatch.selection]
-  obtain ⟨few, many⟩ := evaluated lib text filter t.wide_slots inputs t.automatic_scale span op xs
-    nums hs size valid slotsValid
-  refine ⟨fun short => ?_, fun enough readable content => ?_⟩
-  · rw [few short, Std.bind_ok]
+  have run : eval_builtin_values s span function op args = evaluate t (.Numeric .Stddev inputs) span op := by
+    rw [function, routed, StddevDispatch.selection]
     rfl
-  · have connected := many enough readable content
-    have mapped := NumberStorageProof.run_map connected
-      (f := fun (out, slots) => (out, { t with wide_slots := slots }))
-      (out := fun (out, next) => next = { t with wide_slots := next.wide_slots } ∧
-        ValidSlots next.wide_slots ∧
-        (ResultStorageContent (StddevDispatch.inputReport inputs t.automatic_scale) →
-          Answer t.automatic_scale span op xs out))
-      (by rintro ⟨out, next⟩ ⟨valid', result⟩; exact ⟨rfl, valid', result⟩)
-    exact mapped
+  rw [run]
+  exact evaluated lib text filter t inputs span op xs nums hs valid slotsValid
 
 structure ArithmeticCalls : Prop where
   base : AggregateArithmetic.Calls

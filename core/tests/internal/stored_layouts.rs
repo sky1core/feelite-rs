@@ -32,7 +32,7 @@ fn check(value: &Value, source: &str) {
     let fields = |layout: ValueLayout| {
         let usage = layout.usage;
         (
-            (usage.items, usage.bytes, usage.largest_string),
+            (usage.items, usage.bytes),
             layout.height,
             (kinds(layout.projection), kinds(layout.child_kinds)),
             layout.contains_function,

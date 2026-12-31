@@ -26,6 +26,7 @@ impl From<WireError> for JsonError {
     fn from(error: WireError) -> Self {
         match error {
             WireError::Limit => Self::ResourceLimit,
+            WireError::UnsupportedType => Self::UnsupportedType,
             WireError::NumberFormat(error) => {
                 let (code, message) = error.diagnostic_fields();
                 Self::InvalidNumber(
@@ -57,103 +58,103 @@ impl Value {
         json_wire::decode_tagged(input)
     }
 
-    pub fn to_json(&self) -> Result<Vec<u8>, JsonError> {
-        encode(self, Format::Standard)
+    pub fn to_json(&self, max_output_bytes: usize) -> Result<Vec<u8>, JsonError> {
+        encode(self, Format::Standard, max_output_bytes)
     }
 
-    pub fn to_tagged_json(&self) -> Result<Vec<u8>, JsonError> {
-        encode(self, Format::Tagged)
+    pub fn to_tagged_json(&self, max_output_bytes: usize) -> Result<Vec<u8>, JsonError> {
+        encode(self, Format::Tagged, max_output_bytes)
     }
 }
 
-fn encode(value: &Value, format: Format) -> Result<Vec<u8>, JsonError> {
+fn encode(value: &Value, format: Format, max_output_bytes: usize) -> Result<Vec<u8>, JsonError> {
     let layout = value.layout();
     if layout.contains_function {
         return Err(JsonError::UnsupportedType);
     }
-    layout.check_size().map_err(|_| JsonError::ResourceLimit)?;
-    let mut writer = Writer::new();
+    let mut writer = Writer::new(max_output_bytes);
     if format == Format::Tagged {
-        writer.put(b"[");
-        writer.quoted(VERSION);
-        writer.put(b",");
+        writer.put(b"[")?;
+        writer.quoted(VERSION)?;
+        writer.put(b",")?;
     }
     write_value(&mut writer, value, format)?;
     if format == Format::Tagged {
-        writer.put(b"]");
+        writer.put(b"]")?;
     }
     Ok(writer.finish())
 }
 
-fn write_value(writer: &mut Writer, value: &Value, format: Format) -> Result<(), JsonError> {
+fn write_value(writer: &mut Writer, value: &Value, format: Format) -> Result<(), WireError> {
     let tagged = format == Format::Tagged;
     let tag = |writer: &mut Writer, name, separator: &[u8]| {
         if tagged {
-            writer.put(b"[");
-            writer.quoted(name);
-            writer.put(separator);
+            writer.put(b"[")?;
+            writer.quoted(name)?;
+            writer.put(separator)?;
         }
+        Ok::<(), WireError>(())
     };
     match value {
         Value::Null => {
             if tagged {
-                tag(writer, "null", b"]");
+                tag(writer, "null", b"]")?;
             } else {
-                writer.put(b"null");
+                writer.put(b"null")?;
             }
             return Ok(());
         }
         Value::Boolean(b) => {
-            tag(writer, "boolean", b",");
-            writer.put(if *b { b"true" } else { b"false" });
+            tag(writer, "boolean", b",")?;
+            writer.put(if *b { b"true" } else { b"false" })?;
         }
         Value::Number(n) => {
-            tag(writer, "number", b",");
+            tag(writer, "number", b",")?;
             let rendered = render_number(n).map_err(WireError::NumberFormat)?;
             if tagged {
-                writer.quoted_decimal(&rendered);
+                writer.quoted_decimal(&rendered)?;
             } else {
-                writer.put(rendered.as_bytes());
+                writer.put(rendered.as_bytes())?;
             }
         }
         Value::String(s) => {
-            tag(writer, "string", b",");
-            writer.quoted(s);
+            tag(writer, "string", b",")?;
+            writer.quoted(s)?;
         }
         Value::List(list) => {
-            tag(writer, "list", b",");
-            writer.put(b"[");
+            tag(writer, "list", b",")?;
+            writer.put(b"[")?;
             for (i, child) in list.as_slice().iter().enumerate() {
                 if i != 0 {
-                    writer.put(b",");
+                    writer.put(b",")?;
                 }
                 write_value(writer, child, format)?;
             }
-            writer.put(b"]");
+            writer.put(b"]")?;
         }
         Value::Context(entries) => {
-            tag(writer, "context", b",");
-            writer.put(if tagged { b"[" } else { b"{" });
+            tag(writer, "context", b",")?;
+            writer.put(if tagged { b"[" } else { b"{" })?;
             for (i, entry) in entries.as_slice().iter().enumerate() {
                 if i != 0 {
-                    writer.put(b",");
+                    writer.put(b",")?;
                 }
                 if tagged {
-                    writer.put(b"[");
+                    writer.put(b"[")?;
                 }
-                writer.quoted(&entry.name);
-                writer.put(if tagged { b"," } else { b":" });
+                writer.quoted(&entry.name)?;
+                writer.put(if tagged { b"," } else { b":" })?;
                 write_value(writer, &entry.value, format)?;
                 if tagged {
-                    writer.put(b"]");
+                    writer.put(b"]")?;
                 }
             }
-            writer.put(if tagged { b"]" } else { b"}" });
+            writer.put(if tagged { b"]" } else { b"}" })?;
         }
-        Value::Function(_) => return Err(JsonError::UnsupportedType),
+        Value::Function(_) => return Err(WireError::UnsupportedType),
     }
     if tagged {
-        writer.put(b"]");
+        writer.put(b"]")?;
     }
     Ok(())
 }
@@ -244,8 +245,8 @@ fn decimal_egress_uses_canonical_numbers_and_escapes() {
     let tagged = format!(
         r#"["feelite/v1",["list",[["string","{escaped}"],["number","{decimal}"],["number","{decimal}"]]]]"#
     );
-    assert_eq!(value.to_json().unwrap(), standalone.as_bytes());
-    assert_eq!(value.to_tagged_json().unwrap(), tagged.as_bytes());
+    assert_eq!(value.to_json(usize::MAX).unwrap(), standalone.as_bytes());
+    assert_eq!(value.to_tagged_json(usize::MAX).unwrap(), tagged.as_bytes());
 
     let padding = Value::String("\u{0001}".repeat(32).into());
     let escaped = r"\u0001".repeat(32);
@@ -259,7 +260,7 @@ fn decimal_egress_uses_canonical_numbers_and_escapes() {
         .collect::<Vec<_>>()
         .join(",");
     let expected = format!(r#"["feelite/v1",["list",[{rows}]]]"#);
-    let output = list.to_tagged_json().unwrap();
+    let output = list.to_tagged_json(usize::MAX).unwrap();
     assert!(output == expected.as_bytes());
     assert!(Value::from_tagged_json(&output).is_ok());
 }
@@ -274,7 +275,7 @@ fn json_ingress_preserves_exact_value_and_normalizes_padding() {
         crate::plain_decimal_expectations::raw_numeric_text(wide.as_number().unwrap()).as_bytes(),
         &raw[..39]
     );
-    assert_eq!(wide.to_json().unwrap(), &raw[..39]);
+    assert_eq!(wide.to_json(usize::MAX).unwrap(), &raw[..39]);
     for (source, expected) in [
         ("1.20", "1.2"),
         ("100.00", "100"),
@@ -282,7 +283,7 @@ fn json_ingress_preserves_exact_value_and_normalizes_padding() {
         ("-0.00", "0"),
     ] {
         let compact = Value::from_json(source.as_bytes()).unwrap();
-        assert_eq!(compact.to_json().unwrap(), expected.as_bytes());
+        assert_eq!(compact.to_json(usize::MAX).unwrap(), expected.as_bytes());
     }
 }
 
@@ -388,7 +389,10 @@ fn wire_errors_are_not_deferred_for_a_later_phase() {
 #[test]
 fn output_preserves_escape_order() {
     let value = Value::from_json(br#"{"a":0.0000001,"b":"<"}"#).unwrap();
-    assert_eq!(value.to_json().unwrap(), br#"{"a":0.0000001,"b":"\u003c"}"#);
+    assert_eq!(
+        value.to_json(usize::MAX).unwrap(),
+        br#"{"a":0.0000001,"b":"\u003c"}"#
+    );
 }
 
 #[cfg(test)]
@@ -396,7 +400,7 @@ fn output_preserves_escape_order() {
 fn tagged_writer_preserves_envelope_and_payload() {
     let value = Value::from_json(br#"{"x":[null,true]}"#).unwrap();
     let expected = br#"["feelite/v1",["context",[["x",["list",[["null"],["boolean",true]]]]]]]"#;
-    assert_eq!(value.to_tagged_json().unwrap(), expected);
+    assert_eq!(value.to_tagged_json(usize::MAX).unwrap(), expected);
 }
 
 #[cfg(test)]
@@ -475,26 +479,7 @@ mod ingress_validation_tests {
     }
 
     #[test]
-    fn both_formats_reject_oversized_decoded_values() {
-        let standard = format!("[{}0]", "0,".repeat(30_000));
-        let tagged = format!(
-            r#"["feelite/v1",["list",[{}["number","0"]]]]"#,
-            r#"["number","0"],"#.repeat(30_000)
-        );
-        assert_eq!(
-            Value::from_json(standard.as_bytes()).err(),
-            Some(JsonError::ResourceLimit)
-        );
-        assert_eq!(
-            Value::from_tagged_json(tagged.as_bytes()).err(),
-            Some(JsonError::ResourceLimit)
-        );
-    }
-
-    // Every key and string fits on its own; only the total across nested
-    // containers and keys exceeds the value byte limit.
-    #[test]
-    fn both_formats_add_nested_strings_and_keys_to_the_value_bytes() {
+    fn both_formats_accept_large_nested_strings_and_keys() {
         let text = "s".repeat(60_000);
         let key = |index: usize| format!("k{index}{}", "k".repeat(60_000));
         let standard = |keys: usize| {
@@ -513,13 +498,21 @@ mod ingress_validation_tests {
         };
         assert!(Value::from_json(standard(2).as_bytes()).is_ok());
         assert!(Value::from_tagged_json(tagged(2).as_bytes()).is_ok());
+        let plain = standard(17);
         assert_eq!(
-            Value::from_json(standard(17).as_bytes()).err(),
-            Some(JsonError::ResourceLimit)
+            Value::from_json(plain.as_bytes())
+                .unwrap()
+                .to_json(usize::MAX)
+                .unwrap(),
+            plain.as_bytes()
         );
+        let tagged = tagged(17);
         assert_eq!(
-            Value::from_tagged_json(tagged(17).as_bytes()).err(),
-            Some(JsonError::ResourceLimit)
+            Value::from_tagged_json(tagged.as_bytes())
+                .unwrap()
+                .to_tagged_json(usize::MAX)
+                .unwrap(),
+            tagged.as_bytes()
         );
     }
 }

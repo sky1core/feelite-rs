@@ -22,7 +22,8 @@ fn yields(source: &str, json: &str) {
     match run(source) {
         EvaluationOutcome::Value(value) => {
             let required = Value::from_json(json.as_bytes()).unwrap();
-            let written = |value: Value| String::from_utf8(value.to_json().unwrap()).unwrap();
+            let written =
+                |value: Value| String::from_utf8(value.to_json(usize::MAX).unwrap()).unwrap();
             assert_eq!(written(value), written(required), "{source}");
         }
         outcome => panic!("{source} requires {json}: {outcome:?}"),
@@ -622,7 +623,7 @@ fn is_root(source: &str, (part, whole): (i128, i128)) {
     let EvaluationOutcome::Value(value) = run(source) else {
         panic!("{source}: no value");
     };
-    let written = String::from_utf8(value.to_json().unwrap()).unwrap();
+    let written = String::from_utf8(value.to_json(usize::MAX).unwrap()).unwrap();
     let (integer, fraction) = written.split_once('.').unwrap_or((&written, ""));
     let missing = SCALE.checked_sub(fraction.len() as u32).expect(source);
     let units = format!("{integer}{fraction}")

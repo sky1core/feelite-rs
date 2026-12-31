@@ -15,7 +15,8 @@ open ProgramExtract.evaluation_context (EvaluationContext)
 open OutcomeCall.syntax.ast (Expr)
 open OperandCall.value (Value)
 open OperandCall.syntax.ast (Op)
-open PowerBudgetExtract.eval.state (Evaluation MAX_OPERATION_UNITS)
+open PowerBudgetExtract.eval.state (Evaluation)
+open ProgramExtract.environment (EvaluationLimits)
 open PowerBudgetExtract (Polls)
 open OutcomeCall.eval (evaluate_host_aware_from_state)
 open LinearExactExtract.eval.source_eval (evaluate)
@@ -27,46 +28,75 @@ open private Feelite.NumberStorageProof.next_index from NumberStorageProof
 
 noncomputable section
 
-open LinearExactExtract.eval.source_eval (run_next)
+open LinearExactExtract.eval.source_eval (run_next step_refusal)
+open LinearExactExtract.eval.state (StepBudget StepRefusal)
 open private Feelite.ExactStack.start_machine Feelite.ExactStack.start_budget
   Feelite.ExactStack.machineAt Feelite.ExactStack.cast_zero
   Feelite.ExactStack.vec_index from ExactStack
 
-theorem cancelled (p : Program) (i : Inputs p)
-    (ctx : EvaluationContext) (n : Usize) (poll : Polls)
+private theorem entry_refused (p : Program) (s : Evaluation) (steps : Usize) (poll : Polls)
     (e l r : Expr) (op : Op) (opName : Str) (a b : Number)
     (compiled : LinearProgram.lower e = .ok p.program)
     (root : e.kind = .Binary op l r) (lhs : l.kind = .Number a) (rhs : r.kind = .Number b)
-    (spelling : op.text = .ok opName) (check : poll ctx = .ok true) :
-    evaluate_host_aware_from_state.observed poll (start i ctx n) p.program = .ok (.Err .Cancelled) := by
+    (spelling : op.text = .ok opName) (why : StepRefusal) (failure : Failure)
+    (refused : guard poll (initialBudget steps) s.context = .ok (.Err why, initialBudget steps))
+    (diagnosed : ∀ a' b', step_refusal why (binarySite e.span opName)
+      (binaryProgram e.span op opName a' b') = .ok failure) :
+    evaluate.answer.observed poll s p.program steps = .ok (.Err failure, s) := by
   have lower := compiled
   rw [ExactStack.lowering e l r op opName a b root lhs rhs spelling] at lower
   obtain ⟨a', _, lower⟩ := NumberStorageProof.bind_returned lower
   obtain ⟨b', _, code⟩ := NumberStorageProof.bind_returned lower
-  let s := start i ctx n
-  have raw : evaluate.answer.observed poll s p.program =
-      .ok (.Err (.Runtime .Cancelled), s) := by
-    rw [← Result.ok_injective code, evaluate.answer.observed_start,
-      Feelite.ExactStack.start_machine, Feelite.ExactStack.start_budget]
-    simp only [Std.bind_ok]
-    rw [run_next.answer.observed_next]
-    have stopped : poll s.context = .ok true := check
-    simp only [LinearExactExtract.eval.source_eval.step.observed, binaryProgram, Feelite.ExactStack.machineAt,
-      Feelite.ExactStack.cast_zero, Std.lift, Std.bind_ok, Feelite.ExactStack.vec_index,
-      show (0#usize).val = 0 by scalar_tac,
-      List.getElem?_cons_zero, LinearExactExtract.eval.state.StepBudget.spend_step.observed, stopped, ite_true,
-      Std.uncurry_apply_pair, ExactStack.refusal_cancelled, core.result.Result.Insts.CoreOpsTry.branch,
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, core.convert.FromSame.from, bind_tc_ok]
-  exact StackDelivery.stopped raw
+  rw [← Result.ok_injective code, evaluate.answer.observed_start,
+    Feelite.ExactStack.start_machine, Feelite.ExactStack.start_budget]
+  simp only [Std.bind_ok]
+  rw [run_next.answer.observed_next]
+  have failed := diagnosed a' b'
+  simp only [LinearExactExtract.eval.source_eval.step.observed, binaryProgram, Feelite.ExactStack.machineAt,
+    Feelite.ExactStack.cast_zero, Std.lift, Std.bind_ok, Feelite.ExactStack.vec_index,
+    show (0#usize).val = 0 by scalar_tac, List.getElem?_cons_zero, binarySite] at failed ⊢
+  simp only [refused, Std.bind_ok, Std.uncurry_apply_pair, failed, core.result.Result.Insts.CoreOpsTry.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, core.convert.FromSame.from, bind_tc_ok]
 
-theorem compiled_binary_answer (poll : Polls) (s : Evaluation)
+theorem cancelled (p : Program) (i : Inputs p)
+    (ctx : EvaluationContext) (limits : EvaluationLimits) (poll : Polls)
+    (e l r : Expr) (op : Op) (opName : Str) (a b : Number)
+    (compiled : LinearProgram.lower e = .ok p.program)
+    (root : e.kind = .Binary op l r) (lhs : l.kind = .Number a) (rhs : r.kind = .Number b)
+    (spelling : op.text = .ok opName) (check : poll ctx = .ok true) :
+    evaluate_host_aware_from_state.observed poll (start i ctx limits) p.program limits.steps =
+      .ok (.Err .Cancelled) := by
+  have stopped : poll (start i ctx limits).context = .ok true := check
+  apply StackDelivery.stopped
+  exact entry_refused p _ _ poll e l r op opName a b compiled root lhs rhs spelling .Cancelled _
+    (by simp only [StepBudget.spend_step.observed, stopped, Std.bind_ok, ↓reduceIte])
+    (fun _ _ => refusal_cancelled _ _)
+
+theorem step_refused (text : PowerDiagnostics.Text) (p : Program) (i : Inputs p)
+    (ctx : EvaluationContext) (limits : EvaluationLimits) (poll : Polls)
+    (e l r : Expr) (op : Op) (opName : Str) (a b : Number)
+    (compiled : LinearProgram.lower e = .ok p.program)
+    (root : e.kind = .Binary op l r) (lhs : l.kind = .Number a) (rhs : r.kind = .Number b)
+    (spelling : op.text = .ok opName) (check : poll ctx = .ok false)
+    (closed : Usize.checked_sub limits.steps 1#usize = none) :
+    evaluate_host_aware_from_state.observed poll (start i ctx limits) p.program limits.steps =
+      .ok (.Err (.Diagnostic (limit e.span opName))) := by
+  have running : poll (start i ctx limits).context = .ok false := check
+  apply StackDelivery.diagnostic
+  exact entry_refused p _ _ poll e l r op opName a b compiled root lhs rhs spelling .Limit _
+    (by simp only [StepBudget.spend_step.observed, running, Std.bind_ok, Bool.false_eq_true,
+      ↓reduceIte, initialBudget, closed, Std.lift, Std.bind_ok])
+    (fun _ _ => refusal_diagnostic text _ _ opName rfl)
+
+theorem compiled_binary_answer (poll : Polls) (s : Evaluation) (steps leftSteps : Usize)
     (p : Program) (e l r : Expr) (op : Op) (opName : Str) (a b : Number)
     (compiled : LinearProgram.lower e = .ok p.program)
     (root : e.kind = .Binary op l r) (lhs : l.kind = .Number a) (rhs : r.kind = .Number b)
     (spelling : op.text = .ok opName) (admitted : poll s.context = .ok false)
+    (charged : Usize.checked_sub steps 1#usize = some leftSteps)
     (copies : RestatementView.IsNarrow a ∧ RestatementView.IsNarrow b ∨ RestatementView.WideCopyValue) :
     p.program = binaryProgram e.span op opName a b ∧
-    evaluate.answer.observed poll s p.program = BinaryExtract.eval.operate_binary s e.span op (.Number a) (.Number b) := by
+    evaluate.answer.observed poll s p.program steps = BinaryExtract.eval.operate_binary s e.span op (.Number a) (.Number b) := by
   have cloned {input output : Number}
       (content : RestatementView.IsNarrow input ∨ RestatementView.WideCopyValue)
       (run : LinearExactExtract.number.Number.Insts.CoreCloneClone.clone input = .ok output) :
@@ -83,7 +113,7 @@ theorem compiled_binary_answer (poll : Polls) (s : Evaluation)
   subst a'
   subst b'
   have shape : p.program = binaryProgram e.span op opName a b := (Result.ok_injective eq).symm
-  exact ⟨shape, by rw [shape]; exact ExactStack.compute_copied poll s e.span op opName a b admitted left right⟩
+  exact ⟨shape, by rw [shape]; exact ExactStack.compute_copied poll s steps leftSteps e.span op opName a b admitted charged left right⟩
 
 section
 
@@ -203,30 +233,30 @@ theorem store_exact_empty (span : feelite.diagnostic.Span) (operation : Str) (d 
 end
 
 theorem inside_of_returned (take : ProgramTake) (p : Program) (i : Inputs p)
-    (ctx : EvaluationContext) (n : Usize) (cost : MAX_OPERATION_UNITS = .ok n)
+    (ctx : EvaluationContext) (limits : EvaluationLimits) (configured : limitsOf p.environment = .ok limits)
     (poll : Polls) {r : _}
     (run : Program.evaluate_with_context.observed poll p none ctx = .ok r) :
-    ∃ inside, evaluate_host_aware_from_state.observed poll (start i ctx n) p.program = .ok inside := by
+    ∃ inside, evaluate_host_aware_from_state.observed poll (start i ctx limits) p.program limits.steps = .ok inside := by
   have view := i.borrowed
   unfold Viewed at view
   simp only [Program.evaluate_with_context.observed, Program.run.observed, initial_evaluator,
     core.option.Option.map, view, Std.bind_ok, Std.bind_assoc] at run
   obtain ⟨⟨reply, regs, slots⟩, returned, _⟩ := NumberStorageProof.bind_returned run
-  have projection := host take poll p.program none p.environment ctx n none i.callbacks cost rfl i.environment
+  have projection := host take poll p.program none p.environment ctx limits none i.callbacks configured rfl i.environment
   change Std.bind (ProgramExtract.eval.evaluate_host_aware.observed poll p.program none p.environment
       ctx (.new _) emptyWideSlots) (fun (r, registers, _) => .ok (r, registers)) =
-    Std.bind (evaluate_host_aware_from_state.observed poll (start i ctx n) p.program)
+    Std.bind (evaluate_host_aware_from_state.observed poll (start i ctx limits) p.program limits.steps)
       (fun r => .ok (r, alloc.vec.Vec.new _)) at projection
   rw [returned, Std.bind_ok] at projection
   obtain ⟨inside, actual, _⟩ := NumberStorageProof.bind_returned projection.symm
   exact ⟨inside, actual⟩
 
 theorem engine_of_returned (take : ProgramTake) (p : Program) (i : Inputs p)
-    (ctx : EvaluationContext) (n : Usize) (cost : MAX_OPERATION_UNITS = .ok n)
+    (ctx : EvaluationContext) (limits : EvaluationLimits) (configured : limitsOf p.environment = .ok limits)
     (poll : Polls) {r : _}
     (run : Program.evaluate_with_context.observed poll p none ctx = .ok r) :
-    ∃ raw, evaluate.answer.observed poll (start i ctx n) p.program = .ok raw := by
-  obtain ⟨output, inside⟩ := inside_of_returned take p i ctx n cost poll run
+    ∃ raw, evaluate.answer.observed poll (start i ctx limits) p.program limits.steps = .ok raw := by
+  obtain ⟨output, inside⟩ := inside_of_returned take p i ctx limits configured poll run
   unfold evaluate_host_aware_from_state.observed at inside
   obtain ⟨raw, evaluated, _⟩ := NumberStorageProof.bind_returned inside
   exact ⟨raw, evaluated⟩

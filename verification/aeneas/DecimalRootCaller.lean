@@ -13,7 +13,7 @@ open RestatementView (StoredValue stored WideReads ValidSlots SelectsNarrow
   StoreValue StoreReturnsFor withSlots storageFields Run)
 open feelite.number (WideSlots NumberStorage)
 open DivisionCorePremises (wordsValue)
-open MeanQuotientRunSpec (Divisor)
+open SampleRatioCompose (Divisor)
 open RootCall.eval.builtin_aggregate (stddev)
 open RootCall.eval.builtin_aggregate.variance (VarianceNumerator)
 open RootCall.value (Value)
@@ -94,7 +94,7 @@ theorem stddev_of_sample :
 
 def StddevTarget (sample : WideSlots → Span → Str → Evaluation → RootOutcome.Outcome → Prop) : Prop :=
   ∀ slots span op (scale : DecimalScale), ValidSlots slots → scale.val ≤ 38 →
-    ∀ {xs : List DivisionSpec.FixedExactDecimal} (v : VarianceNumerator) {n : Divisor} {d : U64},
+    ∀ {xs : List DivisionSpec.FixedExactDecimal} (v : VarianceNumerator) {n : Divisor} {d : U128},
     DecimalVariance.Encoded xs v.words.slice n d v.exponent →
     let x := numerator (wordsValue v.words.slice.val) (shift v.exponent scale)
     let y := denominator d.val (shift v.exponent scale)
@@ -150,9 +150,9 @@ def StddevOverflowTarget : Prop :=
   ∃ x y : DivisionSpec.FixedExactDecimal,
     DivisionSpec.exactValue x = 9 * 10 ^ 75 ∧ DivisionSpec.exactValue y = -(9 * 10 ^ 75) ∧
     (∀ z ∈ [x, y], Fits 76 (DivisionSpec.exactValue z)) ∧
-    (∃ (v : VarianceNumerator) (n : Divisor) (d : U64),
+    (∃ (v : VarianceNumerator) (n : Divisor) (d : U128),
       DecimalVariance.Encoded [x, y] v.words.slice n d v.exponent) ∧
-    ∀ (v : VarianceNumerator) (n : Divisor) (d : U64),
+    ∀ (v : VarianceNumerator) (n : Divisor) (d : U128),
       DecimalVariance.Encoded [x, y] v.words.slice n d v.exponent →
       ∀ slots, ValidSlots slots →
       let run := stddev slots v n 0#u8 (toStr "stddev") span

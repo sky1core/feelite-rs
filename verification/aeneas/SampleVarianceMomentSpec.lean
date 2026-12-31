@@ -140,8 +140,9 @@ def Ready (v : ℚ) (a : Nat) (e : Int) (d : U64) : Prop :=
     k.val = j - i → h = i - j →
     (h ≠ 0 → s.val.length + AggregateDecimalExpansionSpec.blocks h < Usize.max) →
     ∃ input t r tail sticky, Prepared s d i j k h input t r tail sticky ∧
-      (SquareRootMidpointSpec.num (wordsValue input.val) d t k.val tail : ℚ) =
-        v * (10 : ℚ) ^ (2 * scale) * (SquareRootMidpointSpec.den d k.val : ℚ)
+      (SquareRootMidpointSpec.num (wordsValue input.val) (core.convert.num.FromU128U64.from d)
+    (core.convert.num.FromU128U64.from t) k.val tail : ℚ) =
+        v * (10 : ℚ) ^ (2 * scale) * (SquareRootMidpointSpec.den (core.convert.num.FromU128U64.from d) k.val : ℚ)
 
 def ReadyStatement : Prop :=
   ScaledRadicandSpec.Contracts → ∀ (v : ℚ) (a : Nat) (e : Int) (d : U64), 0 < d.val →
@@ -169,8 +170,9 @@ def ReadyWithDivision (v : ℚ) (a : Nat) (e : Int) (d : U64) : Prop :=
     (h ≠ 0 → s.val.length + AggregateDecimalExpansionSpec.blocks h < Usize.max) →
     ∃ input t r tail sticky, Prepared s d i j k h input t r tail sticky ∧
       ScaledRadicandSpec.PreparedSteps s d k h input t r tail sticky ∧
-      (SquareRootMidpointSpec.num (wordsValue input.val) d t k.val tail : ℚ) =
-        v * (10 : ℚ) ^ (2 * scale) * (SquareRootMidpointSpec.den d k.val : ℚ)
+      (SquareRootMidpointSpec.num (wordsValue input.val) (core.convert.num.FromU128U64.from d)
+    (core.convert.num.FromU128U64.from t) k.val tail : ℚ) =
+        v * (10 : ℚ) ^ (2 * scale) * (SquareRootMidpointSpec.den (core.convert.num.FromU128U64.from d) k.val : ℚ)
 
 def ReadyWithDivisionStatement : Prop :=
   ScaledRadicandSpec.Contracts → ∀ (v : ℚ) (a : Nat) (e : Int) (d : U64), 0 < d.val →

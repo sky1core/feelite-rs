@@ -37,6 +37,6 @@ fn half_even_crossing_the_upper_bound_is_rejected_by_the_producer() {
         let EvaluationOutcome::Value(value) = actual else {
             panic!("{source}: {actual:?}");
         };
-        assert_eq!(value.to_json().unwrap(), b"0", "{source}");
+        assert_eq!(value.to_json(usize::MAX).unwrap(), b"0", "{source}");
     }
 }

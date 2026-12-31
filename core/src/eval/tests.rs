@@ -1,6 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 use super::*;
 
+#[test]
+fn saturated_data_sizes_remain_saturated_in_units() {
+    assert_eq!(data_units(usize::MAX, 0), usize::MAX);
+    assert_eq!(data_units(0, usize::MAX), usize::MAX);
+}
+
+#[test]
+fn lookup_units_preserve_order_beyond_pointer_width() {
+    let rows = usize::MAX / 2;
+    assert!(lookup_units(rows, "abc") < lookup_units(rows, "abcd"));
+}
+
 pub(super) fn builtin_args(values: &[Value]) -> BuiltinArguments<'_> {
     use crate::value::Kinds;
     let kinds = values.iter().fold(Kinds::EMPTY, |kinds, value| {
@@ -49,13 +61,17 @@ fn collection_results_preserve_values_with_and_without_source_calls() {
         );
         for source in [source, call.as_str()] {
             let result = crate::compile(source).unwrap().evaluate_value().unwrap();
-            assert_eq!(result.to_json().unwrap(), expected.as_bytes(), "{source}");
+            assert_eq!(
+                result.to_json(usize::MAX).unwrap(),
+                expected.as_bytes(),
+                "{source}"
+            );
             let debug = format!("{result:?}");
             assert_eq!(debug_field(&debug, "depth:"), Some(depth), "{source}");
         }
     }
     let empty = crate::compile("{}").unwrap().evaluate_value().unwrap();
-    assert_eq!(empty.to_json().unwrap(), b"{}");
+    assert_eq!(empty.to_json(usize::MAX).unwrap(), b"{}");
 }
 
 fn debug_field(debug: &str, label: &str) -> Option<usize> {
@@ -100,7 +116,11 @@ fn publication_preserves_values_and_validates_every_occurrence() {
         ("{a:[17],r:[a,a]}.r", "[[17],[17]]"),
     ] {
         let result = crate::compile(source).unwrap().evaluate_value().unwrap();
-        assert_eq!(result.to_json().unwrap(), expected.as_bytes(), "{source}");
+        assert_eq!(
+            result.to_json(usize::MAX).unwrap(),
+            expected.as_bytes(),
+            "{source}"
+        );
     }
     let inner = Value::new_list(vec![Value::Number(Number::from_fixed(
         &mut crate::number::WideSlots::default(),
@@ -196,7 +216,12 @@ fn normalized_power_preserves_fixed_output_boundary() {
         .unwrap()
         .evaluate_value()
         .unwrap();
-    let env = Environment::new(["x"]).unwrap();
+    let env = Environment::new(["x"])
+        .unwrap()
+        .with_evaluation_limits(crate::EvaluationLimits {
+            memory_bytes: 80 << 10,
+            ..Default::default()
+        });
     let input = env.prepare_input([("x", value)]).unwrap();
     let program = env.compile("string(x)").unwrap();
     let wanted = (1u128 << 100).to_string();
@@ -433,7 +458,7 @@ fn fixed_list_position_keeps_fractional_and_range_outcomes_separate() {
         let EvaluationOutcome::Value(list) = run(text) else {
             panic!("{text}")
         };
-        assert_eq!(list.to_json().unwrap(), b"[1,3]");
+        assert_eq!(list.to_json(usize::MAX).unwrap(), b"[1,3]");
     }
     let one = format!("1.{}", "0".repeat(20));
     for (base, fractional) in [("2.00", false), ("-2.00", false), ("1.50", true)] {
@@ -458,7 +483,7 @@ fn fixed_list_position_keeps_fractional_and_range_outcomes_separate() {
             let EvaluationOutcome::Value(v) = outcome else {
                 panic!("{source}")
             };
-            assert_eq!(v.to_json().unwrap(), b"[1,3]");
+            assert_eq!(v.to_json(usize::MAX).unwrap(), b"[1,3]");
         }
     }
     for text in ["0", "9223372036854775808", "-9223372036854775809"] {
@@ -505,7 +530,7 @@ fn fixed_positional_index_keeps_fraction_and_bounds() {
                 let EvaluationOutcome::Value(v) = outcome else {
                     panic!("{outcome:?}");
                 };
-                assert_eq!(v.to_json().unwrap(), text.as_bytes());
+                assert_eq!(v.to_json(usize::MAX).unwrap(), text.as_bytes());
             }
             None => assert!(
                 matches!(outcome, EvaluationOutcome::Invalid {error,..} if error.code=="SUBSET_UNSUPPORTED")
@@ -647,15 +672,30 @@ fn nested_function_is_rejected_before_string_or_wire_rendering() {
         Value::new_list(vec![Value::source_function()]).unwrap(),
     ])
     .unwrap();
-    let value =
-        super::builtin_collection::concatenate(span, "concatenate", std::slice::from_ref(&nested))
-            .unwrap_or_else(|failure| panic!("{}", failure.into_diagnostic()));
-    let failure = super::conversion::render_string(std::slice::from_ref(&value), span)
+    let context = EvaluationContext::new();
+    let mut state = Evaluation::with_context(
+        None,
+        feelite_decnum::DecimalScale::DEFAULT,
+        &context,
+        WideSlots::default(),
+        crate::EvaluationLimits::default(),
+    );
+    let value = super::builtin_collection::concatenate(
+        &mut state,
+        span,
+        "concatenate",
+        std::slice::from_ref(&nested),
+    )
+    .unwrap_or_else(|failure| panic!("{}", failure.into_diagnostic()));
+    let failure = super::conversion::render_string(std::slice::from_ref(&value), span, &mut state)
         .expect_err("nested functions cannot be rendered");
     assert_eq!(failure.into_diagnostic().code, "TYPE_MISMATCH");
-    assert_eq!(value.to_json(), Err(crate::JsonError::UnsupportedType));
     assert_eq!(
-        value.to_tagged_json(),
+        value.to_json(usize::MAX),
+        Err(crate::JsonError::UnsupportedType)
+    );
+    assert_eq!(
+        value.to_tagged_json(usize::MAX),
         Err(crate::JsonError::UnsupportedType)
     );
 }

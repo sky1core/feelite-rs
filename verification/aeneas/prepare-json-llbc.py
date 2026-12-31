@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 from copy import deepcopy
+import hashlib
 import json
 from pathlib import Path
 import runpy
@@ -7,7 +8,7 @@ import sys
 
 import syntax_llbc
 from syntax_llbc import (
-    call, clone, declared, fresh_ids, local, name, nodes, require, scalar, sequence, statements, variants,
+    declared, fresh_ids, local, name, nodes, require, scalar, sequence, statements,
 )
 
 
@@ -19,49 +20,35 @@ def switch_sites(body):
                 yield sequence(b), i, k["Switch"]
 
 
-def loop_exits(c, f, fresh):
-    body = statements(f)
-    _, _, choice = next(switch_sites(f["body"]))
-    _, _, cases = variants(c, choice["data"], "feelite::value::Value")
-    require(choice["data"]["fallback"] is None and
-            [i for _, i in choice["data"]["branches"]] == list(range(len(cases))), "value arms")
-    success = body[23:27]
-    unit, construct = success[1]["kind"]["Assign"]
-    result, ok = success[2]["kind"]["Assign"]
-    ty = result["ty"]["Untagged"]["Adt"]
-    require(success[0]["kind"] == {"StorageLive": local(unit)} and
-            success[3]["kind"] == {"StorageDead": local(unit)} and
-            construct["Aggregate"][0]["Adt"][0]["builtin"] == "Tuple" and
-            construct["Aggregate"][1] == [] and local(result) == 0 and
-            ok == {"Aggregate": [{"Adt": [ty, 0, None]}, [{"Move": unit}]]} and
-            [v["name"] for v in c["type_decls"][ty["id"]]["kind"]["Enum"]] == ["Ok", "Err"],
-            "successful JSON result")
-    for variant in ("List", "Context"):
-        seq = sequence(choice["branches"][cases.index(variant)])
-        i, = (i for i, st in enumerate(seq) if "Loop" in st["kind"])
-        loop = seq[i]["kind"]["Loop"]
-        blocks = [sequence(b) for b in nodes(loop) if b.get("statements")]
-        done, = (b for b in blocks if b[-1]["kind"] == {"Break": 0})
-        fail, = (b for b in blocks if b[-1]["kind"] == "Return")
-        residual, _, _ = call(c, fail[4], "core::result::from_residual")
-        require(residual["dest"] == result and
-                all("StorageDead" in s["kind"] or "Drop" in s["kind"] for s in fail[5:-1]),
-                "JSON loop error cleanup")
-        drop = seq[i + 1:i + 6]
-        kinds = [s["kind"] for s in drop]
-        require(len(kinds) == 5 and all("StorageDead" in k for k in kinds), "iterator cleanup")
-        start, = (j for j in range(5, len(fail)) if [s["kind"] for s in fail[j:j + 5]] == kinds)
-        leave = fail[start + 5:]
-        require(all("StorageDead" in s["kind"] for s in leave[:-1]), "JSON return")
-        done[-1:-1] = drop + clone(success, fresh)
-        fail[start + 5:] = clone(done[-1:], fresh)
-        arms = [dict(loop, id=next(fresh), statements=block) for block in ([], leave)]
-        data = deepcopy(choice["data"])
-        data["scrutinee"] = {"Discriminant": result}
-        data["branches"] = data["branches"][:2]
-        for label, index in data["branches"]:
-            label["Untagged"]["kind"] = {"Discriminant": [ty, index]}
-        seq[i + 1:i + 6] = [dict(seq[i], id=next(fresh), kind={"Switch": {"data": data, "branches": arms}})]
+def tail_loops(f):
+    def walk(seq, tail=()):
+        for i, stmt in enumerate(seq):
+            k = stmt["kind"]
+            if not isinstance(k, dict):
+                continue
+            if "Switch" in k:
+                for branch in k["Switch"]["branches"]:
+                    walk(sequence(branch), (*seq[i + 1:], *tail))
+            if "Loop" not in k:
+                continue
+            suffix = [st["kind"] for st in (*seq[i + 1:], *tail)]
+            require(suffix[-1:] == ["Return"] and
+                    all(isinstance(st, dict) and "StorageDead" in st for st in suffix[:-1]),
+                    "JSON tail loop continuation")
+            blocks = [sequence(block) for block in nodes(k["Loop"]) if block.get("statements")]
+            require(not any(isinstance(st["kind"], dict) and "Loop" in st["kind"]
+                            for block in blocks for st in block), "JSON unnested loop")
+            for block in blocks:
+                if block[-1]["kind"] not in ("Return", {"Break": 0}):
+                    continue
+                require(any(step.get("dest", {}).get("kind") == {"Local": 0}
+                            or "Assign" in step and step["Assign"][0]["kind"] == {"Local": 0}
+                            for step in nodes([st["kind"] for st in block])), "JSON loop result")
+                if block[-1]["kind"] == "Return":
+                    block[:] = [st for st in block if st["kind"] not in suffix[:-1]]
+                    block[-1]["kind"] = {"Break": 0}
+
+    walk(statements(f))
 
 
 def cast_function(c):
@@ -100,7 +87,7 @@ def characters(c, f, fresh):
 
     def temp(ty):
         n = len(slots)
-        slot = dict(slots[47], index=n, ty=ty)
+        slot = dict(slots[0], index=n, ty=ty)
         slots.append(slot)
         return {"kind": {"Local": n}, "ty": ty}
 
@@ -118,7 +105,13 @@ def characters(c, f, fresh):
         return {"Call": {"call": {"func": func, "args": [arg], "safety": "Inherit"},
                          "dest": dest, "on_unwind": unwind}}
 
-    _, (seq, index, table), (_, _, guard) = list(switch_sites(f["body"]))
+    sites = list(switch_sites(f["body"]))
+    (seq, index, table), = (site for site in sites if site[2]["data"]["branches"] and
+                            all("Char" in tag["Untagged"]["kind"] for tag, _ in
+                                site[2]["data"]["branches"]))
+    (guard,), = ([st["kind"]["Switch"]] for st in sequence(
+        table["branches"][table["data"]["fallback"]])
+        if isinstance(st["kind"], dict) and "Switch" in st["kind"])
     test = guard["data"]
     require(test["fallback"] == 0 and test["branches"] == [[scalar("Bool", {"Bool": False}), 1]],
             "boolean condition")
@@ -203,7 +196,7 @@ def arrays(c, f, fresh):
             if operand.get("Read", {}).get("kind", {}).get("Global", {}).get("id") != hex_table["def_id"]:
                 continue
             n = len(slots)
-            slots.append(dict(slots[114], index=n, ty=table["ty"]))
+            slots.append(dict(slots[0], index=n, ty=table["ty"]))
             target = dict(table, kind={"Local": n})
             ref = deepcopy(shared)
             ref["Ref"]["place"] = target
@@ -219,9 +212,20 @@ data = json.loads(source.read_bytes())
 crate = data["translated"]
 ids = fresh_ids(crate)
 finish = runpy.run_path(str(Path(syntax_llbc.__file__).with_name("prepare-parser-llbc.py")))["finish_branches"]
-finish(declared(crate, "fun_decls", "json_interchange::encode"))
-loop_exits(crate, declared(crate, "fun_decls", "json_interchange::write_value"), ids)
+encode = declared(crate, "fun_decls", "json_interchange::encode")
+write = declared(crate, "fun_decls", "json_interchange::write_value")
 quoted = declared(crate, "fun_decls", "json_wire::quoted")
+for fn, digest in (
+    (encode, "6d760e2b0200d4046b7890b49507c28cf0e71b56d4ff0a85cb3c49cb9afae355"),
+    (write, "d346f75868240fcb4343c279c816aa6362da3b3ebccbf0707e8a94ab86b636b6"),
+    (quoted, "c49ed54c615a3d9220d808c28c9afa3d0a7e8ded787e09a1136f631ea7f70629"),
+):
+    require(hashlib.sha256(fn["item_meta"]["source_text"].encode()).hexdigest() == digest,
+            name(fn) + " source")
+finish(encode)
+for fn in (write, quoted):
+    tail_loops(fn)
+    finish(fn)
 arrays(crate, quoted, ids)
 characters(crate, quoted, ids)
 dest.write_text(json.dumps(data))

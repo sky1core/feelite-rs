@@ -208,7 +208,7 @@ theorem rounded_fits {s : ℕ} {q r : ℚ}
 
 def StoredResults : Prop :=
   ∀ slots stops span base exponent scale remaining left n out,
-    scale.val ≤ 38 → remaining.val ≤ 2 ^ 20 →
+    scale.val ≤ 38 →
     operate slots stops span base exponent scale remaining = .ok ((.value (some n), left), out) →
     let v := RestatementView.stored n
     Fits 76 (numberValue v) ∧
@@ -216,7 +216,7 @@ def StoredResults : Prop :=
 
 def StoredExecutionResults : Prop :=
   ∀ slots stops span base exponent scale remaining left n out,
-    ValidSlots slots → scale.val ≤ 38 → remaining.val ≤ 2 ^ 20 →
+    ValidSlots slots → scale.val ≤ 38 →
     operate slots stops span base exponent scale remaining = .ok ((.value (some n), left), out) →
     (IsNarrow n ∨ StoreValue) →
     let v := RestatementView.stored n
@@ -225,12 +225,12 @@ def StoredExecutionResults : Prop :=
       ValidSlots out
 
 theorem stored : OperationTarget → StoredResults := by
-  intro target slots stops span base exponent scale remaining left n out hs hr run
+  intro target slots stops span base exponent scale remaining left n out hs run
   have finish {rs os : WideSlots} (valid : ValidSlots rs)
       (returned : operate rs stops span base exponent scale remaining = .ok ((.value (some n), left), os)) :
       Fits 76 (numberValue (RestatementView.stored n)) ∧ Classified (RestatementView.stored n) := by
     obtain ⟨_, _, rfl, _, _, _, _, _, _, _, _, _, _, _, _, rounds, within, classified⟩ :=
-      PowerOperation.operate_returned_number target hs hr valid returned
+      PowerOperation.operate_returned_number target hs valid returned
     exact ⟨rounded_fits hs within rounds, classified⟩
   by_cases valid : ValidSlots slots
   · exact finish valid run

@@ -12,6 +12,7 @@ open Aeneas Aeneas.Std Result
 open BoundarySpec (Number value Span)
 open OutcomeCall.«syntax».names (Extremum)
 open OperandCall.value (Value)
+open PowerBudgetExtract.eval.state (Evaluation)
 open StackExtract.eval.builtin_aggregate (evaluate number_extremum number_extremum_next
   string_extremum string_extremum_next)
 open SumReader (Projection FilterOf start reader adapter)
@@ -207,17 +208,17 @@ private theorem copyResult (best : Number) (content : IsNarrow best ∨ WideCopy
 def Checks.numbers : Prop :=
   OrderingEq → NumberMagnitude.Contracts → SumReader.Filter →
   ∀ (d : Extremum) (first : Number) (tail : Slice Value) (xs : List Number)
-    (s : feelite.feelite_decnum.DecimalScale) (span : Span) (op : Str), tail.val = List.map Value.Number xs →
+    (span : Span) (op : Str), tail.val = List.map Value.Number xs →
     (RestatementView.WideReads ∨ ∀ n ∈ first :: xs, RestatementView.IsNarrow n) →
     ∃ best, number_extremum d first tail = .ok best ∧
       First d (value ∘ RestatementView.stored) (first :: xs) best ∧
-      ∀ slots, (RestatementView.IsNarrow best ∨ RestatementView.WideCopyValue) →
+      ∀ (state : Evaluation), (RestatementView.IsNarrow best ∨ RestatementView.WideCopyValue) →
         RestatementView.Run (ExtremaReturns best)
-          (evaluate slots (.NumberExtremum d first tail) s span op)
-          (· = (.Ok (.Number best), slots))
+          (evaluate state (.NumberExtremum d first tail) span op)
+          (· = (.Ok (.Number best), state))
 
 theorem numbers : Checks.numbers := by
-  intro eq cmp filter d first tail xs s span op all reads
+  intro eq cmp filter d first tail xs span op all reads
   have access : ∀ n ∈ first :: xs, IsNarrow n ∨ WideReads :=
     fun n h => reads.elim Or.inr (fun narrow => Or.inl (narrow n h))
   obtain ⟨cached, ref, matched⟩ := numberOperand cmp first (access first (by simp))
@@ -231,7 +232,7 @@ theorem numbers : Checks.numbers := by
     rw [ref, Std.bind_ok, core.slice.Slice.iter, Std.bind_ok, made, Std.bind_ok]
     exact numericLoop eq cmp d xs src yields
       (fun n h => access n (List.mem_cons_of_mem _ h)) first cached matched
-  refine ⟨best, got, ExtremumChoice.first d (value ∘ stored) first xs, fun slots content => ?_⟩
+  refine ⟨best, got, ExtremumChoice.first d (value ∘ stored) first xs, fun state content => ?_⟩
   simp only [evaluate, got, Std.bind_ok]
   have copied := copyResult best content
   constructor
@@ -246,13 +247,13 @@ theorem numbers : Checks.numbers := by
 def Checks.texts : Prop :=
   OrderingEq → View → TextOrder → CopyText → FilterOf Arc →
   ∀ (d : Extremum) (first : Arc) (tail : Slice Value) (xs : List Arc)
-    (s : feelite.feelite_decnum.DecimalScale) (span : Span) (op : Str), tail.val = List.map Value.String xs →
+    (span : Span) (op : Str), tail.val = List.map Value.String xs →
     ∃ best, string_extremum d first tail = .ok best ∧
-      (∀ slots, evaluate slots (.StringExtremum d first tail) s span op = .ok (.Ok (.String best), slots)) ∧
+      (∀ (state : Evaluation), evaluate state (.StringExtremum d first tail) span op = .ok (.Ok (.String best), state)) ∧
       First d key (first :: xs) best
 
 theorem texts : Checks.texts := by
-  intro eq view order copy filter d first tail xs s span op all
+  intro eq view order copy filter d first tail xs span op all
   have project : ∀ x, strings.call_mut () (.String x) = .ok (some x, ()) := by
     intro x
     rfl
@@ -264,10 +265,9 @@ theorem texts : Checks.texts := by
     erw [core.slice.Slice.iter, Std.bind_ok, made, Std.bind_ok]
     exact run
   refine ⟨best, got, ?_, chosen⟩
-  intro slots
+  intro state
   erw [evaluate, got, Std.bind_ok, copy, Std.bind_ok]
 
-open PowerBudgetExtract.eval.state (Evaluation)
 open StackExtract.eval (BuiltinArguments eval_builtin_values)
 open StackExtract.eval.builtin_aggregate (BoundAggregate)
 open SumDispatch (Transpose cost account)
@@ -312,20 +312,20 @@ theorem delivered : Checks.delivered := by
   intro eq cmp num view order copy str text access transpose split direction s t span op args
     bound units accepted count paid ready reads content
   rw [RankDispatch.extrema text access transpose split direction s span op args, accepted]
-  simp only [count, paid, Std.bind_ok, Std.uncurry_apply_pair]
+  simp only [SumDispatch.account, count, paid, Std.bind_ok, Std.uncurry_apply_pair]
   cases bound with
   | EmptyExtremum =>
-    simp only [RankDispatch.select, Std.bind_ok, Std.uncurry_apply_pair]
+    simp only [RankDispatch.select]
     exact ⟨fun _ h => Result.ok_injective h ▸ ⟨rfl, .Null, rfl, rfl⟩, fun _ => ⟨_, rfl⟩⟩
   | Numeric _ _ => exact False.elim ready
   | StringExtremum d first tail =>
     obtain ⟨xs, all⟩ := ready
-    obtain ⟨best, got, selected, chosen⟩ := texts eq view order copy str d first tail xs t.automatic_scale span op all
-    have call : RankDispatch.select t.wide_slots (.StringExtremum d first tail) t.automatic_scale span op =
-        .ok (.Ok (.String best), t.wide_slots) := by
-      change evaluate t.wide_slots (.StringExtremum d first tail) t.automatic_scale span op = _
+    obtain ⟨best, got, selected, chosen⟩ := texts eq view order copy str d first tail xs span op all
+    have call : RankDispatch.select t (.StringExtremum d first tail) span op =
+        .ok (.Ok (.String best), t) := by
+      change evaluate t (.StringExtremum d first tail) span op = _
       exact selected _
-    rw [call, Std.bind_ok]
+    rw [call]
     refine ⟨fun _ h => Result.ok_injective h ▸ ⟨rfl, .String best, rfl, ?_⟩, fun _ => ⟨_, rfl⟩⟩
     exact ⟨xs, best, all, rfl, chosen⟩
   | NumberExtremum d first tail =>
@@ -339,20 +339,17 @@ theorem delivered : Checks.delivered := by
         · exact left.resolve_right wide
         · exact (right n (all.symm ▸ List.mem_map.mpr ⟨n, h, rfl⟩)).resolve_right wide
     obtain ⟨best, got, chosen, selected⟩ :=
-      numbers eq cmp num d first tail xs t.automatic_scale span op all domain
-    have run := selected t.wide_slots (content d first tail best rfl got)
+      numbers eq cmp num d first tail xs span op all domain
+    have run := selected t (content d first tail best rfl got)
     change Run (ExtremaReturns best)
-      (RankDispatch.select t.wide_slots (.NumberExtremum d first tail) t.automatic_scale span op)
-      (· = (.Ok (.Number best), t.wide_slots)) at run
+      (RankDispatch.select t (.NumberExtremum d first tail) span op)
+      (· = (.Ok (.Number best), t)) at run
     constructor
     · intro r returned
-      obtain ⟨pair, invoked, result⟩ := NumberStorageProof.bind_returned returned
-      cases run.1 pair invoked
-      cases Result.ok_injective result
+      cases run.1 r returned
       exact ⟨rfl, .Number best, rfl, xs, best, all, rfl, chosen⟩
     · intro returns
-      obtain ⟨⟨out, slots⟩, invoked⟩ := run.2 (returns best got)
-      exact ⟨_, by rw [invoked, Std.bind_ok]; rfl⟩
+      exact run.2 (returns best got)
 
 end
 end Feelite.ExtremaBoundary

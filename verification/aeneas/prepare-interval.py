@@ -22,12 +22,12 @@ def layout_proofs(here, out):
     write("ValueMask", once(mask, "DivisionProof.checked", "NumberInputs.checked"))
 
     binary = (here / "BinaryText.lean").read_text()
-    facts = binary[binary.index("theorem room"):binary.index("theorem units")]
+    facts = binary[binary.index("theorem total"):binary.index("def unitCount")]
     write("BinaryText", "import LinearInterval\n\nnamespace Feelite.BinaryText\n\n"
           "open Aeneas Aeneas.Std BinaryExtract\n\n" + facts + "end Feelite.BinaryText\n")
 
     proof = (here / "ModeLayout.lean").read_text()
-    for name, count in (("value.Value.layout", 2), ("value.LayoutUse.scalar", 1),
+    for name, count in (("value.Value.layout", 3), ("value.LayoutUse.scalar", 1),
                         ("value.ValueLayout.scalar", 1), ("number.LOGICAL_NUMBER_BYTES", 1),
                         ("value.Kinds.EMPTY", 1)):
         source = "BinaryExtract." + name
@@ -37,7 +37,6 @@ def layout_proofs(here, out):
     for original, replacement in (
         ("feelite.number.Number.public_domain", "StackExtract.number.Number.public_domain"),
         ("StackExtract.core.option.Option.map_or", "feelite.core.option.Option.map_or"),
-        ("DivisionProof.checked", "NumberInputs.checked"),
         ("SumArguments.number_mask, Std.bind_ok, Std.uncurry_apply_pair, proj, direct, mask,",
          "SumArguments.number_mask, Std.bind_assoc, Std.bind_ok, Std.uncurry_apply_pair, proj, direct,"),
         ("  cases error x <;> rfl",
@@ -45,6 +44,26 @@ def layout_proofs(here, out):
          "    erw [Std.bind_ok, mask, Std.bind_ok, Std.bind_ok, mask, Std.bind_ok] <;> rfl"),
     ):
         proof = once(proof, original, replacement)
+    proof = once(proof, "open StackExtract.eval.state.Evaluation (spend_memory list_from)",
+                 "open LinearIntervalExtract.eval.state.Evaluation (spend_memory list_from)")
+    for original, replacement in (
+        ("StackExtract.eval.state.memory_diagnostic", "BinaryExtract.eval.state.memory_diagnostic"),
+        ("StackExtract.eval.state.Evaluation.spend_memory.", "BinaryExtract.eval.state.Evaluation.spend_memory."),
+        ("StackExtract.core.option.Option.ok_or_else", "PowerBudgetExtract.core.option.Option.ok_or_else"),
+        ("StackExtract.core.mem.size_of", "LinearIntervalExtract.core.mem.size_of"),
+    ):
+        proof = proof.replace(original, replacement)
+    proof = once(proof, "      StackExtract.value.ValueLayout.push v item .Number none) = .ok (add xs v x)",
+                 "      StackExtract.value.ValueLayout.push_checked v item .Number none) = .ok (.Ok (), add xs v x)")
+    proof = once(proof,
+                 "  · simp only [number lib x reads, bind_tc_ok, Std.bind_ok, StackExtract.value.ValueLayout.push, lib.key,\n"
+                 "      measured xs v h, Std.uncurry_apply_pair, pushed lib xs v h]",
+                 "  · have depth : StackExtract.value.ValueLayout.check_depth "
+                 "{ v with usage := next v, height := 2#usize } = .ok (.Ok ()) := rfl\n"
+                 "    simp only [number lib x reads, bind_tc_ok, Std.bind_ok, StackExtract.value.ValueLayout.push_checked,\n"
+                 "      lib.key, StackExtract.value.ValueLayout.with_child_size, measured xs v h, Std.uncurry_apply_pair,\n"
+                 "      depth, core.result.Result.Insts.CoreOpsTry.branch, pushed lib xs v h]")
+    proof = proof.replace("[spend_memory,", "[BinaryExtract.eval.state.Evaluation.spend_memory,")
     write("ModeLayout", proof)
 
 
@@ -63,17 +82,19 @@ def observations(here, out):
     operation = "    let operation ← eval.linear.Operation.text site.operation program\n"
     observed = once(outlined, f"def {step}\n", f"def {step}.with_labels (operation : Str)\n")
     observed = once(observed, operation, "")
-    bridge = f"""theorem {step}.operation_eq (program : eval.linear.LinearProgram)
+    bridge = f"""theorem {step}.operation_eq (state : PowerBudgetExtract.eval.state.Evaluation)
+    (program : eval.linear.LinearProgram)
     (m : eval.source_eval.Machine) (site : eval.linear.Site) (dest : U32)
     (operand : eval.linear.Operand) (id : U32) :
-    {step} program m site (.BeginIteration dest operand id) = (do
+    {step} state program m site (.BeginIteration dest operand id) = (do
       let operation ← site.operation.text program
-      {step}.with_labels operation program m site (.BeginIteration dest operand id)) := rfl"""
+      {step}.with_labels operation state program m site (.BeginIteration dest operand id)) := rfl"""
     body = indent(dedent(body), "  ")
-    begin = f"""def {tail} (operation : Str)
-    (program : eval.linear.LinearProgram) (machine1 : eval.source_eval.Machine)
+    begin = f"""def {tail} (operation : Str) (state : PowerBudgetExtract.eval.state.Evaluation)
+    (program : eval.linear.LinearProgram) (machine1 : eval.source_eval.Machine) (site : eval.linear.Site)
     (site1 : eval.linear.IterationSite) (dest : U32) (source : OperandCall.value.Value) :
-    Result (core.result.Result Unit feelite.eval.failure.EvaluationFailure × eval.source_eval.Machine) := do
+    Result (core.result.Result Unit feelite.eval.failure.EvaluationFailure ×
+      PowerBudgetExtract.eval.state.Evaluation × eval.source_eval.Machine) := do
 {body}"""
     (out / "IntervalObservations.lean").write_text(
         "import LinearInterval\n\nopen Aeneas Aeneas.Std Result Error\n"
@@ -90,7 +111,7 @@ def boundary_instructions(here, out):
         block = instructions[start:instructions.index("\n\n", start)]
         block = once(block, f"theorem {name} ", f"theorem {name}_labels ")
         block = once(block, " (label : site.operation.text p = .ok operation)", "")
-        block = once(block, "step_outlined p m site", "step_outlined.with_labels operation p m site")
+        block = once(block, "step_outlined s p m site", "step_outlined.with_labels operation s p m site")
         block = once(block, "open_iteration point operation", "open_iteration.with_labels point operation")
         block = once(block, " := by\n",
                      " := by\n  change open_iteration point operation first ending = _ at openedAt\n")
@@ -100,6 +121,7 @@ def boundary_instructions(here, out):
         "import IntervalInstructions\nimport IntervalObservations\n\n"
         "open Aeneas Aeneas.Std\n\nnamespace Feelite.IntervalInstructions\n\n"
         "open OperandCall.value (Value)\nopen feelite.diagnostic (Span)\n"
+        "open PowerBudgetExtract.eval.state (Evaluation)\n"
         "open LinearIntervalExtract.eval.linear (LinearProgram Operand Site IterationSite)\n"
         "open LinearIntervalExtract.eval.source_eval (Machine Iteration open_iteration step_outlined)\n"
         "noncomputable section\n\n" + "\n\n".join(blocks) + "\n\nend\nend Feelite.IntervalInstructions\n")

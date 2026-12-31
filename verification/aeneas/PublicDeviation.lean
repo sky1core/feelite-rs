@@ -50,7 +50,7 @@ theorem sample (a : SampleRatioLeaves.Arithmetic)
     (domain : PublicClassificationPremises.StorageContracts PublicClassificationPremises.Contracts True) (mac : MulCarryContract)
     (combine : Combine combine_ordered) (iter : Iteration each) (span : Span)
     (scale : DecimalScale) (hs : scale.val ≤ 38)
-    (xs : List FixedExactDecimal) (two : 2 ≤ xs.length) (size : xs.length ≤ 2 ^ 20)
+    (xs : List FixedExactDecimal) (two : 2 ≤ xs.length) (size : xs.length ≤ Usize.max)
     (valid : ∀ x ∈ xs, Fits 38 (exactValue x)) (slots : WideSlots) (slotsValid : ValidSlots slots) :
     (∃ p d, Prepared xs p d) ∧
     ∀ p d, Prepared xs p d →

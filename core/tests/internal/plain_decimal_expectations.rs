@@ -101,7 +101,7 @@ fn numeric_text_exports_report_domain_errors_before_formatting() {
         );
         assert_eq!(n.to_decimal_text(), Err(error));
         let value = Value::Number(n);
-        for result in [value.to_json(), value.to_tagged_json()] {
+        for result in [value.to_json(usize::MAX), value.to_tagged_json(usize::MAX)] {
             assert!(
                 matches!(&result, Err(JsonError::InvalidNumber(d)) if d.code == code),
                 "{result:?}"
@@ -113,7 +113,7 @@ fn numeric_text_exports_report_domain_errors_before_formatting() {
         value.as_number().unwrap().to_decimal_text(),
         Err(NumberFormatError::Precision)
     );
-    for result in [value.to_json(), value.to_tagged_json()] {
+    for result in [value.to_json(usize::MAX), value.to_tagged_json(usize::MAX)] {
         assert!(
             matches!(&result, Err(JsonError::InvalidNumber(d)) if d.code == "NUMBER_OVERFLOW"),
             "{result:?}"

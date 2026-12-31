@@ -42,6 +42,14 @@ theorem basis : BasisStatement := by
   · exact ⟨0#i64, by simp [empty], Or.inl ⟨empty, rfl⟩⟩
   · exact ⟨x.exponent, low, Or.inr ⟨x, mem, rfl⟩⟩
 
+theorem denominator_wide (n : Nat) (lower : 2 ≤ n) (upper : n < radix) :
+    ∃ d : U128, 0 < d.val ∧ d.val = n * (n - 1) := by
+  have positive : 0 < n * (n - 1) := Nat.mul_pos (by omega) (by omega)
+  have le : n ≤ 2 ^ 64 - 1 := by unfold radix at upper; omega
+  have fits : n * (n - 1) < 2 ^ UScalarTy.U128.numBits :=
+    (Nat.mul_le_mul le ((Nat.sub_le n 1).trans le)).trans_lt (by decide)
+  exact ⟨U128.ofNatCore _ fits, positive, rfl⟩
+
 theorem denominator : DenominatorStatement := by
   intro n lower upper
   have positive : 0 < n * (n - 1) := Nat.mul_pos (by omega) (by omega)

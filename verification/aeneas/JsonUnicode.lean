@@ -8,7 +8,7 @@ open Aeneas Aeneas.Std JsonExtract
 open JsonExtract.json_wire (Writer)
 open JsonExtract.core.str.iter (CharIndices)
 open JsonExtract.core.str.iter.CharIndices.Insts.CoreIterTraitsIteratorIteratorPairUsizeChar (next)
-open JsonWire (bytes put atom unit)
+open JsonWire (Buffer Writes put atom unit followedBy concatenate)
 
 noncomputable section
 
@@ -38,6 +38,40 @@ theorem bound (cs : List Char) : (cs.flatMap spell).length ≤ 6 * (cs.flatMap u
     have := bounded c
     simp only [List.flatMap_cons, List.length_append]
     omega
+
+theorem no_shrink (c : Char) : (utf8 c).length ≤ (spell c).length := by
+  have ascii (h : c.toNat ≤ 127) : c.utf8Size = 1 :=
+    Char.utf8Size_eq_one_iff.mpr (UInt32.le_iff_toNat_le.mpr h)
+  have width : (utf8 c).length = c.utf8Size := by
+    simp only [utf8, List.length_map, String.length_utf8EncodeChar]
+  have branch {p : Prop} [Decidable p] {x y : Option (List Nat)}
+      (hx : p → (utf8 c).length ≤ (x.getD (utf8 c)).length)
+      (hy : (utf8 c).length ≤ (y.getD (utf8 c)).length) :
+      (utf8 c).length ≤ ((if p then x else y).getD (utf8 c)).length := by
+    split
+    · exact hx ‹p›
+    · exact hy
+  unfold spell escape
+  iterate 7
+    apply branch
+    · intro eq
+      change (utf8 c).length ≤ 2
+      rw [width, ascii (by omega)]
+      decide
+  iterate 6
+    apply branch
+    · intro _
+      change (utf8 c).length ≤ 6
+      exact width.le.trans (c.utf8Size_le_four.trans (by decide))
+  exact le_rfl
+
+theorem quoted_no_shrink (cs : List Char) :
+    (cs.flatMap utf8).length ≤ (cs.flatMap spell).length := by
+  induction cs with
+  | nil => simp
+  | cons c cs ih =>
+    simp only [List.flatMap_cons, List.length_append]
+    exact Nat.add_le_add (no_shrink c) ih
 
 inductive Scan : CharIndices → Nat → List Char → Prop where
   | done {it it' pos} : next it = .ok (none, it') → Scan it pos []
@@ -71,116 +105,82 @@ theorem rest (s : Slice U8) (start : Usize) (h : start.val ≤ s.val.length) :
   refine ⟨t, run, ?_⟩
   simp only [raw, eq, List.map_drop]
 
-def Deferred (s : Str) (run : Result (Writer × Usize)) (out : List Nat) : Prop :=
-  ∃ w j, run = .ok (w, j) ∧ j.val ≤ s.val.length ∧ bytes w ++ (raw s).drop j.val = out
-
-theorem write (w : Writer) (s : Slice U8) (p : List Nat) (eq : raw s = p)
-    (room : (bytes w).length + p.length ≤ Usize.max) :
-    ∃ a, w.put s = .ok a ∧ bytes a = bytes w ++ p := by
-  subst p
-  exact put w s (by simpa [raw] using room)
-
-theorem emit (lib : Library) (it : CharIndices) (w : Writer) (s : Str) (start i : Usize)
-    (c : Char) (e : Slice U8) (p codes tail : List Nat)
-    (view : core.str.Str.as_bytes s = .ok s) (eq : raw e = codes)
-    (first : start.val ≤ s.val.length) (pos : start.val + p.length = i.val)
-    (part : (raw s).drop start.val = p ++ utf8 c ++ tail)
-    (room : (bytes w).length + p.length + codes.length ≤ Usize.max) :
-    ∃ a j, flush it w s start i c e = Writer.quoted_loop it a s j ∧
-      bytes a = bytes w ++ p ++ codes ∧ j.val = i.val + c.utf8Size ∧
-      j.val ≤ s.val.length ∧ (raw s).drop j.val = tail := by
-  have length := congrArg List.length part
-  simp only [List.length_drop, List.length_append, raw, utf8, List.length_map,
-    String.length_utf8EncodeChar] at length
-  have fits : i.val + c.utf8Size ≤ s.val.length := by omega
-  rw [List.append_assoc] at part
-  obtain ⟨b, cutRun, vals⟩ := cut s start i p _ pos (by omega) part
-  obtain ⟨u, wu, bu⟩ := write w b p vals (by omega)
-  obtain ⟨v, wv, bv⟩ := write u e codes eq (by rw [bu, List.length_append]; exact room)
-  obtain ⟨n, hn, width⟩ := lib.width c
-  have max : s.val.length ≤ Usize.max := by scalar_tac
-  obtain ⟨j, add, hj⟩ := DivisionProof.checked (Usize.add_spec (x := i) (y := n) (by omega))
-  rw [width] at hj
-  refine ⟨v, j, ?_, by rw [bv, bu], hj, by omega, ?_⟩
-  · unfold flush
-    erw [view, Std.bind_ok, cutRun, Std.bind_ok, wu, Std.bind_ok, wv, Std.bind_ok, hn, Std.bind_ok,
-      add, Std.bind_ok]
-  · rw [← List.append_assoc] at part
-    have off : j.val = start.val + (p ++ utf8 c).length := by
-      simp only [List.length_append, utf8, List.length_map, String.length_utf8EncodeChar]
-      omega
-    rw [off, ← List.drop_drop, part, List.drop_left]
-
-theorem pass (lib : Library) (s : Str) (view : core.str.Str.as_bytes s = .ok s)
+theorem pass (lib : Library) (buffer : Buffer) (s : Str) (view : core.str.Str.as_bytes s = .ok s)
     {it : CharIndices} {pos : Nat} {cs : List Char} (scan : Scan it pos cs)
-    (w : Writer) (start : Usize) (p : List Nat) (first : start.val ≤ s.val.length)
+    (start : Usize) (p : List Nat) (first : start.val ≤ s.val.length)
     (off : start.val + p.length = pos)
-    (part : (raw s).drop start.val = p ++ cs.flatMap utf8)
-    (room : (bytes w).length + p.length + (cs.flatMap spell).length ≤ Usize.max) :
-    Deferred s (Writer.quoted_loop it w s start) (bytes w ++ p ++ cs.flatMap spell) := by
-  induction scan generalizing w start p with
-  | done h =>
-    refine ⟨w, start, ?_, first, ?_⟩
-    · rw [Writer.quoted_loop.eq_1]
-      simp only [h, Std.uncurry_apply_pair, Std.bind_ok]
-    · simp only [part, List.flatMap_nil, List.append_nil]
+    (part : (raw s).drop start.val = p ++ cs.flatMap utf8) :
+    Writes (p ++ cs.flatMap spell ++ [34]) (fun w => Writer.quoted_loop it w s start) := by
+  induction scan generalizing start p with
+  | done read =>
+    obtain ⟨b, suffix, eq⟩ := rest s start first
+    simp only [List.flatMap_nil, List.append_nil] at part ⊢
+    rw [part] at eq
+    have putRest : Writes p (·.put b) := by rw [← eq]; exact put buffer b
+    apply JsonWire.congr (concatenate putRest (atom buffer 34#u8))
+    intro w
+    rw [Writer.quoted_loop.eq_1]
+    simp only [read, Std.uncurry_apply_pair, Std.bind_ok, view]
+    erw [Std.bind_ok, suffix, Std.bind_ok]
+    simp only [followedBy, unit, lift, Std.bind_ok]
+    rfl
   | @step it it' pos i c tail read atPos _ ih =>
-    have run := JsonEscape.step w s start read
-    simp only [List.flatMap_cons] at part room ⊢
+    have run := JsonEscape.step s start read
+    simp only [List.flatMap_cons] at part ⊢
     have here : start.val + p.length = i.val := off.trans atPos.symm
     unfold Selected at run
     cases h : escape c.toNat with
     | none =>
       simp only [h] at run
-      simp only [spell, h, Option.getD_none] at room ⊢
-      rw [run, List.append_assoc (bytes w), ← List.append_assoc p, ← List.append_assoc]
-      apply ih w start (p ++ utf8 c) first
-      · rw [List.length_append, utf8, List.length_map, String.length_utf8EncodeChar]
-        omega
-      · rw [List.append_assoc]
-        exact part
-      · rw [List.length_append] at room ⊢
-        exact (by omega)
+      simp only [spell, h, Option.getD_none]
+      have rest := ih start (p ++ utf8 c) first (by
+        rw [List.length_append, utf8, List.length_map, String.length_utf8EncodeChar]
+        omega) (by simpa only [List.append_assoc] using part)
+      simpa only [List.append_assoc] using JsonWire.congr rest (fun w => (run w).symm)
     | some codes =>
       simp only [h] at run
       obtain ⟨e, result, eq⟩ := run
-      simp only [spell, h, Option.getD_some, List.length_append] at room ⊢
-      rw [← List.append_assoc] at part
-      obtain ⟨a, j, go, ba, hj, fits, suffix⟩ :=
-        emit lib it' w s start i c e p codes _ view eq first here part (by omega)
-      have done := ih a j [] fits (by simp only [List.length_nil]; omega) suffix (by
-        rw [ba, List.length_append, List.length_append, List.length_nil]
-        omega)
-      rw [result, go]
-      simpa only [ba, List.append_nil, List.append_assoc] using done
+      simp only [spell, h, Option.getD_some]
+      have length := congrArg List.length part
+      simp only [List.length_drop, List.length_append, raw, List.length_map] at length
+      have width : (utf8 c).length = c.utf8Size := by simp [utf8, String.length_utf8EncodeChar]
+      rw [width] at length
+      have fits : i.val + c.utf8Size ≤ s.val.length := by omega
+      obtain ⟨b, cutRun, vals⟩ := cut s start i p _ here (by omega) part
+      obtain ⟨n, hn, len⟩ := lib.width c
+      have max : s.val.length ≤ Usize.max := by scalar_tac
+      obtain ⟨j, add, hj⟩ := DivisionProof.checked (Usize.add_spec (x := i) (y := n) (by omega))
+      rw [len] at hj
+      have suffix : (raw s).drop j.val = tail.flatMap utf8 := by
+        have atChar : j.val = start.val + (p ++ utf8 c).length := by
+          rw [List.length_append, width, hj]
+          omega
+        rw [atChar, ← List.drop_drop, part, ← List.append_assoc, List.drop_left]
+      have next := ih j [] (by omega) (by simp [hj, atPos]) (by simpa using suffix)
+      simp only [List.nil_append] at next
+      have runB : Writes p (·.put b) := by rw [← vals]; exact put buffer b
+      have runE : Writes codes (·.put e) := by rw [← eq]; exact put buffer e
+      rw [List.append_assoc p, List.append_assoc codes]
+      apply JsonWire.congr (concatenate runB (concatenate runE next))
+      intro w
+      rw [result w]
+      unfold flush followedBy
+      erw [view, Std.bind_ok, cutRun, Std.bind_ok]
+      simp only [hn, add, Std.bind_ok]
 
 def quoted (cs : List Char) := [34] ++ cs.flatMap spell ++ [34]
 
-theorem quote (lib : Library) (w : Writer) (s : Str) (cs : List Char)
-    (text : raw s = cs.flatMap utf8)
-    (room : (bytes w).length + (quoted cs).length ≤ Usize.max) :
-    ∃ out, w.quoted s = .ok out ∧ bytes out = bytes w ++ quoted cs := by
-  simp only [quoted, List.length_append, List.length_cons, List.length_nil] at room
+theorem quote (lib : Library) (buffer : Buffer) (s : Str) (cs : List Char)
+    (text : raw s = cs.flatMap utf8) : Writes (quoted cs) (·.quoted s) := by
   obtain ⟨it, indices, scan⟩ := lib.indices s cs text
-  have view := lib.view s cs text
-  obtain ⟨a, first, start⟩ := atom w 34#u8 (by omega)
-  obtain ⟨b, j, run, ok, out⟩ := pass lib s view scan a 0#usize [] (by simp) rfl
-    (by simp [text]) (by
-      rw [start]; simp only [List.length_append, List.length_cons, List.length_nil]; omega)
-  obtain ⟨t, suffix, tail⟩ := rest s j ok
-  simp only [List.append_nil, start] at out
-  have len := congrArg List.length out
-  simp only [List.length_append, List.length_cons, List.length_nil] at len
-  obtain ⟨d, putRun, recorded⟩ := write b t _ tail (by omega)
-  rw [out] at recorded
-  obtain ⟨z, last, final⟩ := atom d 34#u8 (by
-    rw [recorded]; simp only [List.length_append, List.length_cons, List.length_nil]; omega)
-  refine ⟨z, ?_, ?_⟩
-  · unfold unit at first last
-    simp only [Writer.quoted, lift, first, indices, run, view, Std.uncurry_apply_pair, Std.bind_ok]
-    erw [Std.bind_ok, suffix, Std.bind_ok, putRun, Std.bind_ok, last]
-  · simp only [final, recorded, quoted, List.append_assoc]
-    rfl
+  have tail := pass lib buffer s (lib.view s cs text) scan 0#usize [] (by simp) rfl (by simp [text])
+  unfold quoted
+  rw [List.append_assoc]
+  apply JsonWire.congr (concatenate (atom buffer 34#u8) tail)
+  intro w
+  unfold unit followedBy Writer.quoted
+  simp only [lift, indices, Std.bind_ok]
+  rfl
 
 theorem encoding (s : Str) (t : String) (text : RenderText.Bytes s t) :
     raw s = t.toList.flatMap utf8 := by
@@ -198,16 +198,13 @@ theorem stringBound {s : Str} {x} (h : RenderText.Bytes s x) :
   omega
 
 def Checks.string : Prop :=
-  Library → ∀ (w : Writer) (s : Str) (t : String), RenderText.Bytes s t →
-    (bytes w).length + 6 * s.val.length + 2 ≤ Usize.max →
+  Library → Buffer → ∀ (s : Str) (t : String), RenderText.Bytes s t →
     (quoted t.toList).length ≤ 6 * s.val.length + 2 ∧
-      ∃ out, w.quoted s = .ok out ∧ bytes out = bytes w ++ quoted t.toList
+      Writes (quoted t.toList) (·.quoted s)
 
 theorem string : Checks.string := by
-  intro lib w s t text room
-  have eq := encoding s t text
-  have fits := stringBound text
-  exact ⟨fits, quote lib w s t.toList eq (by omega)⟩
+  intro lib buffer s t text
+  exact ⟨stringBound text, quote lib buffer s t.toList (encoding s t text)⟩
 
 end
 end Feelite.JsonUnicode

@@ -14,7 +14,6 @@
     "Feelite.PowerBudgetInputs.checked_charges",
     "Feelite.PowerBudgetInputs.consumed",
     "Feelite.PowerBudgetInputs.initialized",
-    "Feelite.PowerBudgetInputs.operation_bound",
     "Feelite.PowerBudgetInputs.power_remaining_bound",
     "Feelite.PowerBudgetInputs.spent"
   ]

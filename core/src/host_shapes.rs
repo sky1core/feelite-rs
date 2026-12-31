@@ -160,18 +160,16 @@ impl Shape {
         self.cost
     }
 
-    pub(crate) fn check_prepared_value(&self, value: &Value) -> Result<(), BindingError> {
+    pub(crate) fn check_prepared_value(
+        &self,
+        value: &Value,
+        data_limit: usize,
+    ) -> Result<(), BindingError> {
         let layout = value.layout();
         if layout.contains_function {
             return Err(BindingError::InvalidValue);
         }
-        layout
-            .check_size()
-            .map_err(|_| BindingError::ResourceLimit)?;
-        if !self.plan_match(value).conforms() {
-            return Err(BindingError::InvalidValue);
-        }
-        Ok(())
+        self.plan_match(value).conforms(layout.usage, data_limit)
     }
 
     fn plan_match<'a>(&'a self, value: &'a Value) -> ShapeMatch<'a> {
@@ -240,12 +238,29 @@ enum ShapeMatch<'a> {
 }
 
 impl ShapeMatch<'_> {
-    fn conforms(self) -> bool {
+    fn conforms(
+        self,
+        usage: crate::value::LayoutUse,
+        data_limit: usize,
+    ) -> Result<(), BindingError> {
+        if matches!(self, Self::List(..) | Self::Context(..))
+            && crate::eval::data_units(usage.items, usage.bytes) > data_limit
+        {
+            return Err(BindingError::ResourceLimit);
+        }
+        if self.matches() {
+            Ok(())
+        } else {
+            Err(BindingError::InvalidValue)
+        }
+    }
+
+    fn matches(self) -> bool {
         match self {
             Self::Valid => true,
             Self::Invalid => false,
             Self::List(element, items) => {
-                items.iter().all(|item| element.plan_match(item).conforms())
+                items.iter().all(|item| element.plan_match(item).matches())
             }
             Self::Context(fields, entries, required) => {
                 let mut present = 0;
@@ -254,7 +269,7 @@ impl ShapeMatch<'_> {
                         return false;
                     };
                     present += usize::from(!field.optional);
-                    if !field.shape.plan_match(&entry.value).conforms() {
+                    if !field.shape.plan_match(&entry.value).matches() {
                         return false;
                     }
                 }
@@ -269,7 +284,7 @@ mod tests {
     use super::*;
 
     fn validate_input(shape: &Shape, value: &Value) -> Result<(), BindingError> {
-        shape.check_prepared_value(value)
+        shape.check_prepared_value(value, crate::EvaluationLimits::default().data_units)
     }
 
     fn numbered_context(count: usize) -> Value {

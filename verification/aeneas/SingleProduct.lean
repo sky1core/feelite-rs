@@ -95,13 +95,7 @@ private theorem product_from_words_of_result (result : ProductReader.Checks.resu
     Checks.productFromWords :=
   ProductBoundary.viaWords (product_of_result result)
 
-open CallLowering (BorrowedNone ClonedNone builtinName)
-open ProgramProof (emptyWideSlots ConstantReturns)
-open RestatementView
-open AggregateRestatement (toRational)
-open DecimalStorage (Fits)
-open PowerBudgetExtract (Polls)
-open ProgramExtract.program (Program)
+open CallLowering (BorrowedNone ClonedNone)
 
 def Checks.observed : Prop :=
   ProgramSum.Contracts → OneFold → ProductBoundary.Contracts →
@@ -115,91 +109,26 @@ def Checks.basic : Prop :=
   ProgramSum.Contracts → OneFold → ProductBoundary.Contracts →
   PublicClassificationPremises.StorageContracts DecimalClassificationProved.Calls True → Basic .Product same
 
-private theorem empty_valid : ValidSlots emptyWideSlots := by change (0 : Nat) < 8; decide
-
-private theorem single_run_of_eq {α : Type} {condition : Prop} {run : Result α} {reply : α} {post : α → Prop}
-    (eq : run = .ok reply) (verified : post reply) : Run condition run post :=
-  ⟨fun _ h => (Result.ok_injective (eq.symm.trans h)) ▸ verified, fun _ => ⟨reply, eq⟩⟩
-
 private theorem observed_of_result (result : ProductReader.Checks.result)
     (borrowed : BorrowedNone) (cloned : ClonedNone)
     (rangeClone : CallInstructions.RangeCloned) (asRef : CallInstructions.AsRefNone) : Checks.observed := by
-  intro c fold lib storage take p i ctx root child a polls x y
-    compiled shape arg fit first second
-  dsimp only
-  have cancelled (stop : (x || y) = true) :
-      Program.evaluate_with_context.observed polls p none ctx = .ok (.Err .Cancelled) := by
-    obtain ⟨units, cost⟩ := ProgramProof.units
-    have computed := AggregatePublic.observe_one borrowed cloned rangeClone asRef c.library
-      p i ctx units root child (SumCost.builtin .Product) a compiled shape arg polls x y first second
-      (.Ok .Null) (ProgramProof.start i ctx units) (fun hx hy => by rw [hx, hy] at stop; contradiction)
-    rw [ite_eq_left stop] at computed
-    exact AggregatePublic.cancelled take cost computed
-  cases x with
-  | true => exact cancelled rfl
-  | false =>
-    cases y with
-    | true => exact single_run_of_eq (cancelled rfl) rfl
-    | false =>
-      intro reads option
-      have read : IsNarrow a ∨ WideReads := reads.imp id And.right
-      let op := builtinName (SumCost.builtin .Product)
-      obtain ⟨n, slots, run, _, narrow, v, rfl, value, classification, canonical⟩ :=
-        narrow_product_of_result result lib storage emptyWideSlots p op a empty_valid fit read option
-      have held : BoundarySpec.Holds (stored n) (toRational (stored a)) := by
-        refine ⟨?_, classification⟩
-        rw [← value]
-        unfold BoundarySpec.value toRational
-        rw [BoundaryCommon.valueOf_eq]
-        unfold RestatementView.value RestatementView.coefficientValue PublicClassificationSpec.coefficientValue
-        cases (stored n).1.negative <;> simp
-      have publication := (ExactOperators.publish c.projection c.text p.program.origin.span op n held (.inr narrow)).1 fit
-      have execution := AggregateSum.numeric_one_observed borrowed cloned rangeClone asRef c.library
-        take ProductDispatch.dispatch c.dispatch fold p i ctx root child a polls false false (.Number n)
-        compiled shape arg first second (fun _ _ => read) run publication
-      refine single_run_of_eq execution ⟨.Number n, ?_, rfl⟩
-      exact ⟨n, rfl, ⟨stored n, rfl, value, classification, canonical⟩, (ExactStack.classifies held).mpr fit⟩
+  intro c fold lib storage
+  apply observedWith borrowed cloned rangeClone asRef ProductDispatch.dispatch c fold
+  intro slots p op a valid fit reads option
+  obtain ⟨n, next, run, nextValid, narrow, fields⟩ :=
+    narrow_product_of_result result lib storage slots p op a valid fit reads option
+  obtain ⟨allowed, publication⟩ := published c p op n fields narrow fit
+  exact ⟨.Number n, next, run, nextValid, ⟨n, rfl, fields, allowed⟩, publication⟩
 
 private theorem context_of_result (result : ProductReader.Checks.result)
     (borrowed : BorrowedNone) (cloned : ClonedNone)
-    (rangeClone : CallInstructions.RangeCloned) (asRef : CallInstructions.AsRefNone) : Checks.context := by
-  intro c fold lib storage take p i ctx root child a reply compiled shape arg fit poll
-  have run := observed_of_result result borrowed cloned rangeClone asRef c fold lib storage take
-    p i ctx root child a Polls.fixed reply reply compiled shape arg fit poll (fun _ => poll)
-  dsimp only at run
-  rw [ProgramProof.fixed_program] at run
-  cases reply <;> exact run
+    (rangeClone : CallInstructions.RangeCloned) (asRef : CallInstructions.AsRefNone) : Checks.context :=
+  fun c fold lib storage => contextFor (observed_of_result result borrowed cloned rangeClone asRef c fold lib storage)
 
 private theorem basic_of_result (result : ProductReader.Checks.result)
     (borrowed : BorrowedNone) (cloned : ClonedNone)
-    (rangeClone : CallInstructions.RangeCloned) (asRef : CallInstructions.AsRefNone) : Checks.basic := by
-  intro c fold lib storage take unset viewed heap
-    p i root child a compiled shape arg fit reads option
-  obtain ⟨ctx, created, _, poll⟩ := ProgramProof.fresh unset viewed heap
-  have run := context_of_result result borrowed cloned rangeClone asRef c fold lib storage take
-    p i ctx root child a false compiled shape arg fit poll reads option
-  have evaluated : Run (ConstantReturns p 0) (Program.evaluate p) (fun r => Full same p a (.ok r)) := by
-    simp only [Program.evaluate, created, Std.bind_ok]
-    exact run
-  have shortOfResult r (returned : Program.evaluate p = .ok r) :
-      ∃ v, same p (stored a) v ∧ Program.evaluate p = .ok (.Ok (.Value v)) ∧
-        Program.evaluate_value p = .ok (.Ok v) := by
-    obtain ⟨v, correct, h⟩ := evaluated.1 r returned
-    have eq := returned.trans h
-    exact ⟨v, correct, eq, (ProgramProof.value_only p).1 v eq⟩
-  have short : Run (ConstantReturns p 0) (Program.evaluate_value p)
-      (fun r => ∃ v, same p (stored a) v ∧ r = .Ok v) := by
-    constructor
-    · intro r h
-      unfold Program.evaluate_value at h
-      obtain ⟨v, returned, _⟩ := NumberStorageProof.bind_returned h
-      obtain ⟨value, correct, _, projected⟩ := shortOfResult v returned
-      exact ⟨value, correct, Result.ok_injective (h.symm.trans projected)⟩
-    · intro returns
-      obtain ⟨r, returned⟩ := evaluated.2 returns
-      obtain ⟨v, _, _, projected⟩ := shortOfResult r returned
-      exact ⟨.Ok v, projected⟩
-  exact ⟨evaluated, short, fun ⟨r, returned⟩ _ => shortOfResult r returned⟩
+    (rangeClone : CallInstructions.RangeCloned) (asRef : CallInstructions.AsRefNone) : Checks.basic :=
+  fun c fold lib storage => basicFor (context_of_result result borrowed cloned rangeClone asRef c fold lib storage)
 
 def Checks.observedFromWords : Prop :=
   ProgramSum.Contracts → OneFold →

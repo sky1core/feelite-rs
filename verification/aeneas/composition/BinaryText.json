@@ -14,10 +14,10 @@
     "Feelite.BinaryText.byte_count",
     "Feelite.BinaryText.converted",
     "Feelite.BinaryText.correct",
+    "Feelite.BinaryText.data_units",
     "Feelite.BinaryText.dispatch",
     "Feelite.BinaryText.joined",
     "Feelite.BinaryText.oversized",
-    "Feelite.BinaryText.room",
     "Feelite.BinaryText.total",
     "Feelite.BinaryText.units"
   ]

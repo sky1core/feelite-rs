@@ -60,7 +60,6 @@
       "OutcomeCall.eval.evaluate_host_aware_from_state.observed",
       "OutcomeCall.outcome.EvaluationOutcome.into_value_result",
       "PowerBudgetExtract.eval.state.Evaluation.with_context",
-      "PowerBudgetExtract.eval.state.MAX_OPERATION_UNITS",
       "ProgramExtract.Tuple.Insts.CoreOpsFunctionFnOnceTupleDiagnosticValueEvaluationError.call_once",
       "ProgramExtract.Tuple.Insts.CoreOpsFunctionFnOnceTupleRuntimeFailureValueEvaluationError.call_once",
       "ProgramExtract.Tuple.Insts.CoreOpsFunctionFnOnceTupleShared0CancellationSignalBool.call_once",
@@ -69,9 +68,6 @@
       "ProgramExtract.diagnostic.Diagnostic.at_source",
       "ProgramExtract.environment.DivisionMode.Insts.CoreDefaultDefault.default",
       "ProgramExtract.eval.evaluate_host_aware",
-      "ProgramExtract.eval.evaluate_host_aware.closure.Insts.CoreOpsFunctionFnOnceTupleShared6EnvironmentDecimalScale.call_once",
-      "ProgramExtract.eval.evaluate_host_aware.closure_2.Insts.CoreOpsFunctionFnOnceTupleShared6EnvironmentDivisionMode.call_once",
-      "ProgramExtract.eval.evaluate_host_aware.closure_3.Insts.CoreOpsFunctionFnOnceTupleShared6EnvironmentShared7SliceValidHostFunction.call_once",
       "ProgramExtract.eval.evaluate_host_aware.observed",
       "ProgramExtract.evaluation_context.EvaluationContext.Insts.CoreDefaultDefault.default",
       "ProgramExtract.evaluation_context.EvaluationContext.is_cancelled",
@@ -106,7 +102,13 @@
       "feelite.feelite_decnum.radix_carry.combine_equal_width_loop",
       "feelite.feelite_decnum.radix_carry.combine_equal_width_loop.body",
       "feelite.feelite_decnum.radix_carry.combine_word",
-      "Feelite.ProgramProof.SlotsTake"
+      "Feelite.ProgramProof.SlotsTake",
+      "Feelite.ProgramProof.limitsOf",
+      "ProgramExtract.environment.EvaluationLimits.Insts.CoreDefaultDefault.default",
+      "ProgramExtract.eval.state.Evaluation.start",
+      "ProgramExtract.eval.state.Evaluation.start.closure.Insts.CoreOpsFunctionFnOnceTupleShared0EnvironmentEvaluationLimits.call_once",
+      "ProgramExtract.eval.state.Evaluation.start.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared0EnvironmentDecimalScale.call_once",
+      "ProgramExtract.eval.state.Evaluation.start.closure_2.Insts.CoreOpsFunctionFnOnceTupleShared0ArcPreparedInputDataShared1HashMapUsizeValueBuildHasherDefaultSlotHasherGlobal.call_once"
     ],
     "inductive": [
       "Feelite.ProgramProof.RangeReport",
@@ -136,7 +138,8 @@
       "_private.ProgramArithmeticExecution.0.Feelite.ProgramProof.accepted_of_publication",
       "_private.ProgramArithmeticExecution.0.Feelite.ProgramProof.refused_of_overflow",
       "feelite.Feelite.QuantumModelNarrow.quantum_model_contract",
-      "Feelite.ProgramProof.program_take_of_slots"
+      "Feelite.ProgramProof.program_take_of_slots",
+      "Feelite.ProgramProof.step_refused"
     ]
   },
   "premises": {},
@@ -178,7 +181,9 @@
     "Feelite.ProgramProof.returned",
     "Feelite.ProgramProof.signalled",
     "Feelite.ProgramProof.stamped",
-    "Feelite.ProgramProof.units",
+    "Feelite.ProgramProof.limits_available",
+    "Feelite.ProgramProof.started",
+    "Feelite.ProgramProof.step_guard",
     "Feelite.ProgramProof.value_only"
   ]
 }

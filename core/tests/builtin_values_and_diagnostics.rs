@@ -151,7 +151,7 @@ fn alternate_decimal_cohorts_have_identical_values() {
             .unwrap()
             .evaluate_value()
             .unwrap()
-            .to_json()
+            .to_json(usize::MAX)
             .unwrap()
     };
     for [a, b] in [
@@ -389,7 +389,7 @@ fn builtin_dispatch_preserves_values_and_argument_errors() {
                 .evaluate_with_context(Some(&input), &runtime);
             assert!(
                 matches!(&actual, Ok(EvaluationOutcome::Value(value))
-                if value.to_json().unwrap() == expected),
+                if value.to_json(usize::MAX).unwrap() == expected),
                 "{source} with payload size {size}: {actual:?}"
             );
         }
@@ -458,7 +458,7 @@ fn context_from_entries_accepts_records_with_extra_fields() {
             let EvaluationOutcome::Value(value) = ample else {
                 panic!("expected an assembled context, got {ample:?}");
             };
-            assert_eq!(value.to_json().unwrap(), br#"{"a":true}"#);
+            assert_eq!(value.to_json(usize::MAX).unwrap(), br#"{"a":true}"#);
         } else {
             assert!(
                 matches!(&ample, EvaluationOutcome::NullWithError(d)
@@ -551,7 +551,7 @@ fn integer_power_keeps_results_and_domain_errors() {
         let actual = program.evaluate().unwrap();
         assert!(
             matches!(actual, EvaluationOutcome::Value(v)
-            if v.to_json().unwrap()==expected.as_bytes()),
+            if v.to_json(usize::MAX).unwrap()==expected.as_bytes()),
             "{source}"
         );
     }
@@ -569,7 +569,11 @@ fn integer_power_keeps_results_and_domain_errors() {
     assert!(matches!(zero, EvaluationOutcome::Invalid {error,..}
         if error.code == "SUBSET_UNSUPPORTED"));
     assert_eq!(
-        nontrivial.evaluate_value().unwrap().to_json().unwrap(),
+        nontrivial
+            .evaluate_value()
+            .unwrap()
+            .to_json(usize::MAX)
+            .unwrap(),
         b"128"
     );
 }
@@ -592,7 +596,7 @@ fn exact_zero_arithmetic_keeps_values_and_errors() {
         let actual = program.evaluate().unwrap();
         assert!(
             matches!(actual, EvaluationOutcome::Value(v)
-            if v.to_json().unwrap()==expected.as_bytes()),
+            if v.to_json(usize::MAX).unwrap()==expected.as_bytes()),
             "{source}"
         );
     }
@@ -632,7 +636,7 @@ fn modulo_preserves_exact_remainder_at_full_exponent_distance() {
     let q = format!("0.{}1", "0".repeat(37));
     let source = format!("{{q:{q},tiny:q*q,h:ceiling(1,-75),r:modulo(h,3*tiny)/tiny}}.r");
     let value = compile(&source).unwrap().evaluate_value().unwrap();
-    assert_eq!(value.to_json().unwrap(), b"1");
+    assert_eq!(value.to_json(usize::MAX).unwrap(), b"1");
 }
 
 #[test]
@@ -731,6 +735,6 @@ fn integer_slot_precedence_does_not_change_other_diagnostics() {
         ("list replace([1,2],2.0,3)", b"[1,3]"),
     ] {
         let value = compile(source).unwrap().evaluate_value().unwrap();
-        assert_eq!(value.to_json().unwrap(), expected, "{source}");
+        assert_eq!(value.to_json(usize::MAX).unwrap(), expected, "{source}");
     }
 }

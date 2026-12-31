@@ -44,7 +44,9 @@ const INSTANCES: [&str; 5] = [
 fn observe(source: &str) -> String {
     let program = compile(source).unwrap_or_else(|error| panic!("{source}: {error:?}"));
     match program.evaluate().unwrap() {
-        EvaluationOutcome::Value(value) => String::from_utf8(value.to_json().unwrap()).unwrap(),
+        EvaluationOutcome::Value(value) => {
+            String::from_utf8(value.to_json(usize::MAX).unwrap()).unwrap()
+        }
         EvaluationOutcome::NullWithError(error) => {
             format!("null {} {}", error.code, error.operation)
         }

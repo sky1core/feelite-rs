@@ -62,7 +62,7 @@ impl Quantifier {
 }
 
 pub(crate) mod iteration_output {
-    pub(crate) use crate::value::SizeLimit;
+    pub(crate) use crate::value::DepthLimit;
     use crate::{Value, ValueKind, value::ValueLayout};
 
     #[derive(Clone, Copy)]
@@ -77,7 +77,7 @@ pub(crate) mod iteration_output {
             }
         }
 
-        pub(crate) fn check_value(&mut self, value: &Value) -> Result<(), SizeLimit> {
+        pub(crate) fn check_value(&mut self, value: &Value) -> Result<(), DepthLimit> {
             self.check_child_layout(value.layout(), value.kind())
         }
 
@@ -85,7 +85,7 @@ pub(crate) mod iteration_output {
             &mut self,
             layout: ValueLayout,
             kind: ValueKind,
-        ) -> Result<(), SizeLimit> {
+        ) -> Result<(), DepthLimit> {
             self.layout.push_checked(layout, kind, None)
         }
 
@@ -93,7 +93,7 @@ pub(crate) mod iteration_output {
             self.layout
         }
 
-        pub(crate) fn push_entry(&mut self, name: &str, value: &Value) -> Result<(), SizeLimit> {
+        pub(crate) fn push_entry(&mut self, name: &str, value: &Value) -> Result<(), DepthLimit> {
             self.layout
                 .push_checked(value.layout(), value.kind(), Some(name))
         }

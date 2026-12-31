@@ -2,9 +2,9 @@
 use feelite::{Entry, Environment, Value, ValueBuildError};
 
 #[test]
-fn context_keys_share_the_value_byte_limit() {
-    let first = "a".repeat(40_000);
-    let second = "b".repeat(40_000);
+fn large_context_keys_round_trip_through_both_formats() {
+    let first = "a".repeat(80_000);
+    let second = "b".repeat(80_000);
     let context = Value::new_context(vec![
         Entry {
             name: first.as_str().into(),
@@ -29,22 +29,7 @@ fn context_keys_share_the_value_byte_limit() {
     ] {
         let input = environment.prepare_input([("x", value)]).unwrap();
         let result = program.evaluate_prepared_value(&input).unwrap();
-        assert_eq!(result.to_json().unwrap(), plain.as_bytes());
-    }
-}
-
-#[test]
-fn construction_refuses_overlong_strings_and_keys() {
-    let text = "é".repeat(40_000);
-    for result in [
-        Value::new_string(text.as_bytes()),
-        Value::new_list(vec![Value::String(text.into())]),
-        Value::new_context(vec![Entry {
-            name: "a".repeat(80_000).into(),
-            value: Value::Null,
-        }]),
-    ] {
-        assert!(matches!(result, Err(ValueBuildError::ResourceLimit)));
+        assert_eq!(result.to_json(usize::MAX).unwrap(), plain.as_bytes());
     }
 }
 

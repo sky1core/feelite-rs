@@ -177,12 +177,15 @@ fn nonnumeric_iteration_endpoints_report_a_type_error() {
     });
 }
 
-// A generated list must satisfy its own limits whether it is returned or an enclosing
-// expression only counts its items.
 #[test]
 fn generated_iteration_list_cannot_hide_its_limits() {
     use feelite::{Environment, RuntimeFailure};
-    let env = Environment::new(["text", "items"]).unwrap();
+    let env = Environment::new(["text", "items"])
+        .unwrap()
+        .with_evaluation_limits(feelite::EvaluationLimits {
+            memory_bytes: 1024,
+            ..Default::default()
+        });
     let input = env
         .prepare_input([
             ("text", Value::new_string(&vec![b'x'; 65536]).unwrap()),
@@ -201,17 +204,17 @@ fn generated_iteration_list_cannot_hide_its_limits() {
         (
             r#"count(for x in [true,false] return "123456789")"#,
             b"2".as_slice(),
-            "count(for x in 1..17 return text)",
+            "count(for x in 1..150 return text)",
         ),
         (
             r#"for x in [true,false] return "123456789""#,
             br#"["123456789","123456789"]"#.as_slice(),
-            "for x in 1..17 return text",
+            "for x in 1..150 return text",
         ),
         (
             r#"{xs:[true,false],r:for x in xs return "123456789"}.r"#,
             br#"["123456789","123456789"]"#.as_slice(),
-            "{xs:for x in 1..17 return x,r:for x in xs return text}.r",
+            "{xs:for x in 1..150 return x,r:for x in xs return text}.r",
         ),
     ] {
         assert_eq!(
@@ -219,7 +222,7 @@ fn generated_iteration_list_cannot_hide_its_limits() {
                 .unwrap()
                 .evaluate_value()
                 .unwrap()
-                .to_json()
+                .to_json(usize::MAX)
                 .unwrap(),
             normal_json
         );

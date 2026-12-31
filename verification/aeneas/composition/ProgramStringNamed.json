@@ -5,17 +5,26 @@
       "ProgramExtract.program.Program.evaluate",
       "ProgramExtract.program.Program.evaluate_value",
       "Feelite.RestatementView.Run",
-      "Feelite.ProgramProof.ConstantReturns"
+      "Feelite.ProgramProof.ConstantReturns",
+      "Feelite.ProgramString.RenderReturns",
+      "Feelite.ProgramString.guardLimit",
+      "Feelite.ProgramString.Rendered"
     ],
     "Feelite.ProgramString.context_named": [
       "ProgramExtract.program.Program.evaluate_with_context",
       "Feelite.RestatementView.Run",
-      "Feelite.ProgramProof.ConstantReturns"
+      "Feelite.ProgramProof.ConstantReturns",
+      "Feelite.ProgramString.RenderReturns",
+      "Feelite.ProgramString.guardLimit",
+      "Feelite.ProgramString.Rendered"
     ],
     "Feelite.ProgramString.observed_named": [
       "ProgramExtract.program.Program.evaluate_with_context.observed",
       "Feelite.RestatementView.Run",
-      "Feelite.ProgramProof.ConstantReturns"
+      "Feelite.ProgramProof.ConstantReturns",
+      "Feelite.ProgramString.RenderReturns",
+      "Feelite.ProgramString.guardLimit",
+      "Feelite.ProgramString.Rendered"
     ]
   },
   "kinds": {
@@ -36,8 +45,6 @@
       "Feelite.ProgramProof.initial",
       "Feelite.ProgramProof.mark",
       "Feelite.ProgramProof.start",
-      "Feelite.ProgramString.Both",
-      "Feelite.ProgramString.Full",
       "Feelite.ProgramString.Spelling",
       "Feelite.ProgramString.Valid",
       "Feelite.RenderText.Bytes",
@@ -54,7 +61,6 @@
       "OutcomeCall.eval.publication.validate",
       "PowerBudgetExtract.eval.account_data",
       "PowerBudgetExtract.eval.state.Evaluation.with_context",
-      "PowerBudgetExtract.eval.state.MAX_OPERATION_UNITS",
       "ProgramExtract.Tuple.Insts.CoreOpsFunctionFnOnceTupleDiagnosticValueEvaluationError.call_once",
       "ProgramExtract.Tuple.Insts.CoreOpsFunctionFnOnceTupleRuntimeFailureValueEvaluationError.call_once",
       "ProgramExtract.Tuple.Insts.CoreOpsFunctionFnOnceTupleShared0CancellationSignalBool.call_once",
@@ -63,9 +69,6 @@
       "ProgramExtract.diagnostic.Diagnostic.at_source",
       "ProgramExtract.environment.DivisionMode.Insts.CoreDefaultDefault.default",
       "ProgramExtract.eval.evaluate_host_aware",
-      "ProgramExtract.eval.evaluate_host_aware.closure.Insts.CoreOpsFunctionFnOnceTupleShared6EnvironmentDecimalScale.call_once",
-      "ProgramExtract.eval.evaluate_host_aware.closure_2.Insts.CoreOpsFunctionFnOnceTupleShared6EnvironmentDivisionMode.call_once",
-      "ProgramExtract.eval.evaluate_host_aware.closure_3.Insts.CoreOpsFunctionFnOnceTupleShared6EnvironmentShared7SliceValidHostFunction.call_once",
       "ProgramExtract.eval.evaluate_host_aware.observed",
       "ProgramExtract.evaluation_context.EvaluationContext.Insts.CoreDefaultDefault.default",
       "ProgramExtract.evaluation_context.EvaluationContext.is_cancelled",
@@ -80,7 +83,6 @@
       "ProgramExtract.program.Program.run.closure_1.Insts.CoreOpsFunctionFnTupleDiagnosticDiagnostic.call",
       "PublicationExtract.value.Value.numeric_domain",
       "RenderExtract.eval.conversion.StringRendering.advance",
-      "RenderExtract.eval.conversion.StringRendering.limited",
       "RenderExtract.eval.conversion.StringRendering.write",
       "RenderExtract.eval.conversion.render_string",
       "RenderExtract.eval.conversion.render_string_loop",
@@ -100,14 +102,33 @@
       "Feelite.ProgramProof.ConstantReturns",
       "Feelite.RestatementView.Run",
       "Feelite.RestatementView.stored",
-      "LinearStringNamedExtract.eval.source_eval.Machine.place_named"
+      "LinearStringNamedExtract.eval.source_eval.Machine.place_named",
+      "Feelite.ProgramString.RenderReturns",
+      "Feelite.ProgramString.guardLimit",
+      "Feelite.ProgramString.Rendered",
+      "Feelite.ProgramProof.limitsOf",
+      "ProgramExtract.eval.state.Evaluation.start.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared0EnvironmentDecimalScale.call_once",
+      "ProgramExtract.environment.Environment.division_mode",
+      "ProgramExtract.environment.Environment.callbacks",
+      "Feelite.RenderText.limit",
+      "Feelite.RenderText.capacity",
+      "Feelite.RenderText.AppendReturns",
+      "Feelite.RenderText.AppendsReturn",
+      "Feelite.RenderText.Continues",
+      "Feelite.RenderText.writeCalls",
+      "Feelite.RenderValue.ShareReturns",
+      "Feelite.RenderValue.ResultFor",
+      "BinaryExtract.eval.state.Evaluation.spend_memory",
+      "ProgramExtract.eval.state.Evaluation.start",
+      "ProgramExtract.environment.Environment.evaluation_limits",
+      "ProgramExtract.eval.state.Evaluation.start.closure.Insts.CoreOpsFunctionFnOnceTupleShared0EnvironmentEvaluationLimits.call_once"
     ],
     "inductive": [],
     "thm": [
+      "Feelite.CallExecution.run_one_call",
       "Feelite.CallExecution.run_conversion_one",
       "Feelite.CallExecution.stop_conversion_call",
       "Feelite.CallExecution.stop_conversion_copy",
-      "Feelite.CallInstructions.call_cancelled",
       "Feelite.CallInstructions.step_conversion_named",
       "Feelite.CallLowering.argument_register",
       "Feelite.CallLowering.lower_conversion_named",
@@ -119,9 +140,7 @@
       "Feelite.ProgramProof.returned",
       "Feelite.ProgramProof.value_only",
       "Feelite.RenderText.bytes",
-      "Feelite.RenderText.capacity",
       "Feelite.RenderText.fits",
-      "Feelite.RenderValue.Library.reserved",
       "Feelite.RenderValue.call",
       "Feelite.RenderValue.enter",
       "Feelite.RenderValue.finish",
@@ -131,7 +150,12 @@
       "Feelite.StackDelivery.accepted",
       "Feelite.StackDelivery.stopped",
       "Feelite.DecimalTextRenderingMath.plain_length",
-      "Feelite.CallLowering.namedPlacement"
+      "Feelite.CallLowering.namedPlacement",
+      "Feelite.CallInstructions.call_refused",
+      "Feelite.CallExecution.conversion_step_limit",
+      "Feelite.CallInstructions.guarded_refused",
+      "Feelite.StackDelivery.diagnostic",
+      "Feelite.DecimalTextRenderingMath.plain_utf8_size"
     ]
   },
   "premises": {
