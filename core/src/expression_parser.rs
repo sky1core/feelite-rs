@@ -26,10 +26,10 @@ impl<'a> ExpressionParser<'a> {
     }
 
     pub fn expression(mut self) -> Result<(ParsedExpression, ExpressionParser<'a>), Diagnostic> {
-        let (root, reader) = self.reader.expression(self.environment)?;
+        let (tree, reader) = self.reader.expression(self.environment)?;
         self.reader = reader;
         let parsed =
-            ParsedExpression::from_reader(root, self.environment, Arc::clone(&self.source));
+            ParsedExpression::from_reader(tree, self.environment, Arc::clone(&self.source));
         Ok((parsed, self))
     }
 }

@@ -33,7 +33,7 @@ open ProgramExtract.environment (EvaluationLimits)
 def PairObserved (kind : NumericAggregate) (combine : ℚ → ℚ → ℚ) (kernel : Kernel) : Prop :=
   ProgramTake → ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext)
     (e l r : Expr) (a b : Number) (polls : Polls) (x y z : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin kind) (binaryArgs l r) →
     l.kind = .Number a → r.kind = .Number b →
     Fits 38 (toRational (stored a)) → Fits 38 (toRational (stored b)) →
@@ -56,7 +56,7 @@ def PairObserved (kind : NumericAggregate) (combine : ℚ → ℚ → ℚ) (kern
 def PairContextResult (kind : NumericAggregate) (combine : ℚ → ℚ → ℚ) (kernel : Kernel) : Prop :=
   ProgramTake → ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (reply : Bool)
     (e l r : Expr) (a b : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin kind) (binaryArgs l r) →
     l.kind = .Number a → r.kind = .Number b →
     Fits 38 (toRational (stored a)) → Fits 38 (toRational (stored b)) →
@@ -78,7 +78,7 @@ def PairContextResult (kind : NumericAggregate) (combine : ℚ → ℚ → ℚ) 
 def PairBasic (kind : NumericAggregate) (combine : ℚ → ℚ → ℚ) (kernel : Kernel) : Prop :=
   ProgramTake → Unset → Viewed (none : Option CancellationSignal) → (∃ a, DefaultStorage = .ok a) →
   ∀ (p : Program) (i : Inputs p) (e l r : Expr) (a b : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin kind) (binaryArgs l r) →
     l.kind = .Number a → r.kind = .Number b →
     Fits 38 (toRational (stored a)) → Fits 38 (toRational (stored b)) →
@@ -302,7 +302,7 @@ private def ObservedStrict : Prop :=
   ∀ (p : Program) (_i : Inputs p) (ctx : EvaluationContext) (e l r : Expr) (a b : Number) (polls : Polls)
     (limits : EvaluationLimits),
     limitsOf p.environment = .ok limits → TwoSteps limits.steps →
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin .Sum) (binaryArgs l r) → l.kind = .Number a → r.kind = .Number b →
     polls 0#u32 ctx = .ok false → polls 1#u32 ctx = .ok false → polls 2#u32 ctx = .ok false →
     (IsNarrow a ∧ IsNarrow b ∨ WideReads) →
@@ -433,7 +433,7 @@ private theorem pairChecked (borrowed : BorrowedNone) (cloned : ClonedNone)
     (e l r : Expr) (a b : Number) (polls : Polls) (x y z : Bool) (limits : EvaluationLimits)
     (config : limitsOf p.environment = .ok limits)
     (lib : ProgramSum.Contracts)
-    (compiled : LinearProgram.lower e = .ok p.program)
+    (compiled : LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program)
     (shape : e.kind = .Builtin (builtin kind) (binaryArgs l r))
     (lhs : l.kind = .Number a) (rhs : r.kind = .Number b)
     (first : polls 0#u32 ctx = .ok x) (second : x = false → polls 1#u32 ctx = .ok y)

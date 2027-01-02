@@ -11,7 +11,7 @@ open AtomExtract.«syntax».parser.entry (Head TailProgress ExpressionFrame Pend
 open AtomExtract.«syntax».parser.entry.Parser
   (arithmetic_head arithmetic_tail expression expression_head tail_until_invocation resume_expression)
 open AtomExtract.«syntax».token (CompileTokens Token TokenKind)
-open OutcomeCall.«syntax».ast (Expr)
+open OutcomeCall.«syntax».ast (Expr ParsedTree)
 open feelite.diagnostic (Span)
 open alloc.vec (Vec)
 open BinaryExtract.eval (OrderedComparison)
@@ -47,7 +47,7 @@ theorem named (lookup : Lookup) (copy : NamesShared ctx.view)
     Operand ctx.names ⟨.Word x, first⟩ (Ref ctx x first) := by
   intro p tok ts rest ok
   obtain ⟨q, move, after⟩ := rest.move lookup (by intro eq; cases eq)
-  obtain ⟨i, k, slot, read, _, run⟩ := resolve_listed ctx copy q after.declared after.empty
+  obtain ⟨i, k, slot, read, _, run⟩ := resolve_listed ctx copy q after.declared after.empty after.closed
     first x known
   have head := DeclaredName.head valid (rest.read lookup) move (after.read lookup) ok after.stop run
   exact ⟨q, host first i k, head, after, .inr (.inl ⟨i, k, rfl⟩), rfl, i, k, slot, read, rfl⟩
@@ -62,10 +62,11 @@ theorem pair {a b : Token} {left right : Expr → Prop} (lookup : Lookup) (pop :
     (source : Str) (shapes : Slice AtomExtract.host_shapes.Shape)
     (callbacks : Slice ValidHostFunction) :
     ∃ l r, left l ∧ right r ∧
-      parse_declared source table names shapes callbacks = .ok (.Ok (branch l o r)) := by
+      parse_declared source table names shapes callbacks =
+        .ok (.Ok (⟨branch l o r, Vec.new _⟩ : ParsedTree)) := by
   let p := initial source table names shapes callbacks
   have start : Rest names p [a, ⟨.Operator (token o), sep⟩, b, ⟨.Eof, last⟩] := by
-    refine ⟨rfl, rfl, stream, ⟨⟨.Eof, last⟩, ?_, rfl⟩, rfl, rfl, rfl⟩
+    refine ⟨rfl, rfl, stream, ⟨⟨.Eof, last⟩, ?_, rfl⟩, rfl, rfl, rfl, rfl, rfl⟩
     change table.tokens.val.getLast? = _
     unfold Tokens at stream
     rw [stream]
@@ -83,7 +84,10 @@ theorem pair {a b : Token} {left right : Expr → Prop} (lookup : Lookup) (pop :
   have run : expression p = .ok (.Ok (branch l o r), v) :=
     (beginTail empty 1#u8 leftHead).trans (descendLeft.trans
       ((beginTail _ _ rightHead).trans (resume.trans close)))
-  exact ⟨l, r, valueL, valueR, success run eof⟩
+  simpa only [endAt.noBrackets] using
+    (show ∃ l' r', left l' ∧ right r' ∧
+      parse_declared source table names shapes callbacks = .ok (.Ok ⟨branch l' o r', v.brackets⟩)
+      from ⟨l, r, valueL, valueR, success run eof⟩)
 
 end
 end Feelite.ComparisonParser

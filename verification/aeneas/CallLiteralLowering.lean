@@ -150,6 +150,7 @@ def program (span : Span)
     calls := vector [⟨target, count, none⟩]
     functions := alloc.vec.Vec.new _
     indexes := alloc.vec.Vec.new _
+    row_names := alloc.vec.Vec.new _
     filters := alloc.vec.Vec.new _
     iterations := alloc.vec.Vec.new _
     registers

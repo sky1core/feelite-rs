@@ -56,7 +56,7 @@ theorem compute_one {kind : NumericAggregate} {compute : Calculation}
 theorem pair_origin (borrowed : CallLowering.BorrowedNone) (cloned : CallLowering.ClonedNone) (lib : Library)
     (p : Program) (root left right : Expr) (fn : Builtin)
     (a b : Number)
-    (compiled : LinearProgram.lower root = .ok p.program)
+    (compiled : LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok p.program)
     (shape : root.kind = .Builtin fn (binaryArgs left right))
     (lhs : left.kind = .Number a) (rhs : right.kind = .Number b) :
     p.program.origin.span = root.span ∧ p.program.origin.operation.text p.program = .ok (builtinName fn) := by
@@ -67,7 +67,7 @@ theorem pair_origin (borrowed : CallLowering.BorrowedNone) (cloned : CallLowerin
 
 theorem one_origin (borrowed : CallLowering.BorrowedNone) (cloned : CallLowering.ClonedNone) (lib : Library)
     (p : Program) (root child : Expr) (fn : Builtin) (a : Number)
-    (compiled : LinearProgram.lower root = .ok p.program)
+    (compiled : LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok p.program)
     (shape : root.kind = .Builtin fn (unaryArgs child))
     (arg : child.kind = .Number a) :
     p.program.origin.span = root.span ∧ p.program.origin.operation.text p.program = .ok (builtinName fn) := by
@@ -123,7 +123,7 @@ private theorem cancelled_one (borrowed : CallLowering.BorrowedNone) (cloned : C
     (limits : ProgramExtract.environment.EvaluationLimits)
     (config : limitsOf p.environment = .ok limits)
     (root child : Expr) (fn : Builtin) (a : Number) (polls : Polls)
-    (compiled : LinearProgram.lower root = .ok p.program)
+    (compiled : LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok p.program)
     (shape : root.kind = .Builtin fn (unaryArgs child)) (arg : child.kind = .Number a)
     (refusal : RefusesOne polls (start i ctx limits) limits.steps root child fn a (.Runtime .Cancelled)) :
     Program.evaluate_with_context.observed polls p none ctx = .ok (.Err .Cancelled) := by
@@ -137,7 +137,7 @@ private theorem cancelled_two (borrowed : CallLowering.BorrowedNone) (cloned : C
     (limits : ProgramExtract.environment.EvaluationLimits)
     (config : limitsOf p.environment = .ok limits)
     (root left right : Expr) (fn : Builtin) (a b : Number) (polls : Polls)
-    (compiled : LinearProgram.lower root = .ok p.program)
+    (compiled : LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok p.program)
     (shape : root.kind = .Builtin fn (binaryArgs left right))
     (lhs : left.kind = .Number a) (rhs : right.kind = .Number b)
     (refusal : RefusesTwo polls (start i ctx limits) limits.steps root left right fn a b (.Runtime .Cancelled)) :
@@ -154,7 +154,7 @@ theorem numeric_pair_observed (borrowed : CallLowering.BorrowedNone) (cloned : C
     (dispatch : Dispatch kind compute) (c : DispatchContracts) (fold : Fold)
     (p : Program) (i : Inputs p) (ctx : EvaluationContext) (root left right : Expr)
     (a b : Number) (polls : Polls) (x y z : Bool)
-    (compiled : LinearProgram.lower root = .ok p.program)
+    (compiled : LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok p.program)
     (shape : root.kind = .Builtin (builtin kind) (binaryArgs left right))
     (lhs : left.kind = .Number a) (rhs : right.kind = .Number b)
     (first : polls 0#u32 ctx = .ok x) (second : x = false → polls 1#u32 ctx = .ok y)
@@ -206,7 +206,7 @@ theorem numeric_pair_context (borrowed : CallLowering.BorrowedNone) (cloned : Ca
     (dispatch : Dispatch kind compute) (c : DispatchContracts) (fold : Fold)
     (p : Program) (i : Inputs p) (ctx : EvaluationContext) (root left right : Expr)
     (a b : Number) (reply : Bool)
-    (compiled : LinearProgram.lower root = .ok p.program)
+    (compiled : LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok p.program)
     (shape : root.kind = .Builtin (builtin kind) (binaryArgs left right))
     (lhs : left.kind = .Number a) (rhs : right.kind = .Number b)
     (poll : EvaluationContext.is_cancelled ctx = .ok reply)
@@ -233,7 +233,7 @@ theorem numeric_pair_basic (borrowed : CallLowering.BorrowedNone) (cloned : Call
     (dispatch : Dispatch kind compute) (c : DispatchContracts) (fold : Fold)
     (p : Program) (i : Inputs p) (root left right : Expr)
     (a b : Number)
-    (compiled : LinearProgram.lower root = .ok p.program)
+    (compiled : LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok p.program)
     (shape : root.kind = .Builtin (builtin kind) (binaryArgs left right))
     (lhs : left.kind = .Number a) (rhs : right.kind = .Number b)
     (reads : WithSteps p TwoSteps ((IsNarrow a ∨ WideReads) ∧ (IsNarrow b ∨ WideReads)))
@@ -277,7 +277,7 @@ theorem numeric_one_observed (borrowed : CallLowering.BorrowedNone) (cloned : Ca
     (dispatch : Dispatch kind compute) (c : DispatchContracts) (fold : OneFold)
     (p : Program) (i : Inputs p) (ctx : EvaluationContext) (root child : Expr)
     (a : Number) (polls : Polls) (x y : Bool) (v : Value)
-    (compiled : LinearProgram.lower root = .ok p.program)
+    (compiled : LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok p.program)
     (shape : root.kind = .Builtin (builtin kind) (unaryArgs child))
     (arg : child.kind = .Number a)
     (first : polls 0#u32 ctx = .ok x) (second : x = false → polls 1#u32 ctx = .ok y)
@@ -320,7 +320,7 @@ theorem numeric_one_context (borrowed : CallLowering.BorrowedNone) (cloned : Cal
     (dispatch : Dispatch kind compute) (c : DispatchContracts) (fold : OneFold)
     (p : Program) (i : Inputs p) (ctx : EvaluationContext) (root child : Expr)
     (a : Number) (reply : Bool) (v : Value)
-    (compiled : LinearProgram.lower root = .ok p.program)
+    (compiled : LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok p.program)
     (shape : root.kind = .Builtin (builtin kind) (unaryArgs child))
     (arg : child.kind = .Number a)
     (poll : EvaluationContext.is_cancelled ctx = .ok reply)
@@ -345,7 +345,7 @@ theorem numeric_one_basic (borrowed : CallLowering.BorrowedNone) (cloned : CallL
     (dispatch : Dispatch kind compute) (c : DispatchContracts) (fold : OneFold)
     (p : Program) (i : Inputs p) (root child : Expr)
     (a : Number) (v : Value)
-    (compiled : LinearProgram.lower root = .ok p.program)
+    (compiled : LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok p.program)
     (shape : root.kind = .Builtin (builtin kind) (unaryArgs child))
     (arg : child.kind = .Number a)
     (reads : WithSteps p OneSteps (IsNarrow a ∨ WideReads))

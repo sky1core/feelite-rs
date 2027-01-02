@@ -8,7 +8,7 @@ open ProgramExtract
 open program (Program SourceRecord)
 open evaluation_context (EvaluationContext ContextValue)
 open environment (Environment EvaluationLimits)
-open OutcomeCall.«syntax».ast (Expr)
+open OutcomeCall.«syntax».ast (ParsedTree)
 open LinearExactExtract.eval.linear (LinearProgram)
 open OperandCall.value (Value)
 open feelite.diagnostic (Diagnostic)
@@ -84,7 +84,7 @@ structure Inputs (p : Program) where
 def start {p : Program} (i : Inputs p) (ctx : EvaluationContext) (limits : EvaluationLimits) : Evaluation :=
   initial ctx (scaleOf p.environment) (modeOf p.environment) i.callbacks limits
 
-theorem compiled_run {T : Type} {e : Expr} {p : Program}
+theorem compiled_run {T : Type} {e : ParsedTree} {p : Program}
     (compiled : LinearProgram.lower e = .ok p.program) (run : LinearProgram → Result T) :
     (do let program ← LinearProgram.lower e; run program) = run p.program := by
   rw [compiled]

@@ -49,7 +49,7 @@ def Delivered (raw : Evaluated) (output : StackDelivery.Returned)
   let q := combined o (value (RestatementView.stored a)) (value (RestatementView.stored b))
   let op := operatorName o
   let literals := RestatementView.NumberCloneReturns a ∧ RestatementView.NumberCloneReturns b ∧
-    (∀ program, LinearProgram.lower e = .ok program →
+    (∀ program, LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok program →
       constantReturns program.constants.val 0 ∧ constantReturns program.constants.val 1)
   let returns := literals ∧ DecimalArithmetic.ArithmeticReturns v.wide_slots o a b
   let accepted :=
@@ -163,8 +163,8 @@ theorem delivered {poll : Poll} (calls : Calls) (text : PowerDiagnostics.Text)
     (admitted : poll s.context = .ok false)
     (charged : Usize.checked_sub steps 1#usize = some leftSteps) :
     NumberStorageSpec.ExactStoreContracts PublicClassificationPremises.Contracts →
-    Delivered (do let program ← LinearProgram.lower e; evaluate.answer.observed poll s program steps)
-      (do let program ← LinearProgram.lower e; evaluate_host_aware_from_state.observed poll s program steps)
+    Delivered (do let program ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; evaluate.answer.observed poll s program steps)
+      (do let program ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; evaluate_host_aware_from_state.observed poll s program steps)
       s e o a b := by
   intro library reads copies
   have content : ∀ n ∈ [a, b], IsNarrow n ∨ WideCopyValue := by
@@ -181,20 +181,20 @@ theorem delivered {poll : Poll} (calls : Calls) (text : PowerDiagnostics.Text)
   let program := binaryProgram e.span (symbol o) (operatorName o) a b
   let q := combined o (value (stored a)) (value (stored b))
   let arithmeticReturns := DecimalArithmetic.ArithmeticReturns s.wide_slots o a b
-  let constants := ∀ p, LinearProgram.lower e = .ok p →
+  let constants := ∀ p, LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p →
     constantReturns p.constants.val 0 ∧ constantReturns p.constants.val 1
   let literals := RestatementView.NumberCloneReturns a ∧ RestatementView.NumberCloneReturns b ∧ constants
   have spec := ExactOperators.binary calls projection text library s e.span o a b reads.symm
   have accepted (fit : Fits 76 q) (values : DecimalArithmetic.ArithmeticContent o a b)
       (valid : ValidSlots s.wide_slots) :
-      Run (literals ∧ arithmeticReturns) (do let p ← LinearProgram.lower e; advance p)
+      Run (literals ∧ arithmeticReturns) (do let p ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; advance p)
         (fun (out, next) => ValidSlots next.wide_slots ∧ {next with wide_slots := s.wide_slots} = s ∧
           ∃ n, out = .Ok (.Number n) ∧ Holds (stored n) q ∧ Canonical (stored n).1 ∧
             ((stored n).2 = .Ok () ↔ Fits 38 q)) ∧
       (DecimalArithmetic.ArithmeticReadsOutput o a b →
-        (∀ r out, (do let p ← LinearProgram.lower e; advance p) = .ok r →
-          (do let p ← LinearProgram.lower e; publish p) = .ok out → Published (.ok r) (.ok out) s e o q) ∧
-        (literals ∧ arithmeticReturns → ∃ out, (do let p ← LinearProgram.lower e; publish p) = .ok out)) := by
+        (∀ r out, (do let p ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; advance p) = .ok r →
+          (do let p ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; publish p) = .ok out → Published (.ok r) (.ok out) s e o q) ∧
+        (literals ∧ arithmeticReturns → ∃ out, (do let p ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; publish p) = .ok out)) := by
     have checked := spec.1 fit valid values
     have lifted := run_with_literals e l r (symbol o) (operatorName o) a b root lhs rhs spelling
       content advance (returns := arithmeticReturns)
@@ -208,7 +208,7 @@ theorem delivered {poll : Poll} (calls : Calls) (text : PowerDiagnostics.Text)
       exact lifted.2 ⟨aReturns, bReturns, arithmetic⟩
     · have published := run_with_literals e l r (symbol o) (operatorName o) a b root lhs rhs spelling
         content publish (returns := arithmeticReturns)
-        (post := fun out => ∀ r, (do let p ← LinearProgram.lower e; advance p) = .ok r →
+        (post := fun out => ∀ r, (do let p ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; advance p) = .ok r →
           Published (.ok r) (.ok out) s e o q) (fun left right => by
           have finished := compute_copied poll s steps leftSteps e.span (symbol o) (operatorName o) a b admitted charged left right
           have lowered := run_lowered e l r (symbol o) (operatorName o) a b root lhs rhs spelling advance left right

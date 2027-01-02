@@ -198,7 +198,7 @@ private theorem completed (take : ProgramTake)
     (lib : Library) (pos : ScalarFrames.Positional) (arithmetic : feelite.Feelite.DivisionCorePremises.Contracts)
     (text : Text) (projection : Projection) (p : Program) (i : Inputs p) (ctx : EvaluationContext)
     (f : ScalarDivision.Function) (op : Str) (e l r : Expr) (a b : Number) (polls : Polls) (x y z : Bool)
-    (compiled : LinearProgram.lower e = .ok p.program)
+    (compiled : LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program)
     (shape : e.kind = .Builtin (function (.divide f)) (binaryArgs l r))
     (word : CallLowering.builtinName (function (.divide f)) = op) (lhs : l.kind = .Number a) (rhs : r.kind = .Number b)
     (c₁ : polls 0#u32 ctx = .ok x) (c₂ : x = false → polls 1#u32 ctx = .ok y)
@@ -271,7 +271,7 @@ private theorem observedWith (borrowed : CallLowering.BorrowedNone) (cloned : Ca
   Text → Projection →
   ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (f : ScalarDivision.Function)
     (op : Str) (e l r : Expr) (a b : Number) (polls : Polls) (x y z : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (function (.divide f)) (binaryArgs l r) → CallLowering.builtinName (function (.divide f)) = op →
     l.kind = .Number a → r.kind = .Number b →
     polls 0#u32 ctx = .ok x → (x = false → polls 1#u32 ctx = .ok y) →
@@ -352,7 +352,7 @@ def Checks.observedFromWords : Prop :=
   Text → Projection →
   ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (f : ScalarDivision.Function)
     (op : Str) (e l r : Expr) (a b : Number) (polls : Polls) (x y z : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (function (.divide f)) (binaryArgs l r) → CallLowering.builtinName (function (.divide f)) = op →
     l.kind = .Number a → r.kind = .Number b →
     polls 0#u32 ctx = .ok x → (x = false → polls 1#u32 ctx = .ok y) →
@@ -380,7 +380,7 @@ def Checks.observed : Prop :=
   Text → Projection →
   ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (f : ScalarDivision.Function)
     (op : Str) (e l r : Expr) (a b : Number) (polls : Polls) (x y z : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (function (.divide f)) (binaryArgs l r) → CallLowering.builtinName (function (.divide f)) = op →
     l.kind = .Number a → r.kind = .Number b →
     polls 0#u32 ctx = .ok x → (x = false → polls 1#u32 ctx = .ok y) →
@@ -422,7 +422,7 @@ private theorem contextWith (borrowed : CallLowering.BorrowedNone) (cloned : Cal
   Text → Projection →
   ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (reply : Bool) (f : ScalarDivision.Function)
     (op : Str) (e l r : Expr) (a b : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (function (.divide f)) (binaryArgs l r) → CallLowering.builtinName (function (.divide f)) = op →
     l.kind = .Number a → r.kind = .Number b → EvaluationContext.is_cancelled ctx = .ok reply →
     (reply = false → Admitted p op a b) →
@@ -453,7 +453,7 @@ def Checks.contextFromWords : Prop :=
   Text → Projection →
   ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (reply : Bool) (f : ScalarDivision.Function)
     (op : Str) (e l r : Expr) (a b : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (function (.divide f)) (binaryArgs l r) → CallLowering.builtinName (function (.divide f)) = op →
     l.kind = .Number a → r.kind = .Number b → EvaluationContext.is_cancelled ctx = .ok reply →
     (reply = false → Admitted p op a b) →
@@ -477,7 +477,7 @@ def Checks.context : Prop :=
   Text → Projection →
   ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (reply : Bool) (f : ScalarDivision.Function)
     (op : Str) (e l r : Expr) (a b : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (function (.divide f)) (binaryArgs l r) → CallLowering.builtinName (function (.divide f)) = op →
     l.kind = .Number a → r.kind = .Number b → EvaluationContext.is_cancelled ctx = .ok reply →
     (reply = false → Admitted p op a b) →
@@ -515,7 +515,7 @@ private theorem basicWith (borrowed : CallLowering.BorrowedNone) (cloned : CallL
   Text → Projection →
   Unset → Viewed (none : Option CancellationSignal) → (∃ a, DefaultStorage = .ok a) →
   ∀ (p : Program) (i : Inputs p) (f : ScalarDivision.Function) (op : Str) (e l r : Expr) (a b : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (function (.divide f)) (binaryArgs l r) → CallLowering.builtinName (function (.divide f)) = op →
     l.kind = .Number a → r.kind = .Number b → Admitted p op a b →
     ∀ limits, limitsOf p.environment = .ok limits →
@@ -562,7 +562,7 @@ def Checks.basicFromWords : Prop :=
   Text → Projection →
   Unset → Viewed (none : Option CancellationSignal) → (∃ a, DefaultStorage = .ok a) →
   ∀ (p : Program) (i : Inputs p) (f : ScalarDivision.Function) (op : Str) (e l r : Expr) (a b : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (function (.divide f)) (binaryArgs l r) → CallLowering.builtinName (function (.divide f)) = op →
     l.kind = .Number a → r.kind = .Number b → Admitted p op a b →
     ∀ limits, limitsOf p.environment = .ok limits →
@@ -585,7 +585,7 @@ def Checks.basic : Prop :=
   Text → Projection →
   Unset → Viewed (none : Option CancellationSignal) → (∃ a, DefaultStorage = .ok a) →
   ∀ (p : Program) (i : Inputs p) (f : ScalarDivision.Function) (op : Str) (e l r : Expr) (a b : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (function (.divide f)) (binaryArgs l r) → CallLowering.builtinName (function (.divide f)) = op →
     l.kind = .Number a → r.kind = .Number b → Admitted p op a b →
     ∀ limits, limitsOf p.environment = .ok limits →
@@ -630,7 +630,7 @@ private theorem boundWith (borrowed : CallLowering.BorrowedNone) (cloned : CallL
   Text → Projection →
   Unset → Viewed (none : Option CancellationSignal) → (∃ a, DefaultStorage = .ok a) →
   ∀ (p : Program) (i : Inputs p) (f : ScalarDivision.Function) (op : Str) (e l r : Expr) (a b : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (function (.divide f)) (binaryArgs l r) → CallLowering.builtinName (function (.divide f)) = op →
     l.kind = .Number a → r.kind = .Number b → (scaleOf p.environment).val ≤ 38 →
     ∀ limits, limitsOf p.environment = .ok limits →
@@ -657,7 +657,7 @@ def Checks.boundFromWords : Prop :=
   Text → Projection →
   Unset → Viewed (none : Option CancellationSignal) → (∃ a, DefaultStorage = .ok a) →
   ∀ (p : Program) (i : Inputs p) (f : ScalarDivision.Function) (op : Str) (e l r : Expr) (a b : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (function (.divide f)) (binaryArgs l r) → CallLowering.builtinName (function (.divide f)) = op →
     l.kind = .Number a → r.kind = .Number b → (scaleOf p.environment).val ≤ 38 →
     ∀ limits, limitsOf p.environment = .ok limits →
@@ -680,7 +680,7 @@ def Checks.bound : Prop :=
   Text → Projection →
   Unset → Viewed (none : Option CancellationSignal) → (∃ a, DefaultStorage = .ok a) →
   ∀ (p : Program) (i : Inputs p) (f : ScalarDivision.Function) (op : Str) (e l r : Expr) (a b : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (function (.divide f)) (binaryArgs l r) → CallLowering.builtinName (function (.divide f)) = op →
     l.kind = .Number a → r.kind = .Number b → (scaleOf p.environment).val ≤ 38 →
     ∀ limits, limitsOf p.environment = .ok limits →

@@ -1979,20 +1979,20 @@
 	"[][0.5]"	!?SUBSET_UNSUPPORTED 3..6 [
 	"[][\"\"]"	!?SUBSET_UNSUPPORTED 3..5 [
 	"[][null]"	!?SUBSET_UNSUPPORTED 3..7 [
-	"[][true]"	!!SUBSET_UNSUPPORTED 3..7
+	"[][true]"	=[]
 	"[0][item]"	!?SUBSET_UNSUPPORTED 4..8 [
 	"[4,5][[]]"	!?SUBSET_UNSUPPORTED 6..8 [
 	"[4,5][{}]"	!?SUBSET_UNSUPPORTED 6..8 [
 	"[4,5][0.5]"	!?SUBSET_UNSUPPORTED 6..9 [
 	"[{a:1},{a:2},{a:3}][[1][1]]"	={"a":1}
-	"null[true]"	!!SUBSET_UNSUPPORTED 5..9
+	"null[true]"	=null
 	"1[[1][0.5]]"	!?SUBSET_UNSUPPORTED 0..1 [
 	"1[count(1)]"	!?SUBSET_UNSUPPORTED 0..1 [
 	"[4,5][\"\"]"	!?SUBSET_UNSUPPORTED 6..8 [
 	"[1][item = {}.a]"	=[]
 	"[1][item = 1 + \"\"]"	!TYPE_MISMATCH 11..17 +
 	"[4,5][null]"	!?SUBSET_UNSUPPORTED 6..10 [
-	"[4,5][true]"	!!SUBSET_UNSUPPORTED 6..10
+	"[4,5][true]"	=[4,5]
 {"flag":true}	"null[false or flag]"	=null
 {"flag":true}	"null[flag and true]"	=null
 	"[][[1][0.5]]"	!?SUBSET_UNSUPPORTED 7..10 [
@@ -2001,20 +2001,20 @@
 	"1[item = {}.a]"	!?SUBSET_UNSUPPORTED 0..1 [
 	"1[item = 1 + \"\"]"	!?SUBSET_UNSUPPORTED 0..1 [
 {"flag":true}	"null[(false or flag)]"	=null
-	"[1,2,3][1 < 2]"	!!SUBSET_UNSUPPORTED 8..13
-	"[1,2,3][1 = 2]"	!!SUBSET_UNSUPPORTED 8..13
-	"[1,2,3][1 > 2]"	!!SUBSET_UNSUPPORTED 8..13
-	"[1,2,3][1 != 2]"	!!SUBSET_UNSUPPORTED 8..14
-	"[1,2,3][1 <= 2]"	!!SUBSET_UNSUPPORTED 8..14
-	"[1,2,3][1 >= 2]"	!!SUBSET_UNSUPPORTED 8..14
+	"[1,2,3][1 < 2]"	=[1,2,3]
+	"[1,2,3][1 = 2]"	=[]
+	"[1,2,3][1 > 2]"	=[]
+	"[1,2,3][1 != 2]"	=[1,2,3]
+	"[1,2,3][1 <= 2]"	=[1,2,3]
+	"[1,2,3][1 >= 2]"	=[]
 	"[{a:1},{a:2},{a:3}][item.a = 1][1]"	={"a":1}
 	"[1,2][some x in [1] satisfies x = item]"	=[1]
 {"z":true}	"[4,5][z]"	!?SUBSET_UNSUPPORTED 6..7 [
 {"row":{"item":1}}	"[10,20][(/* item */ 1)]"	=10
-{"flag":true}	"[][true]"	!!SUBSET_UNSUPPORTED 3..7
+{"flag":true}	"[][true]"	=[]
 {"r":[],"s":true}	"r[s]"	!?SUBSET_UNSUPPORTED 2..3 [
-{"flag":true}	"[][1 < 2]"	!!SUBSET_UNSUPPORTED 3..8
-{"flag":true}	"[][1 = 1]"	!!SUBSET_UNSUPPORTED 3..8
+{"flag":true}	"[][1 < 2]"	=[]
+{"flag":true}	"[][1 = 1]"	=[]
 	"{r:[],s:0.5,i:r[s]}.i"	!?SUBSET_UNSUPPORTED 16..17 [
 	"[[]].a"	=[[]]
 	"[0].a"	!TYPE_MISMATCH 0..5 .
@@ -2099,13 +2099,13 @@
 	"[1,2][0.5]"	!?SUBSET_UNSUPPORTED 6..9 [
 	"[1,2][\"\"]"	!?SUBSET_UNSUPPORTED 6..8 [
 	"[1,2][null]"	!?SUBSET_UNSUPPORTED 6..10 [
-	"[1,2][true]"	!!SUBSET_UNSUPPORTED 6..10
+	"[1,2][true]"	=[1,2]
 	"[1,2][2]"	=2
 	"[1,2][[1]]"	!?SUBSET_UNSUPPORTED 6..9 [
 	"[1,2][{a:1}]"	!?SUBSET_UNSUPPORTED 6..11 [
 	"[1,2][0.00000000000000000000000000000000000001]"	!?SUBSET_UNSUPPORTED 6..46 [
 	"[1,2][\"a\"]"	!?SUBSET_UNSUPPORTED 6..9 [
-	"[1,2][false]"	!!SUBSET_UNSUPPORTED 6..11
+	"[1,2][false]"	=[]
 	"[1,2][-1]"	=2
 	"[1,2][[[1]]]"	!?SUBSET_UNSUPPORTED 6..11 [
 	"[1,2][{a:{b:2}}]"	!?SUBSET_UNSUPPORTED 6..15 [

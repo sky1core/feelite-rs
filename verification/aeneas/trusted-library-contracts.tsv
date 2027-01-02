@@ -37,6 +37,8 @@ Function	Trusted behavior
 `Option::ok_or_else`	Returns `Ok(v)` for `Some(v)` without a call; for `None` calls the function once and returns `Err` of its result.
 `Option::transpose`	Returns `Ok(None)` for `None`, `Ok(Some(v))` for `Some(Ok(v))` and `Err(e)` for `Some(Err(e))`.
 `Option::or`	Returns the first option when it is `Some` and otherwise returns the second.
+`Option::expect`	Returns the contained value for `Some` and panics for `None`.
+`Option::get_or_insert`	Stores the supplied value when the option is `None` and returns a reference to the contained value; a write through it changes only that value.
 `Default for Option<T>`	Returns `None`.
 `Option::unwrap_or_else`	Returns the contained value for `Some` and calls the supplied function to obtain the result for `None`.
 `PartialEq for Option<u8>`	The equality comparison of `None` and `Some` is false.

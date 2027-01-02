@@ -117,7 +117,7 @@ def BothRun (returns : Prop) (compute : SlotCalculation) (p : Program) (i : Inpu
 def Observed (kind : NumericAggregate) (compute : SlotCalculation) : Prop :=
   ProgramTake → Contracts → ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext)
     (e l r : Expr) (a b : Number) (polls : Polls) (x y z : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin kind) (binaryArgs l r) →
     l.kind = .Number a → r.kind = .Number b →
     polls 0#u32 ctx = .ok x → (x = false → polls 1#u32 ctx = .ok y) →
@@ -134,7 +134,7 @@ def Observed (kind : NumericAggregate) (compute : SlotCalculation) : Prop :=
 def ContextResult (kind : NumericAggregate) (compute : SlotCalculation) : Prop :=
   ProgramTake → Contracts → ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (reply : Bool)
     (e l r : Expr) (a b : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin kind) (binaryArgs l r) →
     l.kind = .Number a → r.kind = .Number b → EvaluationContext.is_cancelled ctx = .ok reply →
     (reply = false → WithSteps p TwoSteps (
@@ -149,7 +149,7 @@ def ContextResult (kind : NumericAggregate) (compute : SlotCalculation) : Prop :
 def Basic (kind : NumericAggregate) (compute : SlotCalculation) : Prop :=
   ProgramTake → Contracts → Unset → Viewed (none : Option CancellationSignal) → (∃ a, DefaultStorage = .ok a) →
   ∀ (p : Program) (i : Inputs p) (e l r : Expr) (a b : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin kind) (binaryArgs l r) →
     l.kind = .Number a → r.kind = .Number b →
     WithSteps p TwoSteps ((IsNarrow a ∨ WideCopyValue ∧ WideReads) ∧
@@ -164,7 +164,7 @@ def Basic (kind : NumericAggregate) (compute : SlotCalculation) : Prop :=
 def ObservedRun : Prop :=
   ProgramTake → Contracts → ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext)
     (e l r : Expr) (a b : Number) (polls : Polls) (x y z : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin .Sum) (binaryArgs l r) →
     l.kind = .Number a → r.kind = .Number b →
     polls 0#u32 ctx = .ok x → (x = false → polls 1#u32 ctx = .ok y) →
@@ -183,7 +183,7 @@ def ObservedRun : Prop :=
 def ContextResultRun : Prop :=
   ProgramTake → Contracts → ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (reply : Bool)
     (e l r : Expr) (a b : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin .Sum) (binaryArgs l r) →
     l.kind = .Number a → r.kind = .Number b → EvaluationContext.is_cancelled ctx = .ok reply →
     let kernel := SumDispatch.kernel (pair a b) .Exact (scaleOf p.environment)
@@ -199,7 +199,7 @@ def ContextResultRun : Prop :=
 def BasicRun : Prop :=
   ProgramTake → Contracts → Unset → Viewed (none : Option CancellationSignal) → (∃ a, DefaultStorage = .ok a) →
   ∀ (p : Program) (i : Inputs p) (e l r : Expr) (a b : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin .Sum) (binaryArgs l r) →
     l.kind = .Number a → r.kind = .Number b →
     let kernel := SumDispatch.kernel (pair a b) .Exact (scaleOf p.environment)

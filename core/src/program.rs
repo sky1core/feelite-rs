@@ -62,19 +62,19 @@ pub struct Program {
 }
 
 pub struct ParsedExpression {
-    root: syntax::Expr,
+    tree: syntax::ParsedTree,
     environment: Option<Environment>,
     source: Arc<SourceRecord>,
 }
 
 impl ParsedExpression {
     pub(crate) fn from_reader(
-        root: syntax::Expr,
+        tree: syntax::ParsedTree,
         environment: &Environment,
         source: Arc<SourceRecord>,
     ) -> Self {
         Self {
-            root,
+            tree,
             environment: Some(environment.clone()),
             source,
         }
@@ -85,12 +85,12 @@ impl ParsedExpression {
             Some(env) => env.callbacks.as_ref(),
             None => &[],
         };
-        Expression::new(&self.root, callbacks)
+        Expression::new(&self.tree, callbacks)
     }
 
     pub fn compile(self) -> Program {
         Program {
-            program: eval::LinearProgram::lower(&self.root),
+            program: eval::LinearProgram::lower(&self.tree),
             environment: self.environment,
             source: self.source,
         }
@@ -124,10 +124,10 @@ pub(crate) fn parse_input(
         )
     });
     let source_id = source_id.map(Arc::<str>::from);
-    let root = syntax::parse_declared(source, tokens, names, shapes, callbacks)
+    let tree = syntax::parse_declared(source, tokens, names, shapes, callbacks)
         .map_err(|err| err.at_source(&source_id))?;
     Ok(ParsedExpression {
-        root,
+        tree,
         environment: environment.cloned(),
         source: SourceRecord::new(source.into(), source_id),
     })

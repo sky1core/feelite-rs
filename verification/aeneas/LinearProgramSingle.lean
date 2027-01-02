@@ -406,7 +406,7 @@ private theorem completed (take : ProgramTake)
     (text : Text) (binding : NumericBinding.Library) (lib : Library) (pos : ScalarFrames.Positional)
     (p : Program) (i : Inputs p) (ctx : EvaluationContext) (f : ScalarSingle.Function) (op : Str)
     (e l : Expr) (a : Number) (polls : Polls) (x y : Bool)
-    (compiled : LinearProgram.lower e = .ok p.program)
+    (compiled : LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program)
     (shape : e.kind = .Builtin (.Regular (.Scalar (builtin f))) (unaryArgs l))
     (word : CallLowering.builtinName (.Regular (.Scalar (builtin f))) = op) (lhs : l.kind = .Number a)
     (kernel : Kernel f) (input : Input f a) (projection : f = .absolute → Projection)
@@ -510,7 +510,7 @@ def Checks.observedFromWords : Prop :=
   Text → NumericBinding.Library → Library → ScalarFrames.Positional →
   ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (f : ScalarSingle.Function)
     (op : Str) (e l : Expr) (a : Number) (polls : Polls) (x y : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (.Regular (.Scalar (builtin f))) (unaryArgs l) →
     CallLowering.builtinName (.Regular (.Scalar (builtin f))) = op → l.kind = .Number a → KernelCalls f → Input f a →
     (f = .absolute → Projection) →
@@ -532,7 +532,7 @@ def Checks.observed : Prop :=
   Text → NumericBinding.Library → Library → ScalarFrames.Positional →
   ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (f : ScalarSingle.Function)
     (op : Str) (e l : Expr) (a : Number) (polls : Polls) (x y : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (.Regular (.Scalar (builtin f))) (unaryArgs l) →
     CallLowering.builtinName (.Regular (.Scalar (builtin f))) = op → l.kind = .Number a → Kernel f → Input f a →
     (f = .absolute → Projection) →
@@ -607,7 +607,7 @@ def Checks.contextFromWords : Prop :=
   Text → NumericBinding.Library → Library → ScalarFrames.Positional →
   ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (f : ScalarSingle.Function)
     (op : Str) (e l : Expr) (a : Number) (reply : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (.Regular (.Scalar (builtin f))) (unaryArgs l) →
     CallLowering.builtinName (.Regular (.Scalar (builtin f))) = op → l.kind = .Number a → KernelCalls f → Input f a →
     (f = .absolute → Projection) →
@@ -628,7 +628,7 @@ def Checks.context : Prop :=
   Text → NumericBinding.Library → Library → ScalarFrames.Positional →
   ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (f : ScalarSingle.Function)
     (op : Str) (e l : Expr) (a : Number) (reply : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (.Regular (.Scalar (builtin f))) (unaryArgs l) →
     CallLowering.builtinName (.Regular (.Scalar (builtin f))) = op → l.kind = .Number a → Kernel f → Input f a →
     (f = .absolute → Projection) →
@@ -670,7 +670,7 @@ def Checks.basicFromWords : Prop :=
   Unset → Viewed (none : Option CancellationSignal) → (∃ storage, DefaultStorage = .ok storage) →
   ∀ (p : Program) (i : Inputs p) (f : ScalarSingle.Function)
     (op : Str) (e l : Expr) (a : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (.Regular (.Scalar (builtin f))) (unaryArgs l) →
     CallLowering.builtinName (.Regular (.Scalar (builtin f))) = op → l.kind = .Number a → KernelCalls f → Input f a →
     (f = .absolute → Projection) →
@@ -691,7 +691,7 @@ def Checks.basic : Prop :=
   Unset → Viewed (none : Option CancellationSignal) → (∃ storage, DefaultStorage = .ok storage) →
   ∀ (p : Program) (i : Inputs p) (f : ScalarSingle.Function)
     (op : Str) (e l : Expr) (a : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (.Regular (.Scalar (builtin f))) (unaryArgs l) →
     CallLowering.builtinName (.Regular (.Scalar (builtin f))) = op → l.kind = .Number a → Kernel f → Input f a →
     (f = .absolute → Projection) →

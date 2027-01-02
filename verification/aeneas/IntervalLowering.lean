@@ -27,6 +27,7 @@ def program (root l r : Expr) (a b n : Number) : LinearProgram :=
     calls := alloc.vec.Vec.new _
     functions := alloc.vec.Vec.new _
     indexes := alloc.vec.Vec.new _
+    row_names := alloc.vec.Vec.new _
     filters := alloc.vec.Vec.new _
     iterations := alloc.vec.Vec.from [point l r] (by simp; scalar_tac)
     registers := 3#u32
@@ -175,6 +176,7 @@ def namedProgram (root l r : Expr) (slot : Usize) (nameArc : OperandCall.alloc.r
     calls := alloc.vec.Vec.new _
     functions := alloc.vec.Vec.new _
     indexes := alloc.vec.Vec.new _
+    row_names := alloc.vec.Vec.new _
     filters := alloc.vec.Vec.new _
     iterations := alloc.vec.Vec.from [⟨.For, l.span, some (r.span, .Constant 0#u32),
       2#u32, 2#u32, 3#u32⟩] (by simp; scalar_tac)
@@ -239,16 +241,17 @@ theorem literal_range_effect (root l r body : Expr) (a b n : Number)
       LinearIntervalExtract.alloc.vec.Vec.pop alloc.alloc.Global
         (alloc.vec.Vec.from [scope] (by simp; scalar_tac)) =
       .ok (some scope, alloc.vec.Vec.new Scope)) :
-    LinearProgram.lower root = (do
+    LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = (do
       let a' ← LinearIntervalExtract.number.Number.Insts.CoreCloneClone.clone a
       let b' ← LinearIntervalExtract.number.Number.Insts.CoreCloneClone.clone b
       let n' ← LinearIntervalExtract.number.Number.Insts.CoreCloneClone.clone n
       .ok (program root l r a' b' n')) := by
   have spelling : LinearIntervalExtract.eval.iteration_operation .For = .ok (toStr "for") := rfl
-  simp only [LinearProgram.lower, Lower.operation, form, spelling, Std.bind_ok,
+  simp only [LinearProgram.lower, Lower.operation, Expr.kind._simpLemma_, Expr.span._simpLemma_,
+    form, spelling, Std.bind_ok,
     Lower.allocate, lift, core.cmp.impls.OrdU32.max, zero_add_one, Std.uncurry_apply_pair,
     core.option.Option.unwrap_or, ↓reduceIte, Lower.lower_into]
-  rw [Lower.lower_expr, form]
+  rw [Lower.lower_expr]
   have left (state : Lower) := operand_number_effect state l a lhs
   have right (state : Lower) := operand_number_effect state r b rhs
   have literal (state : Lower) := operand_number_effect state body n term
@@ -270,7 +273,7 @@ theorem literal_range_effect (root l r body : Expr) (a b n : Number)
   congr 1
   funext b'
   simp only [lift, Std.bind_ok, Std.bind_assoc, Prod.casesOn, Std.uncurry_apply_pair,
-    Lower.emit, Lower.operation, form, spelling, Lower.emit_at, zero_add_one,
+    Lower.emit, Lower.operation, Expr.kind._simpLemma_, Expr.span._simpLemma_, form, spelling, Lower.emit_at, zero_add_one,
     one_add_one, two_add_one, append_empty, push_empty]
   simp (disch := simp only [len_single]) only [pc_one, Std.bind_ok, Prod.casesOn, update_only]
   simp only [Lower.lower_in_scope, Prod.casesOn, Std.bind_assoc, Std.bind_ok, Std.uncurry_apply_pair,
@@ -286,7 +289,8 @@ theorem literal_range_effect (root l r body : Expr) (a b n : Number)
     Prod.casesOn, pop, ite_false, show ¬ (3#u32 < 2#u32) by decide, ↓reduceIte,
     push_single, append_single]
   simp (disch := simp only [len_pair]) only [pc_two, Std.bind_ok, Std.uncurry_apply_pair, Prod.casesOn, update_only]
-  simp only [Lower.finish_expr, Lower.allocate, Lower.emit, Lower.operation, form, spelling, Lower.emit_at,
+  simp only [Lower.finish_expr, Lower.allocate, Lower.emit, Lower.operation,
+    Expr.kind._simpLemma_, Expr.span._simpLemma_, form, spelling, Lower.emit_at,
     lift, zero_add_one, one_add_one, Std.bind_ok, Std.uncurry_apply_pair, core.cmp.impls.OrdU32.max,
     show ¬ (3#u32 < 1#u32) by decide, ite_self, ↓reduceIte,
     push_pair, append_pair, LinearIntervalExtract.alloc.vec.Vec.Insts.CoreDefaultDefault.default,
@@ -305,15 +309,16 @@ theorem named_source_effect (root l r body : Expr) (slot : Usize) (nameArc : Ope
       LinearIntervalExtract.alloc.vec.Vec.pop alloc.alloc.Global
         (alloc.vec.Vec.from [scope] (by simp; scalar_tac)) =
       .ok (some scope, alloc.vec.Vec.new Scope)) :
-    LinearProgram.lower root = (do
+    LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = (do
       let b' ← LinearIntervalExtract.number.Number.Insts.CoreCloneClone.clone b
       let n' ← LinearIntervalExtract.number.Number.Insts.CoreCloneClone.clone n
       .ok (namedProgram root l r slot nameArc b' n')) := by
   have spelling : LinearIntervalExtract.eval.iteration_operation .For = .ok (toStr "for") := rfl
-  simp only [LinearProgram.lower, Lower.operation, form, spelling, Std.bind_ok,
+  simp only [LinearProgram.lower, Lower.operation, Expr.kind._simpLemma_, Expr.span._simpLemma_,
+    form, spelling, Std.bind_ok,
     Lower.allocate, lift, core.cmp.impls.OrdU32.max, zero_add_one, Std.uncurry_apply_pair,
     core.option.Option.unwrap_or, ↓reduceIte, Lower.lower_into]
-  rw [Lower.lower_expr, form]
+  rw [Lower.lower_expr]
   have right (state : Lower) := operand_number_effect state r b rhs
   have literal (state : Lower) := operand_number_effect state body n term
   simp only [right, literal, bind_tc_eq, core.option.Option.unwrap_or, lift, Std.bind_ok,
@@ -322,7 +327,7 @@ theorem named_source_effect (root l r body : Expr) (slot : Usize) (nameArc : Ope
     LinearIntervalExtract.syntax.ast.IterationBinding.source._simpLemma_,
     LinearIntervalExtract.syntax.ast.IterationBinding.end._simpLemma_]
   simp only [Lower.operand, Lower.lower_expr, lhs, nameCopied, lift, one_add_one,
-    append_empty, Lower.emit, Lower.operation, Lower.emit_at, Lower.finish_expr,
+    append_empty, Lower.emit, Lower.operation, Expr.kind._simpLemma_, Expr.span._simpLemma_, Lower.emit_at, Lower.finish_expr,
     core.option.Option.unwrap_or, Std.bind_ok, Std.bind_assoc, Std.uncurry_apply_pair, Prod.casesOn,
     core.cmp.impls.OrdU32.max, ite_self, show 1#u32 < 2#u32 by decide,
     show ¬ (1#u32 < 0#u32) by decide, show ¬ (2#u32 < 1#u32) by decide, push_empty, ↓reduceIte]
@@ -334,7 +339,8 @@ theorem named_source_effect (root l r body : Expr) (slot : Usize) (nameArc : Ope
     Std.bind_assoc, Std.uncurry_apply_pair, Prod.casesOn, Lower.allocate, zero_add_one, one_add_one,
     two_add_one, ite_self, show 2#u32 < 3#u32 by decide, show ¬ (3#u32 < 2#u32) by decide, lift,
     ↓reduceIte]
-  simp only [form, spelling, lift, Std.bind_ok, Std.bind_assoc, Std.uncurry_apply_pair, Prod.casesOn,
+  simp only [Expr.kind._simpLemma_, Expr.span._simpLemma_, form, spelling, lift,
+    Std.bind_ok, Std.bind_assoc, Std.uncurry_apply_pair, Prod.casesOn,
     push_single, append_single, one_add_one, two_add_one, three_add_one, ite_self, ↓reduceIte,
     show 2#u32 < 3#u32 by decide, show ¬ (3#u32 < 2#u32) by decide]
   simp (disch := simp only [len_pair]) only [pc_two, Std.bind_ok, Prod.casesOn, update_only]
@@ -351,7 +357,8 @@ theorem named_source_effect (root l r body : Expr) (slot : Usize) (nameArc : Ope
     push_pair, append_pair]
   simp (disch := simp only [len_three]) only [pc_three, Std.bind_ok, Std.uncurry_apply_pair,
     Prod.casesOn, update_only]
-  simp only [Lower.finish_expr, Lower.allocate, Lower.emit, Lower.operation, form, spelling, Lower.emit_at,
+  simp only [Lower.finish_expr, Lower.allocate, Lower.emit, Lower.operation,
+    Expr.kind._simpLemma_, Expr.span._simpLemma_, form, spelling, Lower.emit_at,
     lift, zero_add_one, one_add_one, Std.bind_ok, Std.uncurry_apply_pair, core.cmp.impls.OrdU32.max,
     show ¬ (4#u32 < 1#u32) by decide, ite_self, ↓reduceIte, push_three, append_three,
     LinearIntervalExtract.alloc.vec.Vec.Insts.CoreDefaultDefault.default,
@@ -366,7 +373,7 @@ theorem literal_range (root l r body : Expr) (a b n : Number)
       LinearIntervalExtract.alloc.vec.Vec.pop alloc.alloc.Global
         (alloc.vec.Vec.from [scope] (by simp; scalar_tac)) =
       .ok (some scope, alloc.vec.Vec.new Scope)) :
-    LinearProgram.lower root = .ok (program root l r a b n) := by
+    LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok (program root l r a b n) := by
   rw [literal_range_effect root l r body a b n form lhs rhs term pop]
   simp only [cloned a, cloned b, cloned n, Std.bind_ok]
 

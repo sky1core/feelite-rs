@@ -71,7 +71,7 @@ def Checks.computed : Prop :=
     DecimalArithmetic.ArithmeticContent o a b →
     DecimalArithmetic.ArithmeticReadsOutput o a b →
     let returns := (RestatementView.NumberCloneReturns a ∧ RestatementView.NumberCloneReturns b ∧
-      (∀ program, LinearProgram.lower e = .ok program →
+      (∀ program, LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok program →
         constantReturns program.constants.val 0 ∧ constantReturns program.constants.val 1)) ∧
       DecimalArithmetic.ArithmeticReturns v.wide_slots o a b
     Run returns (Program.evaluate_with_context.observed polls p none ctx)

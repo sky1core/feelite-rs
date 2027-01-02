@@ -197,13 +197,13 @@ fn member_and_instance_expressions_stop_before_the_next_expression() {
 #[test]
 fn reports_the_same_failed_filter_at_different_buffer_phases() {
     let env = environment();
-    let tail = format!("null[true]\n{}", "0\n".repeat(50_000));
+    let tail = format!("null[[1][item]]\n{}", "0\n".repeat(50_000));
     let a = format!("{}{tail}", " ".repeat(40_000));
     let b = format!("1{}{tail}", " ".repeat(39_999));
     let first = error(env.expression_parser(&a));
     let (_, reader) = env.expression_parser(&b).expression().unwrap();
     assert_eq!(first.code, "SUBSET_UNSUPPORTED");
-    assert_eq!(first.span, span(40_005, 40_009, 1, 40_006));
+    assert_eq!(first.span, span(40_009, 40_013, 1, 40_010));
     assert_eq!(first, error(reader));
 }
 
@@ -211,14 +211,14 @@ fn reports_the_same_failed_filter_at_different_buffer_phases() {
 fn failed_filter_keeps_its_diagnostic_before_a_long_suffix() {
     let env = environment();
     let expected = env
-        .parse(b"null[true]", CompileOptions::default())
+        .parse(b"null[[1][item]]", CompileOptions::default())
         .err()
         .unwrap();
     assert_eq!(expected.code, "SUBSET_UNSUPPORTED");
-    assert_eq!(expected.span, span(5, 9, 1, 6));
+    assert_eq!(expected.span, span(9, 13, 1, 10));
 
-    let a = format!("null[true]{}", " ".repeat(100_000));
-    let b = format!("null[true]\n{}sum(1)", "0\n".repeat(100_000));
+    let a = format!("null[[1][item]]{}", " ".repeat(100_000));
+    let b = format!("null[[1][item]]\n{}sum(1)", "0\n".repeat(100_000));
     assert_eq!(
         [
             error(env.expression_parser(&a)),

@@ -273,7 +273,7 @@ private theorem completed (take : ProgramTake)
     (p : Program) (i : Inputs p) (empty : EmptyMap p) (ctx : EvaluationContext)
     (m : RoundingMode) (op : Str) (e l : Expr) (a : Number) (r : Option (Expr × Number))
     (polls : Polls) (x y z : Bool)
-    (compiled : LinearProgram.lower e = .ok p.program)
+    (compiled : LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program)
     (shape : e.kind = .Builtin (.Regular (.Scalar (builtin m))) (arguments l r))
     (word : CallLowering.builtinName (.Regular (.Scalar (builtin m))) = op)
     (lhs : l.kind = .Number a) (rhs : literal r) (arity : Arity m r.isSome)
@@ -396,7 +396,7 @@ def Checks.observedFromWords : Prop :=
   ∀ (p : Program) (i : Inputs p), EmptyMap p →
   ∀ (ctx : EvaluationContext) (m : RoundingMode) (op : Str)
     (e l : Expr) (a : Number) (r : Option (Expr × Number)) (polls : Polls) (x y z : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (.Regular (.Scalar (builtin m))) (arguments l r) →
     CallLowering.builtinName (.Regular (.Scalar (builtin m))) = op → l.kind = .Number a → literal r → Arity m r.isSome →
     polls 0#u32 ctx = .ok x → (x = false → polls 1#u32 ctx = .ok y) →
@@ -422,7 +422,7 @@ def Checks.observed : Prop :=
   ∀ (p : Program) (i : Inputs p), EmptyMap p →
   ∀ (ctx : EvaluationContext) (m : RoundingMode) (op : Str)
     (e l : Expr) (a : Number) (r : Option (Expr × Number)) (polls : Polls) (x y z : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (.Regular (.Scalar (builtin m))) (arguments l r) →
     CallLowering.builtinName (.Regular (.Scalar (builtin m))) = op → l.kind = .Number a → literal r → Arity m r.isSome →
     polls 0#u32 ctx = .ok x → (x = false → polls 1#u32 ctx = .ok y) →
@@ -551,7 +551,7 @@ def Checks.contextFromWords : Prop :=
   ∀ (p : Program) (i : Inputs p), EmptyMap p →
   ∀ (ctx : EvaluationContext) (m : RoundingMode) (op : Str)
     (e l : Expr) (a : Number) (r : Option (Expr × Number)) (reply : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (.Regular (.Scalar (builtin m))) (arguments l r) →
     CallLowering.builtinName (.Regular (.Scalar (builtin m))) = op → l.kind = .Number a → literal r → Arity m r.isSome →
     EvaluationContext.is_cancelled ctx = .ok reply →
@@ -574,7 +574,7 @@ def Checks.context : Prop :=
   ∀ (p : Program) (i : Inputs p), EmptyMap p →
   ∀ (ctx : EvaluationContext) (m : RoundingMode) (op : Str)
     (e l : Expr) (a : Number) (r : Option (Expr × Number)) (reply : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (.Regular (.Scalar (builtin m))) (arguments l r) →
     CallLowering.builtinName (.Regular (.Scalar (builtin m))) = op → l.kind = .Number a → literal r → Arity m r.isSome →
     EvaluationContext.is_cancelled ctx = .ok reply →
@@ -617,7 +617,7 @@ def Checks.basicFromWords : Prop :=
   ∀ (p : Program) (i : Inputs p), EmptyMap p →
   ∀ (m : RoundingMode) (op : Str)
     (e l : Expr) (a : Number) (r : Option (Expr × Number)),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (.Regular (.Scalar (builtin m))) (arguments l r) →
     CallLowering.builtinName (.Regular (.Scalar (builtin m))) = op → l.kind = .Number a → literal r → Arity m r.isSome →
     ∀ limits, limitsOf p.environment = .ok limits →
@@ -640,7 +640,7 @@ def Checks.basic : Prop :=
   ∀ (p : Program) (i : Inputs p), EmptyMap p →
   ∀ (m : RoundingMode) (op : Str)
     (e l : Expr) (a : Number) (r : Option (Expr × Number)),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (.Regular (.Scalar (builtin m))) (arguments l r) →
     CallLowering.builtinName (.Regular (.Scalar (builtin m))) = op → l.kind = .Number a → literal r → Arity m r.isSome →
     ∀ limits, limitsOf p.environment = .ok limits →

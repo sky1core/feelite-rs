@@ -40,7 +40,7 @@ theorem declared_program
       compile env s = .ok (.Ok p) ∧ p.environment = some env ∧ read_source p = .ok s ∧
       p.program = orderedProgram { a with «end» := b.end } a b (token o) (label o)
         (.input j x) (.input k y) ∧
-      LinearProgram.lower (branch (host a j x) o (host b k y)) = .ok p.program ∧
+      LinearProgram.lower ⟨branch (host a j x) o (host b k y), alloc.vec.Vec.new _⟩ = .ok p.program ∧
       ∃ i : Inputs p, i.source.source_id = none ∧ i.text = s := by
   obtain ⟨cb, callbacks, deref⟩ := storage.handlers env.callbacks
   have lhs : Operand ctx.names ⟨.Word sx, a⟩ (Ref ctx sx a) := named lookup shared left listedX

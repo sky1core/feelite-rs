@@ -200,8 +200,10 @@ theorem lower_conversion_named (lib : Library)
     (borrowed : Borrowed) (cloned : Cloned) (positions : PositionsClone)
     (root child : Expr) (a : Number)
     (kind : root.kind = .Conversion .String (namedArgs child)) (arg : child.kind = .Number a) :
-    LinearProgram.lower root = .ok (conversionOne root child (.Number a)) := by
-  simp only [LinearProgram.lower, Lower.operation, kind, LinearStringNamedExtract.syntax.ast.Conversion.text,
+    LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok (conversionOne root child (.Number a)) := by
+  have original : Expr.mk root.span root.kind root.height = root := by cases root; rfl
+  simp only [LinearProgram.lower, original]
+  simp only [Lower.operation, kind, LinearStringNamedExtract.syntax.ast.Conversion.text,
     Std.bind_ok, Std.uncurry_apply_pair, lift,
     Lower.allocate, show (0#u32 + 1#u32 : Result U32) = .ok 1#u32 by rfl]
   rw [Lower.lower_into, Lower.lower_expr]

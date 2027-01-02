@@ -427,7 +427,7 @@ def BothRun (p : Program) (i : Inputs p) (op : Str) (a b : Number) : Prop :=
 def Checks.observed : Prop :=
   SlotsTake → Contracts → ProgramSum.Contracts → ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext)
     (e l r : Expr) (a b : Number) (polls : Polls) (x y z : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin .Stddev) (binaryArgs l r) →
     l.kind = .Number a → r.kind = .Number b → Fits 38 (BoundarySpec.value (stored a)) → Fits 38 (BoundarySpec.value (stored b)) →
     (scaleOf p.environment).val ≤ 38 →
@@ -444,7 +444,7 @@ def Checks.observed : Prop :=
 def Checks.context : Prop :=
   SlotsTake → Contracts → ProgramSum.Contracts → ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (reply : Bool)
     (e l r : Expr) (a b : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin .Stddev) (binaryArgs l r) →
     l.kind = .Number a → r.kind = .Number b → Fits 38 (BoundarySpec.value (stored a)) → Fits 38 (BoundarySpec.value (stored b)) →
     (scaleOf p.environment).val ≤ 38 → EvaluationContext.is_cancelled ctx = .ok reply →
@@ -459,7 +459,7 @@ def Checks.context : Prop :=
 def Checks.basic : Prop :=
   SlotsTake → Contracts → ProgramSum.Contracts → Unset → Viewed (none : Option CancellationSignal) → (∃ a, DefaultStorage = .ok a) →
   ∀ (p : Program) (i : Inputs p) (e l r : Expr) (a b : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin .Stddev) (binaryArgs l r) →
     l.kind = .Number a → r.kind = .Number b → Fits 38 (BoundarySpec.value (stored a)) → Fits 38 (BoundarySpec.value (stored b)) →
     (scaleOf p.environment).val ≤ 38 →
@@ -681,7 +681,7 @@ def Checks.observedFromWords : Prop :=
   SlotsTake → StddevBoundary.ArithmeticCalls → Filter →
   ProgramSum.Contracts → ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext)
     (e l r : Expr) (a b : Number) (polls : Polls) (x y z : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin .Stddev) (binaryArgs l r) →
     l.kind = .Number a → r.kind = .Number b → Fits 38 (BoundarySpec.value (stored a)) → Fits 38 (BoundarySpec.value (stored b)) →
     (scaleOf p.environment).val ≤ 38 →
@@ -699,7 +699,7 @@ def Checks.contextFromWords : Prop :=
   SlotsTake → StddevBoundary.ArithmeticCalls → Filter →
   ProgramSum.Contracts → ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (reply : Bool)
     (e l r : Expr) (a b : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin .Stddev) (binaryArgs l r) →
     l.kind = .Number a → r.kind = .Number b → Fits 38 (BoundarySpec.value (stored a)) → Fits 38 (BoundarySpec.value (stored b)) →
     (scaleOf p.environment).val ≤ 38 → EvaluationContext.is_cancelled ctx = .ok reply →
@@ -715,7 +715,7 @@ def Checks.basicFromWords : Prop :=
   SlotsTake → StddevBoundary.ArithmeticCalls → Filter →
   ProgramSum.Contracts → Unset → Viewed (none : Option CancellationSignal) → (∃ a, DefaultStorage = .ok a) →
   ∀ (p : Program) (i : Inputs p) (e l r : Expr) (a b : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin .Stddev) (binaryArgs l r) →
     l.kind = .Number a → r.kind = .Number b → Fits 38 (BoundarySpec.value (stored a)) → Fits 38 (BoundarySpec.value (stored b)) →
     (scaleOf p.environment).val ≤ 38 →

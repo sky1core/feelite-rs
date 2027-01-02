@@ -52,7 +52,7 @@ def Checks.observed : Prop :=
   SlotsTake → ProgramSum.Contracts → OneFold →
   ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext)
     (e l : Expr) (a : Number) (polls : Polls) (x y : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin .Stddev) (unaryArgs l) → l.kind = .Number a →
     polls 0#u32 ctx = .ok x → (x = false → polls 1#u32 ctx = .ok y) →
     let out := Program.evaluate_with_context.observed polls p none ctx
@@ -101,7 +101,7 @@ theorem observed (borrowed : CallLowering.BorrowedNone) (cloned : CallLowering.C
 def Checks.context : Prop :=
   SlotsTake → ProgramSum.Contracts → OneFold →
   ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (e l : Expr) (a : Number) (reply : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin .Stddev) (unaryArgs l) → l.kind = .Number a →
     EvaluationContext.is_cancelled ctx = .ok reply →
     let out := Program.evaluate_with_context p none ctx
@@ -124,7 +124,7 @@ def Checks.basic : Prop :=
   SlotsTake → ProgramSum.Contracts → OneFold →
   Unset → Viewed (none : Option CancellationSignal) → (∃ a, DefaultStorage = .ok a) →
   ∀ (p : Program) (i : Inputs p) (e l : Expr) (a : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin .Stddev) (unaryArgs l) → l.kind = .Number a →
     WithSteps p OneSteps (IsNarrow a ∨ WideReads) →
     ∃ ctx limits, EvaluationContext.new = .ok ctx ∧ limitsOf p.environment = .ok limits ∧

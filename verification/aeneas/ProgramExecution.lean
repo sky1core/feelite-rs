@@ -36,7 +36,7 @@ open private Feelite.ExactStack.start_machine Feelite.ExactStack.start_budget
 
 private theorem entry_refused (p : Program) (s : Evaluation) (steps : Usize) (poll : Polls)
     (e l r : Expr) (op : Op) (opName : Str) (a b : Number)
-    (compiled : LinearProgram.lower e = .ok p.program)
+    (compiled : LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program)
     (root : e.kind = .Binary op l r) (lhs : l.kind = .Number a) (rhs : r.kind = .Number b)
     (spelling : op.text = .ok opName) (why : StepRefusal) (failure : Failure)
     (refused : guard poll (initialBudget steps) s.context = .ok (.Err why, initialBudget steps))
@@ -61,7 +61,7 @@ private theorem entry_refused (p : Program) (s : Evaluation) (steps : Usize) (po
 theorem cancelled (p : Program) (i : Inputs p)
     (ctx : EvaluationContext) (limits : EvaluationLimits) (poll : Polls)
     (e l r : Expr) (op : Op) (opName : Str) (a b : Number)
-    (compiled : LinearProgram.lower e = .ok p.program)
+    (compiled : LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program)
     (root : e.kind = .Binary op l r) (lhs : l.kind = .Number a) (rhs : r.kind = .Number b)
     (spelling : op.text = .ok opName) (check : poll ctx = .ok true) :
     evaluate_host_aware_from_state.observed poll (start i ctx limits) p.program limits.steps =
@@ -75,7 +75,7 @@ theorem cancelled (p : Program) (i : Inputs p)
 theorem step_refused (text : PowerDiagnostics.Text) (p : Program) (i : Inputs p)
     (ctx : EvaluationContext) (limits : EvaluationLimits) (poll : Polls)
     (e l r : Expr) (op : Op) (opName : Str) (a b : Number)
-    (compiled : LinearProgram.lower e = .ok p.program)
+    (compiled : LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program)
     (root : e.kind = .Binary op l r) (lhs : l.kind = .Number a) (rhs : r.kind = .Number b)
     (spelling : op.text = .ok opName) (check : poll ctx = .ok false)
     (closed : Usize.checked_sub limits.steps 1#usize = none) :
@@ -90,7 +90,7 @@ theorem step_refused (text : PowerDiagnostics.Text) (p : Program) (i : Inputs p)
 
 theorem compiled_binary_answer (poll : Polls) (s : Evaluation) (steps leftSteps : Usize)
     (p : Program) (e l r : Expr) (op : Op) (opName : Str) (a b : Number)
-    (compiled : LinearProgram.lower e = .ok p.program)
+    (compiled : LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program)
     (root : e.kind = .Binary op l r) (lhs : l.kind = .Number a) (rhs : r.kind = .Number b)
     (spelling : op.text = .ok opName) (admitted : poll s.context = .ok false)
     (charged : Usize.checked_sub steps 1#usize = some leftSteps)

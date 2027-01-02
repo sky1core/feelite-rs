@@ -20,7 +20,7 @@ noncomputable section
 
 def Checks.interrupted : Prop :=
   ∀ {e : Expr} {k : Nat} {op : Str} {x : Expected} {program : LinearProgram}
-    (_tree : Calculation e k op x) (_compiled : LinearProgram.lower e = .ok program)
+    (_tree : Calculation e k op x) (_compiled : LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok program)
     (s : Evaluation) (steps : Usize) (_stop : Polls.fixed s.context = .ok true),
     evaluate.answer s program steps = .ok (.Err (.Runtime .Cancelled), s)
 
@@ -470,7 +470,7 @@ private theorem fragment {e : Expr} {k : Nat} {tag : Str} {x : Expected}
     | number kind' | negate kind' => cases kind.symm.trans kind'
 
 theorem Exhausted.before_guard_count {program : LinearProgram} {first : Cursor} {state site op}
-    {e k tag x} (tree : Calculation e k tag x) (compiled : LinearProgram.lower e = .ok program)
+    {e k tag x} (tree : Calculation e k tag x) (compiled : LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok program)
     (initialPc : first.machine.pc.val = 0) (exhausted : Exhausted program first state site op) :
     first.budget.remaining.val < k := by
   obtain ⟨last, instr, _, trace, _, _, located, guarded, _, _⟩ := exhausted
@@ -506,7 +506,7 @@ def Checks.evaluated : Prop :=
   ∀ (_std : ExactNegation.Conversions) (_calls : ExactOperators.Calls)
     (_text : PowerDiagnostics.Text) {e : Expr} {k : Nat} {op : Str} {x : Expected}
     (_tree : Calculation e k op x) (_positions : k < U32.max) {program : LinearProgram}
-    (_compiled : LinearProgram.lower e = .ok program)
+    (_compiled : LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok program)
     (s : Evaluation) (steps : Usize) (_active : Polls.fixed s.context = .ok false)
     (_valid : ValidSlots s.wide_slots) (_content : TreeContent program s steps)
     (_storage : NumberStorageSpec.ExactStoreContracts PublicClassificationPremises.Contracts)

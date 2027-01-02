@@ -2,6 +2,7 @@
 from collections import Counter
 from itertools import count
 from copy import deepcopy
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -95,11 +96,122 @@ def plain(c):
             "callbacks[index]" in callback["item_meta"]["source_text"] and
             "Structured" in key["body"] and "Structured" in callback["body"], "lookup predicates")
     callback["body"] = "Opaque"
+    mark_row_brackets(c)
+
+
+def mark_row_brackets(c):
+    work = function(c, "bracket_reference")
+    require(hashlib.sha256(work["item_meta"]["source_text"].encode()).hexdigest() ==
+            "b8b8c6d32ffc9f268f50709dd37b779ed5d1e7488fdfc736d777f3b68e929ed4",
+            "bracket reference source")
+    seq = statements(work)
+    _, other_name = branches(seq[45])
+    loop = other_name[13]
+    choose, = sequence(loop["kind"]["Loop"])
+    _, _, variants = cases(c, choose, "core::option::Option")
+    require(variants == {"Some": 0}, "bracket visit candidate")
+    visit, done = branches(choose)
+    require([x["kind"] for x in done] == [{"Break": 0}] and
+            visit[-1]["kind"] == {"Continue": 0}, "bracket visit transfers")
+    invoke(c, visit[8], "alloc::vec::index_mut", 45, [46, 47])
+    comparison, cmp = visit[18]["kind"]["Assign"]
+    require(cmp["BinaryOp"][0] == "Le", "bracket definition depth")
+    stop, continue_ = boolean_test(visit[19], comparison)
+    require(stop[-1]["kind"] == {"Break": 0} and not continue_, "bracket depth transfer")
+
+    declarations = c["fun_decls"]
+    helper = deepcopy(work)
+    fid = len(declarations)
+    label = {"Ident": ["mark_row_brackets", 0]}
+    helper["def_id"] = fid
+    helper["item_meta"]["name"][-1] = label
+    helper["item_meta"]["source_text"] = None
+    for key in ("short_names", "item_names"):
+        before, = [r for r in c[key] if r["key"] == {"Fun": work["def_id"]}]
+        c[key].append({"key": {"Fun": fid}, "value": [*before["value"][:-1], label]})
+    fields = helper["body"]["Structured"]["locals"]
+    slots = fields["locals"]
+    original_slots = work["body"]["Structured"]["locals"]["locals"]
+    unit = {"Untagged": {"Adt": {"id": 0, "generics": {
+        "regions": [], "types": [], "const_generics": [], "trait_refs": []}, "builtin": "Tuple"}}}
+    require(slots[0]["index"] == 0 and [slots[i]["name"] for i in (1, 4, 41)] ==
+            ["self", "definition_depth", "candidate"], "bracket loop state")
+    slots[0]["ty"] = unit
+    fields["arg_count"] = 3
+    helper["signature"]["inputs"][1:] = [deepcopy(slots[i]["ty"]) for i in (4, 41)]
+    helper["signature"]["output"] = deepcopy(unit)
+    require(not any("Body" in t for t in nodes(helper["signature"])), "bracket loop signature")
+    ids = fresh_ids(c)
+
+    def place(table, i):
+        require(table[i]["index"] == i, "bracket loop local")
+        return {"kind": {"Local": i}, "ty": table[i]["ty"]}
+
+    def at(source, kind):
+        return dict(source, id=next(ids), kind=kind)
+
+    regions = [original_slots[1]["ty"]["Untagged"]["Ref"][1]["Untagged"]["Adt"]["generics"]["regions"][0],
+               original_slots[1]["ty"]["Untagged"]["Ref"][0],
+               original_slots[2]["ty"]["Untagged"]["Ref"][0]]
+    ref = {"kind": {"Fun": fid}, "generics": {
+        "regions": regions, "types": [], "const_generics": [], "trait_refs": []}}
+    call = deepcopy(visit[8]["kind"]["Call"])
+    call["call"]["func"] = {"Regular": ref}
+    call["on_unwind"]["statements"] = [at(loop, "UnwindResume")]
+    _, depth_place = copied(visit[17])
+    require(local(depth_place) == 4, "bracket loop depth")
+    copy_depth = visit[17]["kind"]["Assign"][1]["Use"][0]
+
+    def invoke_loop(dest, parser, candidate):
+        operation = deepcopy(call)
+        operation["dest"] = dest
+        operation["call"]["args"] = [{"Move": parser}, copy_depth, {"Move": candidate}]
+        return at(loop, {"Call": operation})
+
+    original_choice = deepcopy(choose)
+    selected, ended = branches(original_choice)
+    stopped, _ = branches(selected[19])
+    return_unit = {"Assign": [place(slots, 0), {"Aggregate": [{"Adt": [unit["Untagged"]["Adt"], None, None]}, []]}]}
+    for branch in (stopped, ended):
+        branch[-1:] = [at(loop, return_unit), at(loop, "Return")]
+    selected[-1:] = [invoke_loop(place(slots, 0), place(slots, 1), place(slots, 41)),
+                     at(loop, "Return")]
+    body = clone([at(loop, {"StorageLive": 0}), original_choice], ids)
+    for left, right in ((2, 4), (3, 41)):
+        slots[left], slots[right] = slots[right], slots[left]
+        slots[left]["index"], slots[right]["index"] = left, right
+        for row in nodes(body):
+            for key in ("Local", "StorageLive", "StorageDead"):
+                if row.get(key) in (left, right):
+                    row[key] = left + right - row[key]
+    helper["body"]["Structured"]["body"]["statements"] = body
+    declarations.append(helper)
+    order = c["ordered_decls"]
+    order.insert(order.index({"Fun": {"NonRec": work["def_id"]}}), {"Fun": {"Rec": [fid]}})
+
+    result = len(original_slots)
+    original_slots.append(dict(original_slots[0], index=result, name=None, ty=unit))
+    parser = len(original_slots)
+    original_slots.append(dict(original_slots[1], index=parser, name=None))
+    parser_place = place(original_slots, parser)
+    _, bracket_place = ref_to(visit[5], "Mut")
+    deref = projection(bracket_place, {"Field": [None, 13]})
+    require(slot_from(deref, ["Deref"]) == 1, "bracket table receiver")
+    borrow = dict(visit[5]["kind"]["Assign"][1]["Ref"], place=deref)
+    other_name[13:14] = [
+        at(loop, {"StorageLive": parser}), at(loop, {"StorageLive": result}),
+        at(loop, {"Assign": [parser_place, {"Ref": borrow}]}),
+        invoke_loop(place(original_slots, result), parser_place, place(original_slots, 41)),
+        at(loop, {"StorageDead": result}), at(loop, {"StorageDead": parser}),
+    ]
 
 
 def parse_declared(c):
     seq = statements(function(c, "parse_declared"))
-    parsed, _ = branches(seq[55])
+    flow = seq[60]
+    _, _, arms = cases(c, flow, "core::ops::control_flow::ControlFlow")
+    require(arms == {"Continue": 0, "Break": 1}, "declared expression result")
+    parsed, _ = branches(flow)
     call(c, parsed[11], "feelite::syntax::parser::current")
     test = parsed[16]
     _, _, labels = cases(c, test, "feelite::syntax::token::TokenKind")
@@ -125,9 +237,13 @@ def action(c):
 def tail(c):
     path = "entry::tail_until_invocation"
     seq = statements(function(c, path))
-    step = sequence(seq[9]["kind"]["Loop"])
-    require(len(seq) == 20 and len(step) == 81, "tail loop")
-    isolate(c, seq[6], "feelite::syntax::ast::ExprKind", ["Host"], ["Number", "Binary"])
+    step = sequence(seq[15]["kind"]["Loop"])
+    require(len(seq) == 27 and len(step) == 81, "tail loop")
+    expr_kind = "feelite::syntax::ast::ExprKind"
+    _, _, base = cases(c, seq[6], expr_kind)
+    require(base == {"RowName": 0}, "row-name base")
+    reject(branches(seq[6])[0])
+    isolate(c, seq[12], expr_kind, ["Host"], ["Number", "Binary"])
     call(c, step[7], "feelite::syntax::parser::tail_action")
     _, _, flow = cases(c, step[12], "core::ops::control_flow::ControlFlow")
     require(flow == {"Continue": 0, "Break": 1}, "tail result")
@@ -159,11 +275,11 @@ def tail(c):
     _, _, labels = cases(c, choices, "feelite::syntax::parser::TailAction")
     isolate(c, choices, "feelite::syntax::parser::TailAction", ["Stop", "Infix"])
     accepted = branches(choices)
-    invoke(c, accepted[labels["Infix"]][8], "feelite::syntax::parser::bump", 85, [86])
+    invoke(c, accepted[labels["Infix"]][8], "feelite::syntax::parser::bump", 93, [94])
     ids = fresh_ids(c)
     for arm in (branches(step[12])[1], accepted[labels["Stop"]], accepted[labels["Infix"]]):
-        return_from_loop(arm, seq[10:], ids)
-    seq[9:] = step[:36]
+        return_from_loop(arm, seq[16:], ids)
+    seq[15:] = step[:36]
     for fn in c["fun_decls"]:
         if fn and name(fn).startswith("feelite::syntax::parser::" + path + "::call"):
             fn["body"] = "Opaque"
@@ -183,8 +299,8 @@ def ensure_call(c, row, path, result, args, receiver):
 
 def frame_state(c, inner, push, finish, again):
     ensure_call(c, (push[24], push[50]), "alloc::vec::push", 260, [261, 262], 2)
-    ensure_call(c, (finish[12], finish[13]), "alloc::vec::pop", 296, [297], 2)
-    invoke(c, finish[33], "feelite::syntax::parser::entry::resume_expression", 301, [302, 303, 304])
+    ensure_call(c, (finish[12], finish[13]), "alloc::vec::pop", 290, [291], 2)
+    invoke(c, finish[33], "feelite::syntax::parser::entry::resume_expression", 295, [296, 297, 298])
     invoke(c, inner[10], "feelite::syntax::parser::entry::tail_until_invocation", 239, [240, 241, 242])
     moved(inner[7], 241, 235)
     target, minimum = copied(inner[9])
@@ -207,13 +323,13 @@ def frame_state(c, inner, push, finish, again):
     moved(push[57], 3, 271)
     stop, old = copied(finish[21])
     dest, used = finish[22]["kind"]["Assign"]
-    require(slot_from(old, [[None, 2]]) == 295 and slot_from(dest, [[None, 7], "Deref"]) == 1 and
+    require(slot_from(old, [[None, 2]]) == 289 and slot_from(dest, [[None, 7], "Deref"]) == 1 and
             used == {"Use": [{"Move": stop}, "Yes"]}, "restored expression stop")
-    moved(again[5], 235, 309)
+    moved(again[5], 235, 303)
     value, previous = copied(again[9])
-    require(local(value) == 310 and slot_from(previous, [[None, 1]]) == 295, "popped precedence")
+    require(local(value) == 304 and slot_from(previous, [[None, 1]]) == 289, "popped precedence")
     require(isinstance(again[10]["kind"], dict) and "Assign" in again[10]["kind"], "parent precedence restore")
-    moved(again[10], 3, 310)
+    moved(again[10], 3, 304)
 
 
 def expression(c):
@@ -461,7 +577,7 @@ def reference(c):
         return sum(q.get("Fun") == tail_id for q in nodes(part))
 
     total = tails(seq)
-    require(total == 12, "multiword lookahead sites")
+    require(total == 6, "multiword lookahead sites")
     selected = []
     for obj in nodes(seq):
         block = obj.get("statements", [])

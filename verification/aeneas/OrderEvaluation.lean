@@ -121,7 +121,7 @@ def InputReaders (kind : Aggregate) (a : Number) : Prop :=
 def ObservedWide (kind : Aggregate) : Prop :=
   ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext)
     (e l : Expr) (a : Number) (av : StoredValue) (polls : Polls) (x y : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (RankPair.builtin kind) (unaryArgs l) →
     l.kind = .Number a → stored a = av →
     polls 0#u32 ctx = .ok x → (x = false → polls 1#u32 ctx = .ok y) →
@@ -149,7 +149,7 @@ def Checks.rankObserved : Prop := rankObservedWide
 def ContextResultWide (kind : Aggregate) : Prop :=
   ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (reply : Bool)
     (e l : Expr) (a : Number) (av : StoredValue),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (RankPair.builtin kind) (unaryArgs l) →
     l.kind = .Number a → stored a = av →  EvaluationContext.is_cancelled ctx = .ok reply →
     (reply = false → WithSteps p OneSteps (InputReaders kind a)) →
@@ -176,7 +176,7 @@ def Checks.rankContext : Prop := rankContextWide
 def BasicWide (kind : Aggregate) : Prop :=
   Unset → Viewed (none : Option CancellationSignal) → (∃ a, DefaultStorage = .ok a) →
   ∀ (p : Program) (i : Inputs p) (e l : Expr) (a : Number) (av : StoredValue),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (RankPair.builtin kind) (unaryArgs l) →
     l.kind = .Number a → stored a = av →
     WithSteps p OneSteps (InputReaders kind a) →

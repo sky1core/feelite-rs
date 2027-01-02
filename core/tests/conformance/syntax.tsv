@@ -37,7 +37,7 @@
 	"[1][item = 1]"	=[1]
 	"item"	!!SUBSET_UNSUPPORTED 0..4
 	"partial"	!!SUBSET_UNSUPPORTED 0..7
-	"[{a:1}][a=1]"	!!SUBSET_UNSUPPORTED *
+	"[{a:1}][a=1]"	=[{"a":1}]
 	"[{a:1}][item.a=1]"	=[{"a":1}]
 	"[1][[1][item = 1][1]]"	!!SUBSET_UNSUPPORTED *
 	"[{a:[1]}][item.a[1]=1]"	=[{"a":[1]}]
@@ -229,11 +229,11 @@
 	"1 in ((1),2)"	!!SUBSET_UNSUPPORTED *
 	"1 in (,)"	!!SYNTAX_ERROR *
 	"[1,2][3]"	=null
-	"[1,2][(false)]"	!!SUBSET_UNSUPPORTED *
-	"[1,2][1=1]"	!!SUBSET_UNSUPPORTED *
-	"[1,2][true and false]"	!!SUBSET_UNSUPPORTED *
-	"[1,2][contains(\"a\",\"a\")]"	!!SUBSET_UNSUPPORTED *
-	"[1,2][some a in [1] satisfies true]"	!!SUBSET_UNSUPPORTED *
+	"[1,2][(false)]"	=[]
+	"[1,2][1=1]"	=[1,2]
+	"[1,2][true and false]"	=[]
+	"[1,2][contains(\"a\",\"a\")]"	=[1,2]
+	"[1,2][some a in [1] satisfies true]"	=[1,2]
 	"[1,2][(item = 1)][1]"	=1
 	"[1][[1][1]]"	=1
 	"[1][1,]"	!!SYNTAX_ERROR 5..6
@@ -433,10 +433,10 @@
 	"{includes:1}"	!!SUBSET_UNSUPPORTED *
 	"{instance:1}"	!!SUBSET_UNSUPPORTED *
 	"{is:1}"	!!SUBSET_UNSUPPORTED *
-	"{item:1}"	!!SUBSET_UNSUPPORTED *
-	"for item in [] return 0"	!!SUBSET_UNSUPPORTED *
-	"some item in [] satisfies true"	!!SUBSET_UNSUPPORTED *
-	"every item in [] satisfies true"	!!SUBSET_UNSUPPORTED *
+	"{item:1}"	={"item":1}
+	"for item in [] return 0"	=[]
+	"some item in [] satisfies true"	=false
+	"every item in [] satisfies true"	=true
 {"v":{"item":7}}	"v.item"	=7
 	"{log:1}"	!!SUBSET_UNSUPPORTED *
 	"{matches:1}"	!!SUBSET_UNSUPPORTED *
@@ -1745,7 +1745,7 @@
 	"every a in ({a:1}) satisfies true"	!?SUBSET_UNSUPPORTED 11..18 every
 	"every a in ({a:{b:2}}) satisfies true"	!?SUBSET_UNSUPPORTED 11..22 every
 	"[1,2][(null)]"	!?SUBSET_UNSUPPORTED 6..12 [
-	"[1,2][(true)]"	!!SUBSET_UNSUPPORTED *
+	"[1,2][(true)]"	=[1,2]
 	"[1,2][(0)]"	=null
 	"[1,2][(1)]"	=1
 	"[1,2][(-1)]"	=2

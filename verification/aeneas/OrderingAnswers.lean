@@ -25,7 +25,7 @@ noncomputable section
 def Checks.literal_pair : Prop :=
   ProgramProof.SlotsTake → PowerDiagnostics.Text → LibraryCalls → Defaults →
   ∀ (p : Program) (i : Inputs p) (e l r : Expr) (o : OrderedComparison) (a b : Number),
-    LinearProgram.lower e = .ok p.program → e.kind = .Binary (token o) l r → l.kind = .Number a → r.kind = .Number b →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program → e.kind = .Binary (token o) l r → l.kind = .Number a → r.kind = .Number b →
     (IsNarrow a ∧ IsNarrow b ∨ WideReads) →
     ValueCopyContent (.Number a) → ValueCopyContent (.Number b) →
     let truth := NumericDispatch.comparesStored (NumericDispatch.op o) a b
@@ -39,7 +39,7 @@ def Checks.host_pair : Prop :=
     (a b : Number) (input : PreparedInput) (env : Environment) (d : PreparedInputData)
     (j k : Usize) (x y : Key) (sx sy : Str),
     p.environment = some env → ProgramProof.read input.backing = .ok d → matchesEnv env d = .ok true →
-    LinearProgram.lower e = .ok p.program → e.kind = .Binary (token o) l r → l.kind = .Host j x → r.kind = .Host k y →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program → e.kind = .Binary (token o) l r → l.kind = .Host j x → r.kind = .Host k y →
     readName x = .ok sx → readName y = .ok sy →
     SlotFits j → SlotFits k →
     fetch d.slots j = .ok (some (.Number a)) → fetch d.slots k = .ok (some (.Number b)) →
@@ -54,7 +54,7 @@ def Checks.null_absent : Prop :=
   ProgramProof.SlotsTake → SharedCopy → PowerDiagnostics.Text → Defaults →
   ∀ (p : Program) (i : Inputs p) (e l r : Expr) (o : OrderedComparison)
     (a : PreparedInput) (table : Slots) (j k : Usize) (x y : Key) (sx sy : Str),
-    LinearProgram.lower e = .ok p.program → e.kind = .Binary (token o) l r → Admitted p (some a) (some table) →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program → e.kind = .Binary (token o) l r → Admitted p (some a) (some table) →
     l.kind = .Host j x → r.kind = .Host k y → readName x = .ok sx → readName y = .ok sy →
     SlotFits j → SlotFits k →
     fetch table j = .ok (some .Null) → fetch table k = .ok none →
@@ -66,7 +66,7 @@ def Checks.values : Prop :=
   ProgramProof.SlotsTake → SharedCopy → PowerDiagnostics.Text → LibraryCalls → Defaults →
   ∀ (p : Program) (i : Inputs p) (e l r : Expr) (o : OrderedComparison)
     (arg : Option PreparedInput) (table : Option Slots) (x y : Value),
-    LinearProgram.lower e = .ok p.program → e.kind = .Binary (token o) l r → Admitted p arg table →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program → e.kind = .Binary (token o) l r → Admitted p arg table →
     FitsHostSlot l → FitsHostSlot r → Leaf table l (.Ok x) → Leaf table r (.Ok y) →
     ValueCopyContent x → ValueCopyContent y →
     ∀ limits, limitsOf p.environment = .ok limits →
@@ -194,7 +194,7 @@ def Checks.schedule : Prop :=
     (share : SharedCopy) (p : Program) (i : Inputs p) (ctx : EvaluationContext)
     (e l r : Expr) (o : OrderedComparison) (arg : Option PreparedInput) (slots : Option Slots)
     (poll : U32 → Poll) (v : Usize → Verdict) (a b : OperandShape)
-    (compiled : LinearProgram.lower e = .ok p.program) (root : e.kind = .Binary (token o) l r)
+    (compiled : LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program) (root : e.kind = .Binary (token o) l r)
     (lhs : l.kind = a.kind) (rhs : r.kind = b.kind) (ready : Admitted p arg slots)
     (witness : Expected ctx slots poll e.span l.span r.span o a b v),
     ∀ limits, limitsOf p.environment = .ok limits →

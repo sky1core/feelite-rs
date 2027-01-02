@@ -30,7 +30,7 @@ def Checks.beginFor : Prop :=
         .ok (some scope, alloc.vec.Vec.new _)) →
     (∀ x ∈ [a, b, n], RestatementView.IsNarrow x ∨ RestatementView.WideCopyValue) →
     RestatementView.Run (RestatementView.NumberCloneReturns a ∧ RestatementView.NumberCloneReturns b ∧
-      RestatementView.NumberCloneReturns n) (LinearProgram.lower root)
+      RestatementView.NumberCloneReturns n) (LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩)
       (· = IntervalLowering.program root left right a b n)) ∧
   (∀ (root left right body : Expr) (slot : Usize) (nameArc : OperandCall.alloc.rcs.arc.Arc Str) (b n : Number),
     root.kind = .Iteration .For (.mk left (some right)) body →
@@ -42,7 +42,7 @@ def Checks.beginFor : Prop :=
         .ok (some scope, alloc.vec.Vec.new _)) →
       (∀ x ∈ [b, n], RestatementView.IsNarrow x ∨ RestatementView.WideCopyValue) →
       RestatementView.Run (RestatementView.NumberCloneReturns b ∧ RestatementView.NumberCloneReturns n)
-        (LinearProgram.lower root) (· = IntervalLowering.namedProgram root left right slot nameArc b n))
+        (LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩) (· = IntervalLowering.namedProgram root left right slot nameArc b n))
 
 private theorem cloneNumber (n : Number) (content : RestatementView.IsNarrow n ∨ RestatementView.WideCopyValue) :
     RestatementView.Run (RestatementView.NumberCloneReturns n)

@@ -15,7 +15,7 @@ const fn form(text: &'static str, level: u8, slots: &'static [u8]) -> Form {
     Form { text, level, slots }
 }
 
-const FORMS: [Form; 49] = [
+const FORMS: [Form; 50] = [
     form("§ or §", 1, &[1, 2]),
     form("§ and §", 2, &[2, 3]),
     form("§ = §", 3, &[3, 4]),
@@ -65,6 +65,7 @@ const FORMS: [Form; 49] = [
     form("get value(§, §)", 9, &[0, 0]),
     form("matches(§, §)", 9, &[0, 0]),
     form("missing(§)", 9, &[0]),
+    form("§[count([{}][active]) > 0]", 9, &[9]),
 ];
 
 const LEAVES: [(&str, u8); 13] = [

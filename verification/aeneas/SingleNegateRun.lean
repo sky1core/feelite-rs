@@ -28,6 +28,7 @@ def negateProgram (root : Expr) (x : Value) : LinearProgram :=
     calls := alloc.vec.Vec.new _
     functions := alloc.vec.Vec.new _
     indexes := alloc.vec.Vec.new _
+    row_names := alloc.vec.Vec.new _
     filters := alloc.vec.Vec.new _
     iterations := alloc.vec.Vec.new _
     registers := 2#u32
@@ -36,8 +37,10 @@ def negateProgram (root : Expr) (x : Value) : LinearProgram :=
 theorem lower_negate (lib : Library) (root child : Expr) (x : Value)
     (shape : root.kind = .Negate child)
     (literal : (child.kind = .Null ∧ x = .Null) ∨ ∃ n, child.kind = .Number n ∧ x = .Number n) :
-    LinearProgram.lower root = .ok (negateProgram root x) := by
-  simp only [LinearProgram.lower, Lower.operation, shape, Std.bind_ok,
+    LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok (negateProgram root x) := by
+  have original : Expr.mk root.span root.kind root.height = root := by cases root; rfl
+  simp only [LinearProgram.lower, original]
+  simp only [Lower.operation, shape, Std.bind_ok,
     Std.uncurry_apply_pair, lift,
     Lower.allocate, show (0#u32 + 1#u32 : Result U32) = .ok 1#u32 by rfl]
   rw [Lower.lower_into, Lower.lower_expr]

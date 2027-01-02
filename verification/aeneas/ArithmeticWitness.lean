@@ -113,7 +113,7 @@ private theorem finish_output {s t : Lower} {mark dest : U32} {out : Operand}
 
 theorem lowering_plan {e : Expr} {k : Nat} {op : Str} {x : Expected}
     (tree : Calculation e k op x) {s t : Lower} {destination : Option U32} {out : Operand}
-    (done : Lower.lower_expr s e destination = .ok (out, t)) :
+    (done : Lower.lower_expr s e e.kind destination = .ok (out, t)) :
     Lowered e destination s out t := by
   induction tree generalizing s t destination out with
   | @number e n kind _ =>

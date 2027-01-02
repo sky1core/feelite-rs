@@ -1,0 +1,10 @@
+	"[1,2,3][true]"	=[1,2,3]
+	"[1,2,3][false]"	=[]
+	"[{a: 1}, {a: 2}, {a: 3}][a >= 2]"	=[{"a":2},{"a":3}]
+	"[{item: 1}, {item: 2}, {item: 3}][item >= 2]"	=[{"item":2},{"item":3}]
+	"[ { x: 1, y: 2 }, { x: 2, y: 3 } ][ x = 1 ]"	=[{"x":1,"y":2}]
+	"[ { x: 1, y: 2 }, { x: null, y: 3 } ][ x < 2 ]"	=[{"x":1,"y":2}]
+	"[ { x: 1 } ][ y > 1 ]"	=[]
+	"[ { x: 1 }, { y: 2 } ][ y > 1 ]"	=[{"y":2}]
+{"Employees":[{"id":7792,"dept":10,"name":"Clark"},{"id":7934,"dept":10,"name":"Miller"},{"id":7976,"dept":20,"name":"Adams"},{"id":7902,"dept":20,"name":"Ford"},{"id":7900,"dept":30,"name":"James"}]}	"Employees[dept=20].name"	=["Adams","Ford"]
+{"EmployeeTable":[{"id":"7792","deptNum":10,"name":"Clark"},{"id":"7934","deptNum":10,"name":"Miller"},{"id":"7976","deptNum":20,"name":"Adams"},{"id":"7902","deptNum":20,"name":"Ford"},{"id":"7900","deptNum":30,"name":"James"}],"DeptTable":[{"number":10,"name":"Sales","manager":"Smith"},{"number":20,"name":"Finance","manager":"Jones"},{"number":30,"name":"Engineering","manager":"King"}],"LastName":"Clark"}	"DeptTable[number = EmployeeTable[name=LastName].deptNum[1]].manager[1]"	="Smith"

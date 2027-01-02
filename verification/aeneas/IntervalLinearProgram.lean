@@ -117,7 +117,7 @@ def Both (p : Program) (i : Inputs p) (f : Form root) : Prop :=
         Run (ExecutionReturns f p.program) (Program.evaluate_value p) (· = (.Err (.Runtime (.Diagnostic d)))))
 
 theorem returned_rows (lib : Library) (p : Program) (i : Inputs p) (empty : EmptyMap p)
-    (ctx : EvaluationContext) (f : Form root) (compiled : LinearProgram.lower root = .ok p.program)
+    (ctx : EvaluationContext) (f : Form root) (compiled : LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok p.program)
     (abs : BoundaryCallerPremises.UnsignedAbsPremise feelite.core.num.I64.unsigned_abs)
     (take : ProgramTake) (classified : Classified (stored f.n))
     (poll : EvaluationContext.is_cancelled ctx = .ok false) (execution : ExecutionContent f) :
@@ -211,7 +211,7 @@ def Checks.context : Prop :=
   ProgramTake →
   BoundaryCallerPremises.UnsignedAbsPremise feelite.core.num.I64.unsigned_abs →
   ∀ {root : Expr} (_lib : Library) (p : Program) (i : Inputs p), EmptyMap p →
-    ∀ (ctx : EvaluationContext) (f : Form root), LinearProgram.lower root = .ok p.program →
+    ∀ (ctx : EvaluationContext) (f : Form root), LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok p.program →
     ∀ (reply : Bool), Classified (stored f.n) → EvaluationContext.is_cancelled ctx = .ok reply →
     let out := Program.evaluate_with_context p none ctx
     match reply with
@@ -237,7 +237,7 @@ def Checks.basic : Prop :=
   BoundaryCallerPremises.UnsignedAbsPremise feelite.core.num.I64.unsigned_abs →
   ∀ {root : Expr}, Library → Unset → Viewed (none : Option CancellationSignal) →
     (∃ a, DefaultStorage = .ok a) → ∀ (p : Program) (i : Inputs p), EmptyMap p →
-    ∀ (f : Form root), LinearProgram.lower root = .ok p.program → Classified (stored f.n) → ExecutionContent f → Both p i f
+    ∀ (f : Form root), LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok p.program → Classified (stored f.n) → ExecutionContent f → Both p i f
 
 private theorem projectRun {returns : Prop} {p : Program}
     {reply : core.result.Result ProgramExtract.outcome.EvaluationOutcome feelite.outcome.RuntimeFailure}
@@ -287,7 +287,7 @@ def Checks.contextFromWords : Prop :=
   ProgramTake →
   BoundaryCallerPremises.UnsignedAbsPremise feelite.core.num.I64.unsigned_abs →
   ∀ {root : Expr} (_calls : IntervalLoop.Calls) (p : Program) (i : Inputs p), EmptyMap p →
-    ∀ (ctx : EvaluationContext) (f : Form root), LinearProgram.lower root = .ok p.program →
+    ∀ (ctx : EvaluationContext) (f : Form root), LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok p.program →
     ∀ (reply : Bool), Classified (stored f.n) → EvaluationContext.is_cancelled ctx = .ok reply →
     let out := Program.evaluate_with_context p none ctx
     match reply with
@@ -303,7 +303,7 @@ def Checks.basicFromWords : Prop :=
   BoundaryCallerPremises.UnsignedAbsPremise feelite.core.num.I64.unsigned_abs →
   ∀ {root : Expr}, IntervalLoop.Calls → Unset → Viewed (none : Option CancellationSignal) →
     (∃ a, DefaultStorage = .ok a) → ∀ (p : Program) (i : Inputs p), EmptyMap p →
-    ∀ (f : Form root), LinearProgram.lower root = .ok p.program → Classified (stored f.n) → ExecutionContent f → Both p i f
+    ∀ (f : Form root), LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok p.program → Classified (stored f.n) → ExecutionContent f → Both p i f
 
 theorem basicFromWords : Checks.basicFromWords := by
   intro take abs root calls

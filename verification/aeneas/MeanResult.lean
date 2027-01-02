@@ -95,7 +95,7 @@ def MedianSelectionFor (kind : NumericAggregate) : Prop :=
 def Observed (kind : NumericAggregate) : Prop :=
 ProgramSum.Contracts → ProgramProof.SlotsTake → ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext)
     (e l r : Expr) (a b : Number) (polls : Polls) (x y z : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin kind) (binaryArgs l r) →
     l.kind = .Number a → r.kind = .Number b →
     Fits 38 (toRational (stored a)) → Fits 38 (toRational (stored b)) →
@@ -117,7 +117,7 @@ ProgramSum.Contracts → ProgramProof.SlotsTake → ∀ (p : Program) (i : Input
 def ContextResult (kind : NumericAggregate) : Prop :=
 ProgramSum.Contracts → ProgramProof.SlotsTake → ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (reply : Bool)
     (e l r : Expr) (a b : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin kind) (binaryArgs l r) →
     l.kind = .Number a → r.kind = .Number b →
     Fits 38 (toRational (stored a)) → Fits 38 (toRational (stored b)) →
@@ -138,7 +138,7 @@ def Basic (kind : NumericAggregate) : Prop :=
 ProgramSum.Contracts → ProgramProof.SlotsTake → Unset → Viewed (none : Option CancellationSignal) →
   (∃ a, DefaultStorage = .ok a) →
   ∀ (p : Program) (i : Inputs p) (e l r : Expr) (a b : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin kind) (binaryArgs l r) →
     l.kind = .Number a → r.kind = .Number b →
     Fits 38 (toRational (stored a)) → Fits 38 (toRational (stored b)) →
@@ -424,7 +424,7 @@ private def PairReturnLinks : Prop :=
     BorrowedNone → ClonedNone → CallInstructions.RangeCloned → CallInstructions.AsRefNone →
     ProgramSum.Contracts → ProgramProof.SlotsTake →
     ∀ (p : Program) (i : Inputs p) (e l r : Expr) (a b : Number),
-      LinearProgram.lower e = .ok p.program → e.kind = .Builtin (builtin kind) (binaryArgs l r) →
+      LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program → e.kind = .Builtin (builtin kind) (binaryArgs l r) →
       l.kind = .Number a → r.kind = .Number b →
       (IsNarrow a ∨ WideCopyValue ∧ WideReads) → (IsNarrow b ∨ WideCopyValue ∧ WideReads) →
       let op := builtinName (builtin kind)
@@ -501,7 +501,7 @@ private theorem builtin_pair_returned
     (s : Evaluation) (polls : Polls) (steps : Usize) (paid : AggregateRun.TwoSteps steps)
     (first : polls 0#u32 s.context = .ok false) (second : polls 1#u32 s.context = .ok false)
     (third : polls 2#u32 s.context = .ok false)
-    (program : LinearProgram) (lowered : LinearProgram.lower root = .ok program)
+    (program : LinearProgram) (lowered : LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok program)
     (returned : ∃ reply, evaluate.answer.observed polls s program steps = .ok reply) :
     ∃ reply, eval_builtin_values s root.span fn (builtinName fn)
       ⟨twoArguments (.Number a) (.Number b), 4#u8, none⟩ = .ok reply := by

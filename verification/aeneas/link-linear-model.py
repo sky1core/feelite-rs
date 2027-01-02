@@ -401,6 +401,19 @@ def index_dependencies(source, here):
         if key == "eval.collection_depth_limit":
             imports.append(copied(stack, key, declaration(stack, key)))
     source = last_mut_definition(source)
+    residual = "core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual"
+    body = declaration(source, residual)
+    assume = "core.intrinsics.assume"
+    replaced = once(body, f"""  let i := read_discriminant o
+  {assume} (i = 0#isize)
+  ok none""", """  match o with
+  | none => ok none
+  | some impossible => nomatch impossible""")
+    record = definition(source, residual)
+    source = once(source, record, rewritten(record, body, replaced))
+    source = once(source, definition(source, assume) + "\n\n", "")
+    if re.search(r"(?<![.\w])" + re.escape(assume) + r"(?![.\w])", source):
+        raise ValueError("Unexpected use of the Option<Never> discriminant assumption")
     pattern = r"(?<![.\w])(" + "|".join(re.escape(key) for key in sorted(names, key=len, reverse=True)) + r")(?![.\w])"
     source = re.sub(pattern, lambda match: names[match[0]], source)
     source = once(source, "import OutcomeCalls\n", "import LinearOrdering\nimport NumberPublication\n")
@@ -539,8 +552,9 @@ def linked(source, here, *, exact=False, family=None, ordering=None):
                 "eval.state.Evaluation"):
         share(key, budget, "PowerBudgetExtract")
 
-    for key in ("ContextEntry", "IterationBinding", "Arguments", "ExprKind", "Expr",
-                "ScalarConversion", "Conversion", "NamedArguments", "FilterMode", "CalleeKind", "IterationKind"):
+    for key in ("ContextEntry", "IterationBinding", "Arguments", "RowName", "NameFallback", "ExprKind",
+                "Expr", "Bracket", "ParsedTree", "ScalarConversion", "Conversion", "NamedArguments",
+                "FilterMode", "CalleeKind", "IterationKind"):
         share("syntax.ast." + key, outcome, "OutcomeCall")
     source_type = "syntax.ast.SourceType"
     if exact or ordering is not None:

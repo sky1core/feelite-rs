@@ -77,6 +77,7 @@ def binaryProgram (span : Span) (op : Op) (opName : Str) (a b : Number) : Linear
     calls := alloc.vec.Vec.new _
     functions := alloc.vec.Vec.new _
     indexes := alloc.vec.Vec.new _
+    row_names := alloc.vec.Vec.new _
     filters := alloc.vec.Vec.new _
     iterations := alloc.vec.Vec.new _
     registers := 2#u32
@@ -145,11 +146,12 @@ private theorem lower_empty_bodies (program : LinearProgram) (registers : U32) :
 theorem lowering (e l r : Expr) (op : Op) (opName : Str) (a b : Number)
     (root : e.kind = .Binary op l r) (lhs : l.kind = .Number a) (rhs : r.kind = .Number b)
     (spelling : op.text = .ok opName) :
-    LinearProgram.lower e = (do
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = (do
       let a' ← LinearExactExtract.number.Number.Insts.CoreCloneClone.clone a
       let b' ← LinearExactExtract.number.Number.Insts.CoreCloneClone.clone b
       .ok (binaryProgram e.span op opName a' b')) := by
-  simp only [LinearProgram.lower, Lower.operation, root, spelling, Std.bind_ok,
+  simp only [LinearProgram.lower, Lower.operation, Expr.kind._simpLemma_, Expr.span._simpLemma_,
+    root, spelling, Std.bind_ok,
     Lower.allocate, Lower.lower_into, Lower.lower_expr, Lower.operand, lhs, rhs,
     Lower.place_constant, Lower.constant, Lower.place_leaf, Lower.finish_expr,
     Lower.emit, Lower.emit_at,
@@ -330,7 +332,7 @@ theorem run_lowered {T : Type} (e l r : Expr) (op : Op) (opName : Str)
     (run : LinearProgram → Result T)
     (left : LinearExactExtract.number.Number.Insts.CoreCloneClone.clone a = .ok a)
     (right : LinearExactExtract.number.Number.Insts.CoreCloneClone.clone b = .ok b) :
-    (do let program ← LinearProgram.lower e; run program) =
+    (do let program ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; run program) =
       run (binaryProgram e.span op opName a b) := by
   rw [lowering e l r op opName a b root lhs rhs spelling, left, right]
   change Std.bind (Std.bind (.ok a) (fun a' =>
@@ -356,7 +358,7 @@ theorem binary_failure (poll : Poll) (s : Evaluation) (steps : Usize)
     (stopped : poll s.context = .ok true)
     (left : LinearExactExtract.number.Number.Insts.CoreCloneClone.clone a = .ok a)
     (right : LinearExactExtract.number.Number.Insts.CoreCloneClone.clone b = .ok b) :
-    (do let program ← LinearProgram.lower e; evaluate.answer.observed poll s program steps) =
+    (do let program ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; evaluate.answer.observed poll s program steps) =
       .ok (.Err (.Runtime .Cancelled), s) := by
   refine (run_lowered e l r op opName a b root lhs rhs spelling
     (fun program => evaluate.answer.observed poll s program steps) left right).trans ?_
@@ -412,12 +414,12 @@ theorem run_with_literals {T : Type} (e l r : Expr) (op : Op) (opName : Str)
       LinearExactExtract.number.Number.Insts.CoreCloneClone.clone b = .ok b →
       Run returns (run (binaryProgram e.span op opName a b)) post) :
     Run (RestatementView.NumberCloneReturns a ∧ RestatementView.NumberCloneReturns b ∧ returns)
-      (do let program ← LinearProgram.lower e; run program) post := by
+      (do let program ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; run program) post := by
   have copyA := clone_run a (content a (by simp))
   have copyB := clone_run b (content b (by simp))
   constructor
   · intro out returned
-    change Std.bind (LinearProgram.lower e) run = .ok out at returned
+    change Std.bind (LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩) run = .ok out at returned
     obtain ⟨program, lowered, _⟩ := NumberStorageProof.bind_returned returned
     rw [lowering e l r op opName a b root lhs rhs spelling] at lowered
     change Std.bind (LinearExactExtract.number.Number.Insts.CoreCloneClone.clone a) (fun a' =>
@@ -448,9 +450,9 @@ theorem finish
     (_run : operate_binary s e.span op (.Number a) (.Number b) = .ok (result, last)) :
     (∀ n ∈ [a, b], IsNarrow n ∨ WideCopyValue) →
     Run (RestatementView.NumberCloneReturns a ∧ RestatementView.NumberCloneReturns b ∧
-      (∀ program, LinearProgram.lower e = .ok program →
+      (∀ program, LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok program →
         constantReturns program.constants.val 0 ∧ constantReturns program.constants.val 1))
-      (do let program ← LinearProgram.lower e; evaluate.answer.observed poll s program steps)
+      (do let program ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; evaluate.answer.observed poll s program steps)
       (· = (result, last)) := by
   intro content
   apply run_with_literals e l r op opName a b _root _lhs _rhs _spelling content

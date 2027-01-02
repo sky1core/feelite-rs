@@ -74,6 +74,8 @@ fn host_function_accepts_names_and_a_required_callback() {
 
 #[test]
 fn callback_reserved_names_follow_the_subset_contract() {
+    assert!(register(&[], vec![function("item", &[])]).is_ok());
+    assert!(register(&[], vec![function("relay", &["item"])]).is_ok());
     for name in [
         "and",
         "or",
@@ -94,7 +96,6 @@ fn callback_reserved_names_follow_the_subset_contract() {
         "true",
         "false",
         "null",
-        "item",
         "partial",
         "abs",
         "count",

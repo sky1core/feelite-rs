@@ -86,7 +86,7 @@ theorem run_builtin_one (borrowed : CallLowering.BorrowedNone) (cloned : CallLow
     (guard₂ : StepBudget.spend_step b₁ s.context = .ok (.Ok (), b₂))
     (body : eval_builtin_values s root.span fn (builtinName fn) ⟨oneArgument (.Number a), 4#u8, none⟩ =
       .ok (outcome, t)) :
-    (do let program ← LinearProgram.lower root; evaluate.answer s program steps) = .ok (outcome, t) := by
+    (do let program ← LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩; evaluate.answer s program steps) = .ok (outcome, t) := by
   rw [lower_builtin_one borrowed cloned lib root child fn a kind arg]
   simp only [bind_tc_ok]
   let program := builtinOne root child fn (.Number a)
@@ -125,7 +125,7 @@ theorem run_builtin_two (borrowed : CallLowering.BorrowedNone) (cloned : CallLow
     (guard₃ : StepBudget.spend_step b₂ s.context = .ok (.Ok (), b₃))
     (body : eval_builtin_values s root.span fn (builtinName fn) ⟨twoArguments (.Number a) (.Number b), 4#u8, none⟩ =
       .ok (outcome, t)) :
-    (do let program ← LinearProgram.lower root; evaluate.answer s program steps) = .ok (outcome, t) := by
+    (do let program ← LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩; evaluate.answer s program steps) = .ok (outcome, t) := by
   rw [lower_builtin_two borrowed cloned lib root left right fn a b kind lhs rhs]
   simp only [bind_tc_ok]
   let program := builtinTwo root left right fn (.Number a) (.Number b)

@@ -50,7 +50,7 @@ def Short (limits : EvaluationLimits) (id : Label) (span : BoundarySpec.Span)
 def Checks.observed : Prop :=
   ProgramTake → Contracts → ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext)
     (t : Test) (e l r : Expr) (a b : Number) (polls : Polls) (reply : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Binary (token t) l r → l.kind = .Number a → r.kind = .Number b →
     polls ctx = .ok reply →
     let out := Program.evaluate_with_context.observed polls p none ctx
@@ -64,7 +64,7 @@ def Checks.observed : Prop :=
 def Checks.context : Prop :=
   ProgramTake → Contracts → ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (reply : Bool)
     (t : Test) (e l r : Expr) (a b : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Binary (token t) l r → l.kind = .Number a → r.kind = .Number b →
     EvaluationContext.is_cancelled ctx = .ok reply →
     let out := Program.evaluate_with_context p none ctx
@@ -78,7 +78,7 @@ def Checks.context : Prop :=
 def Checks.basic : Prop :=
   ProgramTake → Contracts → Unset → Viewed (none : Option CancellationSignal) → (∃ heap, DefaultStorage = .ok heap) →
   ∀ (p : Program) (i : Inputs p) (t : Test) (e l r : Expr) (a b : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Binary (token t) l r → l.kind = .Number a → r.kind = .Number b →
     ∀ (limits : EvaluationLimits), limitsOf p.environment = .ok limits →
     (IsNarrow a ∧ IsNarrow b ∨ WideCopyValue ∧ WideReads) →

@@ -24,7 +24,7 @@ theorem run_conversion_one (borrowed : CallLowering.BorrowedNone) (cloned : Call
     (s : Evaluation) (steps : Usize) (b₁ b₂ : StepBudget)
     (guard₁ : StepBudget.spend_step ⟨steps⟩ s.context = .ok (.Ok (), b₁))
     (guard₂ : StepBudget.spend_step b₁ s.context = .ok (.Ok (), b₂)) :
-    (do let program ← LinearProgram.lower root; evaluate.answer s program steps) =
+    (do let program ← LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩; evaluate.answer s program steps) =
       finish_conversion s .String (oneArgument (.Number a)) root.span := by
   simp only [lower_conversion_one borrowed cloned lib root child a kind arg, Std.bind_ok]
   let program := conversionOne root child (.Number a)

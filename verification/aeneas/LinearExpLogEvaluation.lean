@@ -40,7 +40,7 @@ def Evaluated (f : TranscendentalBuiltin)
     (refused : Refusal) (valid : DecimalScale → FixedExactDecimal → FixedExactDecimal → Prop) : Prop :=
   SlotsTake → Library → ScalarFrames.Positional → Projection →
   ∀ (p : Program) (i : Inputs p) (op : Str) (e l : Expr) (a : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (.Regular (.Transcendental f)) (unaryArgs l) →
     CallLowering.builtinName (.Regular (.Transcendental f)) = op → l.kind = .Number a →
     let view := stored a
@@ -101,7 +101,7 @@ theorem evaluated_of_observed {f : TranscendentalBuiltin}
     {valid : DecimalScale → FixedExactDecimal → FixedExactDecimal → Prop}
     (observe : SlotsTake → Library → ScalarFrames.Positional → Projection →
       ∀ (p : Program) (i : Inputs p) (op : Str) (e l : Expr) (a : Number),
-        LinearProgram.lower e = .ok p.program →
+        LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
         e.kind = .Builtin (.Regular (.Transcendental f)) (unaryArgs l) →
         CallLowering.builtinName (.Regular (.Transcendental f)) = op → l.kind = .Number a →
         let view := stored a

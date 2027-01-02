@@ -702,6 +702,18 @@ impl RowReads {
     }
 }
 
+#[inline]
+fn lookup_context<'a>(
+    state: &mut Evaluation<'_>,
+    span: Span,
+    operation: &str,
+    entries: &'a [Entry],
+    key: &str,
+) -> EvaluationResult<Option<&'a Value>> {
+    account_data(state, span, operation, lookup_units(entries.len(), key))?;
+    Ok(crate::value::context_key_position(entries, key).map(|index| &entries[index].value))
+}
+
 fn project_member(
     state: &mut Evaluation<'_>,
     span: Span,
@@ -709,11 +721,9 @@ fn project_member(
     key: &str,
 ) -> EvaluationResult<Value> {
     match value {
-        Value::Context(context) => {
-            let rows = context.as_slice().len();
-            account_data(state, span, ".", lookup_units(rows, key))?;
-            Ok(value.get(key).cloned().unwrap_or(Value::Null))
-        }
+        Value::Context(context) => Ok(lookup_context(state, span, ".", context.as_slice(), key)?
+            .cloned()
+            .unwrap_or(Value::Null)),
         Value::List(list) => {
             use crate::{ValueKind, value::Kinds};
             let layout = list.layout();

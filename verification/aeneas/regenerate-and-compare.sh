@@ -112,7 +112,7 @@ needs() {
         LiteralProbe) echo NumberDomainProbe ;;
         AtomProbe) echo NumberDomainProbe OutcomeProbe PrepareInputProbe LiteralProbe CursorProbe ReadProbe DeclaredProbe OptionsProbe ;;
         WidthProbe) echo NumberDomainProbe LiteralProbe ;;
-        LexerProbe) echo NumberDomainProbe PrepareInputProbe TextPredicateProbe OutcomeProbe LiteralProbe CursorProbe FindProbe ValidNameProbe ScanProbe TriviaProbe PlainProbe ReferenceProbe HeadProbe TailProbe ActionProbe FlowProbe DeclaredProbe AtomProbe WidthProbe ExponentProbe ;;
+        LexerProbe) echo NumberDomainProbe PrepareInputProbe TextPredicateProbe OutcomeProbe LiteralProbe CursorProbe ReadProbe FindProbe ValidNameProbe ScanProbe TriviaProbe PlainProbe ReferenceProbe HeadProbe TailProbe ActionProbe FlowProbe DeclaredProbe AtomProbe WidthProbe ExponentProbe BinaryProbe ;;
         TranscendentalCallerProbe) echo RootCallerProbe NumberDomainProbe SampleRatio DivisionProbe ;;
         VariancePrepareProbe) echo RootCallerProbe NumberDomainProbe DivisionProbe SampleRatio ;;
         LinearCount) echo LinearOrdering LinearExact ScalarCaller CountCaller ContentProbe NumberDomainProbe OperationBudgetProbe OperandProbe BinaryProbe OutcomeProbe HostProbe PrepareInputProbe PublicationProbe FailureConversions ;;
@@ -300,7 +300,7 @@ probe() (
                 --targets --expressions Iteration Number Local Host)
         elif [[ "$name" == LinearIndex ]]; then
             selection+=(--instructions Outlined Copy Input Finish BeginCollection CheckItem List --outlined BeginIndex Index \
-                --targets --expressions Filter Host Number Local Null Boolean List \
+                --targets --expressions Filter Host RowName Number Local Null Boolean List \
                 --index-mir "$dir/mir")
         fi
         python3 -B "$here/prepare-linear-llbc.py" "${selection[@]}" ||
@@ -1574,6 +1574,7 @@ launch EqualityProbe 0 feelite \
 launch OutcomeProbe 0 feelite \
     --start-from crate::eval::semantic_outcome \
     --start-from crate::syntax::ast::Expr \
+    --start-from crate::syntax::ast::ParsedTree \
     --start-from crate::eval::iteration_operation \
     --opaque crate::value::ValueLayout \
     --opaque crate::value::Entry \
@@ -1600,6 +1601,7 @@ launch OutcomeExecution 1 feelite \
     --include crate::eval::linear::Target --include crate::eval::linear::CallSite \
     --include crate::eval::linear::Function --include crate::eval::linear::SelectionSite \
     --include crate::eval::linear::FilterSite --include crate::eval::linear::IterationSite \
+    --include crate::eval::linear::RowNameSite --include crate::eval::linear::RowMiss \
     --include crate::environment::Environment --include crate::environment::PreparedInputData \
     --include crate::environment::DivisionMode --include crate::environment::EvaluationLimits \
     --include crate::environment::_::default --include crate::environment::_::_::call_once \
@@ -1712,6 +1714,8 @@ linear_args=(
     --opaque crate::eval::source_eval::_::place_named \
     --opaque crate::iteration::iteration_output::_::push_entry \
     --opaque crate::iteration::iteration_output::_::check_value \
+    --opaque crate::eval::source_eval::read_row_name \
+    --opaque crate::eval::lookup_context \
     --opaque crate::eval::source_eval::invoke_host \
     --opaque crate::eval::source_eval::check_arity \
     --opaque crate::eval::source_eval::filter_item_kept \
@@ -1779,6 +1783,7 @@ launch LinearInterval 0 feelite "${linear_args[@]}" "${linear_opaque_index[@]}" 
     --include crate::eval::builtin_collection::_::finish \
     --include crate::eval::state::_::list_from
 launch LinearIndex 0 feelite "${linear_args[@]}" \
+    --include core::option::_::branch --include core::option::_::from_residual \
     --include feelite_decnum::fixed_index::FixedI64 \
     --include crate::number::_::exact_operand \
     --include crate::value::_::_::call_once
@@ -1890,10 +1895,12 @@ launch LiteralProbe 0 feelite \
     --include crate::number::literal::DecimalDigits --include crate::number::literal::LiteralFailure \
     --include crate::number::literal::check_input_width --include crate::number::literal::MAX_DECIMAL_INPUT_BYTES \
     --include crate::number::literal::DECIMAL_DIGITS
+row_name_types=(--include crate::syntax::ast::RowName --include crate::syntax::ast::NameFallback)
 launch CursorProbe 0 feelite \
     --no-dedup-serialized-ast --start-from crate::syntax::parser::Parser::bump --opaque crate \
     --include crate::syntax::parser::Parser --include crate::syntax::parser::_::bump \
     --include crate::syntax::parser::_::current --include crate::syntax::parser::_::peek \
+    --include crate::syntax::parser::OpenBracket \
     --include crate::syntax::token::CompileTokens --include crate::syntax::token::Token \
     --include crate::syntax::token::TokenKind --include crate::diagnostic::Span
 launch FindProbe 0 feelite \
@@ -1923,7 +1930,11 @@ launch PlainProbe 0 feelite \
     --include crate::syntax::parser::find_ordered_name --include crate::syntax::parser::Parser \
     --include crate::syntax::parser::ReferenceAction --include crate::syntax::parser::LocalBinding \
     --include crate::syntax::ast::Callee --include crate::syntax::ast::CalleeKind \
-    --include crate::syntax::ast::ExprKind --include crate::syntax::ast::Expr \
+    --include crate::syntax::ast::ExprKind --include crate::syntax::ast::Expr "${row_name_types[@]}" \
+    --include crate::syntax::ast::Bracket --include crate::syntax::ast::FilterMode \
+    --include crate::syntax::parser::OpenBracket \
+    --include crate::syntax::parser::_::value_reference \
+    --include crate::syntax::parser::_::bracket_reference \
     --include crate::diagnostic::Span --include crate::syntax::parser::_::leaf \
     --include crate::syntax::names::BareReferenceRestriction
 launch ReferenceProbe 0 feelite \
@@ -1945,7 +1956,7 @@ launch HeadProbe 0 feelite \
     --include crate::diagnostic::Span
 launch TailProbe 0 feelite \
     --no-dedup-serialized-ast --start-from crate::syntax::parser::Parser::tail_until_invocation \
-    --opaque crate --include crate::syntax::parser::Parser --include crate::syntax::parser::FilterItems \
+    --opaque crate --include crate::syntax::parser::Parser "${row_name_types[@]}" \
     --include crate::syntax::token::CompileTokens --include crate::syntax::token::Token \
     --include crate::syntax::token::TokenKind --include crate::syntax::ast::Op \
     --include crate::diagnostic::Span --include crate::syntax::parser::entry::_::tail_until_invocation \
@@ -1962,7 +1973,7 @@ launch FlowProbe 0 feelite \
     --include crate::syntax::parser::entry::_::expression --include crate::syntax::parser::entry::Head \
     --include crate::syntax::parser::entry::TailProgress \
     --include crate::syntax::parser::entry::ExpressionFrame --include crate::syntax::parser::Parser \
-    --include crate::syntax::parser::FilterItems --include crate::syntax::token::CompileTokens \
+    --include crate::syntax::token::CompileTokens "${row_name_types[@]}" \
     --include crate::syntax::token::Token --include crate::syntax::token::TokenKind \
     --include crate::syntax::ast::Op --include crate::diagnostic::Span \
     --include crate::syntax::parser::entry::_::resume_expression \
@@ -1975,7 +1986,7 @@ launch FlowProbe 0 feelite \
     --include crate::syntax::ast::IterationKind
 launch DeclaredProbe 0 feelite \
     --no-dedup-serialized-ast --start-from crate::syntax::parser::parse_declared --opaque crate \
-    --include crate::syntax::parser::Parser --include crate::syntax::parser::FilterItems \
+    --include crate::syntax::parser::Parser --include crate::syntax::ast::ParsedTree \
     --include crate::syntax::parser::ParseExtent \
     --include crate::syntax::token::CompileTokens --include crate::syntax::token::Token \
     --include crate::syntax::token::TokenKind --include crate::syntax::ast::Op \
@@ -1989,7 +2000,7 @@ launch AtomProbe 0 feelite \
     --no-dedup-serialized-ast --start-from crate::syntax::parser::Parser::atom --opaque crate \
     --include crate::syntax::parser::_::atom --include crate::syntax::parser::_::leaf \
     --include crate::syntax::token::Token \
-    --include crate::syntax::token::TokenKind --include crate::syntax::ast::Expr --include crate::syntax::ast::ExprKind \
+    --include crate::syntax::token::TokenKind --include crate::syntax::ast::Expr --include crate::syntax::ast::ExprKind "${row_name_types[@]}" \
     --include crate::diagnostic::Span --include crate::number::literal::TextStyle --include crate::number::literal::LiteralFailure \
     --include crate::number::literal::DecimalDigits \
     --include crate::number::literal::_::diagnostic --include crate::number::literal::DECIMAL_CAUSE \

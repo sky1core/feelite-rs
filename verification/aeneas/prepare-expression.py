@@ -7,7 +7,7 @@ import sys
 from aeneas_declarations import regenerated_models
 from aeneas_declarations import (arrow_type, copied, declarations, opaque_product, recorded, rewritten,
                                  statement, unrecorded_changes)
-from linear_evaluation import GUARD, observed_evaluation, observed_steps, replace
+from linear_evaluation import GUARD, STEP_GUARD_CALLS, observed_evaluation, observed_steps, replace
 from prepare_bindings import typed_none, qualify_collection_arc
 
 
@@ -121,7 +121,7 @@ def observe_instructions(observations):
     start = source.index("def eval.source_eval.step.observed")
     execution = source[start:].replace("(poll : PowerBudgetExtract.Poll)", "(poll : PowerBudgetExtract.Polls)")
     return source[:start] + replace(execution, f"{GUARD}.observed poll budget ",
-                                    f"{GUARD}.observed (poll machine.pc) budget ", 23)
+                                    f"{GUARD}.observed (poll machine.pc) budget ", STEP_GUARD_CALLS)
 
 
 def observed_calls(source, poll):

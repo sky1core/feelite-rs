@@ -51,7 +51,7 @@ theorem comparisonVerdict_kind {e l r : Expr} {a b : OperandShape}
 
 theorem values {x y : Value} (takeSlots : ProgramProof.SlotsTake) (txt : PowerDiagnostics.Text)
     (calls : LibraryCalls) (defaults : Defaults) (share : SharedCopy) (i : Inputs p)
-    (compiled : LinearProgram.lower e = .ok p.program) (root : e.kind = .Binary (token o) l r)
+    (compiled : LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program) (root : e.kind = .Binary (token o) l r)
     (ready : Admitted p arg slots) (fitL : FitsHostSlot l) (fitR : FitsHostSlot r)
     (left : Leaf slots l (.Ok x)) (right : Leaf slots r (.Ok y))
     (pair : Pair e.span o x y v)
@@ -178,7 +178,7 @@ theorem leaf_problem {e : Expr} {steps : Usize}
 
 theorem absent_right (takeSlots : ProgramProof.SlotsTake) (txt : PowerDiagnostics.Text)
     (defaults : Defaults) (share : SharedCopy) (i : Inputs p)
-    (compiled : LinearProgram.lower e = .ok p.program) (root : e.kind = .Binary (token o) l r)
+    (compiled : LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program) (root : e.kind = .Binary (token o) l r)
     (ready : Admitted p arg slots) {x : Value} (fitL : FitsHostSlot l)
     (left : Leaf slots l (.Ok x)) {j : Usize} {key : Key} {keyText : Str} (fitR : SlotFits j)
     (kind : r.kind = .Host j key) (named : readName key = .ok keyText) (absent : Reads slots j none)

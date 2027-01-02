@@ -62,7 +62,11 @@ fn prefix_is_unchanged_by_truncation_beyond_the_guard() {
                 (start, start + name.len())
             );
         } else {
-            assert_eq!(full.as_ref().unwrap().span.end, 2 + piece.len(), "{piece}");
+            assert_eq!(
+                full.as_ref().unwrap().root.span.end,
+                2 + piece.len(),
+                "{piece}"
+            );
         }
         let expected = full.map(|expr| tree(Expression::new(&expr, &[]), 0));
         assert!(stop + GUARD < source_end);

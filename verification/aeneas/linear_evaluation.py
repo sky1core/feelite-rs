@@ -2,6 +2,7 @@
 from prepare_bindings import decl
 
 GUARD = "eval.state.StepBudget.spend_step"
+STEP_GUARD_CALLS = 24
 STEP = "eval.source_eval.step"
 RUN = "eval.source_eval.run_next"
 MACHINE_RUN = "eval.source_eval.run"
@@ -26,7 +27,7 @@ def observed_steps(model):
     guard = replace(decl(model, GUARD), f"def {GUARD}\n", f"def {GUARD}.observed{binder}\n")
     step = replace(decl(model, STEP), f"def {STEP}\n", f"def {STEP}.observed{binder}\n")
     return [replace(guard, "evaluation_context.EvaluationContext.is_cancelled ", "poll "),
-            replace(step, f"{GUARD} budget ", f"{GUARD}.observed poll budget ", 23)]
+            replace(step, f"{GUARD} budget ", f"{GUARD}.observed poll budget ", STEP_GUARD_CALLS)]
 
 
 def observed_evaluation(model, variant, poll_type, step_poll, fixed):

@@ -89,7 +89,7 @@ theorem observed (take : ProgramTake) (borrowed : CallLowering.BorrowedNone) (cl
     (stack : CallLowering.Library) 
     (p : Program) (i : Inputs p) (ctx : EvaluationContext) (root child : Expr) (a : Number)
     (shape : root.kind = .Conversion .String (CallLowering.unaryArgs child))
-    (literal : child.kind = .Number a) (compiled : LinearProgram.lower root = .ok p.program)
+    (literal : child.kind = .Number a) (compiled : LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok p.program)
     (valid : Valid (stored a)) (polls : Polls) (x y : Bool)
     (copyReply : polls 0#u32 ctx = .ok x) (callReply : x = false → polls 1#u32 ctx = .ok y)
     (limits : EvaluationLimits) (config : limitsOf p.environment = .ok limits) :
@@ -231,7 +231,7 @@ theorem context (take : ProgramTake) (borrowed : CallLowering.BorrowedNone) (clo
     (stack : CallLowering.Library) 
     (p : Program) (i : Inputs p) (ctx : EvaluationContext) (root child : Expr) (a : Number)
     (shape : root.kind = .Conversion .String (CallLowering.unaryArgs child))
-    (literal : child.kind = .Number a) (compiled : LinearProgram.lower root = .ok p.program)
+    (literal : child.kind = .Number a) (compiled : LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok p.program)
     (valid : Valid (stored a)) (reply : Bool) (checked : EvaluationContext.is_cancelled ctx = .ok reply)
     (limits : EvaluationLimits) (config : limitsOf p.environment = .ok limits) :
     let out := Program.evaluate_with_context p none ctx
@@ -254,7 +254,7 @@ theorem basic (take : ProgramTake) (borrowed : CallLowering.BorrowedNone) (clone
     (heap : ∃ storage, DefaultStorage = .ok storage)
     (p : Program) (i : Inputs p) (root child : Expr) (a : Number)
     (shape : root.kind = .Conversion .String (CallLowering.unaryArgs child))
-    (literal : child.kind = .Number a) (compiled : LinearProgram.lower root = .ok p.program)
+    (literal : child.kind = .Number a) (compiled : LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok p.program)
     (valid : Valid (stored a))
     (limits : EvaluationLimits) (config : limitsOf p.environment = .ok limits) :
     let refused := fun d =>

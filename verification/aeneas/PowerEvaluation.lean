@@ -65,7 +65,7 @@ def Checks.observed : Prop :=
   ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext)
     (e l r : Expr) (a b : Number) (polls : Polls) (reply : Bool),
     Selected (scaleOf p.environment) → EmptyMap p →
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Binary .Power l r → l.kind = .Number a → r.kind = .Number b →
     polls ctx = .ok reply →
     (reply = false → EvaluationContext.is_cancelled ctx = .ok false) →
@@ -81,7 +81,7 @@ def Checks.context : Prop :=
   ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (reply : Bool)
     (e l r : Expr) (a b : Number),
     Selected (scaleOf p.environment) → EmptyMap p →
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Binary .Power l r → l.kind = .Number a → r.kind = .Number b →
     EvaluationContext.is_cancelled ctx = .ok reply →
     let out := Program.evaluate_with_context p none ctx
@@ -95,7 +95,7 @@ def Checks.basic : Prop :=
   SlotsTake → Unset → Viewed (none : Option CancellationSignal) → (∃ a, DefaultStorage = .ok a) →
   ∀ (p : Program) (i : Inputs p) (e l r : Expr) (a b : Number),
     Selected (scaleOf p.environment) → EmptyMap p →
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Binary .Power l r → l.kind = .Number a → r.kind = .Number b →
     ∀ (limits : EvaluationLimits), limitsOf p.environment = .ok limits →
     PowerProgramContent p limits a b →

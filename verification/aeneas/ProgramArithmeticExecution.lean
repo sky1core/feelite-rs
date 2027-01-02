@@ -36,7 +36,7 @@ def ExecutionFor (observe : ArithmeticObservation) : Prop :=
   ∀ (_calls : Calls) (_text : PowerDiagnostics.Text) (_projection : Projection)
     (p : Program) (i : Inputs p) (ctx : EvaluationContext) (limits : EvaluationLimits)
     (e l r : Expr) (o : Operation) (a b : Number) (poll : Polls) (reply : Reply),
-    poll ctx = .ok reply → LinearProgram.lower e = .ok p.program →
+    poll ctx = .ok reply → LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Binary (symbol o) l r → l.kind = .Number a → r.kind = .Number b →
     let s := start i ctx limits
     let out := evaluate_host_aware_from_state.observed poll s p.program limits.steps

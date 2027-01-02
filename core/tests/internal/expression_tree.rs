@@ -19,6 +19,10 @@ pub(super) fn tree(expression: Expression<'_>, origin: usize) -> Tree {
         String(value) => (format!("String {value:?}"), vec![]),
         Input(name) => (format!("Input {name}"), vec![]),
         Local => ("Local".into(), vec![]),
+        RowName { name, outer } => (
+            format!("RowName {name}"),
+            outer.into_iter().map(child).collect(),
+        ),
         Member { target, name } => (format!("Member {name}"), vec![child(target)]),
         Index { target, index } => ("Index".into(), vec![child(target), child(index)]),
         Filter { target, condition } => ("Filter".into(), vec![child(target), child(condition)]),

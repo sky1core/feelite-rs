@@ -34,7 +34,7 @@ def Checks.bindings : Prop :=
     (j k : Usize) (x y : Key) (sx sy : Str),
     Feed it input cur rows → it.iteratorInst.next cur = .ok (none, last) →
     (names rows).Nodup → (∀ row ∈ rows, Valid ctx table row) →
-    p.environment = some env → LinearProgram.lower e = .ok p.program → e.kind = .Binary (token o) l r →
+    p.environment = some env → LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program → e.kind = .Binary (token o) l r →
     l.kind = .Host j x → r.kind = .Host k y → readName x = .ok sx → readName y = .ok sy →
     ctx.Slot sx j → ctx.Slot sy k → SlotFits j → SlotFits k →
     ∃ arg, Environment.prepare_input it env input = .ok (.Ok arg) ∧

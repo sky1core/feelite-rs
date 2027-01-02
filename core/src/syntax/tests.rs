@@ -36,8 +36,8 @@ fn literal_leaves_have_unit_height() {
         let program =
             crate::compile(source).unwrap_or_else(|diagnostic| panic!("{source}: {diagnostic:?}"));
         let tokens = CompileTokens::scan(source).unwrap();
-        let root = super::parse_declared(source, tokens, &[], &[], &[]).unwrap();
-        assert_eq!(root.height, 1, "{source}");
+        let tree = super::parse_declared(source, tokens, &[], &[], &[]).unwrap();
+        assert_eq!(tree.root.height, 1, "{source}");
         assert!(program.evaluate_value().is_ok(), "{source}");
     }
 }

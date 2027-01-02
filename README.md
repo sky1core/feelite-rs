@@ -28,7 +28,10 @@ passed in: `is_identifier` for a key of a context value, `is_field_name` for a
 field of a context shape, and `is_declarable_name` for a declared input, a host
 function or one of its parameters. A keyword such as `if` is an identifier but
 not a field name, and a builtin name such as `sum` is a field name but cannot
-be declared.
+be declared. `item` is an ordinary declaration name.
+A filter such as `employees[dept = 20]` reads `dept` from each row before
+consulting outer definitions. Implicit `item` reads the row's `item` key
+when present and the whole row otherwise.
 A context key, function parameter or loop variable cannot take the name of a
 function that is visible there. A function defined in an expression cannot take
 the name of a declared input. Both are compile errors. A key that is repeated in
@@ -93,6 +96,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 `expression` exposes every parsed expression's kind and children. Use
 `ListLiteral::items` and `ContextLiteral::entries` to inspect literals in source order.
+`ExpressionKind::RowName` exposes a name that can read a filter row and its
+optional outer binding.
 
 For cancellation, call
 `program.evaluate_with_context(Some(&input), &context)`. Use `None` for a

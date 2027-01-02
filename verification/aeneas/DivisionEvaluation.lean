@@ -24,7 +24,7 @@ open environment (EvaluationLimits)
 theorem cancelled_before_operands (take : ProgramTake) (p : Program) (i : Inputs p)
     (ctx : EvaluationContext) (limits : EvaluationLimits) (configured : limitsOf p.environment = .ok limits)
     (e l r : Expr) (a b : Number) (poll : Polls)
-    (compiled : LinearProgram.lower e = .ok p.program)
+    (compiled : LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program)
     (root : e.kind = .Binary .Divide l r) (lhs : l.kind = .Number a)
     (rhs : r.kind = .Number b) (check : poll ctx = .ok true) :
     Program.evaluate_with_context.observed poll p none ctx = .ok (.Err .Cancelled) :=
@@ -51,7 +51,7 @@ private theorem literal_copy_returned (a a' : Number)
     rwa [same] at copy
 
 private theorem literal_division {p : Program} {e l r : Expr} {a b : Number}
-    (compiled : LinearProgram.lower e = .ok p.program)
+    (compiled : LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program)
     (root : e.kind = .Binary .Divide l r) (lhs : l.kind = .Number a)
     (rhs : r.kind = .Number b) (copies : WideCopyValue ∨ IsNarrow a ∧ IsNarrow b) :
     p.program = binaryProgram e.span .Divide (toStr "/") a b ∧
@@ -72,7 +72,7 @@ private theorem literal_division {p : Program} {e l r : Expr} {a b : Number}
 theorem rejected_division (take : ProgramTake) (p : Program) (i : Inputs p)
     (ctx : EvaluationContext) (limits : EvaluationLimits) (configured : limitsOf p.environment = .ok limits)
     {e l r : Expr} {a b : Number} (poll : Polls)
-    (compiled : LinearProgram.lower e = .ok p.program)
+    (compiled : LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program)
     (root : e.kind = .Binary .Divide l r) (lhs : l.kind = .Number a)
     (rhs : r.kind = .Number b) (entered : poll ctx = .ok false)
     (leftSteps : Usize) (charged : Usize.checked_sub limits.steps 1#usize = some leftSteps)
@@ -202,7 +202,7 @@ def Checks.observed : Prop :=
   ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext)
     (e l r : Expr) (a b : Number) (poll : Polls) (reply : Bool),
     (scaleOf p.environment).val ≤ 38 →
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Binary .Divide l r → l.kind = .Number a → r.kind = .Number b →
     poll ctx = .ok reply →
     let out := Program.evaluate_with_context.observed poll p none ctx
@@ -226,7 +226,7 @@ def Checks.context : Prop :=
   ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (reply : Bool)
     (e l r : Expr) (a b : Number),
     (scaleOf p.environment).val ≤ 38 →
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Binary .Divide l r → l.kind = .Number a → r.kind = .Number b →
     EvaluationContext.is_cancelled ctx = .ok reply →
     let out := Program.evaluate_with_context p none ctx
@@ -250,7 +250,7 @@ def Checks.basic : Prop :=
   Unset → Viewed (none : Option CancellationSignal) → (∃ a, DefaultStorage = .ok a) →
   ∀ (p : Program) (i : Inputs p) (e l r : Expr) (a b : Number),
     (scaleOf p.environment).val ≤ 38 →
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Binary .Divide l r → l.kind = .Number a → r.kind = .Number b →
     (WideReads ∨ IsNarrow a ∧ IsNarrow b) → (WideCopyValue ∨ IsNarrow a ∧ IsNarrow b) →
     (∀ d, Feelite.BinaryArithmetic.divisionKernel (mode p) a b = .ok (.Ok d) →
@@ -275,7 +275,7 @@ def Checks.observedFromWords : Prop :=
   ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext)
     (e l r : Expr) (a b : Number) (poll : Polls) (reply : Bool),
     (scaleOf p.environment).val ≤ 38 →
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Binary .Divide l r → l.kind = .Number a → r.kind = .Number b →
     poll ctx = .ok reply →
     let out := Program.evaluate_with_context.observed poll p none ctx
@@ -298,7 +298,7 @@ def Checks.contextFromWords : Prop :=
   ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (reply : Bool)
     (e l r : Expr) (a b : Number),
     (scaleOf p.environment).val ≤ 38 →
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Binary .Divide l r → l.kind = .Number a → r.kind = .Number b →
     EvaluationContext.is_cancelled ctx = .ok reply →
     let out := Program.evaluate_with_context p none ctx
@@ -321,7 +321,7 @@ def Checks.basicFromWords : Prop :=
   Unset → Viewed (none : Option CancellationSignal) → (∃ a, DefaultStorage = .ok a) →
   ∀ (p : Program) (i : Inputs p) (e l r : Expr) (a b : Number),
     (scaleOf p.environment).val ≤ 38 →
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Binary .Divide l r → l.kind = .Number a → r.kind = .Number b →
     (WideReads ∨ IsNarrow a ∧ IsNarrow b) → (WideCopyValue ∨ IsNarrow a ∧ IsNarrow b) →
     (∀ d, Feelite.BinaryArithmetic.divisionKernel (mode p) a b = .ok (.Ok d) →
@@ -407,7 +407,7 @@ private theorem complete (take : ProgramTake) (division : feelite.Feelite.Divisi
     (p : Program) (i : Inputs p) (ctx : EvaluationContext) (limits : EvaluationLimits)
     (configured : limitsOf p.environment = .ok limits) (poll : Polls)
     {e l r : Expr} {a b : Number} (scale : (scaleOf p.environment).val ≤ 38)
-    (compiled : LinearProgram.lower e = .ok p.program)
+    (compiled : LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program)
     (root : e.kind = .Binary .Divide l r) (lhs : l.kind = .Number a) (rhs : r.kind = .Number b)
     (entered : poll ctx = .ok false)
     (leftSteps : Usize) (charged : Usize.checked_sub limits.steps 1#usize = some leftSteps)

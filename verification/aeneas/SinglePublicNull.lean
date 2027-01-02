@@ -32,7 +32,7 @@ theorem negate_null_context (take : ProgramTake) (lib : CallLowering.Library)
     (p : Program) (i : Inputs p) (ctx : EvaluationContext) (cancelled : Bool)
     (limits : EvaluationLimits) (configured : limitsOf p.environment = .ok limits)
     (shape : root.kind = .Negate child) (literal : child.kind = .Null)
-    (compiled : LinearProgram.lower root = .ok p.program)
+    (compiled : LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok p.program)
     (poll : EvaluationContext.is_cancelled ctx = .ok cancelled) :
     Program.evaluate_with_context p none ctx = .ok
       (if cancelled then .Err .Cancelled
@@ -104,7 +104,7 @@ theorem negate_null_basic (take : ProgramTake) (lib : CallLowering.Library)
     (text : PowerDiagnostics.Text) (root child : Expr) (p : Program) (i : Inputs p)
     (limits : EvaluationLimits) (configured : limitsOf p.environment = .ok limits)
     (shape : root.kind = .Negate child) (literal : child.kind = .Null)
-    (compiled : LinearProgram.lower root = .ok p.program)
+    (compiled : LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok p.program)
     (unset : Unset) (view : Viewed (none : Option CancellationSignal))
     (heap : ∃ storage, DefaultStorage = .ok storage) :
     let error := mark i.source.source_id (stepLimit root)

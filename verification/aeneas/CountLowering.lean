@@ -35,9 +35,11 @@ theorem lower_host_call (borrowed : BorrowedNone) (cloned : ClonedNone)
     (kind : root.kind = .Builtin fn (unaryArgs child))
     (spelling : LinearCountExtract.syntax.names.Builtin.text fn = .ok operation)
     (host : child.kind = .Host slot hostKey) :
-    LinearProgram.lower root = .ok (hostCall root child fn operation slot hostKey) := by
+    LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok (hostCall root child fn operation slot hostKey) := by
   have hostCopy := shared hostKey
-  simp only [LinearProgram.lower, Lower.operation, kind, spelling,
+  have original : Expr.mk root.span root.kind root.height = root := by cases root; rfl
+  simp only [LinearProgram.lower, original]
+  simp only [Lower.operation, kind, spelling,
     append_empty, Std.bind_ok, Std.uncurry_apply_pair, lift,
     Lower.allocate, show (0#u32 + 1#u32 : Result U32) = .ok 1#u32 by rfl]
   rw [Lower.lower_into, Lower.lower_expr]

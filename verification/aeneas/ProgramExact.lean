@@ -74,7 +74,7 @@ def Checks.context : Prop :=
   ProgramTake → Calls → PowerDiagnostics.Text → Projection →
   ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (reply : Reply)
     (e l r : Expr) (o : Operation) (a b : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Binary (symbol o) l r → l.kind = .Number a → r.kind = .Number b →
     EvaluationContext.is_cancelled ctx = .ok reply →
     let out := Program.evaluate_with_context p none ctx
@@ -89,7 +89,7 @@ def Checks.basic : Prop :=
   ProgramTake → Calls → PowerDiagnostics.Text → Projection →
   Unset → Viewed (none : Option CancellationSignal) → (∃ a, DefaultStorage = .ok a) →
   ∀ (p : Program) (i : Inputs p) (e l r : Expr) (o : Operation) (a b : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Binary (symbol o) l r → l.kind = .Number a → r.kind = .Number b →
     arithmeticContent o a b →
     let returns := arithmeticReturns p o a b
@@ -110,7 +110,7 @@ def Checks.observed : Prop :=
   ProgramTake → Calls → PowerDiagnostics.Text → Projection →
   ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext)
     (e l r : Expr) (o : Operation) (a b : Number) (poll : Polls) (reply : Reply),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Binary (symbol o) l r → l.kind = .Number a → r.kind = .Number b →
     poll ctx = .ok reply →
     let out := Program.evaluate_with_context.observed poll p none ctx

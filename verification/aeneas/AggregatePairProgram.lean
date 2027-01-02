@@ -49,7 +49,7 @@ def Publishes (combine : ℚ → ℚ → ℚ) (p : Program) (i : Inputs p) (op :
 def Observed (kind : NumericAggregate) (combine : ℚ → ℚ → ℚ) (kernel : Kernel) : Prop :=
   ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext)
     (e l r : Expr) (a b : feelite.number.Number) (polls : Polls) (x y z : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin kind) (binaryArgs l r) →
     l.kind = .Number a → r.kind = .Number b →
     Fits 38 (toRational (stored a)) → Fits 38 (toRational (stored b)) →
@@ -69,7 +69,7 @@ def Observed (kind : NumericAggregate) (combine : ℚ → ℚ → ℚ) (kernel :
 def ContextResult (kind : NumericAggregate) (combine : ℚ → ℚ → ℚ) (kernel : Kernel) : Prop :=
   ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (reply : Bool)
     (e l r : Expr) (a b : feelite.number.Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin kind) (binaryArgs l r) →
     l.kind = .Number a → r.kind = .Number b →
     Fits 38 (toRational (stored a)) → Fits 38 (toRational (stored b)) →
@@ -85,7 +85,7 @@ def ContextResult (kind : NumericAggregate) (combine : ℚ → ℚ → ℚ) (ker
 def Basic (kind : NumericAggregate) (combine : ℚ → ℚ → ℚ) (kernel : Kernel) : Prop :=
   Unset → Viewed (none : Option CancellationSignal) → (∃ a, DefaultStorage = .ok a) →
   ∀ (p : Program) (i : Inputs p) (e l r : Expr) (a b : feelite.number.Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin kind) (binaryArgs l r) →
     l.kind = .Number a → r.kind = .Number b →
     Fits 38 (toRational (stored a)) → Fits 38 (toRational (stored b)) →

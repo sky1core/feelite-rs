@@ -11,7 +11,7 @@ open CompileExtract (cloneEnvironment)
 open CompileExtract.compile_options (CompileOptions check_source_options)
 open ProgramExtract.program (Program SourceRecord)
 open ProgramExtract.environment (Environment)
-open OutcomeCall.syntax.ast (Expr)
+open OutcomeCall.syntax.ast (ParsedTree)
 open LinearDecimalExtract.eval.linear (LinearProgram)
 open AtomExtract.syntax.token (CompileTokens)
 open AtomExtract.syntax.parser (parse_declared)
@@ -33,7 +33,7 @@ theorem compiled_literal (env : Environment) (options : CompileOptions)
     (raw : Slice U8) (source : Str) (tokens : CompileTokens)
     (names : Slice (Arc Str)) (shapes : Slice AtomExtract.host_shapes.Shape)
     (callbacks : Slice AtomExtract.host_callbacks.ValidHostFunction)
-    (root : Expr) (n : Number) (text : Arc Str) (record : Arc SourceRecord)
+    (root : ParsedTree) (n : Number) (text : Arc Str) (record : Arc SourceRecord)
     (checked : check_source_options raw options = .ok (.Ok (source, none)))
     (scanned : LexerExtract.scan source = .ok (.Ok tokens))
     (fields : CompileExtract.core.option.Option.map_or
@@ -41,17 +41,17 @@ theorem compiled_literal (env : Environment) (options : CompileOptions)
       (some env) (empty (Arc Str), empty AtomExtract.host_shapes.Shape,
         empty AtomExtract.host_callbacks.ValidHostFunction) () = .ok (names, shapes, callbacks))
     (parsed : parse_declared source tokens names shapes callbacks = .ok (.Ok root))
-    (kind : root.kind = .Number n) (narrow : RestatementView.IsNarrow n)
+    (kind : root.root.kind = .Number n) (narrow : RestatementView.IsNarrow n)
     (cloned : CompileExtract.core.option.OptionShared0T.cloned cloneEnvironment (some env) = .ok (some env))
     (converted : CoreConvertFromShared0Str.from source = .ok text)
     (stored : new_record text none = .ok record) :
-    let p : Program := ⟨DecimalProgram.literalProgram root.span n, some env, record⟩
+    let p : Program := ⟨DecimalProgram.literalProgram root.root.span n, some env, record⟩
     compile_with_options env raw options = .ok (.Ok p) ∧ LinearProgram.lower root = .ok p.program := by
   have copy : LinearDecimalExtract.number.Number.Insts.CoreCloneClone.clone n = .ok n := by
     cases n with
     | Narrow n => exact DecimalProgram.copy (.Narrow n)
     | Wide _ => exact False.elim narrow
-  have lowered := DecimalProgram.lowering root n kind
+  have lowered := DecimalProgram.lowering root.root n kind (brackets := root.brackets)
   rw [copy, Std.bind_ok] at lowered
   refine ⟨?_, lowered⟩
   simp only [compile_with_options, parse, parse_input, ParsedExpression.compile, checked, Std.bind_ok, core.result.Result.Insts.CoreOpsTry.branch,

@@ -60,7 +60,7 @@ def Both (post : Output) (p : Program) (a : Number) : Prop :=
 def ObservedAt (kind : NumericAggregate) (post : Output) (p : Program) : Prop :=
   ∀ (i : Inputs p) (ctx : EvaluationContext)
     (e l : Expr) (a : Number) (polls : Polls) (x y : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin kind) (unaryArgs l) →
     l.kind = .Number a → Fits 38 (toRational (stored a)) →
     polls 0#u32 ctx = .ok x → (x = false → polls 1#u32 ctx = .ok y) →
@@ -79,7 +79,7 @@ def Observed (kind : NumericAggregate) (post : Output) : Prop :=
 def ContextAt (kind : NumericAggregate) (post : Output) (p : Program) : Prop :=
   ∀ (i : Inputs p) (ctx : EvaluationContext)
     (e l : Expr) (a : Number) (reply : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin kind) (unaryArgs l) →
     l.kind = .Number a → Fits 38 (toRational (stored a)) →
     EvaluationContext.is_cancelled ctx = .ok reply →
@@ -97,7 +97,7 @@ def ContextResult (kind : NumericAggregate) (post : Output) : Prop :=
 
 def BasicAt (kind : NumericAggregate) (post : Output) (p : Program) : Prop :=
   ∀ (i : Inputs p) (e l : Expr) (a : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin kind) (unaryArgs l) →
     l.kind = .Number a → Fits 38 (toRational (stored a)) →
     WithSteps p OneSteps (IsNarrow a ∨ WideCopyValue ∧ WideReads) →

@@ -2,7 +2,7 @@
 use super::builtin_collection::ListBuilder;
 use super::linear::{
     CallSite, FilterSite, Instr, IterationSite, Key, LinearProgram, Operand, Outlined, Pc, Reg,
-    Site, Target,
+    RowMiss, RowNameSite, Site, Target,
 };
 use super::state::{StepBudget, StepRefusal};
 use super::*;
@@ -175,6 +175,7 @@ pub(super) fn evaluate(
     result
 }
 
+#[inline(always)]
 fn run(
     state: &mut Evaluation<'_>,
     program: &LinearProgram,
@@ -218,6 +219,16 @@ fn step(
                 site.span,
                 slot as usize,
                 &program.names[name as usize],
+            )?;
+            machine.write(dest, value);
+        }
+        Instr::ReadRowName(dest, id) => {
+            let value = read_row_name(
+                state,
+                program,
+                machine,
+                site.span,
+                &program.row_names[id as usize],
             )?;
             machine.write(dest, value);
         }
@@ -329,6 +340,17 @@ fn step(
             let value = machine.take_list(state, site.span, first, count)?;
             machine.write(dest, value);
         }
+        Instr::FilterNext(dest, operand, id) => {
+            let filter = &program.filters[id as usize];
+            let operation = site.operation.text(program);
+            let kept = filter_item_kept(
+                machine.borrow_operand(program, operand),
+                filter.selection.selector,
+                operation,
+            )?;
+            machine.clear_temp(operand);
+            filter_next(state, machine, filter, operation, dest, kept)?;
+        }
         Instr::Outlined(instruction) => {
             step_outlined(state, program, machine, site, instruction)?;
         }
@@ -404,17 +426,6 @@ fn step_outlined(
                 site.operation.text(program),
                 dest,
                 receiver,
-            )?;
-        }
-        Outlined::FilterNext(dest, operand, id) => {
-            let predicate = machine.read(program, operand);
-            filter_next(
-                state,
-                machine,
-                &program.filters[id as usize],
-                site.operation.text(program),
-                dest,
-                predicate,
             )?;
         }
         Outlined::BeginIteration(dest, operand, id) => {
@@ -675,6 +686,76 @@ impl FilterRows {
     }
 }
 
+#[inline]
+fn read_row_name(
+    state: &mut Evaluation<'_>,
+    program: &LinearProgram,
+    machine: &mut Machine,
+    span: Span,
+    site: &RowNameSite,
+) -> EvaluationResult<Value> {
+    let name = &site.name;
+    let mut nullable = false;
+    let mut reg = site.first;
+    let mut enclosing = site.enclosing.as_ref();
+    loop {
+        match &machine.registers[machine.base + reg as usize] {
+            Value::Context(context) => {
+                if let Some(value) =
+                    lookup_context(state, span, "evaluate", context.as_slice(), name)?
+                {
+                    return Ok(value.clone());
+                }
+                nullable = true;
+            }
+            Value::Null => nullable = true,
+            _ => {}
+        }
+        let Some((&next, rest)) = enclosing.split_first() else {
+            break;
+        };
+        reg = next;
+        enclosing = rest;
+    }
+    match site.miss {
+        RowMiss::Local(operand) => Ok(machine.read(program, operand)),
+        RowMiss::Input(slot) => eval_host(state, span, slot, name),
+        RowMiss::Function => Err(subset_stop(
+            span,
+            name,
+            "a function name cannot be used as a value, and no row has a field with this name",
+        )),
+        RowMiss::Missing if nullable => Ok(Value::Null),
+        RowMiss::Missing => Err(type_error(
+            span,
+            name,
+            "a row name requires a context or null row",
+        )),
+    }
+}
+
+#[inline]
+fn bind_filter_row(
+    state: &mut Evaluation<'_>,
+    registers: &mut [Value],
+    site: &FilterSite,
+    row: &Value,
+) -> EvaluationResult<()> {
+    if let Some((reg, span)) = site.item {
+        let item = match row {
+            Value::Context(context) => {
+                lookup_context(state, span, "evaluate", context.as_slice(), "item")?.unwrap_or(row)
+            }
+            _ => row,
+        };
+        registers[reg as usize] = item.clone();
+    }
+    if let Some(reg) = site.row {
+        registers[reg as usize] = row.clone();
+    }
+    Ok(())
+}
+
 fn begin_filter(
     state: &mut Evaluation<'_>,
     machine: &mut Machine,
@@ -689,8 +770,8 @@ fn begin_filter(
         return Ok(());
     };
     let rows = FilterRows::new(items);
-    if let Some(item) = rows.get(0) {
-        machine.write(site.binding, item.clone());
+    if let Some(row) = rows.get(0) {
+        bind_filter_row(state, &mut machine.registers[machine.base..], site, row)?;
         machine.filters.push(rows);
     } else {
         machine.write(
@@ -708,22 +789,26 @@ fn filter_next(
     site: &FilterSite,
     operation: &str,
     dest: Reg,
-    predicate: Value,
+    kept: bool,
 ) -> EvaluationResult<()> {
     let Some(rows) = machine.filters.last_mut() else {
         panic!("open predicate filter");
     };
-    if filter_item_kept(predicate, site.selection.selector, operation)? {
+    if kept {
         rows.retain(rows.index);
     }
     rows.index += 1;
-    if let Some(item) = rows.get(rows.index) {
-        let item = item.clone();
-        machine.write(site.binding, item);
+    if let Some(row) = rows.get(rows.index) {
+        bind_filter_row(state, &mut machine.registers[machine.base..], site, row)?;
         machine.pc = site.body;
     } else {
         let rows = machine.filters.pop().expect("open predicate filter");
-        machine.write(site.binding, Value::Null);
+        if let Some((reg, _)) = site.item {
+            machine.write(reg, Value::Null);
+        }
+        if let Some(reg) = site.row {
+            machine.write(reg, Value::Null);
+        }
         machine.write(
             dest,
             rows.finish(state, site.selection.receiver, operation)?,
@@ -733,12 +818,12 @@ fn filter_next(
 }
 
 pub(super) fn filter_item_kept(
-    value: Value,
+    value: &Value,
     span: Span,
     operation: &str,
 ) -> EvaluationResult<bool> {
     match value {
-        Value::Boolean(keep) => Ok(keep),
+        Value::Boolean(keep) => Ok(*keep),
         Value::Null => Ok(false),
         _ => Err(subset_stop(
             span,
@@ -1063,6 +1148,7 @@ mod numeric_comparison_fixture {
             calls: Vec::new(),
             functions: Vec::new(),
             indexes: Vec::new(),
+            row_names: Vec::new(),
             filters: Vec::new(),
             iterations: Vec::new(),
         }
@@ -1077,8 +1163,8 @@ mod numeric_comparison_fixture {
         let shapes = [crate::Shape::any(), crate::Shape::any()];
         for (source, op) in COMPARISONS {
             let tokens = CompileTokens::scan(source).unwrap();
-            let root = parse_declared(source, tokens, &declarations, &shapes, &[]).unwrap();
-            let lowered = LinearProgram::lower(&root);
+            let tree = parse_declared(source, tokens, &declarations, &shapes, &[]).unwrap();
+            let lowered = LinearProgram::lower(&tree);
             let fixture = comparison_program(op, source);
             for program in [&lowered, &fixture] {
                 assert!(matches!(
@@ -1184,7 +1270,26 @@ mod numeric_comparison_step_kani {
     unreachable_operation!(member_unreachable(&mut Evaluation<'_>, Span, &Value, &str) -> Value);
     unreachable_operation!(host_unreachable(&Evaluation<'_>, Span, usize, &str) -> Value);
     unreachable_operation!(index_unreachable(Span, &str, &Collection<Value>, Value) -> Value);
-    unreachable_operation!(filter_unreachable(&mut Machine, &FilterSite, &str, Reg, Value) -> ());
+    unreachable_operation!(
+        filter_begin_unreachable(
+            &mut Evaluation<'_>,
+            &mut Machine,
+            &FilterSite,
+            &str,
+            Reg,
+            Value,
+        ) -> ()
+    );
+    unreachable_operation!(
+        filter_next_unreachable(
+            &mut Evaluation<'_>,
+            &mut Machine,
+            &FilterSite,
+            &str,
+            Reg,
+            bool,
+        ) -> ()
+    );
     unreachable_operation!(
         iteration_unreachable(
             &IterationSite,
@@ -1266,8 +1371,8 @@ mod numeric_comparison_step_kani {
         stub(finish_membership, membership_unreachable),
         stub(project_member, member_unreachable),
         stub(finish_filter_index, index_unreachable),
-        stub(begin_filter, filter_unreachable),
-        stub(filter_next, filter_unreachable),
+        stub(begin_filter, filter_begin_unreachable),
+        stub(filter_next, filter_next_unreachable),
         stub(open_iteration, iteration_unreachable),
         stub(
             builtin_collection_equal::match_context_keys,

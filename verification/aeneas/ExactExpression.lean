@@ -131,8 +131,8 @@ def Checks.observed : Prop :=
     let poll := observations reply
     (reply = false → NumberStorageSpec.ExactStoreContracts PublicClassificationPremises.Contracts) →
     Run s e o a b steps reply
-      (do let program ← LinearProgram.lower e; evaluate.answer.observed poll s program steps)
-      (do let program ← LinearProgram.lower e; evaluate_host_aware_from_state.observed poll s program steps)
+      (do let program ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; evaluate.answer.observed poll s program steps)
+      (do let program ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; evaluate_host_aware_from_state.observed poll s program steps)
 
 def Checks.expression : Prop :=
   Calls → PowerDiagnostics.Text → Projection →
@@ -142,8 +142,8 @@ def Checks.expression : Prop :=
     e.kind = .Binary (symbol o) l r → l.kind = .Number a → r.kind = .Number b →
     (reply = false → NumberStorageSpec.ExactStoreContracts PublicClassificationPremises.Contracts) →
     Run s e o a b steps reply
-      (do let program ← LinearProgram.lower e; evaluate.answer s program steps)
-      (do let program ← LinearProgram.lower e; evaluate_host_aware_from_state s program steps)
+      (do let program ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; evaluate.answer s program steps)
+      (do let program ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; evaluate_host_aware_from_state s program steps)
 
 private theorem refused_at_entry (poll : Poll) (s : Evaluation) (steps : Usize)
     (e l r : Expr) (o : Operation) (a b : Number)
@@ -153,8 +153,8 @@ private theorem refused_at_entry (poll : Poll) (s : Evaluation) (steps : Usize)
       (binaryProgram e.span (symbol o) (operatorName o) a b) = .ok (.Err failure, initialBudget steps))
     (report_exact : ∀ delivery, reports s.warnings delivery failure → delivery = .ok out) :
     Refused s a b failure out
-      (do let program ← LinearProgram.lower e; evaluate.answer.observed poll s program steps)
-      (do let program ← LinearProgram.lower e; evaluate_host_aware_from_state.observed poll s program steps) := by
+      (do let program ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; evaluate.answer.observed poll s program steps)
+      (do let program ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; evaluate_host_aware_from_state.observed poll s program steps) := by
   intro content
   have spelling : (symbol o).text = .ok (operatorName o) := by cases o <;> rfl
   have liftRun {T : Type} (run : LinearProgram → Result T) (result : T)
@@ -163,7 +163,7 @@ private theorem refused_at_entry (poll : Poll) (s : Evaluation) (steps : Usize)
         (_right : LinearExactExtract.number.Number.Insts.CoreCloneClone.clone b = .ok b),
         run (binaryProgram e.span (symbol o) (operatorName o) a b) = .ok result) :
       RestatementView.Run (RestatementView.NumberCloneReturns a ∧ RestatementView.NumberCloneReturns b)
-        (do let program ← LinearProgram.lower e; run program) (· = result) := by
+        (do let program ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; run program) (· = result) := by
     have checked := run_with_literals e l r (symbol o) (operatorName o) a b root lhs rhs spelling content
       run (returns := True) (post := (· = result)) (fun left right =>
         ⟨fun _ ran => Result.ok_injective (ran.symm.trans (ready left right)),
@@ -181,8 +181,8 @@ theorem interpret (calls : Calls) (text : PowerDiagnostics.Text)
     (root : e.kind = .Binary (symbol o) l r) (lhs : l.kind = .Number a) (rhs : r.kind = .Number b) :
     (reply = false → NumberStorageSpec.ExactStoreContracts PublicClassificationPremises.Contracts) →
     Run s e o a b steps reply
-      (do let program ← LinearProgram.lower e; evaluate.answer.observed poll s program steps)
-      (do let program ← LinearProgram.lower e; evaluate_host_aware_from_state.observed poll s program steps) := by
+      (do let program ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; evaluate.answer.observed poll s program steps)
+      (do let program ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; evaluate_host_aware_from_state.observed poll s program steps) := by
   intro storage
   cases reply with
   | false =>

@@ -96,7 +96,7 @@ def ResultTarget : Prop :=
     (limits : EvaluationLimits), limitsOf p.environment = .ok limits →
   ∀ (e l r : Expr) (a b : Number) (polls : Polls),
     PowerScaleInputs.Selected (scaleOf p.environment) → EmptyMap p →
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Binary .Power l r → l.kind = .Number a → r.kind = .Number b →
     polls ctx = .ok false → EvaluationContext.is_cancelled ctx = .ok false →
     let out := Program.evaluate_with_context.observed polls p none ctx
@@ -111,7 +111,7 @@ open OutcomeCall.eval (evaluate_host_aware_from_state)
 open ExactStack (binaryProgram)
 
 private theorem lowered_power {p : Program} {e l r : Expr} {a b : Number}
-    (compiled : LinearProgram.lower e = .ok p.program)
+    (compiled : LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program)
     (root : e.kind = .Binary .Power l r) (lhs : l.kind = .Number a) (rhs : r.kind = .Number b) :
     ∃ a' b', cloneNumber a = .ok a' ∧ cloneNumber b = .ok b' ∧
       p.program = binaryProgram e.span .Power (toStr "**") a' b' := by
@@ -148,7 +148,8 @@ private theorem raw_cancelled (polls : Polls) (v : Evaluation) (steps : Usize) (
 
 theorem cancelled (take : SlotsTake) (p : Program) (i : Inputs p) (ctx : EvaluationContext)
     (limits : EvaluationLimits) (configured : limitsOf p.environment = .ok limits)
-    (e l r : Expr) (a b : Number) (polls : Polls) (compiled : LinearProgram.lower e = .ok p.program)
+    (e l r : Expr) (a b : Number) (polls : Polls)
+    (compiled : LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program)
     (root : e.kind = .Binary .Power l r) (lhs : l.kind = .Number a) (rhs : r.kind = .Number b)
     (stopped : polls ctx = .ok true) :
     Program.evaluate_with_context.observed polls p none ctx = .ok (.Err .Cancelled) := by
@@ -310,7 +311,7 @@ open PowerBinary (limitError reports)
 private theorem result_admitted (c : Contracts) (take : SlotsTake) (p : Program) (i : Inputs p)
     (ctx : EvaluationContext) (limits : EvaluationLimits) (configured : limitsOf p.environment = .ok limits)
     (e l r : Expr) (a b : Number) (polls : Polls) (scale : PowerScaleInputs.Selected (scaleOf p.environment))
-    (empty : EmptyMap p) (compiled : LinearProgram.lower e = .ok p.program)
+    (empty : EmptyMap p) (compiled : LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program)
     (root : e.kind = .Binary .Power l r) (lhs : l.kind = .Number a) (rhs : r.kind = .Number b)
     (entered : polls ctx = .ok false) (clear : EvaluationContext.is_cancelled ctx = .ok false)
     (content : PowerProgramContent p limits a b)

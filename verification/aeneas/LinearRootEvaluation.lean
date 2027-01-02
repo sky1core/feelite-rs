@@ -33,7 +33,7 @@ def Checks.observed : Prop :=
   SlotsTake →
     ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext)
     (op : Str) (e l : Expr) (a : Number) (polls : Polls) (x y : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (.Regular (.Transcendental .Sqrt)) (unaryArgs l) →
     CallLowering.builtinName (.Regular (.Transcendental .Sqrt)) = op → l.kind = .Number a →
     let view := stored a
@@ -67,7 +67,7 @@ def Checks.context : Prop :=
   SlotsTake →
     ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext)
     (op : Str) (e l : Expr) (a : Number) (reply : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (.Regular (.Transcendental .Sqrt)) (unaryArgs l) →
     CallLowering.builtinName (.Regular (.Transcendental .Sqrt)) = op → l.kind = .Number a →
     let view := stored a
@@ -98,7 +98,7 @@ def Checks.basic : Prop :=
     Unset → Viewed (none : Option CancellationSignal) → (∃ a, DefaultStorage = .ok a) →
   ∀ (p : Program) (i : Inputs p)
     (op : Str) (e l : Expr) (a : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (.Regular (.Transcendental .Sqrt)) (unaryArgs l) →
     CallLowering.builtinName (.Regular (.Transcendental .Sqrt)) = op → l.kind = .Number a →
     let view := stored a

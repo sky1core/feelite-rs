@@ -49,7 +49,7 @@ def Checks.result : Prop :=
     (_configured : limitsOf p.environment = .ok limits)
     (e l r : Expr) (a b : Number) (polls : Polls)
     (_scale : (scaleOf p.environment).val ≤ 38)
-    (_compiled : LinearProgram.lower e = .ok p.program)
+    (_compiled : LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program)
     (_root : e.kind = .Binary .Divide l r)
     (_lhs : l.kind = .Number a) (_rhs : r.kind = .Number b)
     (_entered : polls ctx = .ok false),

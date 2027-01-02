@@ -946,7 +946,7 @@ fn declaration_and_prepared_input_names_and_absence() {
             "InvalidDeclaration",
             "UndeclaredInput",
         ),
-        ("item", "InvalidDeclaration", "ok", "UndeclaredInput"),
+        ("item", "ok", "ok", "UndeclaredInput"),
         ("sum", "InvalidDeclaration", "ok", "UndeclaredInput"),
         ("divround", "InvalidDeclaration", "ok", "UndeclaredInput"),
     ] {
@@ -1238,7 +1238,7 @@ fn host_registration_raw_names_reserved_names_and_replacement() {
         );
     }
     for name in [
-        "true", "null", "external", "item", "partial", "count", "sum", "date", "div", "divround",
+        "true", "null", "external", "partial", "count", "sum", "date", "div", "divround",
     ] {
         cases.check(
             ("function", name),
@@ -1254,7 +1254,7 @@ fn host_registration_raw_names_reserved_names_and_replacement() {
             "ReservedParameterName",
         );
     }
-    for name in ["a", "A", "한", "𐐀", "é", "_", "x2"] {
+    for name in ["a", "A", "한", "𐐀", "é", "_", "x2", "item"] {
         cases.check(
             name,
             result_kind(

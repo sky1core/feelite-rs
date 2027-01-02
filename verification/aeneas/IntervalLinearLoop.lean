@@ -117,7 +117,7 @@ def EndpointReads (f : Form root) : Prop :=
 theorem lower (lib : Library) (f : Form root)
     (content : ∀ n ∈ [f.a, f.b, f.n], RestatementView.IsNarrow n ∨ RestatementView.WideCopyValue) :
     RestatementView.Run (RestatementView.NumberCloneReturns f.a ∧ RestatementView.NumberCloneReturns f.b ∧
-      RestatementView.NumberCloneReturns f.n) (LinearProgram.lower root) (· = f.program) :=
+      RestatementView.NumberCloneReturns f.n) (LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩) (· = f.program) :=
   IntervalDispatch.beginFor.1 root f.left f.right f.body f.a f.b f.n f.kind f.first f.last f.literal
     lib.scopes content
 
@@ -250,8 +250,8 @@ def Checks.program : Prop :=
     (∀ n ∈ [f.a, f.b, f.n], RestatementView.IsNarrow n ∨ RestatementView.WideCopyValue) →
     let returns := RestatementView.NumberCloneReturns f.a ∧ RestatementView.NumberCloneReturns f.b ∧
       RestatementView.NumberCloneReturns f.n
-    RestatementView.Run returns (LinearProgram.lower root) (· = f.program) ∧
-    ∀ p, LinearProgram.lower root = .ok p →
+    RestatementView.Run returns (LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩) (· = f.program) ∧
+    ∀ p, LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok p →
       ExecutionContent f → RestatementView.Run (ExecutionReturns f p) (evaluate.answer s p steps)
         (fun (r, next) => SpanResult f p s steps r ∧ MemoryOnly s next)
 
@@ -268,7 +268,7 @@ theorem cloneReturned (n : Number) {v : Number}
     exact ⟨copied, returned⟩
 
 theorem loweredConstants (lib : Library) (f : Form root) {p : LinearProgram}
-    (lowered : LinearProgram.lower root = .ok p) :
+    (lowered : LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok p) :
     ∃ a b n, LinearIntervalExtract.number.Number.Insts.CoreCloneClone.clone f.a = .ok a ∧
       LinearIntervalExtract.number.Number.Insts.CoreCloneClone.clone f.b = .ok b ∧
       LinearIntervalExtract.number.Number.Insts.CoreCloneClone.clone f.n = .ok n ∧
@@ -308,8 +308,8 @@ def Checks.programFromWords : Prop :=
     (∀ n ∈ [f.a, f.b, f.n], RestatementView.IsNarrow n ∨ RestatementView.WideCopyValue) →
     let returns := RestatementView.NumberCloneReturns f.a ∧ RestatementView.NumberCloneReturns f.b ∧
       RestatementView.NumberCloneReturns f.n
-    RestatementView.Run returns (LinearProgram.lower root) (· = f.program) ∧
-    ∀ p, LinearProgram.lower root = .ok p →
+    RestatementView.Run returns (LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩) (· = f.program) ∧
+    ∀ p, LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok p →
       ExecutionContent f → RestatementView.Run (ExecutionReturns f p) (evaluate.answer s p steps)
         (fun (r, next) => SpanResult f p s steps r ∧ MemoryOnly s next)
 

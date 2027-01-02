@@ -145,7 +145,7 @@ theorem context_published (take : ProgramTake) (projection : Projection) (text :
       exact ⟨_, ⟨why, allowed, (Reports.of_borrowed rfl).range rfl⟩, out⟩
 
 def CompiledCalculation (root : Expr) (p : Program) : Prop :=
-  LinearProgram.lower root = .ok p.program
+  LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok p.program
 
 def Checks.context : Prop :=
   ProgramProof.SlotsTake →

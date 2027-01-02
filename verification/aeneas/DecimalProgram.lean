@@ -80,6 +80,7 @@ def literalProgram (span : Span) (n : Number) : LinearProgram :=
     calls := alloc.vec.Vec.new _
     functions := alloc.vec.Vec.new _
     indexes := alloc.vec.Vec.new _
+    row_names := alloc.vec.Vec.new _
     filters := alloc.vec.Vec.new _
     iterations := alloc.vec.Vec.new _
     registers := 1#u32
@@ -145,11 +146,12 @@ private theorem lower_empty_bodies (program : LinearProgram) (registers : U32) :
   rw [start]
   simp only [bind_tc_ok, done]
 
-theorem lowering (e : Expr) (n : Number) (root : e.kind = .Number n) :
-    LinearProgram.lower e = (do
+theorem lowering (e : Expr) (n : Number) (root : e.kind = .Number n) {brackets} :
+    LinearProgram.lower ⟨e, brackets⟩ = (do
       let copied ← LinearDecimalExtract.number.Number.Insts.CoreCloneClone.clone n
       .ok (literalProgram e.span copied)) := by
-  simp only [LinearProgram.lower, Lower.operation, root, Std.bind_ok, Std.uncurry_apply_pair,
+  simp only [LinearProgram.lower, Lower.operation, Expr.kind._simpLemma_, Expr.span._simpLemma_,
+    root, Std.bind_ok, Std.uncurry_apply_pair,
     Lower.allocate, Lower.lower_into, Lower.lower_expr, Lower.place_constant,
     Lower.constant, Lower.place_leaf, Lower.emit, Lower.emit_at,
     LinearDecimalExtract.alloc.vec.Vec.Insts.CoreDefaultDefault.default, LinearDecimalExtract.core.mem.take]

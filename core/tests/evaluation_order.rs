@@ -317,22 +317,42 @@ fn host_argument_values_are_checked_after_the_arguments() {
 }
 
 #[test]
-fn filter_condition_without_item_is_refused_at_compile() {
-    let calls = Calls::default();
-    let environment = environment(&calls, &CancellationSignal::default());
-    for source in [
-        "[1, 2, 3][true]",
-        "[1, 2, 3][false]",
-        "[1, 2, 3][trace(1) = 1]",
-        "[1, 2, 3][1 < 2 and 2 < 3]",
-        "[1, 2, 3][not(trace(false))]",
-        "[1, 2, 3][1 in [1]]",
-        "[1, 2, 3][some x in [1] satisfies x = 1]",
-        "[[1], [2]][count(item) > 0][true]",
-        "if false then [1, 2, 3][true] else 1",
-    ] {
-        let error = environment.compile(source).err().expect(source);
-        assert_eq!(error.code, "SUBSET_UNSUPPORTED", "{source}");
-    }
-    assert!(calls.lock().unwrap().is_empty());
+fn filter_condition_without_item_runs_in_row_order() {
+    assert_order(&[
+        ("[1, 2, 3][true]", "", "[1,2,3]"),
+        ("[1, 2, 3][false]", "", "[]"),
+        ("[1, 2, 3][trace(1) = 1]", "1 1 1", "[1,2,3]"),
+        ("[1, 2, 3][1 < 2 and 2 < 3]", "", "[1,2,3]"),
+        (
+            "[1, 2, 3][not(trace(false))]",
+            "false false false",
+            "[1,2,3]",
+        ),
+        ("[1, 2, 3][1 in [1]]", "", "[1,2,3]"),
+        ("[1, 2, 3][some x in [1] satisfies x = 1]", "", "[1,2,3]"),
+        ("[[1], [2]][count(item) > 0][true]", "", "[[1],[2]]"),
+        ("if false then [1, 2, 3][true] else 1", "", "1"),
+        (
+            "[{x:1},{x:2}][trace(x) < trace(2)]",
+            "1 2 2 2",
+            "[{\"x\":1}]",
+        ),
+        (
+            "{flag:true, r:[1,2][trace(flag) and flag]}.r",
+            "true true",
+            "[1,2]",
+        ),
+        (
+            "{flag:false, r:[1,2][flag or trace(flag)]}.r",
+            "false false",
+            "[]",
+        ),
+        ("[][trace(true) and true]", "", "[]"),
+        ("null[trace(true) or false]", "", "null"),
+        (
+            "[1,2][trace(false) and trace(item) = 1]",
+            "false false",
+            "[]",
+        ),
+    ]);
 }

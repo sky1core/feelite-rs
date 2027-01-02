@@ -10,14 +10,14 @@ open Aeneas Aeneas.Std
 open OperandCall.value (Value)
 open PowerBudgetExtract.eval.state (Evaluation)
 open PowerBudgetExtract.evaluation_context (EvaluationContext)
-open OutcomeCall.syntax.ast (Expr)
+open OutcomeCall.syntax.ast (Expr ParsedTree)
 open LinearIndexExtract.eval.linear (LinearProgram SelectionSite Site)
 open LinearIndexExtract.eval.source_eval (Machine evaluate run_next step_refusal)
 open IndexLiteralRun (stepLimit visit_run)
 open RestatementView (Run)
 open feelite.diagnostic (Span)
 open OrderingEvaluation (Key OperandShape Reads SharedCopy ValueCopyReturns ValueCopyContent readName missing)
-open IndexLowering (SelectorScopePop program)
+open IndexLowering (IndexShape SelectorScopePop program)
 open IndexInstructions (instructionAt selectionAt)
 open IndexRun (read_item zero_base write_and_finish)
 open OrderingEvaluation (run_of_eq run_returns)
@@ -819,10 +819,12 @@ private theorem host_short_admitted (shared : SharedCopy) (text : PowerDiagnosti
   exact ⟨fun r ran => Result.ok_injective (ran.symm.trans (afterCopy (returned r ran))),
     fun ready => ⟨_, afterCopy ready⟩⟩
 
-structure Form (root : Expr) where
+structure Form (root : ParsedTree) where
   receiver : Expr
-  query : Expr
-  kind : root.kind = .Filter receiver query .Index
+  selector : Expr
+  kind : IndexShape root receiver selector
+
+abbrev Form.query {root : ParsedTree} (f : Form root) : Expr := f.kind.query
 
 theorem host_short (shared : SharedCopy) (text : PowerDiagnostics.Text) (s : Evaluation) (steps : Usize) (root l r : Expr)
     (slot : Usize) (key : Key) (spelling : Str) (receiver : Value) (right : OperandShape)
@@ -841,7 +843,7 @@ theorem host_short (shared : SharedCopy) (text : PowerDiagnostics.Text) (s : Eva
       nonList content (by omega)
 
 
-def Form.result {root : Expr} (f : Form root) (selector : Outcome Value) :
+def Form.result {root : ParsedTree} (f : Form root) (selector : Outcome Value) :
     Outcome Value → Outcome Value
   | .Err e => .Err e
   | .Ok .Null => .Ok .Null
@@ -856,19 +858,19 @@ abbrev FitsHostSlot (e : Expr) : Prop :=
 
 open RestatementView (IsNarrow WideCopyValue WideReads Run)
 
-def Form.steps {root : Expr} (f : Form root) (lhs rhs : Outcome Value) : List (Span × Str) :=
+def Form.steps {root : ParsedTree} (f : Form root) (lhs rhs : Outcome Value) : List (Span × Str) :=
   match f.receiver.kind with
   | .Host .. =>
     leftSite f.receiver :: (match lhs with
       | .Err _ => []
       | .Ok (.List _) =>
-        indexSite root :: (match f.query.kind with
+        indexSite root.root :: (match f.query.kind with
           | .Host .. => leftSite f.query :: (match rhs with
             | .Err _ => []
-            | .Ok _ => [indexSite root])
-          | _ => [indexSite root])
-      | .Ok _ => [indexSite root])
-  | _ => [indexSite root]
+            | .Ok _ => [indexSite root.root])
+          | _ => [indexSite root.root])
+      | .Ok _ => [indexSite root.root])
+  | _ => [indexSite root.root]
 
 private theorem one_step (s : Evaluation) (steps : Usize) (span : Span) (operation : Str)
     (out : Outcome Value) :
@@ -889,7 +891,7 @@ def OperandReturns (p : LinearProgram) (slot : Nat) (e : Expr) (result : Outcome
   | .Number _ => ExactStack.constantReturns p.constants.val slot
   | _ => True
 
-def ExecutionReturns (p : LinearProgram) {root : Expr} (f : Form root)
+def ExecutionReturns (p : LinearProgram) {root : ParsedTree} (f : Form root)
     (lhs rhs : Outcome Value) : Prop :=
   OperandReturns p 0 f.receiver lhs ∧
   (∀ items, lhs = .Ok (.List items) →
@@ -904,7 +906,7 @@ def ReadOutcome : Outcome Value → Prop
   | .Ok (.Number n) => IsNarrow n ∨ WideReads
   | _ => True
 
-def SelectionContent {root : Expr} (f : Form root) (lhs rhs : Outcome Value) : Prop :=
+def SelectionContent {root : ParsedTree} (f : Form root) (lhs rhs : Outcome Value) : Prop :=
   CopyOutcome lhs ∧
   (∀ items, lhs = .Ok (.List items) →
     CopyOutcome rhs ∧ ReadOutcome rhs ∧ CopyOutcome (f.result rhs lhs))
@@ -912,7 +914,7 @@ def SelectionContent {root : Expr} (f : Form root) (lhs rhs : Outcome Value) : P
 def Checks.selected_program : Prop :=
   ∀ (_lib : IndexOperand.Library) (_text : PowerDiagnostics.Text)
     (_calls : IntegerBoundary.Calls) (_pop : SelectorScopePop) (_itemsPop : ReceiverPop)
-    (s : Evaluation) (steps : Usize) (root : Expr) (f : Form root)
+    (s : Evaluation) (steps : Usize) (root : ParsedTree) (f : Form root)
     (right : OperandShape) (_rightKind : f.query.kind = right.kind)
     (lhs rhs : Outcome Value) (_receiver : OrderingEvaluation.Leaf s.input f.receiver lhs)
     (_selector : ∀ items, lhs = .Ok (.List items) → OrderingEvaluation.Leaf s.input f.query rhs)
@@ -980,12 +982,12 @@ theorem loweredOperandReturns (shape copied : OperandShape)
   | _ => trivial
 
 private theorem selectedLowering (lib : IndexOperand.Library) (pop : SelectorScopePop)
-    (s : Evaluation) (steps : Usize) (root : Expr) (f : Form root) (left right : OperandShape)
+    (s : Evaluation) (steps : Usize) (root : ParsedTree) (f : Form root) (left right : OperandShape)
     (leftKind : f.receiver.kind = left.kind) (rightKind : f.query.kind = right.kind)
     (lhs rhs : Outcome Value)
     (leftContent : ∀ p, left.kind = .Number (.Wide p) → WideCopyValue)
     (execute : ∀ r, IndexLowering.copyShape right = .ok r →
-      let p := program root f.receiver f.query left r
+      let p := program root.root f.receiver f.query left r
       Run (ExecutionReturns p f lhs rhs) (evaluate.answer s p steps) (· = afterSteps s steps (f.steps lhs rhs) (f.result rhs lhs))) :
     let lowerReturns := fun e : Expr => match e.kind with
       | .Number n => RestatementView.NumberCloneReturns n
@@ -993,7 +995,7 @@ private theorem selectedLowering (lib : IndexOperand.Library) (pop : SelectorSco
     Run (lowerReturns f.receiver ∧ lowerReturns f.query ∧
       (∀ p, LinearProgram.lower root = .ok p → ExecutionReturns p f lhs rhs))
       (do let p ← LinearProgram.lower root; evaluate.answer s p steps) (· = afterSteps s steps (f.steps lhs rhs) (f.result rhs lhs)) := by
-  have shape := IndexLowering.lowering_effect lib.shared pop root f.receiver f.query left right
+  have shape := IndexLowering.lowering_effect lib.shared pop root f.receiver f.selector left right
     f.kind leftKind rightKind
   have copied := IndexLowering.shapeRun left leftContent
   constructor
@@ -1021,8 +1023,9 @@ private theorem selectedLowering (lib : IndexOperand.Library) (pop : SelectorSco
     have hl' := copied.1 l hl
     subst l
     obtain ⟨r, hr⟩ := IndexLowering.shapeReturns right second
-    have lowered : LinearProgram.lower root = .ok (program root f.receiver f.query left r) := by
+    have lowered : LinearProgram.lower root = .ok (program root.root f.receiver f.query left r) := by
       rw [shape, hl, Std.bind_ok, hr, Std.bind_ok]
+      rfl
     obtain ⟨out, ran⟩ := (execute r hr).2 (execution _ lowered)
     refine ⟨out, ?_⟩
     rw [lowered]
@@ -1042,7 +1045,7 @@ theorem selected_program : Checks.selected_program := by
       exact ready.1.resolve_left id
     · intro r _
       simp only [Form.steps, kind, Form.result, indexSite]
-      apply run_returns (one_step_run (literal_rejected text s steps root f.receiver f.query (.number n) r (.Number n)
+      apply run_returns (one_step_run (literal_rejected text s steps root.root f.receiver f.query (.number n) r (.Number n)
         (show Run _ (OrderingEvaluation.cloneValue (.Number n)) _ from
           OrderingEvaluation.number_copy_run n (copyContent (.Number n) ready.1))
         rfl (by intro h; cases h) (by intro xs h; cases h) active))
@@ -1055,7 +1058,7 @@ theorem selected_program : Checks.selected_program := by
     · intro p wide; cases wide
     · intro r _
       simp only [Form.steps, kind, Form.result, indexSite]
-      exact run_returns (one_step_run (literal_rejected text s steps root f.receiver f.query (.boolean b) r (.Boolean b)
+      exact run_returns (one_step_run (literal_rejected text s steps root.root f.receiver f.query (.boolean b) r (.Boolean b)
         (show Run _ (OrderingEvaluation.cloneValue (.Boolean b)) _ from
           OrderingEvaluation.value_copy lib.shared (.Boolean b) trivial)
         rfl (by intro h; cases h) (by intro xs h; cases h) active)) (fun _ => trivial)
@@ -1064,7 +1067,7 @@ theorem selected_program : Checks.selected_program := by
     · intro p wide; cases wide
     · intro r _
       simp only [Form.steps, kind, Form.result, indexSite]
-      exact run_of_eq ((null_receiver text s steps root f.receiver f.query r active).trans (one_step _ _ _ _ _))
+      exact run_of_eq ((null_receiver text s steps root.root f.receiver f.query r active).trans (one_step _ _ _ _ _))
   | host slot key spelling v kind named bound =>
     apply selectedLowering lib pop s steps root f (.input slot key) right kind rightKind _ _
     · intro p wide; cases wide
@@ -1073,7 +1076,7 @@ theorem selected_program : Checks.selected_program := by
       cases v with
       | none =>
         simp only [Form.steps, kind, Form.result, OrderingEvaluation.lookupResult, leftSite]
-        exact run_of_eq ((receiver_missing text s steps root f.receiver f.query slot key spelling r
+        exact run_of_eq ((receiver_missing text s steps root.root f.receiver f.query slot key spelling r
           fit active named bound).trans (one_step _ _ _ _ _))
       | some value =>
         cases value with
@@ -1090,8 +1093,8 @@ theorem selected_program : Checks.selected_program := by
           have selectCopy := resultContent _ result
           have literal (shape : OperandShape) (value : Value) (constants : shape.constants = [value])
               (hq : f.query.kind = shape.kind) (answer : rhs = .Ok value) :
-              Run (ExecutionReturns (program root f.receiver f.query (.input slot key) r) f
-                (.Ok (.List items)) rhs) (evaluate.answer s (program root f.receiver f.query (.input slot key) r) steps)
+              Run (ExecutionReturns (program root.root f.receiver f.query (.input slot key) r) f
+                (.Ok (.List items)) rhs) (evaluate.answer s (program root.root f.receiver f.query (.input slot key) r) steps)
                 (· = afterSteps s steps (f.steps (.Ok (.List items)) rhs) (f.result rhs (.Ok (.List items)))) := by
             have eq := shapeKind_injective (rightKind.symm.trans hq)
             subst right
@@ -1105,10 +1108,10 @@ theorem selected_program : Checks.selected_program := by
                 exact hostContent _ answer)).1 r copied
             subst r
             subst rhs
-            have trail : f.steps (.Ok (.List items)) (.Ok value) = [leftSite f.receiver, indexSite root, indexSite root] := by
+            have trail : f.steps (.Ok (.List items)) (.Ok value) = [leftSite f.receiver, indexSite root.root, indexSite root.root] := by
               cases shape <;> simp [OperandShape.constants] at constants <;> simp [Form.steps, kind, hq, OperandShape.kind]
             rw [trail]
-            apply run_returns (host_literal_run lib text ints itemsPop s steps root f.receiver f.query slot key spelling
+            apply run_returns (host_literal_run lib text ints itemsPop s steps root.root f.receiver f.query slot key spelling
               items shape value constants fit
               (show Run _ (OrderingEvaluation.cloneValue value) _ from
                 OrderingEvaluation.value_copy lib.shared value (hostContent _ rfl))
@@ -1139,11 +1142,11 @@ theorem selected_program : Checks.selected_program := by
             rw [resultEq] at selectCopy ⊢
             have trail : f.steps (OrderingEvaluation.lookupResult f.receiver.span spelling (some (.List items)))
                 (OrderingEvaluation.lookupResult f.query.span label found) =
-                [leftSite f.receiver, indexSite root, leftSite f.query] ++
-                  (if found.isSome then [indexSite root] else []) := by
+                [leftSite f.receiver, indexSite root.root, leftSite f.query] ++
+                  (if found.isSome then [indexSite root.root] else []) := by
               cases found <;> simp [Form.steps, kind, queryKind, OrderingEvaluation.lookupResult]
             rw [trail]
-            apply run_returns (host_host lib text ints itemsPop s steps root f.receiver f.query slot j key k
+            apply run_returns (host_host lib text ints itemsPop s steps root.root f.receiver f.query slot j key k
               spelling label items found fit (selectorFits j k queryKind) active named bound queryNamed queryRead
               (by intro v hv; cases hv; exact hostContent v rfl)
               (by intro v hv; cases hv; exact selectReads v rfl) selectCopy)
@@ -1157,7 +1160,7 @@ theorem selected_program : Checks.selected_program := by
               exact Eq.mp (selectedReturns_copy (.Ok v)) operand
         | _ =>
           simp only [Form.steps, kind, Form.result, OrderingEvaluation.lookupResult]
-          apply run_returns (host_short lib.shared text s steps root f.receiver f.query slot key spelling _ r
+          apply run_returns (host_short lib.shared text s steps root.root f.receiver f.query slot key spelling _ r
             fit active named bound (by intro xs h; cases h) (copyContent _ ready.1))
           intro h
           simp only [ExecutionReturns, OperandReturns, kind] at h

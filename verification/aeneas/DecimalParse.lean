@@ -12,7 +12,7 @@ open AtomExtract.«syntax».parser (Parser parse_declared primary_exclusion)
 open AtomExtract.«syntax».parser.entry (Head)
 open AtomExtract.«syntax».parser.entry.Parser (arithmetic_head expression expression_head)
 open AtomExtract.«syntax».token (CompileTokens)
-open OutcomeCall.«syntax».ast (Expr)
+open OutcomeCall.«syntax».ast (Expr ParsedTree)
 open feelite.diagnostic (Span Diagnostic)
 open ArithmeticLiteral (Admitted meaning leaf Spelled)
 open ComparisonParser (Pops Rest initial beginTail empty finish success)
@@ -80,16 +80,16 @@ theorem refused (current : (initial s table names shapes cb).current = .ok ⟨.N
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, core.convert.FromSame.from,
     Std.bind_tc_ok]
 
-def Diagnosis (r : Result (core.result.Result Expr Diagnostic)) (span : Span) (code cause : Str) : Prop :=
+def Diagnosis (r : Result (core.result.Result ParsedTree Diagnostic)) (span : Span) (code cause : Str) : Prop :=
   ∃ msg, r = .ok (.Err ⟨span, .Borrowed code, toStr "", msg, none, cause⟩)
 
 def Parsed (s : Str) (a b : List U8) (span : Span)
-    (r : Result (core.result.Result Expr Diagnostic)) : Prop :=
+    (r : Result (core.result.Result ParsedTree Diagnostic)) : Prop :=
   (41 < s.val.length ∨ 38 < a.length ∨ 38 < b.length →
     Diagnosis r span (toStr "INVALID_VALUE") (toStr "")) ∧
   (s.val.length ≤ 41 → a.length ≤ 38 → b.length ≤ 38 → ¬ Fits 38 (meaning a b) →
     Diagnosis r span (toStr "NUMBER_OVERFLOW") (toStr "DMN-1.6/numeric-semantics")) ∧
-  (Admitted s a b → ∃ n, r = .ok (.Ok (leaf span n)) ∧ Holds (RestatementView.stored n) (meaning a b) ∧ (RestatementView.stored n).2 = .Ok () ∧
+  (Admitted s a b → ∃ n, r = .ok (.Ok ⟨leaf span n, alloc.vec.Vec.new _⟩) ∧ Holds (RestatementView.stored n) (meaning a b) ∧ (RestatementView.stored n).2 = .Ok () ∧
     RestatementView.IsNarrow n ∧
     Spelled s (leaf span n) (toStr "evaluate") (.ok (meaning a b)))
 
@@ -98,7 +98,7 @@ theorem parse (lookup : Lookup) (pop : Pops) (tok : ArithmeticLiteral.Token s a 
     (cb : Slice AtomExtract.host_callbacks.ValidHostFunction) : Parsed s a b span (parse_declared s table names shapes cb) := by
   let start := initial s table names shapes cb
   have stream : Rest names start [⟨.Number s, span⟩, ⟨.Eof, last⟩] := by
-    refine ⟨rfl, rfl, sc.tokens, ⟨⟨.Eof, last⟩, ?_, rfl⟩, rfl, rfl, rfl⟩
+    refine ⟨rfl, rfl, sc.tokens, ⟨⟨.Eof, last⟩, ?_, rfl⟩, rfl, rfl, rfl, rfl, rfl⟩
     change table.tokens.val.getLast? = _
     rw [sc.tokens]
     rfl
@@ -118,7 +118,7 @@ theorem parse (lookup : Lookup) (pop : Pops) (tok : ArithmeticLiteral.Token s a 
     obtain ⟨n, ok, value, domain, narrow, spelled⟩ := good admitted
     let q := { start with cursor := i, leading_groups := false }
     have rest : Rest names q [⟨.Eof, last⟩] := by
-      refine ⟨rfl, rfl, ?_, stream.ending, rfl, rfl, rfl⟩
+      refine ⟨rfl, rfl, ?_, stream.ending, rfl, rfl, rfl, rfl, rfl⟩
       change table.tokens.val.drop i.val = _
       rw [sc.tokens, next]
       rfl

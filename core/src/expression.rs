@@ -4,15 +4,27 @@ use crate::{
     host_callbacks::ValidHostFunction,
     logic_truth::LogicalOp,
     syntax::{
-        Arguments, Builtin, CalleeKind, ContextEntry, Conversion, Expr, ExprKind, FilterMode,
-        IterationKind as SyntaxIterationKind, NamedForms, Op, SourceType,
+        Arguments, Bracket, Builtin, CalleeKind, ContextEntry, Conversion, Expr, ExprKind,
+        FilterMode, IterationKind as SyntaxIterationKind, NamedForms, Op, ParsedTree, SourceType,
     },
 };
 
 #[derive(Clone, Copy)]
 pub struct Expression<'a> {
     node: &'a Expr,
+    view: View<'a>,
+}
+
+#[derive(Clone, Copy)]
+struct View<'a> {
+    brackets: &'a [Bracket],
     callbacks: &'a [ValidHostFunction],
+}
+
+impl<'a> View<'a> {
+    fn expression(self, node: &'a Expr) -> Expression<'a> {
+        Expression { node, view: self }
+    }
 }
 
 #[non_exhaustive]
@@ -23,6 +35,10 @@ pub enum ExpressionKind<'a> {
     String(&'a str),
     Input(&'a str),
     Local,
+    RowName {
+        name: &'a str,
+        outer: Option<Expression<'a>>,
+    },
     Member {
         target: Expression<'a>,
         name: &'a str,
@@ -92,13 +108,13 @@ pub enum IterationKind {
 #[derive(Clone, Copy)]
 pub struct ListLiteral<'a> {
     items: &'a [Expr],
-    callbacks: &'a [ValidHostFunction],
+    view: View<'a>,
 }
 
 #[derive(Clone, Copy)]
 pub struct ContextLiteral<'a> {
     entries: &'a [ContextEntry],
-    callbacks: &'a [ValidHostFunction],
+    view: View<'a>,
 }
 
 pub struct ContextLiteralEntry<'a> {
@@ -110,7 +126,7 @@ pub struct ContextLiteralEntry<'a> {
 pub struct Call<'a> {
     callee: CallTarget<'a>,
     arguments: &'a Arguments,
-    callbacks: &'a [ValidHostFunction],
+    view: View<'a>,
 }
 
 #[derive(Clone, Copy)]
@@ -135,8 +151,12 @@ pub struct Argument<'a> {
 }
 
 impl<'a> Expression<'a> {
-    pub(crate) fn new(node: &'a Expr, callbacks: &'a [ValidHostFunction]) -> Self {
-        Self { node, callbacks }
+    pub(crate) fn new(tree: &'a ParsedTree, callbacks: &'a [ValidHostFunction]) -> Self {
+        View {
+            brackets: &tree.brackets,
+            callbacks,
+        }
+        .expression(&tree.root)
     }
 
     pub fn span(self) -> Span {
@@ -144,12 +164,12 @@ impl<'a> Expression<'a> {
     }
 
     pub fn kind(self) -> ExpressionKind<'a> {
-        let child = |node| Self::new(node, self.callbacks);
+        let child = |node| self.view.expression(node);
         let call = |callee, arguments| {
             ExpressionKind::Call(Call {
                 callee,
                 arguments,
-                callbacks: self.callbacks,
+                view: self.view,
             })
         };
         match &self.node.kind {
@@ -163,13 +183,29 @@ impl<'a> Expression<'a> {
                 target: child(target),
                 name,
             },
-            ExprKind::Filter(target, index, FilterMode::Index) => ExpressionKind::Index {
-                target: child(target),
-                index: child(index),
-            },
-            ExprKind::Filter(target, condition, FilterMode::Predicate) => ExpressionKind::Filter {
-                target: child(target),
-                condition: child(condition),
+            ExprKind::RowName(name) => {
+                let outer = name.definition().map(child);
+                if name
+                    .next_row(self.view.brackets, Some(name.bracket))
+                    .is_some()
+                {
+                    ExpressionKind::RowName {
+                        name: &name.name,
+                        outer,
+                    }
+                } else {
+                    outer.expect("an index name has a value definition").kind()
+                }
+            }
+            ExprKind::Filter(target, selector, id) => match self.view.brackets[*id].mode {
+                FilterMode::Index => ExpressionKind::Index {
+                    target: child(target),
+                    index: child(selector),
+                },
+                FilterMode::Predicate => ExpressionKind::Filter {
+                    target: child(target),
+                    condition: child(selector),
+                },
             },
             ExprKind::Negate(operand) => ExpressionKind::Negate(child(operand)),
             ExprKind::Binary(operator, left, right) => ExpressionKind::Binary {
@@ -215,11 +251,11 @@ impl<'a> Expression<'a> {
             },
             ExprKind::List(items) => ExpressionKind::List(ListLiteral {
                 items,
-                callbacks: self.callbacks,
+                view: self.view,
             }),
             ExprKind::Context(entries) => ExpressionKind::Context(ContextLiteral {
                 entries,
-                callbacks: self.callbacks,
+                view: self.view,
             }),
             ExprKind::Function(_, body) => ExpressionKind::Function { body: child(body) },
             ExprKind::Builtin(builtin, arguments) => call(CallTarget::Builtin(*builtin), arguments),
@@ -227,7 +263,7 @@ impl<'a> Expression<'a> {
                 call(CallTarget::Conversion(*conversion), arguments)
             }
             ExprKind::Call(CalleeKind::Host(slot), arguments, _) => {
-                call(CallTarget::Host(&self.callbacks[*slot]), arguments)
+                call(CallTarget::Host(&self.view.callbacks[*slot]), arguments)
             }
             ExprKind::Call(CalleeKind::Function(_), arguments, name) => {
                 call(CallTarget::Defined(name), arguments)
@@ -258,7 +294,7 @@ impl<'a> ListLiteral<'a> {
     pub fn items(self) -> impl Iterator<Item = Expression<'a>> + 'a {
         self.items
             .iter()
-            .map(move |item| Expression::new(item, self.callbacks))
+            .map(move |item| self.view.expression(item))
     }
 }
 
@@ -266,7 +302,7 @@ impl<'a> ContextLiteral<'a> {
     pub fn entries(self) -> impl Iterator<Item = ContextLiteralEntry<'a>> + 'a {
         self.entries.iter().map(move |entry| ContextLiteralEntry {
             name: &entry.key,
-            value: Expression::new(&entry.value, self.callbacks),
+            value: self.view.expression(&entry.value),
         })
     }
 }
@@ -312,7 +348,7 @@ impl<'a> Call<'a> {
                 Argument {
                     name,
                     position,
-                    value: Expression::new(node, self.callbacks),
+                    value: self.view.expression(node),
                 }
             })
     }

@@ -9,7 +9,7 @@ import RangeDiagnostic
 namespace Feelite.IndexPublic
 
 open Aeneas Aeneas.Std RestatementView
-open OutcomeCall.syntax.ast (Expr)
+open OutcomeCall.syntax.ast (Expr ParsedTree)
 open PowerBudgetExtract (Polls)
 open PowerBudgetExtract.eval.state (Evaluation)
 open PowerBudgetExtract.evaluation_context (EvaluationContext)
@@ -19,7 +19,7 @@ open ProgramExtract.program (Program)
 open ProgramExtract.environment (PreparedInput PreparedInputData EvaluationLimits)
 open ProgramProof (Inputs read start mark limitsOf Reports ReportsUnder reportsUnder_mark RangeReport OutsideRange Explains explains)
 open OrderingEvaluation (Key OperandShape SharedCopy matchesEnv readName Reads missing)
-open IndexLowering (SelectorScopePop)
+open IndexLowering (IndexShape SelectorScopePop)
 open IndexPreparedRun (SelectionContent ExecutionReturns OperandReturns CopyOutcome ReadOutcome selectedReturns afterSteps rejectedStep)
 open DecimalStorage (Fits)
 open OutcomeCall.Index.eval (evaluate_host_aware_from_state)
@@ -157,7 +157,7 @@ theorem invalid (d : Diagnostic) (bad : Program.evaluate_prepared p input =
     ProgramExtract.Tuple.Insts.CoreOpsFunctionFnOnceTupleDiagnosticValueEvaluationError.call_once,
     ProgramExtract.outcome.ValueEvaluationError.Diagnostic.constructor, bind_tc_ok]
 
-def InputsAt (data : PreparedInputData) {root : Expr}
+def InputsAt (data : PreparedInputData) {root : ParsedTree}
     (f : IndexPreparedRun.Form root) (arg sel : Outcome Value) : Prop :=
   OrderingEvaluation.Leaf (some data.slots) f.receiver arg ∧
   ∀ items, arg = .Ok (.List items) → OrderingEvaluation.Leaf (some data.slots) f.query sel
@@ -368,7 +368,7 @@ private theorem leaf_allowed {inputs : Option OrderingEvaluation.Slots} {e : Exp
   | host _ _ _ value _ _ _ => cases value <;> trivial
   | _ => trivial
 
-private theorem result_allowed {root : Expr} (f : IndexPreparedRun.Form root)
+private theorem result_allowed {root : ParsedTree} (f : IndexPreparedRun.Form root)
     (arg sel : Outcome Value) (inputs : InputsAt data f arg sel) : Allowed (f.result sel arg) := by
   cases arg with
   | Err e => exact leaf_allowed inputs.1
@@ -393,7 +393,7 @@ def preparedState (i : Inputs p) (data : PreparedInputData) (ctx : EvaluationCon
   {start i ctx limits with input := some data.slots}
 
 def selectedOutcome (i : Inputs p) (data : PreparedInputData) (ctx : EvaluationContext)
-    (limits : EvaluationLimits) {root : Expr} (f : IndexPreparedRun.Form root) (arg sel : Outcome Value) :
+    (limits : EvaluationLimits) {root : ParsedTree} (f : IndexPreparedRun.Form root) (arg sel : Outcome Value) :
     Outcome Value :=
   (afterSteps (preparedState i data ctx limits) limits.steps (f.steps arg sel) (f.result sel arg)).1
 
@@ -416,7 +416,7 @@ def Checks.context_selected : Prop :=
     (_text : PowerDiagnostics.Text) (_calls : IntegerBoundary.Calls)
     (_pop : SelectorScopePop) (_itemsPop : IndexPreparedRun.ReceiverPop)
     (i : Inputs p) (_ready : Prepared p input data) (_empty : EmptyMap p)
-    (root : Expr) (f : IndexPreparedRun.Form root) (arg sel : Outcome Value) (_inputs : InputsAt data f arg sel)
+    (root : ParsedTree) (f : IndexPreparedRun.Form root) (arg sel : Outcome Value) (_inputs : InputsAt data f arg sel)
     (right : OperandShape) (_rightKind : f.query.kind = right.kind)
     (_receiverFits : IndexPreparedRun.FitsHostSlot f.receiver) (_selectorFits : IndexPreparedRun.FitsHostSlot f.query)
     (_built : LinearProgram.lower root = .ok p.program)
@@ -437,15 +437,15 @@ theorem context_selected : Checks.context_selected := by
   refine ⟨limits, configured, ?_⟩
   let s := preparedState i data ctx limits
   have compiled := built
-  rw [IndexLowering.lowering_effect lib.shared pop root f.receiver f.query left right f.kind leftKind rightKind] at compiled
+  rw [IndexLowering.lowering_effect lib.shared pop root f.receiver f.selector left right f.kind leftKind rightKind] at compiled
   obtain ⟨usedLeft, leftCopy, remaining⟩ := NumberStorageProof.bind_returned compiled
   obtain ⟨usedRight, rightCopy, assembled⟩ := NumberStorageProof.bind_returned remaining
-  have code : p.program = IndexLowering.program root f.receiver f.query usedLeft usedRight :=
+  have code : p.program = IndexLowering.program root.root f.receiver f.query usedLeft usedRight :=
     (Result.ok_injective assembled).symm
   cases reply with
   | true =>
     obtain ⟨env, bound, same⟩ := ready.same
-    have stopped := IndexPreparedRun.cancelled s limits.steps root f.receiver f.query usedLeft usedRight polled
+    have stopped := IndexPreparedRun.cancelled s limits.steps root.root f.receiver f.query usedLeft usedRight polled
     rw [← code] at stopped
     have observed : evaluate.answer.observed Polls.fixed s p.program limits.steps = .ok (.Err (.Runtime .Cancelled), s) := by
       simpa only [evaluate.answer.observed_fixed] using stopped
@@ -491,7 +491,7 @@ def Checks.basic_selected : Prop :=
     (_pop : SelectorScopePop) (_itemsPop : IndexPreparedRun.ReceiverPop)
     (i : Inputs p) (_ready : Prepared p input data) (_empty : EmptyMap p)
     (_unset : Unset) (_view : Viewed (none : Option CancellationSignal)) (_heap : ∃ a, DefaultStorage = .ok a)
-    (root : Expr) (f : IndexPreparedRun.Form root) (arg sel : Outcome Value) (_inputs : InputsAt data f arg sel)
+    (root : ParsedTree) (f : IndexPreparedRun.Form root) (arg sel : Outcome Value) (_inputs : InputsAt data f arg sel)
     (right : OperandShape) (_rightKind : f.query.kind = right.kind)
     (_receiverFits : IndexPreparedRun.FitsHostSlot f.receiver) (_selectorFits : IndexPreparedRun.FitsHostSlot f.query)
     (_built : LinearProgram.lower root = .ok p.program),
@@ -518,7 +518,7 @@ def Checks.host_selected : Prop :=
     (_pop : SelectorScopePop) (_itemsPop : IndexPreparedRun.ReceiverPop)
     (i : Inputs p) (_ready : Prepared p input data) (_empty : EmptyMap p)
     (_unset : Unset) (_view : Viewed (none : Option CancellationSignal)) (_heap : ∃ a, DefaultStorage = .ok a)
-    (root : Expr) (f : IndexPreparedRun.Form root)
+    (root : ParsedTree) (f : IndexPreparedRun.Form root)
     (right : OperandShape) (_rightKind : f.query.kind = right.kind)
     (k j : Usize) (x y : Key) (a b : Str) (lhs rhs : Option Value)
     (_kind : f.receiver.kind = .Host k x) (_named : readName x = .ok a) (_leftRead : OrderingEvaluation.Reads (some data.slots) k lhs)
@@ -565,8 +565,8 @@ def Checks.index : Prop :=
     (_itemsPop : IndexPreparedRun.ReceiverPop)
     (i : Inputs p) (_ready : Prepared p input data) (_empty : EmptyMap p)
     (_unset : Unset) (_view : Viewed (none : Option CancellationSignal)) (_heap : ∃ a, DefaultStorage = .ok a)
-    (root l r : Expr) (slot : Usize) (key : Key) (spelling : Str) (items : Collection Value) (n : Number)
-    (_form : root.kind = .Filter l r .Index) (_lhs : l.kind = .Host slot key) (_rhs : r.kind = .Number n)
+    (root : ParsedTree) (l r : Expr) (slot : Usize) (key : Key) (spelling : Str) (items : Collection Value) (n : Number)
+    (_form : IndexShape root l r) (_lhs : l.kind = .Host slot key) (_rhs : r.kind = .Number n)
     (_built : LinearProgram.lower root = .ok p.program) (_fit : slot.val ≤ U32.max)
     (_named : readName key = .ok spelling) (_found : OrderingEvaluation.Reads (some data.slots) slot (some (.List items))),
     let selected := IndexOperand.answer r (toStr "[") (IndexOperand.rows items).val (.Number n)
@@ -583,27 +583,32 @@ theorem index : Checks.index := by
   dsimp only
   intro copy reads selectedCopy selectedRead
   let f : IndexPreparedRun.Form root := ⟨l, r, form⟩
+  have query : f.query.kind = .Number n := form.query_number n rhs
   let arg : Outcome Value := .Ok (.List items)
   let sel : Outcome Value := .Ok (.Number n)
   have inputs : InputsAt data f arg sel :=
-    ⟨.host slot key spelling (some (.List items)) lhs named found, fun _ _ => .number n rhs⟩
+    ⟨.host slot key spelling (some (.List items)) lhs named found, fun _ _ => .number n query⟩
   have leftFit : IndexPreparedRun.FitsHostSlot l := by
     intro j k kind
     rw [lhs] at kind
     cases kind
     exact fit
-  have rightFit : IndexPreparedRun.FitsHostSlot r := by intro j k kind; rw [rhs] at kind; cases kind
+  have rightFit : IndexPreparedRun.FitsHostSlot f.query := by
+    intro j k kind
+    rw [query] at kind
+    cases kind
   have content : SelectionContent f arg sel := by
     refine ⟨trivial, ?_⟩
     intro xs same
     exact ⟨copy, reads, selectedCopy⟩
   obtain ⟨ctx, limits, made, configured, full⟩ :=
     basic_selected take lib pub text calls pop itemsPop i ready empty unset view heap root f
-      arg sel inputs (.number n) rhs leftFit rightFit built content selectedRead
+      arg sel inputs (.number n) query leftFit rightFit built content selectedRead
   have equation : ExecutionReturns p.program f arg sel =
       (ExactStack.constantReturns p.program.constants.val 0 ∧ selectedReturns (f.result sel arg)) := by
-    unfold ExecutionReturns OperandReturns f arg sel
-    simp only [lhs, rhs, selectedReturns, true_and, core.result.Result.Ok.injEq, Value.List.injEq]
+    unfold ExecutionReturns OperandReturns
+    simp only [show f.receiver.kind = .Host slot key from lhs, query, arg, selectedReturns,
+      true_and, core.result.Result.Ok.injEq, Value.List.injEq]
     apply propext
     constructor
     · intro h
@@ -639,8 +644,8 @@ theorem literal_singleton (take : ProgramProof.SlotsTake)
     (scopePop : SelectorScopePop) (itemsPop : IndexPreparedRun.ReceiverPop)
     (i : Inputs p) (unset : Unset) (view : Viewed (none : Option CancellationSignal))
     (heap : ∃ a, DefaultStorage = .ok a)
-    (root receiver child query : Expr) (b : Bool) (n : Number)
-    (form : root.kind = .Filter receiver query .Index)
+    (root : ParsedTree) (receiver child query : Expr) (b : Bool) (n : Number)
+    (form : IndexShape root receiver query)
     (list : receiver.kind = .List (alloc.vec.Vec.from [child] (by simp; scalar_tac)))
     (boolean : child.kind = .Boolean b) (number : query.kind = .Number n)
     (one : RestatementView.value (stored n).1 = 1)
@@ -652,7 +657,7 @@ theorem literal_singleton (take : ProgramProof.SlotsTake)
       limitsOf p.environment = .ok limits ∧
       LinearIndexExtract.core.mem.size_of (CollectionBacking Value) = .ok header ∧
       LinearIndexExtract.core.mem.size_of Value = .ok width ∧
-      let result := IndexLiteralRun.result (start i ctx limits) limits.steps root receiver child b header width
+      let result := IndexLiteralRun.result (start i ctx limits) limits.steps root.root receiver child b header width
       ((∃ final, result = .ok (.Ok (.Boolean b), final)) ∧
         Run returns (Program.evaluate p) (· = .Ok (.Value (.Boolean b))) ∧
         Run returns (Program.evaluate_value p) (· = .Ok (.Boolean b))) ∨
@@ -675,19 +680,19 @@ theorem literal_singleton (take : ProgramProof.SlotsTake)
     exact copies.resolve_left id
   have same := OperandShape.number.inj ((IndexLowering.shapeRun (.number n) content).1 _ copyResult)
   subst used
-  have shape : p.program = IndexLowering.singletonProgram root receiver child query b n :=
+  have shape : p.program = IndexLowering.singletonProgram root.root receiver child query b n :=
     (Result.ok_injective lowered).symm
   have origin : p.program.origin.operation.text p.program = .ok (toStr "[") := by rw [shape]; rfl
   obtain ⟨header, width, backing, element, ran⟩ := IndexLiteralRun.singleton lib collections ints text itemsPop s
-    limits.steps root receiver child query b n one copied reads active
+    limits.steps root.root receiver child query b n one copied reads active
   refine ⟨ctx, limits, header, width, made, configured, backing, element, ?_⟩
   have observed : evaluate.answer.observed Polls.fixed s p.program limits.steps =
-      IndexLiteralRun.result s limits.steps root receiver child b header width := by
+      IndexLiteralRun.result s limits.steps root.root receiver child b header width := by
     rw [evaluate.answer.observed_fixed, shape]
     exact ran
   have link := ProgramProof.returned (take ProgramProof.emptyWideSlots) Polls.fixed p i ctx limits configured
   rw [ProgramProof.fixed_program] at link
-  rcases literal_outcome s limits.steps root receiver child b header width with good | bad
+  rcases literal_outcome s limits.steps root.root receiver child b header width with good | bad
   · obtain ⟨final, value, warnings⟩ := good
     rw [value] at observed
     have valid : validate (.Boolean b) p.program.origin.span (toStr "[") = .ok (.Ok ()) := by

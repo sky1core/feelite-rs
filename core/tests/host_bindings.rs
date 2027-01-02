@@ -122,7 +122,8 @@ fn prepared_input_is_bound_to_the_exact_environment() {
 #[test]
 fn rejects_invalid_declarations_and_undeclared_or_duplicate_input() {
     assert!(Environment::new(["한글"]).is_ok());
-    for name in ["item", "sum", "false", "two words", "한 글"] {
+    assert!(Environment::new(["item"]).is_ok());
+    for name in ["sum", "false", "two words", "한 글"] {
         assert!(matches!(
             Environment::new([name]),
             Err(BindingError::InvalidDeclaration)

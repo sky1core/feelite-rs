@@ -42,7 +42,7 @@ def Checks.context : Prop :=
   ProgramProof.SlotsTake →
   Projection → PowerDiagnostics.Text →
   ∀ (p : Program) (i : Inputs p) (root : Expr) (n : Number),
-    root.kind = .Number n → LinearProgram.lower root = .ok p.program → Classified (RestatementView.stored n) →
+    root.kind = .Number n → LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok p.program → Classified (RestatementView.stored n) →
     (RestatementView.stored n).2 = .Ok () →
     ∀ (ctx : EvaluationContext) (reply : Bool), EvaluationContext.is_cancelled ctx = .ok reply →
     ∃ limits, limitsOf p.environment = .ok limits ∧
@@ -134,7 +134,7 @@ theorem returned
     (projection : Projection) (text : PowerDiagnostics.Text)
     (unset : Unset) (view : Viewed (none : Option CancellationSignal))
     (heap : ∃ a, DefaultStorage = .ok a) (p : Program) (i : Inputs p) (root : Expr) (n : Number)
-    (kind : root.kind = .Number n) (lowered : LinearProgram.lower root = .ok p.program)
+    (kind : root.kind = .Number n) (lowered : LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok p.program)
     (classified : Classified (RestatementView.stored n)) (ok : (RestatementView.stored n).2 = .Ok ())
     (narrow : RestatementView.IsNarrow n) :
     Returned p i.source.source_id root.span n := by

@@ -19,7 +19,7 @@ const NAME_CASES: &[NameCase] = &[
     ("a\u{b7}b", YES, None, None),
     ("名\u{661}", YES, None, None),
     ("if", YES, NO, NO),
-    ("item", YES, YES, NO),
+    ("item", YES, YES, YES),
     ("sum", YES, YES, NO),
     ("", NO, NO, NO),
     ("1a", NO, NO, NO),

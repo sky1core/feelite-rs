@@ -34,7 +34,7 @@ inductive Call (p : Program) (a : PreparedInput) (xs : Collection Value) (r l : 
   | bound (env : Environment) (data : PreparedInputData)
       (slot : Usize) (hostKey : Key) (label : Str)
       (root : r.kind = .Builtin function (unaryArgs l))
-      (compiled : LinearProgram.lower r = .ok p.program)
+      (compiled : LinearProgram.lower ⟨r, alloc.vec.Vec.new _⟩ = .ok p.program)
       (host : l.kind = .Host slot hostKey) (fits : SlotFits slot) (named : readName hostKey = .ok label)
       (declared : p.environment = some env) (loaded : read a.backing = .ok data)
       (same : matchesEnv env data = .ok true) (found : fetch data.slots slot = .ok (some (.List xs)))
