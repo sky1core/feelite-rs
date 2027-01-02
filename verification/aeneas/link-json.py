@@ -64,5 +64,4 @@ open feelite RenderExtract
 text = text.replace("core.char.methods.Char.codepoint", "codepoint")
 text = re.sub(r"(?<![.\w])number\.(?=(?:Number|decimal_text)\b)", "feelite.number.", text)
 text = re.sub(r"(?<![.\w])value\.(?=(?:Value|Collection|Entry)\b)", "RenderExtract.value.", text)
-text = text.replace("← value.ValueLayout.check_size", "← JsonExtract.value.ValueLayout.check_size")
 output.write_text(text)

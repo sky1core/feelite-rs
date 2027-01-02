@@ -73,6 +73,15 @@ written("""axiom number.decimal_text.render_public
 """, "")
 written("axiom eval.state.Evaluation : Type",
         "abbrev eval.state.Evaluation := PowerBudgetExtract.eval.state.Evaluation")
+written("""axiom eval.state.Evaluation.memory_remaining
+  : eval.state.Evaluation → Result Std.Usize""",
+        "abbrev eval.state.Evaluation.memory_remaining := BinaryExtract.eval.state.Evaluation.impl.memory_remaining")
+written("""axiom eval.state.Evaluation.spend_memory
+  :
+  eval.state.Evaluation → diagnostic.Span → Str → Std.Usize → Result
+    ((core.result.Result Unit eval.failure.EvaluationFailure) ×
+    eval.state.Evaluation)""",
+        "abbrev eval.state.Evaluation.spend_memory := BinaryExtract.eval.state.Evaluation.spend_memory")
 written("""axiom eval.account_data
   :
   eval.state.Evaluation → diagnostic.Span → Str → Std.Usize → Result

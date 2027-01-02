@@ -18,7 +18,8 @@ open BinaryExtract.eval (operate_binary)
 open LinearExactExtract.eval.source_eval (evaluate)
 open BinaryArithmetic (kind divisionKernel)
 open OperandCall.value (Value)
-open PowerBudgetExtract.eval.state (Evaluation MAX_OPERATION_UNITS)
+open PowerBudgetExtract.eval.state (Evaluation)
+open ProgramExtract.environment (EvaluationLimits)
 open PowerDiagnostics (Text numeric overflow)
 open BoundaryDivisionProof (fitsQuotient)
 open BoundaryFinalStatementTypes (OperandSearch operand_of_search)
@@ -44,11 +45,11 @@ def Checks.result : Prop :=
   ProgramTake → ∀ (_division : feelite.Feelite.DivisionCorePremises.Contracts)
     (_digits : PublicClassificationPremises.StorageContracts DecimalClassificationProved.Calls True)
     (_text : Text) (_projection : Projection)
-    (p : Program) (i : Inputs p) (ctx : EvaluationContext) (n : Usize)
-    (_cost : MAX_OPERATION_UNITS = .ok n)
+    (p : Program) (i : Inputs p) (ctx : EvaluationContext) (limits : EvaluationLimits)
+    (_configured : limitsOf p.environment = .ok limits)
     (e l r : Expr) (a b : Number) (polls : Polls)
     (_scale : (scaleOf p.environment).val ≤ 38)
-    (_compiled : LinearProgram.lower e = .ok p.program)
+    (_compiled : LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program)
     (_root : e.kind = .Binary .Divide l r)
     (_lhs : l.kind = .Number a) (_rhs : r.kind = .Number b)
     (_entered : polls ctx = .ok false),
@@ -58,10 +59,13 @@ def Checks.result : Prop :=
       BoundaryCallerPremises.OkOrElsePremise @feelite.core.option.Option.ok_or_else ∧
       (∀ w, SumBoundary.storageChoice d = .ok (some (.Wide w)) → WideNewValue ∧ WideCopyValue)) →
     (∀ d w, kernel = .ok (.Ok d) → SumBoundary.storageChoice d = .ok (some (.Wide w)) → WideReads) →
-    Run (ConstantReturns p 0 ∧ ConstantReturns p 1 ∧
-      (∀ d, kernel = .ok (.Ok d) → SumBoundary.StorageReturnsAt (start i ctx n).wide_slots d))
-      (Program.evaluate_with_context.observed polls p none ctx)
-      (fun r => Full p i a b (.ok r))
+    let out := Program.evaluate_with_context.observed polls p none ctx
+    match Usize.checked_sub limits.steps 1#usize with
+    | none => out = .ok (.Err (.Diagnostic (mark i.source.source_id (ExactStack.limit e.span (toStr "/")))))
+    | some _ =>
+      Run (ConstantReturns p 0 ∧ ConstantReturns p 1 ∧
+        (∀ d, kernel = .ok (.Ok d) → SumBoundary.StorageReturnsAt (start i ctx limits).wide_slots d))
+        out (fun r => Full p i a b (.ok r))
 
 private theorem division_body (s : Evaluation) (span : Span) (a b : Number)
     (r : feelite.Feelite.DivisionSpec.RawDivisionResult)
@@ -86,19 +90,23 @@ private theorem division_body (s : Evaluation) (span : Span) (a b : Number)
   rfl
 
 theorem result : Checks.result := by
-  intro take division digits text projection p i ctx n cost e l r a b polls scale compiled root lhs rhs entered
+  intro take division digits text projection p i ctx limits configured e l r a b polls scale compiled root lhs rhs entered
     inputReads kernel library outputReads
-  let s := start i ctx n
+  let s := start i ctx limits
   let op := toStr "/"
   let out := Program.evaluate_with_context.observed polls p none ctx
   let q := value (stored a) / value (stored b)
+  cases charged : Usize.checked_sub limits.steps 1#usize
+  · exact (returned take polls p i ctx limits configured).2.2.1 _
+      (step_refused text p i ctx limits polls e l r .Divide op a b compiled root lhs rhs rfl entered charged)
+  rename_i leftSteps
   have selected : kind s = mode p := rfl
   have reads : WideReads ∨ IsNarrow a ∧ IsNarrow b :=
     inputReads.elim .inr (fun wide => .inl wide.1)
   have copies : IsNarrow a ∧ IsNarrow b ∨ RestatementView.WideCopyValue :=
     inputReads.imp id And.right
-  obtain ⟨code, rawModel⟩ := compiled_binary_answer polls s p e l r .Divide op a b compiled root lhs rhs
-    rfl entered copies
+  obtain ⟨code, rawModel⟩ := compiled_binary_answer polls s limits.steps leftSteps p e l r .Divide op a b compiled root lhs rhs
+    rfl entered charged copies
   have site : p.program.origin.operation.text p.program = .ok op := by rw [code]; rfl
   let span := p.program.origin.span
   have originSpan : span = e.span := by rw [show span = p.program.origin.span from rfl, code]; rfl
@@ -110,7 +118,7 @@ theorem result : Checks.result := by
         .ok (.Err (numeric span op diagnostic message), s)) :
       ∃ d, Reports d op i.source.source_id span diagnostic ∧ d.message = message ∧
         out = .ok (.Ok (.NullWithError d)) := by
-    have delivery := deliver_numeric text projection p i ctx n take cost polls s cleaned op site
+    have delivery := deliver_numeric text projection p i ctx limits take configured polls s cleaned op site
       (fun reply => reply = .Err (numeric span op diagnostic message))
       (fun reply same => by rw [same, rawModel, ← originSpan]; exact run)
     exact delivery.1 rfl
@@ -244,7 +252,7 @@ theorem result : Checks.result := by
       dsimp only at same
       subst reply
       let final := { s with wide_slots := slots }
-      have engine : evaluate.answer.observed polls s p.program = .ok (.Ok (.Number num), final) := by
+      have engine : evaluate.answer.observed polls s p.program limits.steps = .ok (.Ok (.Number num), final) := by
         rw [rawModel]
         change Std.bind (feelite.eval.numeric.store_exact emptyWideSlots span op d) _ = _
         rw [run, Std.bind_ok]
@@ -258,7 +266,7 @@ theorem result : Checks.result := by
         cases choice with
         | Narrow _ => exact .inr (number ▸ trivial)
         | Wide w => exact .inl (outputReads d w computedP selectedStorage)
-      have delivery := deliver_numeric text projection p i ctx n take cost polls final cleaned op site
+      have delivery := deliver_numeric text projection p i ctx limits take configured polls final cleaned op site
         (fun reply => reply = .Ok (.Number num)) (fun reply eq => eq.symm ▸ engine)
       have publish := delivery.2 rfl held readable
       by_cases fitsPublic : Fits 38 rational
@@ -276,7 +284,7 @@ theorem result : Checks.result := by
              fun no => (no fitted).elim⟩⟩⟩
     refine ⟨?_, ?_⟩
     · intro answer ran
-      obtain ⟨r, observed⟩ := engine_of_returned take p i ctx n cost polls ran
+      obtain ⟨r, observed⟩ := engine_of_returned take p i ctx limits configured polls ran
       rw [rawModel] at observed
       obtain ⟨saved, returned, _⟩ := NumberStorageProof.bind_returned observed
       obtain ⟨other, known, published⟩ := publish_result saved returned (storage.1 saved returned)

@@ -7,36 +7,42 @@
     "Feelite.ProgramModulo.basic": [
       "Feelite.ProgramProof.ConstantReturns",
       "Feelite.ProgramModulo.Stores",
-      "Feelite.ProgramModulo.BothReturning"
+      "Feelite.ProgramModulo.BothReturning",
+      "Feelite.ScalarEvaluation.twoLimit"
     ],
     "Feelite.ProgramModulo.basicFromWords": [
       "Feelite.ProgramProof.ConstantReturns",
       "Feelite.ProgramModulo.Stores",
-      "Feelite.ProgramModulo.BothReturning"
+      "Feelite.ProgramModulo.BothReturning",
+      "Feelite.ScalarEvaluation.twoLimit"
     ],
     "Feelite.ProgramModulo.context": [
       "Feelite.ProgramProof.ConstantReturns",
       "Feelite.RestatementView.Run",
       "Feelite.ProgramModulo.Stores",
-      "Feelite.ProgramModulo.FullAt"
+      "Feelite.ProgramModulo.FullAt",
+      "Feelite.ScalarEvaluation.twoLimit"
     ],
     "Feelite.ProgramModulo.contextFromWords": [
       "Feelite.ProgramProof.ConstantReturns",
       "Feelite.RestatementView.Run",
       "Feelite.ProgramModulo.Stores",
-      "Feelite.ProgramModulo.FullAt"
+      "Feelite.ProgramModulo.FullAt",
+      "Feelite.ScalarEvaluation.twoLimit"
     ],
     "Feelite.ProgramModulo.observed": [
       "Feelite.ProgramProof.ConstantReturns",
       "Feelite.RestatementView.Run",
       "Feelite.ProgramModulo.Stores",
-      "Feelite.ProgramModulo.FullAt"
+      "Feelite.ProgramModulo.FullAt",
+      "Feelite.ScalarEvaluation.twoLimit"
     ],
     "Feelite.ProgramModulo.observedFromWords": [
       "Feelite.ProgramProof.ConstantReturns",
       "Feelite.RestatementView.Run",
       "Feelite.ProgramModulo.Stores",
-      "Feelite.ProgramModulo.FullAt"
+      "Feelite.ProgramModulo.FullAt",
+      "Feelite.ScalarEvaluation.twoLimit"
     ],
     "Feelite.ScalarEvaluation.admission": [
       "Feelite.ScalarEvaluation.Admitted"
@@ -44,47 +50,55 @@
     "Feelite.ScalarEvaluation.basic": [
       "Feelite.ProgramProof.ConstantReturns",
       "Feelite.ScalarEvaluation.DivisionStorage",
-      "Feelite.ScalarEvaluation.DivisionBoth"
+      "Feelite.ScalarEvaluation.DivisionBoth",
+      "Feelite.ScalarEvaluation.twoLimit"
     ],
     "Feelite.ScalarEvaluation.basicFromWords": [
       "Feelite.ProgramProof.ConstantReturns",
       "Feelite.ScalarEvaluation.DivisionStorage",
-      "Feelite.ScalarEvaluation.DivisionBoth"
+      "Feelite.ScalarEvaluation.DivisionBoth",
+      "Feelite.ScalarEvaluation.twoLimit"
     ],
     "Feelite.ScalarEvaluation.bound": [
       "Feelite.ProgramProof.ConstantReturns",
       "Feelite.ScalarEvaluation.DivisionStorage",
-      "Feelite.ScalarEvaluation.DivisionBoth"
+      "Feelite.ScalarEvaluation.DivisionBoth",
+      "Feelite.ScalarEvaluation.twoLimit"
     ],
     "Feelite.ScalarEvaluation.boundFromWords": [
       "Feelite.ProgramProof.ConstantReturns",
       "Feelite.ScalarEvaluation.DivisionStorage",
-      "Feelite.ScalarEvaluation.DivisionBoth"
+      "Feelite.ScalarEvaluation.DivisionBoth",
+      "Feelite.ScalarEvaluation.twoLimit"
     ],
     "Feelite.ScalarEvaluation.context": [
       "Feelite.ProgramProof.ConstantReturns",
       "Feelite.RestatementView.Run",
       "Feelite.ScalarEvaluation.DivisionStorage",
-      "Feelite.ProgramDivision.FullAt"
+      "Feelite.ProgramDivision.FullAt",
+      "Feelite.ScalarEvaluation.twoLimit"
     ],
     "Feelite.ScalarEvaluation.contextFromWords": [
       "Feelite.ProgramProof.ConstantReturns",
       "Feelite.RestatementView.Run",
       "Feelite.ScalarEvaluation.DivisionStorage",
-      "Feelite.ProgramDivision.FullAt"
+      "Feelite.ProgramDivision.FullAt",
+      "Feelite.ScalarEvaluation.twoLimit"
     ],
     "Feelite.ScalarEvaluation.null_pair": [],
     "Feelite.ScalarEvaluation.observed": [
       "Feelite.ProgramProof.ConstantReturns",
       "Feelite.RestatementView.Run",
       "Feelite.ScalarEvaluation.DivisionStorage",
-      "Feelite.ProgramDivision.FullAt"
+      "Feelite.ProgramDivision.FullAt",
+      "Feelite.ScalarEvaluation.twoLimit"
     ],
     "Feelite.ScalarEvaluation.observedFromWords": [
       "Feelite.ProgramProof.ConstantReturns",
       "Feelite.RestatementView.Run",
       "Feelite.ScalarEvaluation.DivisionStorage",
-      "Feelite.ProgramDivision.FullAt"
+      "Feelite.ProgramDivision.FullAt",
+      "Feelite.ScalarEvaluation.twoLimit"
     ]
   },
   "kinds": {
@@ -143,7 +157,6 @@
       "LinearScalarExtract.syntax.names.Builtin.text",
       "OutcomeCall.eval.evaluate_host_aware_from_state.observed",
       "PowerBudgetExtract.eval.state.Evaluation.with_context",
-      "PowerBudgetExtract.eval.state.MAX_OPERATION_UNITS",
       "ProgramExtract.Tuple.Insts.CoreOpsFunctionFnOnceTupleDiagnosticValueEvaluationError.call_once",
       "ProgramExtract.Tuple.Insts.CoreOpsFunctionFnOnceTupleRuntimeFailureValueEvaluationError.call_once",
       "ProgramExtract.Tuple.Insts.CoreOpsFunctionFnOnceTupleShared0CancellationSignalBool.call_once",
@@ -152,9 +165,6 @@
       "ProgramExtract.diagnostic.Diagnostic.at_source",
       "ProgramExtract.environment.DivisionMode.Insts.CoreDefaultDefault.default",
       "ProgramExtract.eval.evaluate_host_aware",
-      "ProgramExtract.eval.evaluate_host_aware.closure.Insts.CoreOpsFunctionFnOnceTupleShared6EnvironmentDecimalScale.call_once",
-      "ProgramExtract.eval.evaluate_host_aware.closure_2.Insts.CoreOpsFunctionFnOnceTupleShared6EnvironmentDivisionMode.call_once",
-      "ProgramExtract.eval.evaluate_host_aware.closure_3.Insts.CoreOpsFunctionFnOnceTupleShared6EnvironmentShared7SliceValidHostFunction.call_once",
       "ProgramExtract.eval.evaluate_host_aware.observed",
       "ProgramExtract.evaluation_context.EvaluationContext.Insts.CoreDefaultDefault.default",
       "ProgramExtract.evaluation_context.EvaluationContext.is_cancelled",
@@ -182,7 +192,15 @@
       "feelite.eval.builtin_scalar.modulo",
       "feelite.eval.numeric.store_exact",
       "feelite.feelite_decnum.fixed_division.wide.divide_fixed",
-      "feelite.feelite_decnum.fixed_modulo.decimal_modulo"
+      "feelite.feelite_decnum.fixed_modulo.decimal_modulo",
+      "Feelite.ProgramProof.limitsOf",
+      "ProgramExtract.eval.state.Evaluation.start.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared0EnvironmentDecimalScale.call_once",
+      "ProgramExtract.environment.Environment.division_mode",
+      "ProgramExtract.environment.Environment.callbacks",
+      "ProgramExtract.eval.state.Evaluation.start",
+      "ProgramExtract.eval.state.Evaluation.start.closure.Insts.CoreOpsFunctionFnOnceTupleShared0EnvironmentEvaluationLimits.call_once",
+      "ProgramExtract.environment.Environment.evaluation_limits",
+      "Feelite.ScalarEvaluation.twoLimit"
     ],
     "inductive": [
       "LinearScalarExtract.eval.linear.Instr"
@@ -224,7 +242,9 @@
       "feelite.Feelite.DivisionProof.divide_fixed_by_zero",
       "feelite.Feelite.DivisionProof.divide_fixed_exact_nonzero",
       "feelite.Feelite.DecimalModuloMapOrDischarged.complete",
-      "feelite.decimalModulo_holds"
+      "feelite.decimalModulo_holds",
+      "Feelite.ScheduledCallInstructions.guarded_refused",
+      "Feelite.ScalarRun.refuse_two"
     ]
   },
   "premises": {

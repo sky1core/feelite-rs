@@ -41,7 +41,7 @@ fn an_evaluator_reuses_the_memory_of_the_last_evaluation() {
     let outcome = evaluate(20);
     assert_eq!(ALLOCATIONS.get() - before, 0);
     assert!(
-        matches!(outcome, Ok(EvaluationOutcome::Value(value)) if value.to_json().unwrap() == b"42")
+        matches!(outcome, Ok(EvaluationOutcome::Value(value)) if value.to_json(usize::MAX).unwrap() == b"42")
     );
 }
 
@@ -57,7 +57,7 @@ fn a_fresh_evaluation_allocates_one_extra_slot_for_a_wide_intermediate() {
         let before = ALLOCATIONS.get();
         let result = program.evaluate_prepared_value(&input);
         let allocations = ALLOCATIONS.get() - before;
-        assert_eq!(result.unwrap().to_json().unwrap(), x.as_bytes());
+        assert_eq!(result.unwrap().to_json(usize::MAX).unwrap(), x.as_bytes());
         allocations
     });
     assert_eq!(wide, narrow + 1);
@@ -103,7 +103,11 @@ fn a_warmed_evaluator_reuses_wide_slots_across_consumers() {
             let EvaluationOutcome::Value(value) = result.unwrap() else {
                 panic!("{source}: expected a value");
             };
-            assert_eq!(value.to_json().unwrap(), expected.as_bytes(), "{source}");
+            assert_eq!(
+                value.to_json(usize::MAX).unwrap(),
+                expected.as_bytes(),
+                "{source}"
+            );
             allocations
         };
         for _ in 0..3 {
@@ -136,7 +140,7 @@ fn a_live_wide_value_survives_slot_rotation() {
         else {
             panic!("expected a list of numeric results");
         };
-        assert_eq!(value.to_json().unwrap(), expected.as_bytes());
+        assert_eq!(value.to_json(usize::MAX).unwrap(), expected.as_bytes());
     }
 }
 
@@ -166,7 +170,7 @@ fn a_warmed_evaluator_reuses_free_wide_slots_while_a_wide_value_is_live() {
         let EvaluationOutcome::Value(value) = result.unwrap() else {
             panic!("expected a numeric result");
         };
-        assert_eq!(value.to_json().unwrap(), expected.as_bytes());
+        assert_eq!(value.to_json(usize::MAX).unwrap(), expected.as_bytes());
         allocations
     };
     let narrow_allocations = evaluate(&narrow);

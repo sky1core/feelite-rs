@@ -56,7 +56,7 @@ open DivisionSpec (decimalValue exactValue FixedExactDecimal)
 open SquareRootStorageDecisionSpec (FiniteRoot)
 open RootOutcome (Outcome)
 open SampleVarianceMomentSpec (variance)
-open MeanQuotientRunSpec (Divisor)
+open SampleRatioCompose (Divisor)
 open DecimalStorage (Fits)
 open DecimalRootCaller (Returned overflow Classified)
 open SampleRatioCompose (onGrid)
@@ -151,7 +151,7 @@ private theorem kernelValue (d : FixedExactDecimal) : exactValue d = PublicClass
 theorem deviation (arithmetic : SampleRatioLeaves.Arithmetic)
     (domain : (PublicClassificationPremises.StorageContracts PublicClassificationPremises.Contracts True)) (span : Span) (op : Str)
     (scale : DecimalScale) (hs : scale.val ≤ 38)
-    {xs : List FixedExactDecimal} (v : VarianceNumerator) {n : Divisor} {d : U64}
+    {xs : List FixedExactDecimal} (v : VarianceNumerator) {n : Divisor} {d : U128}
     (encoded : DecimalVariance.Encoded xs v.words.slice n d v.exponent)
     {a b : ℕ} (hb : 0 < b)
     (square : (a : ℚ) / b * ((10 : ℚ) ^ (-(scale.val : ℤ))) ^ 2 = variance xs)

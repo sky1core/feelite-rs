@@ -27,7 +27,7 @@
     "Feelite.PrepareInput.initial",
     "Feelite.PrepareInput.insert_step",
     "Feelite.PrepareInput.listed_has_exact_slot",
-    "Feelite.PrepareInput.oversized_string",
+    "Feelite.PrepareInput.accepted_without_traversal",
     "Feelite.PrepareInput.prefix_result",
     "Feelite.PrepareInput.refuse_row",
     "Feelite.PrepareInput.reject_duplicate",

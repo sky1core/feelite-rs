@@ -101,12 +101,7 @@ pub(super) fn evaluate(
             };
             fixed_division(slots, span, name, [a, b], kind).map(Value::Number)
         }
-        _ => Err(issue(
-            span,
-            name,
-            "INVALID_ARGUMENT",
-            "this numeric argument does not accept null",
-        )),
+        _ => Ok(Value::Null),
     }
 }
 

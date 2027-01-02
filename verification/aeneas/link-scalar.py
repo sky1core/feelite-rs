@@ -56,8 +56,7 @@ def link(here, source, operand, output):
         raise ValueError("Unexpected evaluation failure type")
     names[failure] = "feelite." + failure
     for name in ("number.Number.absolute", "eval.builtin_scalar.fixed_division", "eval.builtin_scalar.modulo",
-                 "eval.builtin_scalar.parity", "eval.builtin_scalar.round", "eval.builtin_scalar.quantize_target",
-                 "eval.builtin_scalar.issue"):
+                 "eval.builtin_scalar.parity", "eval.builtin_scalar.round", "eval.builtin_scalar.quantize_target"):
         target = statement(domain[name]).replace("(«name» :", "(name :")
         expected = "axiom " + name + " : " + arrow_type(name, target)
         if " ".join(statement(raw[name]).split()) != expected:

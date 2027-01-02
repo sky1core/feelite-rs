@@ -18,7 +18,6 @@
       "JsonExtract.json_wire.Writer.quoted",
       "JsonExtract.json_wire.Writer.quoted_decimal",
       "JsonExtract.json_wire.Writer.quoted_loop",
-      "JsonExtract.value.ValueLayout.check_size",
       "RenderExtract.value.Value.layout",
       "feelite.number.Number.public_domain",
       "feelite.number.NarrowFlags.public_domain",
@@ -27,7 +26,10 @@
       "Feelite.RestatementView.stored",
       "feelite.number.Number.render_checked_digits",
       "feelite.number.decimal_text.PlainDecimal.as_bytes",
-      "feelite.number.decimal_text.render_number"
+      "feelite.number.decimal_text.render_number",
+      "Feelite.JsonPublic.Deliver",
+      "Feelite.JsonWire.effective",
+      "JsonExtract.json_wire.Writer.new"
     ],
     "inductive": [],
     "thm": [
@@ -41,19 +43,20 @@
       "Feelite.JsonNumbers.standard",
       "Feelite.JsonNumbers.wrapped",
       "Feelite.JsonPublic.admitNumber",
-      "Feelite.JsonPublic.encoded",
-      "Feelite.JsonPublic.raw",
-      "Feelite.JsonPublic.rejected",
       "Feelite.JsonQuoted.pass",
       "Feelite.JsonQuoted.quote",
-      "Feelite.JsonWire.decimal"
+      "Feelite.JsonWire.decimal",
+      "Feelite.JsonPublic.delivered",
+      "Feelite.JsonWire.put"
     ]
   },
   "premises": {},
   "statements": {
-    "Feelite.JsonPublic.encodeNumber": "Feelite.JsonPublic.Checks.encodeNumber"
+    "Feelite.JsonPublic.encodeNumber": "Feelite.JsonPublic.Checks.encodeNumber",
+    "Feelite.JsonPublic.output_bound": "Feelite.JsonPublic.Checks.output_bound"
   },
   "targets": [
-    "Feelite.JsonPublic.encodeNumber"
+    "Feelite.JsonPublic.encodeNumber",
+    "Feelite.JsonPublic.output_bound"
   ]
 }

@@ -36,7 +36,7 @@ private theorem compare_with_tail (x y scale tail : Nat) (hTail : tail < scale) 
     have hOrder : y * scale < x * scale + tail := by omega
     simp [Nat.compare_eq_gt.mpr hOrder]
 
-private theorem refine_equal (d r b : U64) (k a : Nat) (sticky : Bool)
+private theorem refine_equal (d r : U128) (b : U64) (k a : Nat) (sticky : Bool)
     (leading : AggregateDecimalDownshiftSpec.Leading k a b.val sticky) :
     refineSide .eq d r b sticky = compare (4 * (r.val * 10 ^ k + a)) (d.val * 10 ^ k) := by
   obtain ⟨tail, hParts, hTail, hSticky⟩ := leading
@@ -61,12 +61,12 @@ private theorem refine_equal (d r b : U64) (k a : Nat) (sticky : Bool)
 
 theorem direct : DirectStatement := by
   intro d r b k a sticky parts u q t hu
-  have hr : r.val < 2 ^ 64 := by
-    simpa only [UScalarTy.U64_numBits_eq] using r.hBounds
+  have hr : r.val < 2 ^ 128 := by
+    simpa only [UScalarTy.U128_numBits_eq] using r.hBounds
   have hb : b.val < 2 ^ 64 := by
     simpa only [UScalarTy.U64_numBits_eq] using b.hBounds
-  have hd : d.val < 2 ^ 64 := by
-    simpa only [UScalarTy.U64_numBits_eq] using d.hBounds
+  have hd : d.val < 2 ^ 128 := by
+    simpa only [UScalarTy.U128_numBits_eq] using d.hBounds
   refine ⟨by omega, by omega, ?_⟩
   let scale : Nat := 10 ^ k
   let divisor : Nat := d.val * scale

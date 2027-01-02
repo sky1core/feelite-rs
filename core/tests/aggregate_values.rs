@@ -9,7 +9,7 @@ fn run(source: &str, scale: i32) -> EvaluationOutcome {
 }
 
 fn rendered(value: Value) -> String {
-    String::from_utf8(value.to_json().unwrap()).unwrap()
+    String::from_utf8(value.to_json(usize::MAX).unwrap()).unwrap()
 }
 
 fn assert_value(source: &str, scale: i32, expected: &str) {
@@ -52,7 +52,7 @@ fn numeric_order_aggregates_preserve_full_width_values() {
                 .unwrap()
                 .evaluate_prepared_value(&input)
                 .unwrap();
-            assert_eq!(value.to_json().unwrap(), expected.as_bytes());
+            assert_eq!(value.to_json(usize::MAX).unwrap(), expected.as_bytes());
         }
     }
 }
@@ -356,7 +356,7 @@ fn stddev_of_large_positive_exponent_samples_keeps_the_exact_gap() {
 }
 
 #[test]
-fn numeric_aggregate_values_and_mode_result_limit_work_in_public_evaluation() {
+fn numeric_aggregate_values_and_mode_result_memory_limit_work_in_public_evaluation() {
     for (source, expected) in [
         ("min([4,2,0])", "0"),
         ("max([4,2,0])", "4"),
@@ -367,7 +367,12 @@ fn numeric_aggregate_values_and_mode_result_limit_work_in_public_evaluation() {
         assert_value(source, 38, expected);
     }
     assert_value("mode(4,2,0)", 38, "[0,2,4]");
-    let env = Environment::new(["xs"]).unwrap();
+    let env = Environment::new(["xs"])
+        .unwrap()
+        .with_evaluation_limits(feelite::EvaluationLimits {
+            memory_bytes: 700 << 10,
+            ..Default::default()
+        });
     let count = 20_000;
     let numbers = (0..count).map(Value::from).collect::<Vec<_>>();
     let input = env
@@ -381,7 +386,10 @@ fn numeric_aggregate_values_and_mode_result_limit_work_in_public_evaluation() {
     let values = result.as_list().unwrap();
     assert_eq!(values.len(), count as usize);
     for (expected, actual) in values.iter().enumerate() {
-        assert_eq!(actual.to_json().unwrap(), expected.to_string().as_bytes());
+        assert_eq!(
+            actual.to_json(usize::MAX).unwrap(),
+            expected.to_string().as_bytes()
+        );
     }
     assert!(
         matches!(env.compile("concatenate(mode(xs),xs)").unwrap().evaluate_prepared(&input),Err(RuntimeFailure::Diagnostic(d)) if d.code=="RESOURCE_LIMIT" && d.operation.as_ref()=="concatenate")
@@ -407,7 +415,12 @@ fn mean_and_sample_standard_deviation_are_exact_at_scale_19() {
 
 #[test]
 fn string_extrema_refuse_insufficient_throughput_before_returning_a_value() {
-    let environment = Environment::new(["x", "y"]).unwrap();
+    let environment = Environment::new(["x", "y"])
+        .unwrap()
+        .with_evaluation_limits(feelite::EvaluationLimits {
+            data_units: 1 << 16,
+            ..Default::default()
+        });
     let prefix = "é".repeat(25_000);
     let low = format!("{prefix}a");
     let high = format!("{prefix}b");

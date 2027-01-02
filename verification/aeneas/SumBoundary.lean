@@ -25,7 +25,7 @@ open PowerBudgetExtract.eval.state (Evaluation)
 open StackExtract.eval (BuiltinArguments eval_builtin_values)
 open StackExtract.eval.builtin_aggregate (aggregate_sum)
 open RestatementView (Run)
-open BoundarySpec (Span SlotOutcome)
+open BoundarySpec (Span SlotOutcome Outcome)
 open OperandCall.value (Value)
 open feelite.number (WideSlots Number)
 open feelite.feelite_decnum (DecimalScale)
@@ -248,32 +248,33 @@ def ResultOf.calculated : Prop :=
   SumFor fun slots xs scale span op ns =>
     SumReturn slots xs scale span op ns (SumDispatch.sum slots xs scale span op)
 
-def EvalSum (slots : WideSlots) (xs : Slice Value) (scale : DecimalScale)
-    (span : Span) (op : Str) : SlotOutcome Value :=
-  StackExtract.eval.builtin_aggregate.evaluate slots (.Numeric .Sum xs) scale span op
+def EvalSum (state : Evaluation) (xs : Slice Value) (span : Span) (op : Str) :=
+  StackExtract.eval.builtin_aggregate.evaluate state (.Numeric .Sum xs) span op
+
+def Evaluated (state : Evaluation) (xs : Slice Value) (span : Span) (op : Str)
+    (ns : List Number) (run : Result (Outcome Value × Evaluation)) : Prop :=
+  if ns.length = 0 then run = .ok (.Ok .Null, state)
+  else
+    SumReturn state.wide_slots xs state.automatic_scale span op ns
+      (do let (out, next) ← run; .ok (out, next.wide_slots)) ∧
+    (∀ out next, run = .ok (out, next) → next = { state with wide_slots := next.wide_slots })
 
 def ResultOf.evaluate : Prop :=
-  SumFor fun slots xs scale span op ns =>
-    let run := EvalSum slots xs scale span op
-    if ns.length = 0 then run = .ok (.Ok .Null, slots)
-    else SumReturn slots xs scale span op ns run
-
+  Text →
+  ∀ (state : Evaluation) (values : Slice Value) (span : Span) (op : Str) (xs : List Number),
+    SumReader.Numbers values xs → xs.length ≤ 2 ^ 20 →
+    (∀ n ∈ xs, Fits 76 (toRational (RestatementView.stored n))) →
+    Evaluated state values span op xs (EvalSum state values span op)
 
 def ResultOf.delivered : Prop :=
   Text → SumArguments.Backing → SumDispatch.Transpose →
   ∀ (s t : Evaluation) (span : Span) (op : Str)
     (args : BuiltinArguments) (inputs : Slice Value) (xs : List Number) (units : Usize),
-    SumArguments.request span op args = .Ok inputs →
+    SumArguments.request span op args = .Ok (some inputs) →
     SumDispatch.cost args.values = .ok units →
     PowerBudgetExtract.eval.account_data s span op units = .ok (.Ok (), t) →
     SumReader.Numbers inputs xs → xs.length ≤ 2 ^ 20 → (∀ n ∈ xs, Fits 76 (toRational (RestatementView.stored n))) →
-    let run := eval_builtin_values s span SumDispatch.function op args
-    if xs.length = 0 then run = .ok (.Ok .Null, t)
-    else
-      SumReturn t.wide_slots inputs t.automatic_scale span op xs
-        (do let (out, next) ← run; .ok (out, next.wide_slots)) ∧
-      (∀ out next, run = .ok (out, next) → next = { t with wide_slots := next.wide_slots })
-
+    Evaluated t inputs span op xs (eval_builtin_values s span SumDispatch.function op args)
 
 def FromWords (goal : Prop) : Prop :=
   SumReader.Filter → FilterCopies → MapCopies → Maps → BoundaryFinalStatementTypes.OperandSearch →
@@ -288,14 +289,27 @@ def FromWords (goal : Prop) : Prop :=
 
 open SumReader (Numbers)
 
-theorem evaluate_of_calculated (calculation : ResultOf.calculated) : ResultOf.evaluate := by
-  intro text slots xs scale span op ns numbers size each
-  have len : xs.val.length = ns.length := by rw [numbers, List.length_map]
-  dsimp only
-  rw [EvalSum, SumDispatch.selection, len]
+private theorem evaluated_of_selection (state : Evaluation) (xs : Slice Value) (span : Span)
+    (op : Str) (ns : List Number) (run : Result (Outcome Value × Evaluation))
+    (selected : run = if ns.length = 0 then .ok (.Ok .Null, state)
+      else SumDispatch.with_slots state (SumDispatch.sum state.wide_slots xs state.automatic_scale span op))
+    (calculated : SumReturn state.wide_slots xs state.automatic_scale span op ns
+      (SumDispatch.sum state.wide_slots xs state.automatic_scale span op)) :
+    Evaluated state xs span op ns run := by
+  unfold Evaluated
+  rw [selected]
   split
   · rfl
-  · exact calculation text slots xs scale span op ns numbers size each
+  · constructor
+    · rwa [SumDispatch.with_slots_project]
+    · exact fun _ _ => SumDispatch.with_slots_state _ _
+
+theorem evaluate_of_calculated (calculation : ResultOf.calculated) : ResultOf.evaluate := by
+  intro text state xs span op ns numbers size each
+  have len : xs.val.length = ns.length := by rw [numbers, List.length_map]
+  apply evaluated_of_selection
+  · rw [EvalSum, SumDispatch.selection, len]
+  · exact calculation text state.wide_slots xs state.automatic_scale span op ns numbers size each
 
 theorem delivered_of_calculated (calculation : ResultOf.calculated) : ResultOf.delivered := by
   intro text access transpose s t span op args inputs ns units accepted count paid numbers size each
@@ -303,32 +317,9 @@ theorem delivered_of_calculated (calculation : ResultOf.calculated) : ResultOf.d
   have run := SumDispatch.dispatch text access transpose s span op args
   rw [accepted] at run
   simp only [count, paid, Std.bind_ok, Std.uncurry_apply_pair, len] at run
-  dsimp only
-  simp only [SumDispatch.function, run]
-  split
-  · rfl
-  · constructor
-    · have projection :
-        (do
-          let (out, next) ← (do
-            let (reply, slots) ← SumDispatch.sum t.wide_slots inputs t.automatic_scale span op
-            .ok (reply, { t with wide_slots := slots }))
-          .ok (out, next.wide_slots)) =
-        SumDispatch.sum t.wide_slots inputs t.automatic_scale span op := by
-        simp only [Std.bind_assoc]
-        have identity : (fun (x : BoundarySpec.Outcome OperandCall.value.Value × feelite.number.WideSlots) => do
-            let (out, next) ← (let (reply, slots) := x
-              Result.ok (reply, { t with wide_slots := slots }))
-            .ok (out, next.wide_slots)) = Result.ok := by
-          funext ⟨out, slots⟩
-          exact bind_tc_ok _ _
-        exact (congrArg (Std.bind _) identity).trans (Std.bind_pure _)
-      rw [projection]
-      exact calculation text t.wide_slots inputs t.automatic_scale span op ns numbers size each
-    · intro reply next returned
-      obtain ⟨⟨out, slots⟩, _, h⟩ := NumberStorageProof.bind_returned returned
-      obtain ⟨_, rfl⟩ := Prod.mk.inj (Result.ok_injective h)
-      rfl
+  apply evaluated_of_selection
+  · exact run
+  · exact calculation text t.wide_slots inputs t.automatic_scale span op ns numbers size each
 
 theorem delivery_of_calculation (calculation : Contracts → ResultOf.calculated) :
     Contracts → ResultOf.calculated ∧ ResultOf.evaluate ∧ ResultOf.delivered :=

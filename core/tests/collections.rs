@@ -75,7 +75,7 @@ fn shared_list_occurrences_are_both_returned() {
 // Each logical occurrence counts even when a child is shared between branches of the returned
 // value.
 #[test]
-fn limits_expanded_shared_return_values() {
+fn returns_logically_large_shared_values() {
     let mut src = "{a0:[null]".to_owned();
     use std::fmt::Write;
     for i in 1..=9 {
@@ -96,7 +96,7 @@ fn limits_expanded_shared_return_values() {
     large.push_str("}.a16");
     assert!(matches!(
         compile(&large).unwrap().evaluate(),
-        Err(feelite::RuntimeFailure::Diagnostic(d)) if d.code == "RESOURCE_LIMIT"
+        Ok(EvaluationOutcome::Value(Value::List(values))) if values.as_slice().len() == 2
     ));
 }
 
@@ -121,7 +121,7 @@ fn context_equality_pairs_distinct_values_by_key() {
 fn list_search_compares_each_candidate_from_its_own_root() {
     let source = "index of([[[0,7],[8]],[[1,2],[3]]], [[1,2],[3]])";
     let value = compile(source).unwrap().evaluate_value().unwrap();
-    assert_eq!(value.to_json().unwrap(), b"[2]");
+    assert_eq!(value.to_json(usize::MAX).unwrap(), b"[2]");
 }
 
 // Nested values are subject to depth limits even when built by aliasing.
@@ -177,7 +177,7 @@ fn recognizes_excluded_ranges_only_after_a_valid_first_endpoint() {
             .unwrap()
             .evaluate_value()
             .unwrap()
-            .to_json()
+            .to_json(usize::MAX)
             .unwrap(),
         b"1"
     );
@@ -342,14 +342,15 @@ fn observed_runtime_stop_preserves_the_diagnostic_at_the_root() {
     ] {
         assert_semantic_stop(source, span, "TYPE_MISMATCH", "+", "");
     }
-    // Absent context member is MISSING_FIELD.
-    assert_semantic_stop(
-        "[{a:1}.missing, 2]",
-        "{a:1}.missing",
-        "MISSING_FIELD",
-        ".",
-        "",
-    );
+    let program = compile("[{a:1}.missing, 2]").unwrap();
+    let outcome = program.evaluate().unwrap();
+    let EvaluationOutcome::Value(value) = outcome else {
+        panic!("{outcome:?}");
+    };
+    assert_eq!(value.to_json(usize::MAX).unwrap(), b"[null,2]");
+    let value = program.evaluate_value().unwrap();
+    assert_eq!(value.to_json(usize::MAX).unwrap(), b"[null,2]");
+    assert_semantic_stop(r#"[1 + "", 2]"#, r#"1 + """#, "TYPE_MISMATCH", "+", "");
     // FEEL 2.6 requires distinct keys in the reached context. Duplicate keys cause an ordinary
     // evaluation error.
     assert_semantic_stop("{a:1, a:2}", "a", "DUPLICATE_KEY", "a", "");
@@ -510,7 +511,7 @@ fn distinct_values_deduplicates_equal_numbers_in_first_occurrence_order() {
         .unwrap()
         .evaluate_value()
         .unwrap();
-    assert_eq!(value.to_json().unwrap(), b"[1,2]");
+    assert_eq!(value.to_json(usize::MAX).unwrap(), b"[1,2]");
 }
 
 // A cancelled evaluation returns a typed stop, not a structural identity result.
@@ -572,16 +573,16 @@ fn distinct_values_and_union_keep_the_first_of_each_value_of_every_kind() {
         let list =
             |rows: &[&str]| Value::from_json(format!("[{}]", rows.join(",")).as_bytes()).unwrap();
         let (xs, ys) = rows.split_at(count + 40);
-        let expected = list(&first).to_json().unwrap();
+        let expected = list(&first).to_json(usize::MAX).unwrap();
         let input = env
             .prepare_input([("xs", list(&rows)), ("ys", list(&[]))])
             .unwrap();
         let actual = distinct.evaluate_prepared_value(&input).unwrap();
-        assert_eq!(actual.to_json().unwrap(), expected, "step {step}");
+        assert_eq!(actual.to_json(usize::MAX).unwrap(), expected, "step {step}");
         let input = env
             .prepare_input([("xs", list(xs)), ("ys", list(ys))])
             .unwrap();
         let actual = union.evaluate_prepared_value(&input).unwrap();
-        assert_eq!(actual.to_json().unwrap(), expected, "step {step}");
+        assert_eq!(actual.to_json(usize::MAX).unwrap(), expected, "step {step}");
     }
 }

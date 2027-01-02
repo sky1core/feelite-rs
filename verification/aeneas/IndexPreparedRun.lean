@@ -1,6 +1,7 @@
 import IndexOperand
 import IndexLowering
 import IndexRun
+import IndexLiteralRun
 import ExactStack
 
 namespace Feelite.IndexPreparedRun
@@ -9,11 +10,14 @@ open Aeneas Aeneas.Std
 open OperandCall.value (Value)
 open PowerBudgetExtract.eval.state (Evaluation)
 open PowerBudgetExtract.evaluation_context (EvaluationContext)
-open OutcomeCall.syntax.ast (Expr)
+open OutcomeCall.syntax.ast (Expr ParsedTree)
 open LinearIndexExtract.eval.linear (LinearProgram SelectionSite Site)
-open LinearIndexExtract.eval.source_eval (Machine evaluate run_next)
+open LinearIndexExtract.eval.source_eval (Machine evaluate run_next step_refusal)
+open IndexLiteralRun (stepLimit visit_run)
+open RestatementView (Run)
+open feelite.diagnostic (Span)
 open OrderingEvaluation (Key OperandShape Reads SharedCopy ValueCopyReturns ValueCopyContent readName missing)
-open IndexLowering (SelectorScopePop program)
+open IndexLowering (IndexShape SelectorScopePop program)
 open IndexInstructions (instructionAt selectionAt)
 open IndexRun (read_item zero_base write_and_finish)
 open OrderingEvaluation (run_of_eq run_returns)
@@ -39,30 +43,36 @@ theorem slot_round_trip (slot : Usize) (fit : slot.val ≤ U32.max) :
   rw [U32.cast_Usize_val_eq, UScalar.cast_val_mod_pow_of_inBounds_eq]
   scalar_tac
 
-theorem receiver_missing (text : PowerDiagnostics.Text) (s : Evaluation)
+theorem receiver_missing (text : PowerDiagnostics.Text) (s : Evaluation) (steps : Usize)
     (root l r : Expr) (slot : Usize) (key : Key) (spelling : Str) (right : OperandShape)
     (fit : slot.val ≤ U32.max)
     (active : EvaluationContext.is_cancelled s.context = .ok false)
     (named : readName key = .ok spelling) (absent : Reads s.input slot none) :
-    evaluate.answer s (program root l r (.input slot key) right) = .ok (.Err (.SemanticStop (missing l.span spelling)), s) := by
+    evaluate.answer s (program root l r (.input slot key) right) steps =
+      IndexLiteralRun.visit steps s l.span (toStr "evaluate") (fun _ => .ok (.Err (.SemanticStop (missing l.span spelling)), s)) := by
   let p := program root l r (.input slot key) right
   let site : Site := ⟨l.span, .Static (toStr "evaluate")⟩
-  apply IndexRun.receiver_missing text s p site 1#u32 (UScalar.cast .U32 slot) 0#u32 spelling
-  · intro m pc
-    simp only [p, site, instructionAt, pc, program, IndexLowering.code, List.cons_append, first_item, and_self]
-  · exact active
-  · simp only [p, program, OperandShape.names, List.cons_append, first_item, bind_tc_ok, named]
-  · rwa [slot_round_trip slot fit]
+  have run := IndexRun.receiver_missing text s p steps site 1#u32 (UScalar.cast .U32 slot) 0#u32 spelling
+    (by
+      intro m pc
+      simp only [p, site, instructionAt, pc, program, IndexLowering.code, List.cons_append, first_item, and_self])
+    active (by simp only [p, program, OperandShape.names, List.cons_append, first_item, bind_tc_ok, named])
+    (by rwa [slot_round_trip slot fit])
+  rw [run]
+  unfold IndexLiteralRun.visit
+  cases ready : Usize.checked_sub steps 1#usize
+  · simp [IndexLiteralRun.step_limit text p site (toStr "evaluate") rfl, site]
+  · rfl
 
-theorem null_receiver (s : Evaluation) (root l r : Expr) (right : OperandShape)
+theorem null_receiver (text : PowerDiagnostics.Text) (s : Evaluation) (steps : Usize) (root l r : Expr) (right : OperandShape)
     (active : EvaluationContext.is_cancelled s.context = .ok false) :
-    evaluate.answer s (program root l r .null right) = .ok (.Ok .Null, s) := by
+    evaluate.answer s (program root l r .null right) steps =
+      IndexLiteralRun.visit steps s root.span (toStr "[") (fun _ => .ok (.Ok .Null, s)) := by
   let p := program root l r .null right
   let site := p.origin
   let point : SelectionSite := ⟨l.span, r.span,
     if right.names.isEmpty then 2#u32 else 3#u32⟩
   obtain ⟨m, made, pc, base, registers, _, _⟩ := IndexRun.initial_machine p
-  obtain ⟨left, guard⟩ := IndexRun.initial_guard s active
   have start : instructionAt p m (.Outlined (.BeginIndex 0#u32 (.Constant 0#u32) 0#u32)) site := by
     unfold instructionAt
     rw [pc]
@@ -109,15 +119,17 @@ theorem null_receiver (s : Evaluation) (root l r : Expr) (right : OperandShape)
         exact alloc.vec.Vec.getElem_set_eq Value m.registers 0#usize .Null (by simpa using localBound)
       change Machine.take_temp {written with pc := after} 0#u32 = .ok (v.val[(0#usize).val], cleared) at taken
       rwa [value] at taken
-  change evaluate.answer s p = _
+  change evaluate.answer s p steps = _
   simp only [evaluate.answer_start, made, IndexRun.initial_budget, Std.bind_ok]
-  exact IndexRun.null_receiver s p m _ written IndexRun.initialBudget left 0#u32 0#u32 1#u32
+  apply visit_run text s p m steps site (toStr "[") start .beginIndex rfl active
+  intro left guard
+  exact IndexRun.null_receiver s p m _ written (IndexRun.initialBudget steps) ⟨left⟩ 0#u32 0#u32 1#u32
     (.Constant 0#u32) site point start guard advance row lit rfl wrote final
 
-theorem cancelled (s : Evaluation) (root l r : Expr) (left right : OperandShape)
+theorem cancelled (s : Evaluation) (steps : Usize) (root l r : Expr) (left right : OperandShape)
     (cancelled : EvaluationContext.is_cancelled s.context = .ok true) :
-    evaluate.answer s (program root l r left right) = .ok (.Err (.Runtime .Cancelled), s) := by
-  apply IndexRun.entry_cancelled s _ _ cancelled
+    evaluate.answer s (program root l r left right) steps = .ok (.Err (.Runtime .Cancelled), s) := by
+  apply IndexRun.entry_cancelled s _ steps _ cancelled
   intro m pc
   have load (slot : Usize) (key : Key) :
       instructionAt (program root l r (.input slot key) right) m
@@ -169,24 +181,23 @@ private theorem host_point (root l r : Expr) (slot : Usize) (key : Key) (right :
     rw [UScalar.cast_val_mod_pow_of_inBounds_eq] <;> simp [IndexLowering.code]
 
 private theorem host_value_prefix (shared : SharedCopy)
-    (text : PowerDiagnostics.Text) (s : Evaluation) (root l r : Expr)
+    (text : PowerDiagnostics.Text) (s : Evaluation) (steps : Usize) (root l r : Expr)
     (slot : Usize) (key : Key) (spelling : Str) (value : Value) (right : OperandShape)
     (fit : slot.val ≤ U32.max) (active : EvaluationContext.is_cancelled s.context = .ok false)
     (named : readName key = .ok spelling) (found : Reads s.input slot (some value))
-    (content : ValueCopyContent value) :
+    (content : ValueCopyContent value) (positive : 0 < steps.val) :
     let p := program root l r (.input slot key) right
     ∃ (m read : Machine) (budget : LinearIndexExtract.eval.state.StepBudget),
       m.pc = 1#u32 ∧ read.pc = 2#u32 ∧ read.base = 0#usize ∧ read.registers.val.length = 3 ∧
       read.index_receivers = alloc.vec.Vec.new _ ∧
       Machine.read {m with pc := 2#u32} p (.Temp 1#u32) = .ok (value, read) ∧
-      3 ≤ budget.remaining.val ∧
-      (∀ r, evaluate.answer s p = .ok r → ValueCopyReturns value) ∧
-      (ValueCopyReturns value → evaluate.answer s p = run_next.answer s p m budget) := by
+      budget.remaining.val + 1 = steps.val ∧
+      (∀ r, evaluate.answer s p steps = .ok r → ValueCopyReturns value) ∧
+      (ValueCopyReturns value → evaluate.answer s p steps = run_next.answer s p m budget) := by
   let p := program root l r (.input slot key) right
   obtain ⟨m, made, pc, base, registers, receiverStack, _⟩ := IndexRun.initial_machine p
-  let initial := IndexRun.initialBudget
-  have room := IndexRun.initial_room
-  obtain ⟨afterInput, inputGuard, debitInput⟩ := IndexRun.admitted s initial (by dsimp [initial]; omega) active
+  let initial := IndexRun.initialBudget steps
+  obtain ⟨afterInput, inputGuard, debitInput⟩ := IndexRun.admitted s initial positive active
   have input : instructionAt p m (.Input 1#u32 (UScalar.cast .U32 slot) 0#u32)
       ⟨l.span, .Static (toStr "evaluate")⟩ := by
     unfold instructionAt
@@ -221,36 +232,35 @@ private theorem host_value_prefix (shared : SharedCopy)
     simpa only [Machine.read] using taken
   refine ⟨m1, loaded, afterInput, rfl, rfl, base, ?_, receiverStack, load, ?_, ?_, ?_⟩
   · simpa [loaded, m1] using width
-  · dsimp [initial] at debitInput
-    omega
+  · exact debitInput
   · intro result ran
     have find := slot_round_trip slot fit ▸ found
-    change evaluate.answer s p = .ok result at ran
+    change evaluate.answer s p steps = .ok result at ran
     simp only [evaluate.answer_start, made, IndexRun.initial_budget, Std.bind_ok] at ran
     exact IndexRun.host_returned s p m initial afterInput _ 1#u32 (UScalar.cast .U32 slot)
       0#u32 1#u32 spelling value input inputGuard next keyAt find ran
   · intro returns
     have find := slot_round_trip slot fit ▸ found
-    change evaluate.answer s p = run_next.answer s p m1 afterInput
+    change evaluate.answer s p steps = run_next.answer s p m1 afterInput
     simp only [evaluate.answer_start, made, IndexRun.initial_budget, Std.bind_ok]
     exact IndexRun.host_then shared text s p m m1 initial afterInput _ 1#u32 (UScalar.cast .U32 slot)
       0#u32 1#u32 spelling value input inputGuard next keyAt find returns content stored
 
 private theorem host_list_prefix (shared : SharedCopy)
-    (text : PowerDiagnostics.Text) (s : Evaluation) (root l r : Expr)
+    (text : PowerDiagnostics.Text) (s : Evaluation) (steps : Usize) (root l r : Expr)
     (slot : Usize) (key : Key) (spelling : Str) (items : Collection Value) (right : OperandShape)
     (fit : slot.val ≤ U32.max) (active : EvaluationContext.is_cancelled s.context = .ok false)
-    (named : readName key = .ok spelling) (found : Reads s.input slot (some (.List items))) :
+    (named : readName key = .ok spelling) (found : Reads s.input slot (some (.List items))) (positive : 1 < steps.val) :
     let p := program root l r (.input slot key) right
     ∃ (m : Machine) (budget : LinearIndexExtract.eval.state.StepBudget),
       m.pc = 2#u32 ∧ m.base = 0#usize ∧ m.registers.val.length = 3 ∧
       m.index_receivers = oneReceiver items ∧ selectionAt p 0#u32 (listPoint l r right) ∧
-      2 ≤ budget.remaining.val ∧
-      evaluate.answer s p = run_next.answer s p m budget := by
+      budget.remaining.val + 2 = steps.val ∧
+      evaluate.answer s p steps = run_next.answer s p m budget := by
   let p := program root l r (.input slot key) right
   let point := listPoint l r right
   obtain ⟨m1, loaded, afterInput, pc, readPc, base, width, receiverStack, load, room, _, run⟩ :=
-    host_value_prefix shared text s root l r slot key spelling (.List items) right fit active named found trivial
+    host_value_prefix shared text s steps root l r slot key spelling (.List items) right fit active named found trivial (by omega)
   obtain ⟨afterBegin, beginGuard, debitBegin⟩ := IndexRun.admitted s afterInput (by omega) active
   let m2 := {loaded with index_receivers := oneReceiver items}
   have beginAt : instructionAt p m1 (.Outlined (.BeginIndex 0#u32 (.Temp 1#u32) 0#u32)) p.origin := by
@@ -264,14 +274,179 @@ private theorem host_list_prefix (shared : SharedCopy)
     rw [dite_eq_left (by simp; scalar_tac)]
     rfl
   refine ⟨m2, afterBegin, readPc, base, width, rfl, pointAt, by omega, ?_⟩
-  change evaluate.answer s p = run_next.answer s p m2 afterBegin
+  change evaluate.answer s p steps = run_next.answer s p m2 afterBegin
   rw [run trivial]
   exact IndexRun.begin_list_then s p m1 loaded afterInput afterBegin 0#u32 0#u32 2#u32
     (.Temp 1#u32) p.origin point items (oneReceiver items) beginAt beginGuard (by rw [pc]; rfl) pointAt load rfl push
 
-private theorem host_literal_run (lib : IndexOperand.Library) (text : PowerDiagnostics.Text)
+def rejectedStep (s : Evaluation) (span : Span) (operation : Str) : Outcome Value × Evaluation :=
+  (.Err (.Failure (stepLimit span operation)), s)
+
+def afterSteps (s : Evaluation) (steps : Usize) (sites : List (Span × Str)) (result : Outcome Value) :
+    Outcome Value × Evaluation :=
+  match sites with
+  | [] => (result, s)
+  | (span, operation) :: tail =>
+    match steps.checked_sub 1#usize with
+    | none => rejectedStep s span operation
+    | some left => afterSteps s left tail result
+
+private theorem debit_value {steps left : Usize} (sub : steps.checked_sub 1#usize = some left) :
+    left.val + 1 = steps.val := by
+  have spec := Usize.checked_sub_bv_spec steps 1#usize
+  rw [sub] at spec
+  scalar_tac
+
+private theorem debit_empty {steps : Usize} (sub : steps.checked_sub 1#usize = none) :
+    steps.val = 0 := by
+  have spec := Usize.checked_sub_bv_spec steps 1#usize
+  rw [sub] at spec
+  scalar_tac
+
+private theorem enough_steps (s : Evaluation) (steps : Usize) (sites : List (Span × Str)) (out : Outcome Value)
+    (enough : sites.length ≤ steps.val) : afterSteps s steps sites out = (out, s) := by
+  induction sites generalizing steps with
+  | nil => rfl
+  | cons site tail ih =>
+    obtain ⟨span, operation⟩ := site
+    cases debit : steps.checked_sub 1#usize with
+    | none => have empty := debit_empty debit; simp at enough; omega
+    | some left =>
+      simp only [afterSteps, debit]
+      apply ih
+      have room := debit_value debit
+      simp only [List.length_cons] at enough
+      omega
+
+private theorem step_exhausted (text : PowerDiagnostics.Text) (s : Evaluation) (p : LinearProgram)
+    (m : Machine) (budget : LinearIndexExtract.eval.state.StepBudget) (site : Site) (op : Str)
+    {ins : LinearIndexExtract.eval.linear.Instr} (atSite : instructionAt p m ins site)
+    (checked : IndexLiteralRun.CheckedInstr ins) (named : site.operation.text p = .ok op)
+    (active : EvaluationContext.is_cancelled s.context = .ok false) (empty : budget.remaining.val = 0) :
+    run_next.answer s p m budget = .ok (rejectedStep s site.span op) := by
+  have failed : budget.remaining.checked_sub 1#usize = none := by
+    cases eq : budget.remaining.checked_sub 1#usize
+    · rfl
+    · have room := debit_value eq; omega
+  have execution := visit_run text s p m budget.remaining site op atSite checked named active
+    (fun _ => run_next.answer s p m budget) (fun _ _ => by cases budget; rfl)
+  cases budget
+  simpa only [IndexLiteralRun.visit, failed, rejectedStep, IndexRun.initialBudget] using execution
+
+private theorem first_refused (text : PowerDiagnostics.Text) (s : Evaluation) (steps : Usize)
+    (root l r : Expr) (slot : Usize) (key : Key) (right : OperandShape)
+    (active : EvaluationContext.is_cancelled s.context = .ok false) (empty : steps.val = 0) :
+    evaluate.answer s (program root l r (.input slot key) right) steps =
+      .ok (rejectedStep s l.span (toStr "evaluate")) := by
+  let p := program root l r (.input slot key) right
+  let site : Site := ⟨l.span, .Static (toStr "evaluate")⟩
+  obtain ⟨m, made, pc, _, _, _, _⟩ := IndexRun.initial_machine p
+  have input : instructionAt p m (.Input 1#u32 (UScalar.cast .U32 slot) 0#u32) site := by
+    unfold instructionAt
+    rw [pc]
+    cases right <;> exact ⟨first_item .., first_item ..⟩
+  change evaluate.answer s p steps = _
+  simp only [evaluate.answer_start, made, IndexRun.initial_budget, Std.bind_ok]
+  exact step_exhausted text s p m (IndexRun.initialBudget steps) site (toStr "evaluate")
+    input .input rfl active empty
+
+private theorem short_refused {P : Prop} (shared : SharedCopy) (text : PowerDiagnostics.Text)
+    (s : Evaluation) (steps : Usize) (root l r : Expr)
+    (slot : Usize) (key : Key) (spelling : Str) (value : Value) (right : OperandShape)
+    (fit : slot.val ≤ U32.max) (active : EvaluationContext.is_cancelled s.context = .ok false)
+    (named : readName key = .ok spelling) (found : Reads s.input slot (some value))
+    (content : ValueCopyContent value) (enough : P → ValueCopyReturns value)
+    (out : Outcome Value) (tail : List (Span × Str)) (stopped : steps.val < 2) :
+    Run P (evaluate.answer s (program root l r (.input slot key) right) steps)
+      (· = afterSteps s steps ((l.span, toStr "evaluate") :: (root.span, toStr "[") :: tail) out) := by
+  let p := program root l r (.input slot key) right
+  cases first : steps.checked_sub 1#usize with
+  | none =>
+    simp only [afterSteps, first]
+    exact run_of_eq (first_refused text s steps root l r slot key right active (debit_empty first))
+  | some left =>
+    have counted := debit_value first
+    have zero : left.val = 0 := by omega
+    have noMore : left.checked_sub 1#usize = none := by
+      cases next : left.checked_sub 1#usize
+      · rfl
+      · have counted := debit_value next; omega
+    obtain ⟨m, read, budget, pc, _, _, _, _, _, room, returned, run⟩ :=
+      host_value_prefix shared text s steps root l r slot key spelling value right fit active named found content (by omega)
+    have atBegin : instructionAt p m (.Outlined (.BeginIndex 0#u32 (.Temp 1#u32) 0#u32)) p.origin := by
+      unfold instructionAt
+      rw [pc]
+      cases right <;> exact ⟨read_item _ _ _ rfl, read_item _ _ _ rfl⟩
+    have refused := step_exhausted text s p m budget p.origin (toStr "[") atBegin .beginIndex rfl active (by omega)
+    simp only [afterSteps, first, noMore]
+    have finished (copy : ValueCopyReturns value) :=
+      (run copy).trans refused
+    exact ⟨fun r ran => Result.ok_injective (ran.symm.trans (finished (returned r ran))),
+      fun premises => ⟨_, finished (enough premises)⟩⟩
+
+private theorem selector_refused {P : Prop} (shared : SharedCopy) (text : PowerDiagnostics.Text)
+    (s : Evaluation) (steps : Usize) (root l r : Expr) (slot : Usize) (key : Key) (spelling : Str)
+    (items : Collection Value) (right : OperandShape) (fit : slot.val ≤ U32.max)
+    (active : EvaluationContext.is_cancelled s.context = .ok false)
+    (named : readName key = .ok spelling) (found : Reads s.input slot (some (.List items)))
+    (first second : Usize) (leftDebit : steps.checked_sub 1#usize = some first)
+    (beginDebit : first.checked_sub 1#usize = some second) (closed : second.checked_sub 1#usize = none)
+    (out : Outcome Value) (tail : List (Span × Str)) :
+    let site := match right with
+      | .input .. => (r.span, toStr "evaluate")
+      | _ => (root.span, toStr "[")
+    Run P (evaluate.answer s (program root l r (.input slot key) right) steps)
+      (· = afterSteps s steps ((l.span, toStr "evaluate") :: (root.span, toStr "[") :: site :: tail) out) := by
+  let p := program root l r (.input slot key) right
+  have firstVal := debit_value leftDebit
+  have secondVal := debit_value beginDebit
+  have zero := debit_empty closed
+  obtain ⟨m, budget, pc, _, _, _, _, counted, run⟩ :=
+    host_list_prefix shared text s steps root l r slot key spelling items right fit active named found (by omega)
+  have exhausted : budget.remaining.val = 0 := by omega
+  rw [run]
+  cases right with
+  | input selectorSlot selectorKey =>
+    have atInput : instructionAt p m (.Input 2#u32 (UScalar.cast .U32 selectorSlot) 1#u32)
+        ⟨r.span, .Static (toStr "evaluate")⟩ := by
+      unfold instructionAt
+      rw [pc]
+      exact ⟨read_item _ _ _ rfl, read_item _ _ _ rfl⟩
+    simp only [afterSteps, leftDebit, beginDebit, closed]
+    exact run_of_eq (step_exhausted text s p m budget _ (toStr "evaluate") atInput .input rfl active exhausted)
+  | _ =>
+    have atIndex : instructionAt p m (.Outlined (.Index 0#u32 (.Constant 0#u32) 0#u32)) p.origin := by
+      unfold instructionAt
+      rw [pc]
+      exact ⟨read_item _ _ _ rfl, read_item _ _ _ rfl⟩
+    simp only [afterSteps, leftDebit, beginDebit, closed]
+    exact run_of_eq (step_exhausted text s p m budget p.origin (toStr "[") atIndex .index rfl active exhausted)
+
+private def leftSite (l : Expr) : Span × Str := (l.span, toStr "evaluate")
+private def indexSite (root : Expr) : Span × Str := (root.span, toStr "[")
+
+private theorem before_final (s : Evaluation) (steps : Usize) (earlier : List (Span × Str))
+    (site : Span × Str) (out : Outcome Value) (spent : steps.val = earlier.length) :
+    afterSteps s steps (earlier ++ [site]) out = rejectedStep s site.1 site.2 := by
+  induction earlier generalizing steps with
+  | nil =>
+    obtain ⟨span, operation⟩ := site
+    cases debit : steps.checked_sub 1#usize
+    · simp only [List.nil_append, afterSteps, debit]
+    · have paid := debit_value debit; simp at spent; omega
+  | cons first tail ih =>
+    obtain ⟨span, operation⟩ := first
+    cases debit : steps.checked_sub 1#usize
+    · have empty := debit_empty debit; simp at spent; omega
+    · simp only [List.cons_append, afterSteps, debit]
+      apply ih
+      have remaining := debit_value debit
+      simp only [List.length_cons] at spent
+      omega
+
+private theorem host_literal_admitted (lib : IndexOperand.Library) (text : PowerDiagnostics.Text)
     (ints : feelite.Feelite.IntegerProjectionPremises.Contracts) (itemsPop : ReceiverPop)
-    (s : Evaluation) (root l r : Expr) (slot : Usize) (key : Key)
+    (s : Evaluation) (steps : Usize) (root l r : Expr) (slot : Usize) (key : Key)
     (spelling : Str) (items : Collection Value) (right : OperandShape) (value : Value)
     (constant : right.constants = [value]) (fit : slot.val ≤ U32.max)
     (copy : RestatementView.Run (ValueCopyReturns value)
@@ -280,15 +455,15 @@ private theorem host_literal_run (lib : IndexOperand.Library) (text : PowerDiagn
     (copies : match (generalizing := false) IndexOperand.answer r (toStr "[") (IndexOperand.rows items).val value with
       | .Ok (.Number (.Wide _)) => RestatementView.WideCopyValue | _ => True)
     (active : EvaluationContext.is_cancelled s.context = .ok false)
-    (named : readName key = .ok spelling) (found : Reads s.input slot (some (.List items))) :
+    (named : readName key = .ok spelling) (found : Reads s.input slot (some (.List items))) (positive : 2 < steps.val) :
     let result := IndexOperand.answer r (toStr "[") (IndexOperand.rows items).val value
     RestatementView.Run (ValueCopyReturns value ∧ selectedReturns result)
-      (evaluate.answer s (program root l r (.input slot key) right)) (· = (result, s)) := by
+      (evaluate.answer s (program root l r (.input slot key) right) steps) (· = (result, s)) := by
   let p := program root l r (.input slot key) right
   let result := IndexOperand.answer r (toStr "[") (IndexOperand.rows items).val value
   obtain ⟨m, budget, pc, base, width, stack, pointAt, room, run⟩ :=
-    host_list_prefix lib.shared text s root l r slot key spelling items right fit active named found
-  change RestatementView.Run _ (evaluate.answer s p) _
+    host_list_prefix lib.shared text s steps root l r slot key spelling items right fit active named found (by omega)
+  change RestatementView.Run _ (evaluate.answer s p steps) _
   rw [run]
   obtain ⟨afterIndex, indexGuard, _⟩ := IndexRun.admitted s budget (by omega) active
   have indexAt : instructionAt p m (.Outlined (.Index 0#u32 (.Constant 0#u32) 0#u32)) p.origin := by
@@ -341,9 +516,50 @@ def selectorResult (r : Expr) (nameText : Str) (items : Collection Value) :
   | none => .Err (.SemanticStop (missing r.span nameText))
   | some v => IndexOperand.answer r (toStr "[") (IndexOperand.rows items).val v
 
-theorem host_host (lib : IndexOperand.Library) (text : PowerDiagnostics.Text)
+private theorem host_literal_run (lib : IndexOperand.Library) (text : PowerDiagnostics.Text)
     (ints : feelite.Feelite.IntegerProjectionPremises.Contracts) (itemsPop : ReceiverPop)
-    (s : Evaluation) (root l r : Expr) (leftSlot rightSlot : Usize) (leftKey rightKey : Key)
+    (s : Evaluation) (steps : Usize) (root l r : Expr) (slot : Usize) (key : Key)
+    (spelling : Str) (items : Collection Value) (right : OperandShape) (value : Value)
+    (constant : right.constants = [value]) (fit : slot.val ≤ U32.max)
+    (copy : Run (ValueCopyReturns value)
+      (LinearIndexExtract.value.Value.Insts.CoreCloneClone.clone value) (· = value))
+    (reads : match (generalizing := false) value with | .Number (.Wide _) => RestatementView.WideReads | _ => True)
+    (copies : match (generalizing := false) IndexOperand.answer r (toStr "[") (IndexOperand.rows items).val value with
+      | .Ok (.Number (.Wide _)) => RestatementView.WideCopyValue | _ => True)
+    (active : EvaluationContext.is_cancelled s.context = .ok false)
+    (named : readName key = .ok spelling) (found : Reads s.input slot (some (.List items))) :
+    let result := IndexOperand.answer r (toStr "[") (IndexOperand.rows items).val value
+    Run (ValueCopyReturns value ∧ selectedReturns result)
+      (evaluate.answer s (program root l r (.input slot key) right) steps)
+      (· = afterSteps s steps [leftSite l, indexSite root, indexSite root] result) := by
+  by_cases early : steps.val < 2
+  · exact short_refused lib.shared text s steps root l r slot key spelling (.List items) right fit active named found
+      trivial (fun _ => trivial) _ [indexSite root] early
+  cases first : steps.checked_sub 1#usize
+  · have empty := debit_empty first; omega
+  rename_i afterInput
+  have firstVal := debit_value first
+  cases second : afterInput.checked_sub 1#usize
+  · have empty := debit_empty second; omega
+  rename_i afterBegin
+  have secondVal := debit_value second
+  cases third : afterBegin.checked_sub 1#usize
+  · have refused := selector_refused (P := ValueCopyReturns value ∧
+      selectedReturns (IndexOperand.answer r (toStr "[") (IndexOperand.rows items).val value))
+      lib.shared text s steps root l r slot key spelling items right fit active named found
+      afterInput afterBegin first second third (IndexOperand.answer r (toStr "[") (IndexOperand.rows items).val value) []
+    cases right <;> simp only [OperandShape.constants, reduceCtorEq] at constant <;>
+      exact refused
+  · have thirdVal := debit_value third
+    dsimp only
+    rw [enough_steps _ _ _ _ (by simp; omega)]
+    exact host_literal_admitted lib text ints itemsPop s steps root l r slot key spelling items right value constant
+      fit copy reads copies active named found (by omega)
+
+
+private theorem host_host_admitted (lib : IndexOperand.Library) (text : PowerDiagnostics.Text)
+    (ints : feelite.Feelite.IntegerProjectionPremises.Contracts) (itemsPop : ReceiverPop)
+    (s : Evaluation) (steps : Usize) (root l r : Expr) (leftSlot rightSlot : Usize) (leftKey rightKey : Key)
     (leftName rightName : Str) (items : Collection Value) (selector : Option Value)
     (leftFit : leftSlot.val ≤ U32.max)
     (rightFit : rightSlot.val ≤ U32.max)
@@ -354,17 +570,18 @@ theorem host_host (lib : IndexOperand.Library) (text : PowerDiagnostics.Text)
     (reads : ∀ v, selector = some v →
       match (generalizing := false) v with | .Number (.Wide _) => RestatementView.WideReads | _ => True)
     (copies : match (generalizing := false) selectorResult r rightName items selector with
-      | .Ok (.Number (.Wide _)) => RestatementView.WideCopyValue | _ => True) :
+      | .Ok (.Number (.Wide _)) => RestatementView.WideCopyValue | _ => True) (positive : 2 < steps.val) :
     RestatementView.Run
       (selector.elim True ValueCopyReturns ∧ selectedReturns (selectorResult r rightName items selector))
-      (evaluate.answer s (program root l r (.input leftSlot leftKey) (.input rightSlot rightKey)))
-      (· = (selectorResult r rightName items selector, s)) := by
+      (evaluate.answer s (program root l r (.input leftSlot leftKey) (.input rightSlot rightKey)) steps)
+      (· = afterSteps s steps ([leftSite l, indexSite root, leftSite r] ++
+        (if selector.isSome then [indexSite root] else [])) (selectorResult r rightName items selector)) := by
   let right := OperandShape.input rightSlot rightKey
   let p := program root l r (.input leftSlot leftKey) right
   obtain ⟨m, budget, pc, base, width, stack, pointAt, room, run⟩ :=
-    host_list_prefix lib.shared text s root l r leftSlot leftKey leftName items right leftFit active
-      leftNamed leftFound
-  change RestatementView.Run _ (evaluate.answer s p) _
+    host_list_prefix lib.shared text s steps root l r leftSlot leftKey leftName items right leftFit active
+      leftNamed leftFound (by omega)
+  change RestatementView.Run _ (evaluate.answer s p steps) _
   rw [run]
   obtain ⟨afterInput, inputGuard, inputDebit⟩ := IndexRun.admitted s budget (by omega) active
   have atInput : instructionAt p m (.Input 2#u32 (UScalar.cast .U32 rightSlot) 1#u32)
@@ -381,10 +598,10 @@ theorem host_host (lib : IndexOperand.Library) (text : PowerDiagnostics.Text)
   have lookup := slot_round_trip rightSlot rightFit ▸ rightRead
   cases selector with
   | none =>
+    rw [enough_steps _ _ _ _ (by simp; omega)]
     exact run_of_eq (IndexRun.host_missing text s p m budget afterInput _ 2#u32 _ 1#u32 3#u32
       rightName atInput inputGuard next rightAt lookup)
   | some v =>
-    obtain ⟨afterIndex, indexGuard, _⟩ := IndexRun.admitted s afterInput (by omega) active
     let ix := UScalar.cast .Usize 2#u32
     have offset : (m.base + ix : Result Usize) = .ok ix := base ▸ zero_base 2#u32
     have valid : ix.val < m.registers.val.length := by
@@ -411,36 +628,88 @@ theorem host_host (lib : IndexOperand.Library) (text : PowerDiagnostics.Text)
         .ok (UScalar.cast .Usize 0#u32) := base ▸ zero_base 0#u32
     have resultRoom : (UScalar.cast .Usize 0#u32).val < read.registers.val.length := by
       simpa [read, popped, stored] using (show (0 : Nat) < m.registers.val.length by omega)
-    have selected : RestatementView.Run (selectedReturns (selectorResult r rightName items (some v)))
-        (run_next.answer s p stored afterInput) (· = (selectorResult r rightName items (some v), s)) := by
-      rw [selectedReturns_copy]
-      exact IndexRun.selected_answer_run lib text ints s p stored read afterInput afterIndex 0#u32 0#u32 4#u32
-        (.Temp 2#u32) p.origin (listPoint l r right) r items (alloc.vec.Vec.new _) v (toStr "[")
-        atIndex indexGuard rfl pointAt (stack ▸ itemsPop items) readSelector rfl rfl (reads v rfl) copies
-        (fun value _ => write_and_finish p read 5#u32 value resultOffset resultRoom
-          ⟨read_item _ _ _ rfl, read_item _ _ _ rfl⟩ rfl)
-    constructor
-    · intro out ran
+    by_cases remains : 0 < afterInput.remaining.val
+    · rw [enough_steps _ _ _ _ (by simp; omega)]
+      obtain ⟨afterIndex, indexGuard, _⟩ := IndexRun.admitted s afterInput remains active
+      have selected : RestatementView.Run (selectedReturns (selectorResult r rightName items (some v)))
+          (run_next.answer s p stored afterInput) (· = (selectorResult r rightName items (some v), s)) := by
+        rw [selectedReturns_copy]
+        exact IndexRun.selected_answer_run lib text ints s p stored read afterInput afterIndex 0#u32 0#u32 4#u32
+          (.Temp 2#u32) p.origin (listPoint l r right) r items (alloc.vec.Vec.new _) v (toStr "[")
+          atIndex indexGuard rfl pointAt (stack ▸ itemsPop items) readSelector rfl rfl (reads v rfl) copies
+          (fun value _ => write_and_finish p read 5#u32 value resultOffset resultRoom
+            ⟨read_item _ _ _ rfl, read_item _ _ _ rfl⟩ rfl)
+      constructor
+      · intro out ran
+        have returned := IndexRun.host_returned s p m budget afterInput _ 2#u32 _ 1#u32 3#u32
+          rightName v atInput inputGuard next rightAt lookup ran
+        exact selected.1 out ((afterCopy returned).symm.trans ran)
+      · rintro ⟨returned, outcome⟩
+        rw [afterCopy returned]
+        exact selected.2 outcome
+    · have stopped := step_exhausted text s p stored afterInput p.origin (toStr "[") atIndex .index rfl active (by omega)
+      rw [show (if (some v : Option Value).isSome then [indexSite root] else []) = [indexSite root] by rfl,
+        before_final s steps [leftSite l, indexSite root, leftSite r] (indexSite root) _ (by simp; omega)]
+      have finished (ready : ValueCopyReturns v) := (afterCopy ready).trans stopped
+      refine ⟨?_, fun ready => ⟨_, finished ready.1⟩⟩
+      intro out ran
       have returned := IndexRun.host_returned s p m budget afterInput _ 2#u32 _ 1#u32 3#u32
         rightName v atInput inputGuard next rightAt lookup ran
-      exact selected.1 out ((afterCopy returned).symm.trans ran)
-    · rintro ⟨returned, outcome⟩
-      rw [afterCopy returned]
-      exact selected.2 outcome
+      exact Result.ok_injective (ran.symm.trans (finished returned))
 
-theorem literal_rejected (text : PowerDiagnostics.Text) (s : Evaluation) (root l r : Expr)
+theorem host_host (lib : IndexOperand.Library) (text : PowerDiagnostics.Text)
+    (ints : feelite.Feelite.IntegerProjectionPremises.Contracts) (itemsPop : ReceiverPop)
+    (s : Evaluation) (steps : Usize) (root l r : Expr) (leftSlot rightSlot : Usize) (leftKey rightKey : Key)
+    (leftName rightName : Str) (items : Collection Value) (selector : Option Value)
+    (leftFit : leftSlot.val ≤ U32.max)
+    (rightFit : rightSlot.val ≤ U32.max)
+    (active : EvaluationContext.is_cancelled s.context = .ok false)
+    (leftNamed : readName leftKey = .ok leftName) (leftFound : Reads s.input leftSlot (some (.List items)))
+    (rightNamed : readName rightKey = .ok rightName) (rightRead : Reads s.input rightSlot selector)
+    (content : ∀ v, selector = some v → ValueCopyContent v)
+    (reads : ∀ v, selector = some v →
+      match (generalizing := false) v with | .Number (.Wide _) => RestatementView.WideReads | _ => True)
+    (copies : match (generalizing := false) selectorResult r rightName items selector with
+      | .Ok (.Number (.Wide _)) => RestatementView.WideCopyValue | _ => True) :
+    Run (selector.elim True ValueCopyReturns ∧ selectedReturns (selectorResult r rightName items selector))
+      (evaluate.answer s (program root l r (.input leftSlot leftKey) (.input rightSlot rightKey)) steps)
+      (· = afterSteps s steps ([leftSite l, indexSite root, leftSite r] ++
+        (if selector.isSome then [indexSite root] else [])) (selectorResult r rightName items selector)) := by
+  let tail := if selector.isSome then [indexSite root] else []
+  by_cases early : steps.val < 2
+  · exact short_refused lib.shared text s steps root l r leftSlot leftKey leftName (.List items) (.input rightSlot rightKey)
+      leftFit active leftNamed leftFound trivial (fun _ => trivial) _ (leftSite r :: tail) early
+  cases first : steps.checked_sub 1#usize
+  · have empty := debit_empty first; omega
+  rename_i afterInput
+  have firstVal := debit_value first
+  cases second : afterInput.checked_sub 1#usize
+  · have empty := debit_empty second; omega
+  rename_i afterBegin
+  have secondVal := debit_value second
+  cases third : afterBegin.checked_sub 1#usize
+  · exact selector_refused lib.shared text s steps root l r leftSlot leftKey leftName items (.input rightSlot rightKey)
+      leftFit active leftNamed leftFound afterInput afterBegin first second third _ tail
+  · have thirdVal := debit_value third
+    exact host_host_admitted lib text ints itemsPop s steps root l r leftSlot rightSlot leftKey rightKey
+      leftName rightName items selector leftFit rightFit active leftNamed leftFound rightNamed rightRead content
+      reads copies (by omega)
+
+
+theorem literal_rejected (text : PowerDiagnostics.Text) (s : Evaluation) (steps : Usize) (root l r : Expr)
     (left right : OperandShape) (receiver : Value)
     (copy : RestatementView.Run (ValueCopyReturns receiver)
       (LinearIndexExtract.value.Value.Insts.CoreCloneClone.clone receiver) (· = receiver))
     (literal : left.constants = [receiver]) (nonNull : receiver ≠ .Null) (nonList : ∀ xs, receiver ≠ .List xs)
     (active : EvaluationContext.is_cancelled s.context = .ok false) :
-    RestatementView.Run (ValueCopyReturns receiver) (evaluate.answer s (program root l r left right))
-      (· = (.Err (IndexOperand.reject l.span (toStr "[") (toStr "filtering requires a list receiver")), s)) := by
+    RestatementView.Run (ValueCopyReturns receiver) (evaluate.answer s (program root l r left right) steps)
+      (fun actual => IndexLiteralRun.visit steps s root.span (toStr "[") (fun _ =>
+        .ok (.Err (IndexOperand.reject l.span (toStr "[") (toStr "filtering requires a list receiver")), s)) =
+        .ok actual) := by
   let p := program root l r left right
   let point : SelectionSite := ⟨l.span, r.span,
     if right.names.isEmpty then 2#u32 else 3#u32⟩
   obtain ⟨m, made, pc, _, _, _, _⟩ := IndexRun.initial_machine p
-  obtain ⟨budget, admitted⟩ := IndexRun.initial_guard s active
   have atBegin : instructionAt p m (.Outlined (.BeginIndex 0#u32 (.Constant 0#u32) 0#u32)) p.origin := by
     unfold instructionAt
     rw [pc]
@@ -461,48 +730,57 @@ theorem literal_rejected (text : PowerDiagnostics.Text) (s : Evaluation) (root l
     rw [alloc.vec.Vec.from_val, literal]
     rfl
   have next : (m.pc + 1#u32 : Result U32) = .ok 1#u32 := by rw [pc]; rfl
-  change RestatementView.Run _ (evaluate.answer s p) _
+  change RestatementView.Run _ (evaluate.answer s p steps) _
   simp only [evaluate.answer_start, made, IndexRun.initial_budget, Std.bind_ok]
+  cases charged : Usize.checked_sub steps 1#usize
+  · have stopped := visit_run text s p m steps p.origin (toStr "[") atBegin .beginIndex rfl active
+      (fun _ => run_next.answer s p m (IndexRun.initialBudget steps)) (fun _ _ => rfl)
+    simp only [IndexLiteralRun.visit, charged] at stopped ⊢
+    rw [stopped]
+    exact ⟨fun _ eq => by simpa [p, program] using eq, fun _ => ⟨_, rfl⟩⟩
+  rename_i leftSteps
+  let budget : LinearIndexExtract.eval.state.StepBudget := ⟨leftSteps⟩
+  have admitted := IndexRun.initial_guard s steps leftSteps active charged
+  simp only [IndexLiteralRun.visit, charged]
   have afterCopy (returns : ValueCopyReturns receiver) :
-      run_next.answer s p m IndexRun.initialBudget = .ok
+      run_next.answer s p m (IndexRun.initialBudget steps) = .ok
         (.Err (IndexOperand.reject l.span (toStr "[") (toStr "filtering requires a list receiver")), s) := by
     obtain ⟨v, hv⟩ := copy.2 returns
     rw [copy.1 v hv] at hv
-    exact IndexRun.receiver_rejected text s p m _ IndexRun.initialBudget budget 0#u32 0#u32 1#u32
+    exact IndexRun.receiver_rejected text s p m _ (IndexRun.initialBudget steps) budget 0#u32 0#u32 1#u32
       (.Constant 0#u32) p.origin point receiver (toStr "[") atBegin admitted next atPoint
       (IndexInstructions.read_literal _ _ _ _ entry hv) rfl nonNull nonList
   constructor
   · intro out ran
     have actual := ran
     unfold selectionAt at atPoint
-    rw [run_next.answer_next, IndexInstructions.step_beginIndex s p m IndexRun.initialBudget
+    rw [run_next.answer_next, IndexInstructions.step_beginIndex s p m (IndexRun.initialBudget steps)
       p.origin 0#u32 0#u32 (.Constant 0#u32) atBegin] at ran
     simp only [IndexInstructions.afterOutlined, admitted, next, Std.bind_ok,
       LinearIndexExtract.eval.source_eval.step_outlined, lift, atPoint, Std.bind_assoc,
       Std.uncurry_apply_pair] at ran
     obtain ⟨_, read, _⟩ := NumberStorageProof.bind_returned ran
-    exact Result.ok_injective (actual.symm.trans
-      (afterCopy (IndexRun.constant_returned {m with pc := 1#u32} p 0#u32 receiver entry read)))
+    exact (afterCopy (IndexRun.constant_returned {m with pc := 1#u32} p 0#u32 receiver entry read)).symm.trans actual
   · intro returns
     exact ⟨_, afterCopy returns⟩
 
-theorem host_short (shared : SharedCopy) (text : PowerDiagnostics.Text) (s : Evaluation) (root l r : Expr)
+private theorem host_short_admitted (shared : SharedCopy) (text : PowerDiagnostics.Text) (s : Evaluation) (steps : Usize) (root l r : Expr)
     (slot : Usize) (key : Key) (spelling : Str) (receiver : Value) (right : OperandShape)
     (fit : slot.val ≤ U32.max) (active : EvaluationContext.is_cancelled s.context = .ok false)
     (named : readName key = .ok spelling) (found : Reads s.input slot (some receiver))
     (nonList : ∀ xs, receiver ≠ .List xs)
-    (content : ValueCopyContent receiver) :
-    RestatementView.Run (ValueCopyReturns receiver) (evaluate.answer s (program root l r (.input slot key) right))
+    (content : ValueCopyContent receiver) (positive : 1 < steps.val) :
+    RestatementView.Run (ValueCopyReturns receiver) (evaluate.answer s (program root l r (.input slot key) right) steps)
       (· = ((match (generalizing := false) receiver with
         | .Null => .Ok .Null
         | _ => .Err (IndexOperand.reject l.span (toStr "[") (toStr "filtering requires a list receiver"))), s)) := by
   let p := program root l r (.input slot key) right
   let point := listPoint l r right
   obtain ⟨m, read, budget, pc, _, base, width, _, load, room, returned, run⟩ :=
-    host_value_prefix shared text s root l r slot key spelling receiver right fit active named found content
-  change RestatementView.Run _ (evaluate.answer s p) _
+    host_value_prefix shared text s steps root l r slot key spelling receiver right fit active named found content (by omega)
+  change RestatementView.Run _ (evaluate.answer s p steps) _
   have afterCopy (returns : ValueCopyReturns receiver) :
-      evaluate.answer s p = .ok ((match (generalizing := false) receiver with
+      evaluate.answer s p steps = .ok ((match (generalizing := false) receiver with
         | .Null => .Ok .Null
         | _ => .Err (IndexOperand.reject l.span (toStr "[") (toStr "filtering requires a list receiver"))), s) := by
     rw [run returns]
@@ -541,12 +819,31 @@ theorem host_short (shared : SharedCopy) (text : PowerDiagnostics.Text) (s : Eva
   exact ⟨fun r ran => Result.ok_injective (ran.symm.trans (afterCopy (returned r ran))),
     fun ready => ⟨_, afterCopy ready⟩⟩
 
-structure Form (root : Expr) where
+structure Form (root : ParsedTree) where
   receiver : Expr
-  query : Expr
-  kind : root.kind = .Filter receiver query .Index
+  selector : Expr
+  kind : IndexShape root receiver selector
 
-def Form.result {root : Expr} (f : Form root) (selector : Outcome Value) :
+abbrev Form.query {root : ParsedTree} (f : Form root) : Expr := f.kind.query
+
+theorem host_short (shared : SharedCopy) (text : PowerDiagnostics.Text) (s : Evaluation) (steps : Usize) (root l r : Expr)
+    (slot : Usize) (key : Key) (spelling : Str) (receiver : Value) (right : OperandShape)
+    (fit : slot.val ≤ U32.max) (active : EvaluationContext.is_cancelled s.context = .ok false)
+    (named : readName key = .ok spelling) (found : Reads s.input slot (some receiver))
+    (nonList : ∀ xs, receiver ≠ .List xs) (content : ValueCopyContent receiver) :
+    Run (ValueCopyReturns receiver) (evaluate.answer s (program root l r (.input slot key) right) steps)
+      (· = afterSteps s steps [leftSite l, indexSite root] (match (generalizing := false) receiver with
+        | .Null => .Ok .Null
+        | _ => .Err (IndexOperand.reject l.span (toStr "[") (toStr "filtering requires a list receiver")))) := by
+  by_cases early : steps.val < 2
+  · exact short_refused shared text s steps root l r slot key spelling receiver right fit active named found
+      content id _ [] early
+  · rw [enough_steps _ _ _ _ (by simp; omega)]
+    exact host_short_admitted shared text s steps root l r slot key spelling receiver right fit active named found
+      nonList content (by omega)
+
+
+def Form.result {root : ParsedTree} (f : Form root) (selector : Outcome Value) :
     Outcome Value → Outcome Value
   | .Err e => .Err e
   | .Ok .Null => .Ok .Null
@@ -561,13 +858,40 @@ abbrev FitsHostSlot (e : Expr) : Prop :=
 
 open RestatementView (IsNarrow WideCopyValue WideReads Run)
 
+def Form.steps {root : ParsedTree} (f : Form root) (lhs rhs : Outcome Value) : List (Span × Str) :=
+  match f.receiver.kind with
+  | .Host .. =>
+    leftSite f.receiver :: (match lhs with
+      | .Err _ => []
+      | .Ok (.List _) =>
+        indexSite root.root :: (match f.query.kind with
+          | .Host .. => leftSite f.query :: (match rhs with
+            | .Err _ => []
+            | .Ok _ => [indexSite root.root])
+          | _ => [indexSite root.root])
+      | .Ok _ => [indexSite root.root])
+  | _ => [indexSite root.root]
+
+private theorem one_step (s : Evaluation) (steps : Usize) (span : Span) (operation : Str)
+    (out : Outcome Value) :
+    IndexLiteralRun.visit steps s span operation (fun _ => .ok (out, s)) =
+      .ok (afterSteps s steps [(span, operation)] out) := by
+  cases checked : steps.checked_sub 1#usize <;> simp only [IndexLiteralRun.visit, afterSteps, rejectedStep, checked]
+
+private theorem one_step_run {P : Prop} {raw : IndexLiteralRun.Answer}
+    {s : Evaluation} {steps : Usize} {span : Span} {operation : Str} {out : Outcome Value}
+    (ran : Run P raw (fun result =>
+      IndexLiteralRun.visit steps s span operation (fun _ => .ok (out, s)) = .ok result)) :
+    Run P raw (· = afterSteps s steps [(span, operation)] out) :=
+  ⟨fun v actual => Result.ok_injective ((ran.1 v actual).symm.trans (one_step _ _ _ _ _)), ran.2⟩
+
 def OperandReturns (p : LinearProgram) (slot : Nat) (e : Expr) (result : Outcome Value) : Prop :=
   match e.kind with
   | .Host .. => selectedReturns result
   | .Number _ => ExactStack.constantReturns p.constants.val slot
   | _ => True
 
-def ExecutionReturns (p : LinearProgram) {root : Expr} (f : Form root)
+def ExecutionReturns (p : LinearProgram) {root : ParsedTree} (f : Form root)
     (lhs rhs : Outcome Value) : Prop :=
   OperandReturns p 0 f.receiver lhs ∧
   (∀ items, lhs = .Ok (.List items) →
@@ -582,7 +906,7 @@ def ReadOutcome : Outcome Value → Prop
   | .Ok (.Number n) => IsNarrow n ∨ WideReads
   | _ => True
 
-def SelectionContent {root : Expr} (f : Form root) (lhs rhs : Outcome Value) : Prop :=
+def SelectionContent {root : ParsedTree} (f : Form root) (lhs rhs : Outcome Value) : Prop :=
   CopyOutcome lhs ∧
   (∀ items, lhs = .Ok (.List items) →
     CopyOutcome rhs ∧ ReadOutcome rhs ∧ CopyOutcome (f.result rhs lhs))
@@ -590,7 +914,7 @@ def SelectionContent {root : Expr} (f : Form root) (lhs rhs : Outcome Value) : P
 def Checks.selected_program : Prop :=
   ∀ (_lib : IndexOperand.Library) (_text : PowerDiagnostics.Text)
     (_calls : IntegerBoundary.Calls) (_pop : SelectorScopePop) (_itemsPop : ReceiverPop)
-    (s : Evaluation) (root : Expr) (f : Form root)
+    (s : Evaluation) (steps : Usize) (root : ParsedTree) (f : Form root)
     (right : OperandShape) (_rightKind : f.query.kind = right.kind)
     (lhs rhs : Outcome Value) (_receiver : OrderingEvaluation.Leaf s.input f.receiver lhs)
     (_selector : ∀ items, lhs = .Ok (.List items) → OrderingEvaluation.Leaf s.input f.query rhs)
@@ -602,7 +926,7 @@ def Checks.selected_program : Prop :=
       | _ => True
     RestatementView.Run (lowerReturns f.receiver ∧ lowerReturns f.query ∧
       (∀ p, LinearProgram.lower root = .ok p → ExecutionReturns p f lhs rhs))
-      (do let p ← LinearProgram.lower root; evaluate.answer s p) (· = (f.result rhs lhs, s))
+      (do let p ← LinearProgram.lower root; evaluate.answer s p steps) (· = afterSteps s steps (f.steps lhs rhs) (f.result rhs lhs))
 
 private theorem copyContent (v : Value) (content : CopyOutcome (.Ok v)) : ValueCopyContent v := by
   cases v with
@@ -658,20 +982,20 @@ theorem loweredOperandReturns (shape copied : OperandShape)
   | _ => trivial
 
 private theorem selectedLowering (lib : IndexOperand.Library) (pop : SelectorScopePop)
-    (s : Evaluation) (root : Expr) (f : Form root) (left right : OperandShape)
+    (s : Evaluation) (steps : Usize) (root : ParsedTree) (f : Form root) (left right : OperandShape)
     (leftKind : f.receiver.kind = left.kind) (rightKind : f.query.kind = right.kind)
     (lhs rhs : Outcome Value)
     (leftContent : ∀ p, left.kind = .Number (.Wide p) → WideCopyValue)
     (execute : ∀ r, IndexLowering.copyShape right = .ok r →
-      let p := program root f.receiver f.query left r
-      Run (ExecutionReturns p f lhs rhs) (evaluate.answer s p) (· = (f.result rhs lhs, s))) :
+      let p := program root.root f.receiver f.query left r
+      Run (ExecutionReturns p f lhs rhs) (evaluate.answer s p steps) (· = afterSteps s steps (f.steps lhs rhs) (f.result rhs lhs))) :
     let lowerReturns := fun e : Expr => match e.kind with
       | .Number n => RestatementView.NumberCloneReturns n
       | _ => True
     Run (lowerReturns f.receiver ∧ lowerReturns f.query ∧
       (∀ p, LinearProgram.lower root = .ok p → ExecutionReturns p f lhs rhs))
-      (do let p ← LinearProgram.lower root; evaluate.answer s p) (· = (f.result rhs lhs, s)) := by
-  have shape := IndexLowering.lowering_effect lib.shared pop root f.receiver f.query left right
+      (do let p ← LinearProgram.lower root; evaluate.answer s p steps) (· = afterSteps s steps (f.steps lhs rhs) (f.result rhs lhs)) := by
+  have shape := IndexLowering.lowering_effect lib.shared pop root f.receiver f.selector left right
     f.kind leftKind rightKind
   have copied := IndexLowering.shapeRun left leftContent
   constructor
@@ -699,56 +1023,61 @@ private theorem selectedLowering (lib : IndexOperand.Library) (pop : SelectorSco
     have hl' := copied.1 l hl
     subst l
     obtain ⟨r, hr⟩ := IndexLowering.shapeReturns right second
-    have lowered : LinearProgram.lower root = .ok (program root f.receiver f.query left r) := by
+    have lowered : LinearProgram.lower root = .ok (program root.root f.receiver f.query left r) := by
       rw [shape, hl, Std.bind_ok, hr, Std.bind_ok]
+      rfl
     obtain ⟨out, ran⟩ := (execute r hr).2 (execution _ lowered)
     refine ⟨out, ?_⟩
     rw [lowered]
-    change Std.bind (.ok (program root f.receiver f.query left r)) (evaluate.answer s) = .ok out
     rw [Std.bind_ok]
     exact ran
 
 theorem selected_program : Checks.selected_program := by
-  intro lib text calls pop itemsPop s root f right rightKind lhs rhs receiver selector receiverFits
+  intro lib text calls pop itemsPop s steps root f right rightKind lhs rhs receiver selector receiverFits
     selectorFits active ready
   have ints := IntegerBoundary.contracts calls
   cases receiver with
   | number n kind =>
-    apply selectedLowering lib pop s root f (.number n) right kind rightKind _ _
+    apply selectedLowering lib pop s steps root f (.number n) right kind rightKind _ _
     · intro p wide
       have same := OutcomeCall.«syntax».ast.ExprKind.Number.inj wide
       subst n
       exact ready.1.resolve_left id
     · intro r _
-      apply run_returns (literal_rejected text s root f.receiver f.query (.number n) r (.Number n)
+      simp only [Form.steps, kind, Form.result, indexSite]
+      apply run_returns (one_step_run (literal_rejected text s steps root.root f.receiver f.query (.number n) r (.Number n)
         (show Run _ (OrderingEvaluation.cloneValue (.Number n)) _ from
           OrderingEvaluation.number_copy_run n (copyContent (.Number n) ready.1))
-        rfl (by intro h; cases h) (by intro xs h; cases h) active)
+        rfl (by intro h; cases h) (by intro xs h; cases h) active))
       intro h
       have returns := h.1
       simp only [OperandReturns, kind] at returns
       exact numberSlotReturn _ 0 n (by rfl) returns
   | boolean b kind =>
-    apply selectedLowering lib pop s root f (.boolean b) right kind rightKind _ _
+    apply selectedLowering lib pop s steps root f (.boolean b) right kind rightKind _ _
     · intro p wide; cases wide
     · intro r _
-      exact run_returns (literal_rejected text s root f.receiver f.query (.boolean b) r (.Boolean b)
+      simp only [Form.steps, kind, Form.result, indexSite]
+      exact run_returns (one_step_run (literal_rejected text s steps root.root f.receiver f.query (.boolean b) r (.Boolean b)
         (show Run _ (OrderingEvaluation.cloneValue (.Boolean b)) _ from
           OrderingEvaluation.value_copy lib.shared (.Boolean b) trivial)
-        rfl (by intro h; cases h) (by intro xs h; cases h) active) (fun _ => trivial)
+        rfl (by intro h; cases h) (by intro xs h; cases h) active)) (fun _ => trivial)
   | null kind =>
-    apply selectedLowering lib pop s root f .null right kind rightKind _ _
+    apply selectedLowering lib pop s steps root f .null right kind rightKind _ _
     · intro p wide; cases wide
     · intro r _
-      exact run_of_eq (null_receiver s root f.receiver f.query r active)
+      simp only [Form.steps, kind, Form.result, indexSite]
+      exact run_of_eq ((null_receiver text s steps root.root f.receiver f.query r active).trans (one_step _ _ _ _ _))
   | host slot key spelling v kind named bound =>
-    apply selectedLowering lib pop s root f (.input slot key) right kind rightKind _ _
+    apply selectedLowering lib pop s steps root f (.input slot key) right kind rightKind _ _
     · intro p wide; cases wide
     · intro r copied
       have fit := receiverFits slot key kind
       cases v with
-      | none => exact run_of_eq (receiver_missing text s root f.receiver f.query slot key spelling r
-          fit active named bound)
+      | none =>
+        simp only [Form.steps, kind, Form.result, OrderingEvaluation.lookupResult, leftSite]
+        exact run_of_eq ((receiver_missing text s steps root.root f.receiver f.query slot key spelling r
+          fit active named bound).trans (one_step _ _ _ _ _))
       | some value =>
         cases value with
         | List items =>
@@ -764,9 +1093,9 @@ theorem selected_program : Checks.selected_program := by
           have selectCopy := resultContent _ result
           have literal (shape : OperandShape) (value : Value) (constants : shape.constants = [value])
               (hq : f.query.kind = shape.kind) (answer : rhs = .Ok value) :
-              Run (ExecutionReturns (program root f.receiver f.query (.input slot key) r) f
-                (.Ok (.List items)) rhs) (evaluate.answer s (program root f.receiver f.query (.input slot key) r))
-                (· = (f.result rhs (.Ok (.List items)), s)) := by
+              Run (ExecutionReturns (program root.root f.receiver f.query (.input slot key) r) f
+                (.Ok (.List items)) rhs) (evaluate.answer s (program root.root f.receiver f.query (.input slot key) r) steps)
+                (· = afterSteps s steps (f.steps (.Ok (.List items)) rhs) (f.result rhs (.Ok (.List items)))) := by
             have eq := shapeKind_injective (rightKind.symm.trans hq)
             subst right
             have same := (IndexLowering.shapeRun shape (by
@@ -779,7 +1108,10 @@ theorem selected_program : Checks.selected_program := by
                 exact hostContent _ answer)).1 r copied
             subst r
             subst rhs
-            apply run_returns (host_literal_run lib text ints itemsPop s root f.receiver f.query slot key spelling
+            have trail : f.steps (.Ok (.List items)) (.Ok value) = [leftSite f.receiver, indexSite root.root, indexSite root.root] := by
+              cases shape <;> simp [OperandShape.constants] at constants <;> simp [Form.steps, kind, hq, OperandShape.kind]
+            rw [trail]
+            apply run_returns (host_literal_run lib text ints itemsPop s steps root.root f.receiver f.query slot key spelling
               items shape value constants fit
               (show Run _ (OrderingEvaluation.cloneValue value) _ from
                 OrderingEvaluation.value_copy lib.shared value (hostContent _ rfl))
@@ -808,7 +1140,13 @@ theorem selected_program : Checks.selected_program := by
                 selectorResult f.query label items found := by
               cases found <;> rfl
             rw [resultEq] at selectCopy ⊢
-            apply run_returns (host_host lib text ints itemsPop s root f.receiver f.query slot j key k
+            have trail : f.steps (OrderingEvaluation.lookupResult f.receiver.span spelling (some (.List items)))
+                (OrderingEvaluation.lookupResult f.query.span label found) =
+                [leftSite f.receiver, indexSite root.root, leftSite f.query] ++
+                  (if found.isSome then [indexSite root.root] else []) := by
+              cases found <;> simp [Form.steps, kind, queryKind, OrderingEvaluation.lookupResult]
+            rw [trail]
+            apply run_returns (host_host lib text ints itemsPop s steps root.root f.receiver f.query slot j key k
               spelling label items found fit (selectorFits j k queryKind) active named bound queryNamed queryRead
               (by intro v hv; cases hv; exact hostContent v rfl)
               (by intro v hv; cases hv; exact selectReads v rfl) selectCopy)
@@ -821,10 +1159,11 @@ theorem selected_program : Checks.selected_program := by
               simp only [OperandReturns, queryKind, OrderingEvaluation.lookupResult] at operand
               exact Eq.mp (selectedReturns_copy (.Ok v)) operand
         | _ =>
-          apply run_returns (host_short lib.shared text s root f.receiver f.query slot key spelling _ r
+          simp only [Form.steps, kind, Form.result, OrderingEvaluation.lookupResult]
+          apply run_returns (host_short lib.shared text s steps root.root f.receiver f.query slot key spelling _ r
             fit active named bound (by intro xs h; cases h) (copyContent _ ready.1))
           intro h
-          simp only [ExecutionReturns, OperandReturns, kind, OrderingEvaluation.lookupResult] at h
+          simp only [ExecutionReturns, OperandReturns, kind] at h
           exact Eq.mp (selectedReturns_copy (.Ok _)) h.1
 
 end

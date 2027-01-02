@@ -13,6 +13,10 @@ fn leaving_inner_scopes_restores_shadowed_lexical_bindings() {
         ),
     ] {
         let value = feelite::compile(source).unwrap().evaluate_value().unwrap();
-        assert_eq!(value.to_json().unwrap(), expected.as_bytes(), "{source}");
+        assert_eq!(
+            value.to_json(usize::MAX).unwrap(),
+            expected.as_bytes(),
+            "{source}"
+        );
     }
 }

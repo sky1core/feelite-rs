@@ -125,7 +125,7 @@ theorem operate_number_below_threshold (target : PowerOperation.OperationTarget)
     {slots : WideSlots}
     {stops : ℕ → Bool} {span : Span} {base exponent : Option Number}
     {scale : DecimalScale} {remaining left : Usize} {n : Number}
-    (hs : scale.val ≤ 38) (hr : remaining.val ≤ 2 ^ 20)
+    (hs : scale.val ≤ 38)
     {out : WideSlots}
     (validSlots : ValidSlots slots)
     (run : PowerOperation.operate slots stops span base exponent scale remaining =
@@ -135,7 +135,7 @@ theorem operate_number_below_threshold (target : PowerOperation.OperationTarget)
       |k| ≤ 999999999 ∧ (value bv ≠ 0 ∨ 0 < k) ∧
       2 * |value bv ^ k| * (10 : ℚ)^scale.val < 2 * (10 : ℚ)^38 * (10 : ℚ)^scale.val - 1) := by
   obtain ⟨validOut, _, _, b, e, bv, ev, k, baseEq, expEq, rb, re, integer, range, valid, _, within, _⟩ :=
-    PowerOperation.operate_returned_number target hs hr validSlots run
+    PowerOperation.operate_returned_number target hs validSlots run
   exact ⟨validOut, b, e, bv, ev, k, baseEq, expEq, rb, re, integer, range, valid,
     lt_of_not_ge (fun ge => within ((operation_overflow_threshold _ _).2 ge))⟩
 
@@ -145,7 +145,7 @@ theorem operate_failure_at_threshold (target : PowerOperation.OperationTarget)
     {f : Failure} {b e : Number} {k : ℤ}
     {bView : StoredValue} (read_b : RestatementView.stored b = bView)
     {eView : StoredValue} (read_e : RestatementView.stored e = eView)
-    (hs : scale.val ≤ 38) (hr : remaining.val ≤ 2 ^ 20)
+    (hs : scale.val ≤ 38)
     (integer : value eView = (k : ℚ)) (inRange : |k| ≤ 999999999) (valid : value bView ≠ 0 ∨ 0 < k)
     {out : WideSlots}
     (validSlots : ValidSlots slots)
@@ -154,7 +154,7 @@ theorem operate_failure_at_threshold (target : PowerOperation.OperationTarget)
   ValidSlots out ∧ (2 * (10 : ℚ)^38 * (10 : ℚ)^scale.val - 1 ≤ 2 * |value bView ^ k| * (10 : ℚ)^scale.val ∧
       feelite.eval.numeric.range_overflow span (toStr "**") = .ok f) := by
   obtain ⟨validOut, over, diag⟩ :=
-    PowerOperation.operate_allowed_failure target read_b read_e hs hr integer inRange valid validSlots run
+    PowerOperation.operate_allowed_failure target read_b read_e hs integer inRange valid validSlots run
   exact ⟨validOut, (operation_overflow_threshold _ _).1 over, diag⟩
 
 theorem operate_observed_threshold (target : PowerOperation.OperationTarget)
@@ -163,7 +163,7 @@ theorem operate_observed_threshold (target : PowerOperation.OperationTarget)
     {b e : Number} {k : ℤ} {outcome : PowerOperation.Ended}
     {bView : StoredValue} (read_b : RestatementView.stored b = bView)
     {eView : StoredValue} (read_e : RestatementView.stored e = eView)
-    (hs : scale.val ≤ 38) (hr : remaining.val ≤ 2 ^ 20)
+    (hs : scale.val ≤ 38)
     (integer : value eView = (k : ℚ)) (inRange : |k| ≤ 999999999) (valid : value bView ≠ 0 ∨ 0 < k)
     {out : WideSlots}
     (validSlots : ValidSlots slots)
@@ -184,7 +184,7 @@ theorem operate_observed_threshold (target : PowerOperation.OperationTarget)
     | none => trivial
     | some n =>
       obtain ⟨_, b', e', bv, ev, k', be, ee, rb, re, eq, _, _, threshold⟩ :=
-        operate_number_below_threshold target hs hr validSlots run
+        operate_number_below_threshold target hs validSlots run
       cases Option.some.inj be
       cases Option.some.inj ee
       cases rb.symm.trans read_b
@@ -192,7 +192,7 @@ theorem operate_observed_threshold (target : PowerOperation.OperationTarget)
       have same : k' = k := by exact_mod_cast eq.symm.trans integer
       simpa only [same] using threshold
   | failure f =>
-    exact (operate_failure_at_threshold target read_b read_e hs hr integer inRange valid validSlots run).2
+    exact (operate_failure_at_threshold target read_b read_e hs integer inRange valid validSlots run).2
   | stopped => trivial
   | limit => trivial
 

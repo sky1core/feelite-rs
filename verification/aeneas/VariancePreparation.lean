@@ -8,7 +8,7 @@ open Aeneas Aeneas.Std Result
 open DivisionSpec (FixedExactDecimal coefficientValue exactValue decimalValue)
 open SumGroupsSpec (Converted magnitude)
 open SampleVarianceMomentSpec (Row Profile Basis nonzero)
-open MeanQuotientRunSpec (word Divisor)
+open SampleRatioCompose (Divisor divisorWord)
 open DivisionProof (checked)
 open DecimalStorage (Fits)
 open VarianceCaller (Prepared)
@@ -183,37 +183,32 @@ theorem profile {ys : List FixedExactDecimal} {b : I64} {w : ℕ}
   exact eq.symm.trans_le (high x hx n run)
 
 def denominator (samples : U64) : Result Divisor := do
-  let one ← core.num.nonzero.NonZeroU64NonZeroU64Inner.MIN
   let less ← samples - 1#u64
-  let count ← samples * less
-  let extra ← count - 1#u64
-  let start ← core.num.nonzero.NonZero.get word one
-  let den ← core.num.nonzero.NonZero.new word (UScalar.saturating_add start extra)
-  core.option.Option.unwrap den
+  let count ← core.convert.num.FromU128U64.from samples * core.convert.num.FromU128U64.from less
+  let den ← core.num.nonzero.NonZero.new divisorWord count
+  core.option.Option.expect den (toStr "sample deviation requires at least two samples")
 
-theorem denominator_count (p : MeanQuotientRunSpec.Premises) {n : U64}
-    (two : 2 ≤ n.val) (size : n.val ≤ 2 ^ 20) :
-    ∃ (divisor : Divisor) (d : U64), denominator n = .ok divisor ∧ 0 < d.val ∧
+theorem denominator_count (p : SampleRatioCompose.NonZero) {n : U64}
+    (two : 2 ≤ n.val) :
+    ∃ (divisor : Divisor) (d : U128), denominator n = .ok divisor ∧ 0 < d.val ∧
       d.val = n.val * (n.val - 1) ∧
-      core.num.nonzero.NonZero.new word d = .ok (some divisor) ∧
-      core.num.nonzero.NonZero.get word divisor = .ok d := by
-  obtain ⟨one, made, read⟩ := DecimalSqrt.min_run p
+      core.num.nonzero.NonZero.new divisorWord d = .ok (some divisor) ∧
+      core.num.nonzero.NonZero.get divisorWord divisor = .ok d := by
   obtain ⟨less, sub, le, _⟩ := checked (U64.sub_spec (x := n) (y := 1#u64) (by simp; omega))
   have pred : less.val = n.val - 1 := by simpa using le
-  have bound := Nat.mul_le_mul size (show less.val ≤ 2 ^ 20 by omega)
-  obtain ⟨count, mul, num⟩ := checked (U64.mul_spec (x := n) (y := less) (by rw [U64.max_eq]; omega))
+  have nBound : n.val ≤ U64.max := by scalar_tac
+  have lessBound : less.val ≤ U64.max := by scalar_tac
+  have bound := Nat.mul_le_mul nBound lessBound
+  obtain ⟨count, mul, num⟩ := checked (U128.mul_spec
+    (x := core.convert.num.FromU128U64.from n) (y := core.convert.num.FromU128U64.from less) (by
+      rw [core.convert.num.FromU128U64.from_val_eq, core.convert.num.FromU128U64.from_val_eq, U128.max_eq]
+      rw [U64.max_eq] at bound
+      exact bound.trans (by decide)))
+  rw [core.convert.num.FromU128U64.from_val_eq, core.convert.num.FromU128U64.from_val_eq] at num
   have pos : 0 < count.val := num.symm ▸ Nat.mul_pos (by omega) (by omega)
-  obtain ⟨extra, subone, value, _⟩ := checked (U64.sub_spec (x := count) (y := 1#u64) (by simp; omega))
-  have inc : 1 + extra.val = count.val := by simp at value; omega
-  have sat : UScalar.saturating_add 1#u64 extra = count := by
-    apply UScalar.eq_of_val_eq
-    change min (UScalar.max .U64) (1 + extra.val) % 2 ^ 64 = count.val
-    rw [inc, UScalar.max_UScalarTy_U64_eq, U64.max_eq, min_eq_right (by omega),
-      Nat.mod_eq_of_lt (by omega)]
-  obtain ⟨d, wrap, get⟩ := p.nonzero.wrap count pos.ne'
+  obtain ⟨d, wrap, get⟩ := p.wrap count pos.ne'
   refine ⟨d, count, ?_, pos, by rw [num, pred], wrap, get⟩
-  simp only [denominator, made, sub, mul, subone, read, sat, wrap, Std.bind_ok,
-    core.option.Option.unwrap]
+  simp only [denominator, sub, mul, wrap, Std.bind_ok, core.option.Option.expect]
   rfl
 
 def prepare (input : Slice Number) : Result Plan := do
@@ -226,18 +221,23 @@ def prepare (input : Slice Number) : Result Plan := do
   .ok ⟨values, words, base, count, den⟩
 
 theorem prepared (a : SampleRatioLeaves.Arithmetic)
-    {input : Slice Number} (two : 2 ≤ input.val.length) (size : input.val.length ≤ 2 ^ 20)
+    {input : Slice Number} (two : 2 ≤ input.val.length)
     (valid : ∀ x ∈ raw input, Fits 76 (exactValue x))
     (reads : (∀ x ∈ input.val, IsNarrow x) ∨ WideReads) :
     ∃ p d, prepare input = .ok p ∧ Prepared (raw input) p d := by
   have leaves := SampleRatioLeaves.premises a
   have len : (raw input).length = input.val.length := List.length_map _
   have count : (UScalar.cast .U64 input.len).val = input.val.length := by
+    have max : Usize.max ≤ U64.max := by
+      rcases Usize.bounds_eq with h | h
+      · rw [h, U32.max_eq, U64.max_eq]; decide
+      · rw [h]
     have cast := UScalar.cast_inBounds_spec .U64 input.len (by
-      rw [UScalar.max_UScalarTy_U64_eq, U64.max_eq, Slice.len_val, Slice.length]; omega)
+      rw [UScalar.max_UScalarTy_U64_eq, Slice.len_val, Slice.length]
+      exact input.property.trans max)
     simpa only [Std.lift, WP.spec_ok, Slice.len_val, Slice.length] using cast
   obtain ⟨divisor, d, den, pos, num, wrap, get⟩ :=
-    denominator_count leaves.mean (n := UScalar.cast .U64 input.len) (by omega) (by omega)
+    denominator_count leaves.nonzero (n := UScalar.cast .U64 input.len) (by omega)
   obtain ⟨ys, conv⟩ := SumGroups.convert SumGroups.padding (MeanGrouping.padding a.shared) (raw input)
   let start := alloc.vec.Vec.with_capacity FixedExactDecimal input.len
   have empty : start.val = [] := by simp [start, alloc.vec.Vec.with_capacity, alloc.vec.Vec.new]
@@ -273,7 +273,7 @@ theorem sample (a : SampleRatioLeaves.Arithmetic)
     (domain : (PublicClassificationPremises.StorageContracts PublicClassificationPremises.Contracts True)) (mac : MulCarryContract)
     (combine : Combine combine_ordered) (iter : Iteration each) (span : Span)
     (scale : DecimalScale) (hs : scale.val ≤ 38) {input : Slice Number}
-    (two : 2 ≤ input.val.length) (size : input.val.length ≤ 2 ^ 20)
+    (two : 2 ≤ input.val.length)
     (valid : ∀ x ∈ raw input, Fits 76 (exactValue x))
     (slots : WideSlots) (slotsValid : ValidSlots slots)
     (reads : (∀ x ∈ input.val, IsNarrow x) ∨ WideReads) :
@@ -281,10 +281,10 @@ theorem sample (a : SampleRatioLeaves.Arithmetic)
       (x : ℚ) / y * ((10 : ℚ) ^ (-(scale.val : ℤ))) ^ 2 = SampleVarianceMomentSpec.variance (raw input) ∧
       ∃ out, Mapped span (toStr "stddev") slots (evaluate slots input scale span) out ∧
         SampleRatioCompose.rangeCorrect x y (-(scale.val : ℤ)) out := by
-  obtain ⟨p, d, build, ready⟩ := prepared a two size valid reads
+  obtain ⟨p, d, build, ready⟩ := prepared a two valid reads
   obtain ⟨v, run, positive, value, out, mapped, correct⟩ :=
     (VarianceCaller.sample a domain mac combine iter span scale hs (raw input)
-      (by simpa [raw] using two) (by simpa [raw] using size) valid slots slotsValid).2 p d ready
+      (by simpa [raw] using two) (by simp [raw]) valid slots slotsValid).2 p d ready
   refine ⟨_, _, positive, value, out, ?_, correct⟩
   simpa only [evaluate, build, run, Std.bind_ok, Std.uncurry_apply_pair] using mapped
 
@@ -297,7 +297,7 @@ private theorem reject_pair (a : SampleRatioLeaves.Arithmetic)
   evaluate slots input scale span = DecimalRootCaller.overflow slots span (toStr "stddev") := by
   have len : input.val.length = 2 := by simpa [raw] using pair.length_eq
   have valid := DeviationPrecision.fits_pair hs pair
-  obtain ⟨p, d, build, ready⟩ := prepared a (input := input) (by omega) (by omega)
+  obtain ⟨p, d, build, ready⟩ := prepared a (input := input) (by omega)
     (fun x hx => (valid x hx).widen (Nat.sub_le ..)) reads
   obtain ⟨v, run, call⟩ :=
     (overflow_for_slots a mac combine iter span scale hs pair slots).2 p d ready
@@ -356,7 +356,7 @@ theorem calls_iff (a : SampleRatioLeaves.Arithmetic)
     (scale : DecimalScale) (hs : scale.val ≤ 38) (digits : ℕ)
     (slots : WideSlots) (slotsValid : ValidSlots slots) :
   let admissible := fun (input : Slice Number) =>
-    2 ≤ input.val.length ∧ input.val.length ≤ 2 ^ 20 ∧
+    2 ≤ input.val.length ∧
       (∀ x ∈ input.val, Classified (stored x)) ∧
       (∀ x ∈ raw input, Fits digits (exactValue x))
   let succeeded := fun (input : Slice Number) => ∃ r : Number, ∃ out : WideSlots,
@@ -385,20 +385,20 @@ theorem calls_iff (a : SampleRatioLeaves.Arithmetic)
     have run := overflow a mac combine iter span scale hs pair slots slotsValid
       (Or.inl (by simpa [input] using And.intro xn yn))
     obtain ⟨n, out, call, _, _⟩ := all input
-      ⟨by simp [input], by simp [input], by simpa [input] using And.intro xc yc,
+      ⟨by simp [input], by simpa [input] using And.intro xc yc,
         fun z hz => (DeviationPrecision.fits_pair hs pair z hz).widen (by omega)⟩
     exact DecimalRootCaller.overflow_ne slots span _ n out (run.symm.trans call)
   · intro space input admissible reads
-    obtain ⟨two, size, _, valid⟩ := admissible
+    obtain ⟨two, _, valid⟩ := admissible
     have inputFits : ∀ x ∈ raw input, Fits 76 (exactValue x) :=
       fun x hx => (valid x hx).widen (by omega)
     have canRead : (∀ n ∈ input.val, IsNarrow n) ∨ WideReads := by
       by_cases h : WideReads
       · exact Or.inr h
       · exact Or.inl fun n hn => (reads n hn).resolve_right h
-    obtain ⟨p, d, build, ready⟩ := prepared a two size inputFits canRead
+    obtain ⟨p, d, build, ready⟩ := prepared a two inputFits canRead
     obtain ⟨v, calculate, encoded⟩ := VarianceCaller.encoded a mac combine iter
-      (by simpa [raw] using size) inputFits ready
+      inputFits ready
     obtain ⟨pos, value, out, call, correct⟩ := DecimalVariance.sample a encoded scale hs
     have limit := DeviationPrecision.high pos (DeviationPrecision.bounded (by simpa [raw] using two) valid) value
     have low : 2 * 10 ^ (digits + scale.val) ≤ 10 ^ 76 - 1 :=

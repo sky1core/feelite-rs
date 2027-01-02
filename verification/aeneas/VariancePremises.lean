@@ -50,10 +50,12 @@ private theorem iteration : ∃ f, Iteration f :=
   ⟨fun xs => .ok ⟨xs.slice, 0⟩, fun _ => ⟨_, rfl, rfl⟩⟩
 
 theorem satisfiable :
-    ∃ (N : Type) (mean : MeanOperations N), ∃ carry borrow intoIter iterCmp orderingEq view combineFn eachFn,
-      ArithmeticFor mean carry borrow intoIter iterCmp orderingEq view ∧
+    ∃ (N W : Type) (mean : MeanOperations N), ∃ carry borrow intoIter iterCmp orderingEq view,
+      ∃ (wideGet : W → Result U128) (wideNew : U128 → Result (Option W)), ∃ combineFn eachFn,
+      ArithmeticFor mean carry borrow intoIter iterCmp orderingEq view wideGet wideNew ∧
       MulCarryFor mean.multiply ∧ Combine combineFn ∧ Iteration eachFn := by
-  obtain ⟨N, mean, carry, borrow, intoIter, iterCmp, orderingEq, view, _, leaves, _⟩ := SampleRatioLeaves.jointlySatisfiable
+  obtain ⟨N, W, mean, carry, borrow, intoIter, iterCmp, orderingEq, view, wideGet, wideNew, _, leaves, _⟩ :=
+    SampleRatioLeaves.jointlySatisfiable
   obtain ⟨combineFn, hcombine⟩ := combine
   obtain ⟨eachFn, heach⟩ := iteration
   have mac : MulCarryFor mulModel := mulModelHolds
@@ -63,7 +65,7 @@ theorem satisfiable :
     refine ⟨lo, hi, call, ?_⟩
     rw [Nat.mul_comm hi.val]
     exact result
-  refine ⟨N, { mean with multiply := mulModel }, carry, borrow, intoIter, iterCmp, orderingEq, view,
+  refine ⟨N, W, { mean with multiply := mulModel }, carry, borrow, intoIter, iterCmp, orderingEq, view, wideGet, wideNew,
     combineFn, eachFn, ?_, mac, hcombine, heach⟩
   exact { leaves with shared := { leaves.shared with multiply := simple } }
 

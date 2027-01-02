@@ -40,8 +40,8 @@ fn exact_sqrt_on_normalized_power_agrees_across_input_routes() {
         let number = actual.as_number().unwrap();
         let observations = [
             number.to_decimal_text().unwrap(),
-            String::from_utf8(actual.to_json().unwrap()).unwrap(),
-            String::from_utf8(actual.to_tagged_json().unwrap()).unwrap(),
+            String::from_utf8(actual.to_json(usize::MAX).unwrap()).unwrap(),
+            String::from_utf8(actual.to_tagged_json(usize::MAX).unwrap()).unwrap(),
         ];
         let expected_tagged = format!(r#"["feelite/v1",["number","{expected}"]]"#);
         for (channel, (actual, expected)) in observations

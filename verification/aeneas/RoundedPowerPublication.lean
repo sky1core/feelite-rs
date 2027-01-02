@@ -108,7 +108,7 @@ theorem operate_number_publication (target : PowerOperation.OperationTarget)
     {slots : WideSlots}
     {stops : ℕ → Bool} {span : Span} {base exponent : Option Number}
     {scale : DecimalScale} {remaining left : Usize} {n : Number}
-    (hs : scale.val ≤ 38) (hr : remaining.val ≤ 2 ^ 20)
+    (hs : scale.val ≤ 38)
     {out : WideSlots}
     (validSlots : ValidSlots slots)
     (run : PowerOperation.operate slots stops span base exponent scale remaining =
@@ -117,7 +117,7 @@ theorem operate_number_publication (target : PowerOperation.OperationTarget)
     ¬ IntegerPartExceeds (value v) ∧ ¬ FractionalExceeds (value v) ∧
     (v.2 = .Ok () ↔ ¬ SignificantExceeds (value v)))) := by
   obtain ⟨validOut, v, rn, _, _, _, _, _, _, _, _, _, _, _, _, rounds, within, classified⟩ :=
-    PowerOperation.operate_returned_number target hs hr validSlots run
+    PowerOperation.operate_returned_number target hs validSlots run
   exact ⟨validOut, v, rn, rounded_publication_of_allowed hs rounds within (classified_allowed_value v classified)⟩
 
 private def exampleBase : ℚ := 1 + 1/(10:ℚ)^19
@@ -151,7 +151,7 @@ theorem operate_precision_witness_if_numeric (target : PowerOperation.OperationT
     {scale : DecimalScale} {remaining left : Usize}
     {bView : StoredValue} (read_b : RestatementView.stored b = bView)
     {eView : StoredValue} (read_e : RestatementView.stored e = eView)
-    (hs : scale.val = 38) (hr : remaining.val ≤ 2 ^ 20)
+    (hs : scale.val = 38)
     (base : value bView = exampleBase) (exponent : value eView = 2)
     {out : WideSlots}
     (validSlots : ValidSlots slots)
@@ -159,7 +159,7 @@ theorem operate_precision_witness_if_numeric (target : PowerOperation.OperationT
       .ok ((.value (some n), left), out)) :
   ValidSlots out ∧ (∃ v, RestatementView.stored n = v ∧ (value v = exampleSquare ∧ SignificantExceeds (value v) ∧ v.2 ≠ .Ok ())) := by
   obtain ⟨validOut, v, rn, b', e', bv, ev, k, hb, he, rb, re, hk, _, _, rounds, _, _⟩ :=
-    PowerOperation.operate_returned_number target hs.le hr validSlots run
+    PowerOperation.operate_returned_number target hs.le validSlots run
   cases Option.some.inj hb
   cases Option.some.inj he
   cases rb.symm.trans read_b
@@ -170,7 +170,7 @@ theorem operate_precision_witness_if_numeric (target : PowerOperation.OperationT
   have exceeds := power_publication_precision_witness.2.2.2.2.2.2
   refine ⟨validOut, v, rn, same, by simpa only [same] using exceeds, ?_⟩
   intro ok
-  obtain ⟨_, w, rw, _, _, _, publication⟩ := operate_number_publication target hs.le hr validSlots run
+  obtain ⟨_, w, rw, _, _, _, publication⟩ := operate_number_publication target hs.le validSlots run
   cases rw.symm.trans rn
   exact (publication.mp ok) (by simpa only [same] using exceeds)
 

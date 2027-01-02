@@ -149,10 +149,10 @@ def number_items(c, evaluate, ids, *, maps, references=None):
         read, = (f for f in functions if f and name(f) == "feelite::value::as_number")
         require("Structured" in read["body"], "number projection")
         reader = read["def_id"]
-        size, = (f for f in functions if f and name(f) == "feelite::value::push_checked")
+        push, = (f for f in functions if f and name(f) == "feelite::value::push")
         strlen, = (f for f in functions if f and name(f) == "core::str::len")
         length = strlen["def_id"]
-        callers.append((size, {length: 1}))
+        callers.append((push, {length: 1}))
         callers[0][1][reader] = 4
         callers.append((references, {reader: 1}))
         extrema, = (f for f in functions if f and f["src"] == "Normal" and
@@ -168,10 +168,22 @@ def number_items(c, evaluate, ids, *, maps, references=None):
     function_items(c, callers, ids, ctor, reader=reader, map_or=length, converter=converter)
 
 
-def function_items(c, callers, ids, ctor=None, *, reader=None, map_or=None, projection=None, converter=None, scope=None):
+def boolean_list_length(c, caller, ids):
+    functions = c["fun_decls"]
+    targets = {x["FnDef"]["skip_binder"]["kind"]["Fun"]
+               for x in nodes(caller["body"]) if "FnDef" in x and "skip_binder" in x["FnDef"]}
+    length, = (functions[i] for i in targets if functions[i]["item_meta"]["lang_item"] == "SliceLen")
+    method, = (f for f in functions if f and name(f) == "core::slice::call_once" and
+               any(x.get("kind") == {"Fun": length["def_id"]} for x in nodes(f["signature"])))
+    instance = c["trait_impls"][method["src"]["TraitImpl"]["impl_ref"]["id"]]
+    function_items(c, [(caller, {length["def_id"]: 1})], ids, map_or=length["def_id"],
+                   scope=([caller, method], [instance]))
+
+
+def function_items(c, callers, ids, ctor=None, *, reader=None, map_or=None, converter=None, scope=None):
     functions = c["fun_decls"]
     selected, instances = (functions, c["trait_impls"]) if scope is None else scope
-    targets = {i for i in (ctor, reader, map_or, projection, converter) if i is not None}
+    targets = {i for i in (ctor, reader, map_or, converter) if i is not None}
     unit = next(t["Const"]["Untagged"] for t in nodes(functions) if isinstance(t.get("Const"), dict)
                 and t["Const"].get("Untagged", {}).get("kind") == {"Adt": [None, []]}
                 and t["Const"]["Untagged"]["ty"]["Untagged"]["Adt"]["builtin"] == "Tuple"
@@ -182,20 +194,20 @@ def function_items(c, callers, ids, ctor=None, *, reader=None, map_or=None, proj
         value = ref.get("skip_binder", ref)
         fun = value["kind"]["Fun"]
         args = value["generics"]
-        if fun == projection:
+        if fun == map_or and functions[fun]["item_meta"]["lang_item"] == "SliceLen":
             ty, = args["types"]
             arg = ty["Untagged"]
             if "Adt" in arg:
                 adt = arg["Adt"]
                 require(name(c["type_decls"][adt["id"]]) == "feelite::value::Value" and
-                        not any(adt["generics"].values()), "list projection value")
+                        not any(adt["generics"].values()), "slice length value type")
             else:
-                require(arg.get("TypeVar") in ({"Free": 0}, {"Bound": [1, 0]}), "list projection element")
+                require(arg.get("TypeVar") in ({"Free": 0}, {"Bound": [1, 0]}), "slice length element type")
         elif args["types"]:
             raise ValueError("Unexpected function item types")
         if (fun not in targets or any(args[k] for k in ("const_generics", "trait_refs"))
-                or len(args["regions"]) != int(fun in (reader, map_or, projection)) or ref.get("outlives")
-                or len(ref.get("regions", [])) != int("skip_binder" in ref and fun in (reader, map_or, projection))):
+                or len(args["regions"]) != int(fun in (reader, map_or)) or ref.get("outlives")
+                or len(ref.get("regions", [])) != int("skip_binder" in ref and fun in (reader, map_or))):
             raise ValueError("Unexpected numeric function parameters")
         return fun
 

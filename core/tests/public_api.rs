@@ -19,7 +19,7 @@ const NAME_CASES: &[NameCase] = &[
     ("a\u{b7}b", YES, None, None),
     ("名\u{661}", YES, None, None),
     ("if", YES, NO, NO),
-    ("item", YES, YES, NO),
+    ("item", YES, YES, YES),
     ("sum", YES, YES, NO),
     ("", NO, NO, NO),
     ("1a", NO, NO, NO),
@@ -210,7 +210,7 @@ fn prepared_values_do_not_depend_on_shared_allocations() {
         program
             .evaluate_prepared_value(input)
             .unwrap()
-            .to_json()
+            .to_json(usize::MAX)
             .unwrap()
     };
     let shared_input = env

@@ -72,7 +72,7 @@ fn list(values: Vec<Value>) -> Value {
 }
 
 fn json(value: &Value) -> String {
-    String::from_utf8(value.to_json().unwrap()).unwrap()
+    String::from_utf8(value.to_json(usize::MAX).unwrap()).unwrap()
 }
 
 fn render(value: Vec<u8>) -> String {
@@ -398,10 +398,14 @@ fn tagged_json_node_type_arity_keys_and_round_trip() {
         );
     }
     for (expected, original) in data_cases() {
-        let encoded = original.to_tagged_json().unwrap();
+        let encoded = original.to_tagged_json(usize::MAX).unwrap();
         let decoded = Value::from_tagged_json(&encoded).unwrap();
         cases.check(expected, json(&decoded), expected);
-        cases.check(expected, decoded.to_tagged_json().unwrap(), encoded);
+        cases.check(
+            expected,
+            decoded.to_tagged_json(usize::MAX).unwrap(),
+            encoded,
+        );
         cases.check(expected, json(&original), expected);
     }
     cases.finish();
@@ -424,7 +428,7 @@ fn canonical_json_escapes_and_order_in_both_codecs() {
         cases.check(code, json(&value), format!("\"{expected}\""));
         cases.check(
             code,
-            render(value.to_tagged_json().unwrap()),
+            render(value.to_tagged_json(usize::MAX).unwrap()),
             envelope(&format!("[\"string\",\"{expected}\"]")),
         );
         let input = format!(r#""\u{code:04X}""#);
@@ -454,7 +458,7 @@ fn canonical_json_escapes_and_order_in_both_codecs() {
         cases.check(text, json(&value), format!("\"{escaped}\""));
         cases.check(
             text,
-            render(value.to_tagged_json().unwrap()),
+            render(value.to_tagged_json(usize::MAX).unwrap()),
             envelope(&format!("[\"string\",\"{escaped}\"]")),
         );
     }
@@ -462,7 +466,7 @@ fn canonical_json_escapes_and_order_in_both_codecs() {
     cases.check("ordered standard", json(&value), r#"{"z":null,"a":false}"#);
     cases.check(
         "ordered tagged",
-        render(value.to_tagged_json().unwrap()),
+        render(value.to_tagged_json(usize::MAX).unwrap()),
         envelope(r#"["context",[["z",["null"]],["a",["boolean",false]]]]"#),
     );
     cases.finish();
@@ -602,7 +606,7 @@ fn public_decimal_input_domains_and_canonical_rendering() {
         );
         cases.check(
             text,
-            render(value.to_tagged_json().unwrap()),
+            render(value.to_tagged_json(usize::MAX).unwrap()),
             envelope(&format!(r#"["number","{text}"]"#)),
         );
     }
@@ -942,7 +946,7 @@ fn declaration_and_prepared_input_names_and_absence() {
             "InvalidDeclaration",
             "UndeclaredInput",
         ),
-        ("item", "InvalidDeclaration", "ok", "UndeclaredInput"),
+        ("item", "ok", "ok", "UndeclaredInput"),
         ("sum", "InvalidDeclaration", "ok", "UndeclaredInput"),
         ("divround", "InvalidDeclaration", "ok", "UndeclaredInput"),
     ] {
@@ -1092,18 +1096,14 @@ fn shape_member_checks_include_dead_code_and_stop_at_expression_boundaries() {
         )])
         .unwrap();
     for (source, absent, present) in [
-        ("x.b", "null error MISSING_FIELD", "value null"),
+        ("x.b", "value null", "value null"),
         ("get value(x, \"b\")", "value null", "value null"),
         (
             "get entries(x).key",
             r#"value ["a","flag"]"#,
             r#"value ["a","flag","b"]"#,
         ),
-        (
-            "(x.a).gone",
-            "null error MISSING_FIELD",
-            "null error MISSING_FIELD",
-        ),
+        ("(x.a).gone", "value null", "value null"),
     ] {
         let p = env.compile(source).unwrap();
         cases.check(
@@ -1118,6 +1118,22 @@ fn shape_member_checks_include_dead_code_and_stop_at_expression_boundaries() {
         );
     }
     cases.finish();
+}
+
+#[test]
+fn declared_member_chain_propagates_absence_and_null() {
+    let child = Shape::context([("n", Shape::number())], []).unwrap();
+    let root = Shape::context([], [("b", child)]).unwrap();
+    let env = Environment::from_declarations([Declaration::new("x", root)]).unwrap();
+    let program = env.compile("x.b.n").unwrap();
+    for value in [object(&[]), object(&[("b", Value::Null)])] {
+        let input = env.prepare_input([("x", value)]).unwrap();
+        let outcome = program.evaluate_prepared(&input).unwrap();
+        assert!(
+            matches!(outcome, EvaluationOutcome::Value(Value::Null)),
+            "{outcome:?}"
+        );
+    }
 }
 
 #[test]
@@ -1222,7 +1238,7 @@ fn host_registration_raw_names_reserved_names_and_replacement() {
         );
     }
     for name in [
-        "true", "null", "external", "item", "partial", "count", "sum", "date", "div", "divround",
+        "true", "null", "external", "partial", "count", "sum", "date", "div", "divround",
     ] {
         cases.check(
             ("function", name),
@@ -1238,7 +1254,7 @@ fn host_registration_raw_names_reserved_names_and_replacement() {
             "ReservedParameterName",
         );
     }
-    for name in ["a", "A", "한", "𐐀", "é", "_", "x2"] {
+    for name in ["a", "A", "한", "𐐀", "é", "_", "x2", "item"] {
         cases.check(
             name,
             result_kind(
@@ -1403,9 +1419,10 @@ fn host_arguments_values_order_counts_and_effect_boundaries() {
             "compile SUBSET_UNSUPPORTED",
             vec![],
         ),
+        ("[mark(1),{}.a,mark(2)]", "value [1,null,2]", vec!["1", "2"]),
         (
-            "[mark(1),{}.a,mark(2)]",
-            "null error MISSING_FIELD",
+            r#"[mark(1),1 + "",mark(2)]"#,
+            "null error TYPE_MISMATCH",
             vec!["1"],
         ),
         (
@@ -1543,8 +1560,13 @@ fn callback_reports_preserve_warnings_errors_labels_and_call_site() {
         ),
         (
             "[notice(1),{}.a,notice(2)]",
-            r#"value null warnings ["FIRST", "SECOND"] error Some("MISSING_FIELD")"#,
-            "diagnostic MISSING_FIELD",
+            r#"value [1,null,2] warnings ["FIRST", "SECOND", "FIRST", "SECOND"] error None"#,
+            "value [1,null,2]",
+        ),
+        (
+            r#"[notice(1),1 + "",notice(2)]"#,
+            r#"value null warnings ["FIRST", "SECOND"] error Some("TYPE_MISMATCH")"#,
+            "diagnostic TYPE_MISMATCH",
         ),
         (
             "empty_warn()",
@@ -1795,12 +1817,12 @@ fn function_markers_are_rejected_at_all_host_data_boundaries() {
     ] {
         cases.check(
             (name, "standard"),
-            result_kind(value.to_json()),
+            result_kind(value.to_json(usize::MAX)),
             "UnsupportedType",
         );
         cases.check(
             (name, "tagged"),
-            result_kind(value.to_tagged_json()),
+            result_kind(value.to_tagged_json(usize::MAX)),
             "UnsupportedType",
         );
         let env = Environment::new(["x"]).unwrap();
@@ -2041,7 +2063,7 @@ fn environment_identity_division_context_values_and_parallel_reuse() {
 }
 
 #[test]
-fn resource_rejection_has_no_partial_values_and_prepared_size_is_per_binding() {
+fn resource_rejection_has_no_partial_values_and_large_host_values_are_accepted() {
     let mut cases = Cases::default();
     let huge = "x".repeat(80_000);
     let direct = Value::String(huge.clone().into());
@@ -2049,49 +2071,49 @@ fn resource_rejection_has_no_partial_values_and_prepared_size_is_per_binding() {
     cases.check(
         "new_string bytes",
         result_kind(Value::new_string(huge.as_bytes())),
-        "ResourceLimit",
+        "ok",
     );
     cases.check(
         "new_list contains oversize string",
         result_kind(Value::new_list(vec![direct.clone()])),
-        "ResourceLimit",
+        "ok",
     );
     cases.check(
         "new_context contains oversize string",
         result_kind(Value::new_context(vec![entry("a", direct.clone())])),
-        "ResourceLimit",
+        "ok",
     );
     cases.check(
         "standard oversized string",
-        json_result(Value::from_json(format!("\"{huge}\"").as_bytes())),
-        "ResourceLimit",
+        result_kind(Value::from_json(format!("\"{huge}\"").as_bytes())),
+        "ok",
     );
     cases.check(
         "tagged oversized string",
-        json_result(Value::from_tagged_json(
+        result_kind(Value::from_tagged_json(
             envelope(&format!(r#"["string","{huge}"]"#)).as_bytes(),
         )),
-        "ResourceLimit",
+        "ok",
     );
     cases.check(
         "to_json direct oversized string",
-        result_kind(direct.to_json()),
+        result_kind(direct.to_json(1024)),
         "ResourceLimit",
     );
     cases.check(
         "to_tagged_json direct oversized string",
-        result_kind(direct.to_tagged_json()),
+        result_kind(direct.to_tagged_json(1024)),
         "ResourceLimit",
     );
     cases.check(
         "prepared direct oversized string",
         result_kind(env.prepare_input([("x", direct.clone())])),
-        "ResourceLimit",
+        "ok",
     );
     cases.check(
         "item limit",
         result_kind(Value::new_list(vec![Value::Null; 110_000])),
-        "ResourceLimit",
+        "ok",
     );
     let leaf = Value::new_string("x".repeat(60_000).as_bytes()).unwrap();
     let allowed = list(vec![leaf.clone(); 10]);
@@ -2103,7 +2125,7 @@ fn resource_rejection_has_no_partial_values_and_prepared_size_is_per_binding() {
     cases.check(
         "value bytes limit",
         result_kind(Value::new_list(vec![leaf; 20])),
-        "ResourceLimit",
+        "ok",
     );
     cases.check(
         "compile byte limit",
@@ -2120,6 +2142,10 @@ fn resource_rejection_has_no_partial_values_and_prepared_size_is_per_binding() {
         Some("COMPILE_LIMIT"),
     );
     let host = empty_env()
+        .with_evaluation_limits(feelite::EvaluationLimits {
+            memory_bytes: 32 << 10,
+            ..Default::default()
+        })
         .with_host_functions(vec![
             HostFunction::new("huge", &[], move |_, _| Ok(host_ok(direct.clone()))),
             HostFunction::new("noisy", &[], |_, _| {
@@ -2131,9 +2157,9 @@ fn resource_rejection_has_no_partial_values_and_prepared_size_is_per_binding() {
         ])
         .unwrap();
     cases.check(
-        "oversized host return",
-        observed(host.compile("huge()").unwrap().evaluate()),
-        "runtime RESOURCE_LIMIT",
+        "large host return",
+        result_kind(host.compile("huge()").unwrap().evaluate_value()),
+        "ok",
     );
     let program = host.compile("for a in 1..2000 return noisy()").unwrap();
     cases.check(
@@ -2216,7 +2242,7 @@ fn json_values_reject_excessive_depth_without_publishing_partial_values() {
         let marked = Value::from_tagged_json(tag.as_bytes()).unwrap();
         cases.check(
             ("standard to tagged", depth),
-            render(ordinary.to_tagged_json().unwrap()),
+            render(ordinary.to_tagged_json(usize::MAX).unwrap()),
             tag,
         );
         cases.check(("tagged to standard", depth), json(&marked), input);

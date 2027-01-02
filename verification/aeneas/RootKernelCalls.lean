@@ -62,10 +62,10 @@ def PathsStatement : Prop :=
         exactValue r = exactValue v ∧
         ((∃ z, fixed_sqrt.decimal_sqrt r scale = .ok (.Ok z) ∧
           z.coefficient.val = List.replicate 4 0#u64 ∧ z.exponent = 0#i64 ∧ z.negative = false) ∨
-         ∃ (s : Slice U64) (one : MeanQuotientRunSpec.Divisor) (g : ScaleDirection),
+         ∃ (s : Slice U64) (one : SampleRatioCompose.Divisor) (g : ScaleDirection),
            let e := core.convert.num.FromI128I64.from r.exponent
            fixed_sqrt.decimal_sqrt r scale = sample_ratio s one e scale ∧
-           core.num.nonzero.NonZero.get MeanQuotientRunSpec.word one = .ok 1#u64 ∧
+           core.num.nonzero.NonZero.get SampleRatioCompose.divisorWord one = .ok 1#u128 ∧
            wordsValue s.val = wordsValue r.coefficient.val ∧ wordsValue s.val ≠ 0 ∧
            ratio_scaling s e scale = .ok (.Scaled g) ∧
            Chosen s (shift e scale) (.Scaled g))
@@ -105,7 +105,7 @@ def StddevCallStatement : Prop :=
     (PublicClassificationPremises.StorageContracts DecimalClassificationProved.Calls True) →
     ∀ (slots : feelite.number.WideSlots) (span : Span) (op : Str) (scale : DecimalScale),
       RestatementView.ValidSlots slots → scale.val ≤ 38 →
-    ∀ {xs : List FixedExactDecimal} (v : VarianceNumerator) {n : MeanQuotientRunSpec.Divisor} {d : U64},
+    ∀ {xs : List FixedExactDecimal} (v : VarianceNumerator) {n : SampleRatioCompose.Divisor} {d : U128},
       DecimalVariance.Encoded xs v.words.slice n d v.exponent →
       let x := numerator (wordsValue v.words.slice.val) (shift v.exponent scale)
       let y := denominator d.val (shift v.exponent scale)

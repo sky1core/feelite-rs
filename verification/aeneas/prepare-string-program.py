@@ -89,9 +89,9 @@ def prepare(here, parent, out, named):
                                 "StepBudget.spend_step.observed poll machine.pc budget state.context")
         source = source.replace("StepBudget.spend_step before state.context",
                                 "StepBudget.spend_step.observed poll pc before state.context")
-        source = re.sub(r"StepBudget.spend_step (⟨1000000#usize⟩|b₁|b₂) s.context",
+        source = re.sub(r"StepBudget.spend_step (⟨steps⟩|b₁|b₂) s.context",
                         lambda m: "StepBudget.spend_step.observed poll "
-                        + {"⟨1000000#usize⟩": "0", "b₁": "1", "b₂": "2"}[m[1]]
+                        + {"⟨steps⟩": "0", "b₁": "1", "b₂": "2"}[m[1]]
                         + "#u32 " + m[1] + " s.context", source)
         if name == "CallExecution":
             source = source[:source.index("theorem run_two")] + "end\nend Feelite.CallExecution\n"
@@ -119,7 +119,7 @@ def named_run(source):
                   "lower_conversion_named lib borrowed cloned positions root child a kind arg")
     source = once(source, "1#u32, none⟩", "1#u32, some namedInfo⟩")
     start = source.index("  have stepCall :=")
-    end = source.index("  simpa only [atCall, body]", start)
+    end = source.index("  simpa only [atCall]", start)
     return source[:start] + """  have stepCall := step_conversion_named (poll := poll) rangeClone s b₁ 2#u32
     oneWindow (oneArgument (.Number a)) callAt entry (single_window 1#u32 .Null (.Number a))
     rfl rfl (namedPlacement a)
@@ -133,10 +133,10 @@ def named_public(source):
     source = source.replace("CallLowering.unaryArgs", "CallLowering.namedArgs")
     source = once(source, "CallLowering.lower_conversion_one borrowed cloned stack root child a shape literal",
                   "CallLowering.lower_conversion_named stack borrowed cloned positions root child a shape literal")
-    source = once(source, "borrowed cloned rangeClone stack root child a shape literal s s",
-                  "rangeClone stack borrowed cloned positions root child a shape literal s s")
-    source = source.replace("stack p i ctx root child a shape literal compiled valid",
-                            "stack borrowed cloned positions p i ctx root child a shape literal compiled valid")
+    source = once(source, "borrowed cloned rangeClone stack root child a shape literal s",
+                  "rangeClone stack borrowed cloned positions root child a shape literal s")
+    source = source.replace("stack p i ctx root child a shape literal",
+                            "stack borrowed cloned positions p i ctx root child a shape literal")
     for name in ("observed", "context", "basic"):
         source = source.replace(f"theorem {name} ", f"theorem {name}_named ")
         source = source.replace(f"ProgramString.{name}\n", f"ProgramString.{name}_named\n")

@@ -88,13 +88,16 @@ theorem moments {xs : List FixedExactDecimal} {w : ℕ} {b : I64}
 
 theorem calculate (a : SampleRatioLeaves.Arithmetic) (mac : MulCarryContract)
     (combine : Combine combine_ordered) (iter : Iteration each)
-    {xs : List FixedExactDecimal} (len : xs.length ≤ 2 ^ 20) (p : Plan)
+    {xs : List FixedExactDecimal} (p : Plan)
     (values : p.values.val = nonzero xs) (count : p.samples.val = xs.length)
     (profile : Profile xs p.base p.aligned_words.val) (small : p.aligned_words.val ≤ 12) :
     let st := folded (samples xs p.base)
     let total := (difference xs.length st).toNat
     ∃ v, Plan.calculate p = .ok (v, p.denominator) ∧ wordsValue v.words.slice.val = total ∧
       v.exponent.val = outputExp total p.base ∧ v.words.slice.val.length ≤ slot p.aligned_words.val := by
+  have len : xs.length < radix := by
+    rw [← count]
+    exact U64.lt_succ_max p.samples
   let w := p.aligned_words.val
   let st := folded (samples xs p.base)
   let total := (difference xs.length st).toNat

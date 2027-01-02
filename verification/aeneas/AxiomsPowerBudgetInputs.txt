@@ -1,4 +1,3 @@
-'Feelite.PowerBudgetInputs.operation_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Feelite.PowerBudgetInputs.initialized' depends on axioms: [propext,
  Classical.choice,
  Quot.sound,
@@ -13,12 +12,18 @@
 'Feelite.PowerBudgetInputs.consumed' depends on axioms: [propext,
  Classical.choice,
  Quot.sound,
+ OperandCall.value.Entry,
+ OperandCall.value.ValueLayout,
  PowerBudgetExtract.evaluation_context.EvaluationContext,
+ PowerBudgetExtract.host_callbacks.ValidHostFunction,
+ PowerBudgetExtract.slot_map.SlotHasher,
  feelite.outcome.HostErrorPayload,
+ PowerBudgetExtract.core.hash.BuildHasherDefault,
  PowerBudgetExtract.evaluation_context.EvaluationContext.is_cancelled,
  PowerBudgetExtract.core.option.Option.ok_or_else,
  feelite.BoxStr.Insts.CoreConvertFromShared0Str.from,
  feelite.alloc.string.String.into_boxed_str,
+ PowerBudgetExtract.std.collections.hash.map.HashMap,
  feelite.alloc.borrow.CowAStrString.Insts.CoreConvertFromSharedAStr.from,
  feelite.alloc.string.String.Insts.CoreConvertFromShared0Str.from]
 'Feelite.PowerBudgetInputs.spent' depends on axioms: [propext,

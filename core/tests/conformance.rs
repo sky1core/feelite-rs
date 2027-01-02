@@ -46,7 +46,7 @@ fn observe(division: Option<(DivisionMode, i32)>, inputs: &str, source: &str) ->
     let prepared = environment.prepare_input(values).unwrap();
     match program.evaluate_prepared(&prepared) {
         Ok(EvaluationOutcome::Value(value)) => {
-            let json = value.to_json().unwrap();
+            let json = value.to_json(usize::MAX).unwrap();
             Value::from_json(&json).expect(source);
             format!("={}", String::from_utf8(json).unwrap())
         }

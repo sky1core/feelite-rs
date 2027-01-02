@@ -1,4 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
+fn reserve_string_append(output: &mut String, additional: usize) {
+    let capacity = output.capacity();
+    if capacity > (isize::MAX as usize) / 2 && additional > capacity - output.len() {
+        output.reserve_exact(isize::MAX as usize - output.len());
+    }
+}
+
 mod builtin_aggregate;
 mod builtin_binding;
 mod builtin_collection;
@@ -104,8 +111,12 @@ struct BuiltinArguments<'a> {
     form: Option<usize>,
 }
 
-fn data_units(items: usize, bytes: usize) -> usize {
-    items / 64 + bytes / 256
+pub(crate) fn data_units(items: usize, bytes: usize) -> usize {
+    if items == usize::MAX || bytes == usize::MAX {
+        usize::MAX
+    } else {
+        items / 64 + bytes / 256
+    }
 }
 
 fn wide_work_units(decimal_width: u128) -> usize {
@@ -146,8 +157,16 @@ fn content_units<'a>(values: impl IntoIterator<Item = &'a Value>) -> usize {
     data_units(items, bytes)
 }
 
-fn lookup_bytes(rows: usize, key: &str) -> usize {
-    rows.saturating_mul(key.len())
+fn wide_data_units(rows: u128, bytes: u128) -> usize {
+    usize::try_from(rows / 64 + bytes / 256).unwrap_or(usize::MAX)
+}
+
+fn lookup_bytes(rows: usize, key: &str) -> u128 {
+    (rows as u128) * (key.len() as u128)
+}
+
+fn lookup_units(rows: usize, key: &str) -> usize {
+    wide_data_units(rows as u128, lookup_bytes(rows, key))
 }
 
 enum ReadScope {
@@ -172,41 +191,39 @@ fn list_rows(values: &[Value]) -> usize {
 
 impl ReadScope {
     fn units(self, args: &[Value], values: &[Value]) -> usize {
-        let (items, bytes) = match self {
-            Self::Contents => contents(args),
-            Self::Rows(rows) => rows.scope(values),
-        };
-        data_units(items, bytes)
+        match self {
+            Self::Contents => content_units(args),
+            Self::Rows(rows) => rows.units(values),
+        }
     }
 }
 
 impl Rows {
-    fn scope(self, values: &[Value]) -> (usize, usize) {
-        match self {
-            Self::Selected => (values.len(), 0),
+    fn units(self, values: &[Value]) -> usize {
+        let rows = match self {
+            Self::Selected => values.len(),
             Self::FirstList => {
                 let rows = values
                     .first()
                     .and_then(Value::as_list)
                     .map_or(0, <[Value]>::len);
-                (rows.saturating_add(values.len().saturating_sub(1)), 0)
+                rows.saturating_add(values.len().saturating_sub(1))
             }
-            Self::Lists => (list_rows(values), 0),
-            Self::Context => (
-                values
-                    .first()
-                    .and_then(Value::as_entries)
-                    .map_or(0, <[Entry]>::len),
-                0,
-            ),
-            Self::Key => match values {
-                [Value::Context(context), Value::String(key), ..] => {
-                    let rows = context.as_slice().len();
-                    (rows, lookup_bytes(rows, key))
-                }
-                _ => (0, 0),
-            },
-        }
+            Self::Lists => list_rows(values),
+            Self::Context => values
+                .first()
+                .and_then(Value::as_entries)
+                .map_or(0, <[Entry]>::len),
+            Self::Key => {
+                return match values {
+                    [Value::Context(context), Value::String(key), ..] => {
+                        lookup_units(context.as_slice().len(), key)
+                    }
+                    _ => 0,
+                };
+            }
+        };
+        data_units(rows, 0)
     }
 }
 
@@ -221,8 +238,15 @@ fn eval_builtin_values(
         Builtin::BooleanList(mode) => {
             let input = builtin_binding::bind_boolean(span, operation, args)?;
 
-            account_data(state, span, operation, data_units(input.len(), 0))?;
-            return Ok(builtin_list::evaluate_boolean(input, mode));
+            account_data(
+                state,
+                span,
+                operation,
+                data_units(input.map_or(0, <[Value]>::len), 0),
+            )?;
+            return Ok(input.map_or(Value::Null, |items| {
+                builtin_list::evaluate_boolean(items, mode)
+            }));
         }
         Builtin::Regular(builtin) => builtin,
     };
@@ -234,7 +258,10 @@ fn eval_builtin_values(
         ListBuiltin as List, RegularBuiltin,
     };
     if let RegularBuiltin::Collection(C::List(List::Sublist)) = builtin {
-        values = builtin_list::sublist_rows(span, operation, values, &integers)?;
+        let Some(rows) = builtin_list::sublist_rows(span, operation, values, &integers)? else {
+            return Ok(Value::Null);
+        };
+        values = rows;
     }
     let read = match builtin {
         RegularBuiltin::Scalar(_)
@@ -290,22 +317,22 @@ fn eval_builtin_values(
             regex::MatchBoundary::evaluate(state, regex, operation, span, values)
         }
         RegularBuiltin::Collection(C::BulkList(bulk)) => match bulk {
-            Bulk::Concatenate => builtin_collection::concatenate(span, operation, values),
+            Bulk::Concatenate => builtin_collection::concatenate(state, span, operation, values),
             Bulk::Distinct | Bulk::Union => {
-                builtin_collection::distinct_rows(span, operation, values)
+                builtin_collection::distinct_rows(state, span, operation, args)
             }
         },
         RegularBuiltin::Collection(C::CollectionRelation(relation)) => {
-            builtin_collection::relation(relation, operation, span, values)
+            builtin_collection::relation(state, relation, operation, span, values)
         }
         RegularBuiltin::Collection(C::Relation(relation)) => {
             builtin_collection::range_relation(relation, operation, span, values)
         }
         RegularBuiltin::Collection(C::List(list)) => {
-            builtin_list::evaluate(list, operation, span, values, integers.first)
+            builtin_list::evaluate(state, list, operation, span, values, integers.first)
         }
         RegularBuiltin::Collection(C::String(string)) => {
-            builtin_string::evaluate(string, operation, span, values, &integers)
+            builtin_string::evaluate(state, string, operation, span, values, &integers)
         }
         RegularBuiltin::Collection(C::Context(context)) => {
             builtin_context::evaluate(state, context, operation, span, values)
@@ -313,13 +340,10 @@ fn eval_builtin_values(
         RegularBuiltin::Aggregate(aggregate) => {
             let bound = builtin_aggregate::inputs(aggregate, span, args, operation)?;
             account_data(state, span, operation, content_units(args.values))?;
-            builtin_aggregate::evaluate(
-                &mut state.wide_slots,
-                bound,
-                state.automatic_scale,
-                span,
-                operation,
-            )
+            match bound {
+                Some(bound) => builtin_aggregate::evaluate(state, bound, span, operation),
+                None => Ok(Value::Null),
+            }
         }
     }
 }
@@ -342,7 +366,7 @@ fn finish_conversion(
                     content_units(std::slice::from_ref(value)),
                 )?;
             }
-            conversion::render_string(values, span)
+            conversion::render_string(values, span, state)
         }
         Conversion::Scalar(conversion) => conversion::scalar(conversion, values, span),
     }
@@ -505,15 +529,14 @@ fn operate_binary(
     match (compatible, &left, &right) {
         (true, Value::String(a), Value::String(b)) => {
             let len = a.len().saturating_add(b.len());
-            if len > crate::limits::MAX_VALUE_STRING_BYTES {
-                return Err(
-                    Diagnostic::new(span, "RESOURCE_LIMIT", "concatenated string bytes")
-                        .at_operation(text)
-                        .into(),
-                );
-            }
             account_data(state, span, text, data_units(0, len))?;
-            Ok(join_text(a, b, len))
+            if len > state.memory_remaining().min(isize::MAX as usize) {
+                return Err(state::memory_diagnostic(span, text).into());
+            }
+            let mut joined = String::with_capacity(len);
+            joined.push_str(a);
+            joined.push_str(b);
+            state.string(span, text, &joined)
         }
         (true, Value::Number(a), Value::Number(b)) => {
             arithmetic(&mut state.wide_slots, span, arithmetic_op, a, b).map(Value::Number)
@@ -521,13 +544,6 @@ fn operate_binary(
         (true, Value::Null, _) | (true, _, Value::Null) => Ok(Value::Null),
         _ => Err(argument_type()),
     }
-}
-
-fn join_text(a: &str, b: &str, len: usize) -> Value {
-    let mut joined = String::with_capacity(len);
-    joined.push_str(a);
-    joined.push_str(b);
-    Value::String(joined.into())
 }
 
 #[derive(Clone, Copy)]
@@ -624,18 +640,8 @@ fn iteration_operation(kind: IterationKind) -> &'static str {
     }
 }
 
-fn collection_size_limit(
-    limit: iteration_output::SizeLimit,
-    span: Span,
-    operation: &str,
-) -> EvaluationFailure {
-    let message = match limit {
-        iteration_output::SizeLimit::Items => "resulting value items",
-        iteration_output::SizeLimit::Bytes => "resulting value size",
-        iteration_output::SizeLimit::Strings => "resulting string bytes",
-        iteration_output::SizeLimit::Depth => "resulting value depth",
-    };
-    Diagnostic::new(span, "RESOURCE_LIMIT", message)
+fn collection_depth_limit(span: Span, operation: &str) -> EvaluationFailure {
+    Diagnostic::new(span, "RESOURCE_LIMIT", "resulting value depth")
         .at_operation(operation)
         .into()
 }
@@ -658,8 +664,8 @@ fn iteration_endpoint(span: Span, operation: &str, num: Number) -> EvaluationRes
 
 #[derive(Default)]
 struct RowReads {
-    rows: usize,
-    bytes: usize,
+    rows: u128,
+    bytes: u128,
 }
 
 impl RowReads {
@@ -669,12 +675,12 @@ impl RowReads {
         span: Span,
         operation: &str,
         rows: usize,
-        bytes: usize,
+        bytes: u128,
     ) -> EvaluationResult<()> {
-        let prior = data_units(self.rows, self.bytes);
-        self.rows = self.rows.saturating_add(rows);
+        let prior = wide_data_units(self.rows, self.bytes);
+        self.rows = self.rows.saturating_add(rows as u128);
         self.bytes = self.bytes.saturating_add(bytes);
-        let additional = data_units(self.rows, self.bytes) - prior;
+        let additional = wide_data_units(self.rows, self.bytes) - prior;
         Ok(account_data(state, span, operation, additional)?)
     }
 
@@ -696,6 +702,18 @@ impl RowReads {
     }
 }
 
+#[inline]
+fn lookup_context<'a>(
+    state: &mut Evaluation<'_>,
+    span: Span,
+    operation: &str,
+    entries: &'a [Entry],
+    key: &str,
+) -> EvaluationResult<Option<&'a Value>> {
+    account_data(state, span, operation, lookup_units(entries.len(), key))?;
+    Ok(crate::value::context_key_position(entries, key).map(|index| &entries[index].value))
+}
+
 fn project_member(
     state: &mut Evaluation<'_>,
     span: Span,
@@ -703,39 +721,23 @@ fn project_member(
     key: &str,
 ) -> EvaluationResult<Value> {
     match value {
-        Value::Context(context) => {
-            let rows = context.as_slice().len();
-            account_data(state, span, ".", data_units(rows, lookup_bytes(rows, key)))?;
-            value.get(key).cloned().ok_or_else(|| {
-                semantic_stop(
-                    Diagnostic::new(
-                        span,
-                        "MISSING_FIELD",
-                        "the context has no field with this name",
-                    )
-                    .at_operation("."),
-                )
-            })
-        }
+        Value::Context(context) => Ok(lookup_context(state, span, ".", context.as_slice(), key)?
+            .cloned()
+            .unwrap_or(Value::Null)),
         Value::List(list) => {
             use crate::{ValueKind, value::Kinds};
             let layout = list.layout();
             let terminals = layout.projection;
-            if !terminals.fits(Kinds::of(ValueKind::Context)) {
-                let message = if terminals.contains(ValueKind::Null) {
-                    "a member cannot be selected from null"
-                } else {
-                    "member projection accepts a context or context list"
-                };
-                return Err(type_error(span, ".", message));
+            if !terminals.fits(Kinds::nullable(ValueKind::Context)) {
+                return Err(type_error(
+                    span,
+                    ".",
+                    "member projection accepts a context or context list",
+                ));
             }
             project_list(state, &mut RowReads::default(), span, list.as_slice(), key)
         }
-        Value::Null => Err(type_error(
-            span,
-            ".",
-            "a member cannot be selected from null",
-        )),
+        Value::Null => Ok(Value::Null),
         _ => Err(type_error(
             span,
             ".",
@@ -752,7 +754,7 @@ fn project_list(
     key: &str,
 ) -> EvaluationResult<Value> {
     reads.visit(state, span, ".", rows.len(), 0)?;
-    let mut output = builtin_collection::ListBuilder::with_capacity(rows.len());
+    let mut output = builtin_collection::ListBuilder::new();
     for row in rows {
         let value = match row {
             Value::List(children) => project_list(state, reads, span, children.as_slice(), key)?,
@@ -762,9 +764,9 @@ fn project_list(
             }
             _ => Value::Null,
         };
-        output.push(span, ".", value)?;
+        output.push(state, span, ".", value)?;
     }
-    Ok(output.finish())
+    output.finish(state, span, ".")
 }
 
 pub(crate) fn evaluate_host_aware(
@@ -775,19 +777,9 @@ pub(crate) fn evaluate_host_aware(
     registers: &mut Vec<Value>,
     wide_slots: &mut WideSlots,
 ) -> Result<EvaluationOutcome, RuntimeFailure> {
-    let scale = environment.map_or(feelite_decnum::DecimalScale::DEFAULT, |env| {
-        env.automatic_rounding_scale
-    });
-    let mut state = Evaluation::with_context(
-        input.map(|data| &data.slots),
-        scale,
-        context,
-        std::mem::take(wide_slots),
-    );
-    state.division_mode =
-        environment.map_or(crate::DivisionMode::default(), |env| env.division_mode);
-    state.callbacks = environment.map_or(&[], |env| &env.callbacks);
-    let value = source_eval::evaluate(&mut state, program, registers);
+    let (mut state, steps) =
+        Evaluation::start(input, environment, context, std::mem::take(wide_slots));
+    let value = source_eval::evaluate(&mut state, program, registers, steps);
     *wide_slots = state.wide_slots;
     let result = value.and_then(|value| {
         publication::validate(
@@ -1008,6 +1000,7 @@ mod number_comparison_kani {
                     DecimalScale::DEFAULT,
                     &context,
                     WideSlots::default(),
+                    crate::EvaluationLimits::default(),
                 );
                 let span = Span {
                     start: 0,

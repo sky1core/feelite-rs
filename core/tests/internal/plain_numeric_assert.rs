@@ -57,11 +57,11 @@ pub fn check_json(
     check(value, expected_text, expected_display, label);
     match expected_display {
         Ok(canonical) => {
-            let standard = value.to_json().unwrap();
+            let standard = value.to_json(usize::MAX).unwrap();
             assert_eq!(standard, canonical.as_bytes(), "{label}");
             equal_exact(&Value::from_json(&standard).unwrap(), expected_text, label);
 
-            let tagged = value.to_tagged_json().unwrap();
+            let tagged = value.to_tagged_json(usize::MAX).unwrap();
             let envelope = format!(r#"["feelite/v1",["number","{canonical}"]]"#);
             assert_eq!(tagged, envelope.as_bytes(), "{label}");
             equal_exact(
@@ -72,7 +72,7 @@ pub fn check_json(
         }
         Err(_) => {
             let code = "NUMBER_OVERFLOW";
-            for result in [value.to_json(), value.to_tagged_json()] {
+            for result in [value.to_json(usize::MAX), value.to_tagged_json(usize::MAX)] {
                 assert!(
                     matches!(&result, Err(JsonError::InvalidNumber(d)) if d.code == code),
                     "{label}: {result:?}"

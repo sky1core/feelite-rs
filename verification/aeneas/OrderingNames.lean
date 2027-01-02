@@ -25,7 +25,7 @@ inductive Feed (iter : InputIt T I) (values : T) : I → Arguments → Prop wher
 
 def Valid (ctx : Lookup env) (table : ShapeTable ctx) (row : Str × Value) : Prop :=
   ∃ slot shape, ctx.Slot row.1 slot ∧ table.values.val[slot.val]? = some shape ∧
-    host_shapes.Shape.check_prepared_value shape row.2 = .ok (.Ok ())
+    host_shapes.Shape.check_prepared_value shape row.2 env.evaluation_limits.data_units = .ok (.Ok ())
 
 def names (rows : Arguments) := rows.map (fun row => rawBytes row.1)
 

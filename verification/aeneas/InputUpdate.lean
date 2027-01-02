@@ -64,7 +64,7 @@ variable {table : ShapeTable ctx} {i : Usize} {shape : host_shapes.Shape}
 
 theorem set_refused (bound : ProgramProof.read input.backing = .ok ⟨env, slots⟩) (found : ctx.Slot key i)
     (idx : table.values.val[i.val]? = some shape) {reason : BindingError}
-    (bad : shape.check_prepared_value item = .ok (.Err reason)) :
+    (bad : shape.check_prepared_value item env.evaluation_limits.data_units = .ok (.Err reason)) :
     input.set key item = .ok (.Err reason, input) := by
   obtain ⟨s, pos, load⟩ := shape_at table found
   rw [idx] at pos
@@ -92,7 +92,8 @@ private theorem clone_lookups (lib : UpdateLibrary) (share : ArcClone) {data : P
 
 theorem set_stored (lib : UpdateLibrary) (share : ArcClone)
     (bound : ProgramProof.read input.backing = .ok ⟨env, slots⟩) (found : ctx.Slot key i)
-    (idx : table.values.val[i.val]? = some shape) (valid : shape.check_prepared_value item = .ok (.Ok ())) {reply next}
+    (idx : table.values.val[i.val]? = some shape)
+    (valid : shape.check_prepared_value item env.evaluation_limits.data_units = .ok (.Ok ())) {reply next}
     (run : input.set key item = .ok (reply, next)) :
     reply = .Ok () ∧ ∃ updated, ProgramProof.read next.backing = .ok ⟨env, updated⟩ ∧
       fetch updated i = .ok (some item) ∧ ∀ j, j ≠ i → fetch updated j = fetch slots j := by

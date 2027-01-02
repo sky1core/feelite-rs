@@ -10,8 +10,9 @@ the charge, and the premises of `eval::numeric::finish_integer_power`.
 
 A stage whose kernel result is `NeedsMorePrecision` has fewer digits than the exact power of
 the coefficient without its trailing zeros. The charge of the next stage then grows with the
-square of its precision, so with at most 2^20 remaining units no stage runs at a precision of
-65664 digits or more.
+square of its precision. On a 32-bit platform, a stage whose charge saturates cannot run
+after a positive debit. On a 64-bit platform, the exact coefficient width bounds the
+workspace for every stage, including the last doubling.
 -/
 
 namespace Feelite.RoundedPowerDriver
@@ -37,15 +38,13 @@ theorem usize_ge : 2 ^ 32 - 1 ≤ Usize.max := by
 
 /-! ## The charge -/
 
-private theorem wide_work_lower_bound (std : CoreUnits) (wide : U128) :
+private theorem wide_work_value (std : CoreUnits) (wide : U128) :
     ∃ u, feelite.eval.wide_work_units wide = .ok u ∧
-      (65664 ≤ 2 * wide.val → 2 ^ 20 < 4 * u.val) := by
-  have room := usize_ge
+      u.val = if wide.val ≤ 77 then 0 else min ((wide.val / 64) ^ 2) Usize.max := by
   unfold feelite.eval.wide_work_units
   by_cases small : wide.val ≤ 77
   · have le : wide ≤ 77#u128 := by scalar_tac
-    simp only [le, ↓reduceIte]
-    exact ⟨_, rfl, by omega⟩
+    exact ⟨0#usize, by simp only [le, ↓reduceIte], by simp [small]⟩
   · have gt : ¬ wide ≤ 77#u128 := by scalar_tac
     simp only [gt, ↓reduceIte]
     obtain ⟨i, hi, iv⟩ := UScalar.div_spec wide (y := 64#u128) (by decide)
@@ -55,19 +54,15 @@ private theorem wide_work_lower_bound (std : CoreUnits) (wide : U128) :
     · obtain ⟨n, hn, nv⟩ := (std.narrow i).1 fits
       obtain ⟨r, hr, rv⟩ := std.mul n n
       simp only [hn, Std.bind_ok, Std.lift, core.result.Result.unwrap_or, hr]
-      refine ⟨r, rfl, ?_⟩
-      intro large
-      have above : 512 < n.val := by omega
-      have lower := Nat.mul_le_mul above above
-      omega
+      exact ⟨r, rfl, by simpa only [small, ↓reduceIte, pow_two, ← iv, ← nv] using rv⟩
     · obtain ⟨error, hn⟩ := (std.narrow i).2 (by omega)
       obtain ⟨r, hr, rv⟩ := std.mul core.num.Usize.MAX core.num.Usize.MAX
       have maxVal : (core.num.Usize.MAX).val = Usize.max := UScalar.ofNatCore_val_eq _
       simp only [hn, Std.bind_ok, Std.lift, core.result.Result.unwrap_or, hr]
-      refine ⟨r, rfl, ?_⟩
-      rw [maxVal] at rv
       have square : Usize.max ≤ Usize.max * Usize.max := Nat.le_mul_self _
-      omega
+      have beyond : Usize.max ≤ (wide.val / 64) ^ 2 :=
+        (by omega : Usize.max ≤ wide.val / 64).trans (by simpa [pow_two] using Nat.le_mul_self (wide.val / 64))
+      exact ⟨r, rfl, by simpa only [small, ↓reduceIte, maxVal, min_eq_right square, min_eq_right beyond] using rv⟩
 
 /-! ## Signs -/
 
@@ -303,10 +298,79 @@ private theorem signed_value {s : ℕ} {q r : ℚ} (negative : Bool)
   · simp only [↓reduceIte, neg_one_mul]
     exact ⟨fun over => range (by simpa using overflows_neg over), rounded_neg round⟩
 
-private theorem next_precision_bounds {p next fuel : ℕ}
-    (fuelBound : 131328 - p ≤ fuel + 1) (low : 308 ≤ p) (high : p < 65664)
-    (doubled : next = p * 2) : 131328 - next ≤ fuel ∧ 308 ≤ next ∧ next < 131328 := by
+private theorem next_precision_bounds {bound p next fuel : ℕ}
+    (fuelBound : 2 * bound - p ≤ fuel + 1) (low : 308 ≤ p) (high : p < bound)
+    (doubled : next = p * 2) : 2 * bound - next ≤ fuel ∧ 308 ≤ next ∧ next < 2 * bound := by
   omega
+
+private def precisionCutoff : ℕ := if Usize.max = U32.max then 2 ^ 25 else 2 ^ 40
+
+private theorem precision_cutoff_room :
+    2 * precisionCutoff ≤ Usize.max ∧ 5 * (precisionCutoff + 1) ≤ Usize.max ∧
+      308 < precisionCutoff := by
+  rcases Usize.bounds_eq with h | h <;> simp [precisionCutoff, h, U32.max_eq, U64.max_eq]
+
+private theorem precision_cutoff_kernel : 90 * precisionCutoff ≤ U64.max := by
+  have u64 : U64.max = 2 ^ 64 - 1 := by scalar_tac
+  unfold precisionCutoff
+  split <;> rw [u64] <;> decide
+
+private theorem admitted_precision {p rem operations blocks units : Usize} {wide : U128}
+    {coefficientWidth : ℕ} {power : U32} (width78 : coefficientWidth ≤ 78)
+    (npos : 0 < power.val) (wv : wide.val = min p.val (coefficientWidth * power.val))
+    (ops4 : 2 ≤ power.val → 4 ≤ operations.val)
+    (bv : blocks.val = if wide.val ≤ 77 then 0 else min ((wide.val / 64) ^ 2) Usize.max)
+    (uv : units.val = min (operations.val * blocks.val) Usize.max)
+    (inv : p.val = 308 ∨ ∃ p0, p.val = 2 * p0 ∧ p0 < coefficientWidth * power.val ∧
+      p0 < precisionCutoff ∧ rem.val < Usize.max)
+    (charged : units.val ≤ rem.val) : p.val < precisionCutoff := by
+  obtain ⟨_, _, starts⟩ := precision_cutoff_room
+  rcases inv with first | ⟨p0, double, more, _, debited⟩
+  · omega
+  · by_cases platform : Usize.max = U32.max
+    · by_contra! big
+      simp only [precisionCutoff, platform, ↓reduceIte] at big
+      have wideLarge : 2 ^ 18 ≤ wide.val / 64 := by rw [wv]; omega
+      have square : Usize.max ≤ (wide.val / 64) ^ 2 := by
+        rw [platform, U32.max_eq]
+        exact (by decide : 2 ^ 32 - 1 ≤ (2 ^ 18 : ℕ) ^ 2).trans (Nat.pow_le_pow_left wideLarge 2)
+      have power2 : 2 ≤ power.val := by
+        by_contra! one
+        have one' : power.val = 1 := by omega
+        rw [one'] at more
+        omega
+      have blocksFull : blocks.val = Usize.max := by
+        rw [bv, ite_eq_right (by omega), min_eq_right square]
+      have product : Usize.max ≤ operations.val * blocks.val := by
+        rw [blocksFull]
+        exact Nat.le_mul_of_pos_left _ (by have := ops4 power2; omega)
+      rw [uv, min_eq_right product] at charged
+      omega
+    · have powerBound := U32.lt_succ_max power
+      have widthPower := Nat.mul_le_mul_right power.val width78
+      simp only [precisionCutoff, platform, ↓reduceIte]
+      omega
+
+private theorem precision_charge_positive {p operations blocks units : Usize} {wide : U128}
+    {coefficientWidth : ℕ} {power : U32} (width78 : coefficientWidth ≤ 78)
+    (npos : 0 < power.val) (wv : wide.val = min p.val (coefficientWidth * power.val))
+    (ops4 : 2 ≤ power.val → 4 ≤ operations.val)
+    (bv : blocks.val = if wide.val ≤ 77 then 0 else min ((wide.val / 64) ^ 2) Usize.max)
+    (uv : units.val = min (operations.val * blocks.val) Usize.max)
+    (low : 308 ≤ p.val) (more : p.val < coefficientWidth * power.val) : 0 < units.val := by
+  have power2 : 2 ≤ power.val := by
+    by_contra! one
+    have one' : power.val = 1 := by omega
+    rw [one'] at more
+    omega
+  have wideEq : wide.val = p.val := wv.trans (min_eq_left more.le)
+  have widthPositive : 0 < wide.val / 64 := by omega
+  have capacityPositive : 0 < Usize.max := usize_ge.trans_lt' (by decide)
+  have blocksPositive : 0 < blocks.val := by
+    rw [bv, ite_eq_right (by omega)]
+    exact lt_min (by positivity) capacityPositive
+  rw [uv]
+  exact lt_min (Nat.mul_pos (by have := ops4 power2; omega) blocksPositive) capacityPositive
 
 theorem drive_with_finish (stage : Stage) (runFinish : Finish)
     (kernel : (∀ (base : PositiveDecimal) (power : U32) (scale : U8) (inverse : Bool)
@@ -322,7 +386,7 @@ theorem drive_with_finish (stage : Stage) (runFinish : Finish)
         width c * power.val ≤ workspace.precision.val → rp ≠ .NeedsMorePrecision))) (bound : StageBound) (std : CoreUnits)
     (domain : PublicClassificationPremises.Contracts ∧ PublicClassificationSpec.I64ToI32Contract)
     (finish : FinishTarget runFinish stage) : DriveTargets runFinish stage := by
-  intro slots stops span operands q scale remaining slotsOk req hs hrem
+  intro slots stops span operands q scale remaining slotsOk req hs
   obtain ⟨cpos, qeq⟩ := request_facts req
   obtain ⟨-, npos, -, scaleEq, -⟩ := req
   obtain ⟨t, c, bare, split⟩ := Nat.exists_eq_pow_mul_and_not_dvd cpos.ne' 10 (by norm_num)
@@ -337,11 +401,13 @@ theorem drive_with_finish (stage : Stage) (runFinish : Finish)
       rw [split']
       exact Nat.le_mul_of_pos_right _ (Nat.pow_pos (by norm_num))
     exact lt_of_le_of_lt le (coefficient_lt operands.base)
-  have usize := usize_ge
+  have cutoffRoom := precision_cutoff_room
+  have cutoffKernel := precision_cutoff_kernel
   have u64 : U64.max = 2 ^ 64 - 1 := by scalar_tac
   have main : ∀ (fuel index : ℕ) (rem p : Usize),
-      131328 - p.val ≤ fuel → rem.val ≤ remaining.val → 308 ≤ p.val → p.val < 131328 →
-      (p.val = 308 ∨ ∃ p0, p.val = 2 * p0 ∧ p0 < width c * operands.power.val ∧ p0 < 65664) →
+      2 * precisionCutoff - p.val ≤ fuel → rem.val ≤ remaining.val → 308 ≤ p.val → p.val < 2 * precisionCutoff →
+      (p.val = 308 ∨ ∃ p0, p.val = 2 * p0 ∧ p0 < width c * operands.power.val ∧
+        precisionCutoff > p0 ∧ rem.val < Usize.max) →
       let before := loop (passBeforeStorage stage
         stops operands) (index, rem, p)
       let run := loop (passWith runFinish stops span operands) (index, rem, p, slots)
@@ -358,23 +424,9 @@ theorem drive_with_finish (stage : Stage) (runFinish : Finish)
     | succ fuel ih =>
       intro index rem p hf within low high inv
       obtain ⟨operations, wide, hb, wv, ops4⟩ := bound operands p c t split' bare cPos (by omega)
-      obtain ⟨blocks, hw, bv⟩ := wide_work_lower_bound std wide
+      obtain ⟨blocks, hw, bv⟩ := wide_work_value std wide
       obtain ⟨units, hm, uv⟩ := std.mul operations blocks
       have charge : Charged operands p units := ⟨operations, wide, blocks, hb, hw, hm⟩
-      have small : (units.val = 0 ∨ units.val ≤ rem.val) → p.val < 65664 := by
-        intro charged
-        rcases inv with first | ⟨p0, double, more, -⟩
-        · omega
-        · by_contra big
-          have large : 65664 ≤ 2 * wide.val := by rw [wv]; omega
-          have blocksLarge := bv large
-          have power2 : 2 ≤ operands.power.val := by
-            by_contra one
-            have one' : operands.power.val = 1 := by omega
-            rw [one'] at more
-            omega
-          have exceeds := blocksLarge.trans_le (Nat.mul_le_mul_right blocks.val (ops4 power2))
-          omega
       have beforeStep : passBeforeStorage stage
           stops operands (index, rem, p) = (do
         let bounds ← feelite.eval.numeric.PowerOperands.stage_bound operands p
@@ -427,7 +479,7 @@ theorem drive_with_finish (stage : Stage) (runFinish : Finish)
                   (fun next => .ok (cont (index + 1, left, next, result.2)))
               | .Err f => .ok (done ((.failure f, left), result.2))) := rfl
         rw [settleStep]
-        have pSmall := small (by omega)
+        have pSmall := admitted_precision width78 npos wv ops4 bv uv inv (by omega)
         obtain ⟨w, hnew, wp, wlen⟩ := workspace_returns p (by omega)
         obtain ⟨rp, rest, hk, meets, complete⟩ := kernel operands.base operands.power
           operands.scale operands.inverse w cpos (by omega) (by rwa [scaleEq])
@@ -502,10 +554,14 @@ theorem drive_with_finish (stage : Stage) (runFinish : Finish)
             hnext, Std.bind_ok]
           obtain ⟨fuelLe, nextLow, nextHigh⟩ := next_precision_bounds hf low pSmall nv
           have leftLe : left.val ≤ remaining.val := by omega
+          have positive := precision_charge_positive width78 npos wv ops4 bv uv low more
           exact ih (index + 1) left next fuelLe leftLe nextLow nextHigh
-            (Or.inr ⟨p.val, nv.trans (Nat.mul_comm _ _), more, pSmall⟩)
+            (Or.inr ⟨p.val, nv.trans (Nat.mul_comm _ _), more, pSmall,
+              by have top : rem.val ≤ Usize.max := by scalar_tac
+                 omega⟩)
   unfold driveWith driveBeforeStorage feelite.feelite_decnum.rounded_power.PowerPrecision.INITIAL
-  exact main 131328 0 remaining 308#usize (by omega) le_rfl (by decide) (by decide)
+  have first : (308#usize).val = 308 := rfl
+  exact main (2 * precisionCutoff) 0 remaining 308#usize (by omega) le_rfl (by decide) (by omega)
     (Or.inl rfl)
 
 theorem drive_of_finish (kernel : KernelStage) (bound : StageBound) (std : CoreUnits)

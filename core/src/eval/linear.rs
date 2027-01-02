@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 use super::*;
-use crate::syntax::{Arguments, CalleeKind, Expr, ExprKind, FilterMode, NamedArguments};
+use crate::syntax::{
+    Arguments, Bracket, CalleeKind, Expr, ExprKind, FilterMode, NameFallback, NamedArguments,
+    ParsedTree, RowName,
+};
 use std::ops::Range;
 
 pub(super) type Reg = u32;
@@ -18,6 +21,7 @@ pub(super) enum Operand {
 pub(super) enum Instr {
     Copy(Reg, Operand),
     Input(Reg, u32, u32),
+    ReadRowName(Reg, u32),
     Binary(Op, Reg, Operand, Operand),
     Membership(Reg, Operand, Operand),
     Member(Reg, Operand, u32),
@@ -36,6 +40,7 @@ pub(super) enum Instr {
     Context(Reg, Reg, u32),
     List(Reg, Reg, u32),
     Outlined(Outlined),
+    FilterNext(Reg, Operand, u32),
 }
 
 #[derive(Clone, Copy)]
@@ -44,7 +49,6 @@ pub(super) enum Outlined {
     BeginIndex(Reg, Operand, u32),
     Index(Reg, Operand, u32),
     BeginFilter(Reg, Operand, u32),
-    FilterNext(Reg, Operand, u32),
     BeginIteration(Reg, Operand, u32),
     IterationNext(Reg, Operand, u32),
 }
@@ -100,9 +104,24 @@ pub(super) struct SelectionSite {
     pub(super) done: Pc,
 }
 
+pub(super) enum RowMiss {
+    Local(Operand),
+    Input(usize),
+    Function,
+    Missing,
+}
+
+pub(super) struct RowNameSite {
+    pub(super) name: Arc<str>,
+    pub(super) first: Reg,
+    pub(super) enclosing: Box<[Reg]>,
+    pub(super) miss: RowMiss,
+}
+
 pub(super) struct FilterSite {
     pub(super) selection: SelectionSite,
-    pub(super) binding: Reg,
+    pub(super) item: Option<(Reg, Span)>,
+    pub(super) row: Option<Reg>,
     pub(super) body: Pc,
 }
 
@@ -125,6 +144,7 @@ pub(crate) struct LinearProgram {
     pub(super) calls: Vec<CallSite>,
     pub(super) functions: Vec<Function>,
     pub(super) indexes: Vec<SelectionSite>,
+    pub(super) row_names: Vec<RowNameSite>,
     pub(super) filters: Vec<FilterSite>,
     pub(super) iterations: Vec<IterationSite>,
     pub(super) registers: u32,
@@ -155,6 +175,7 @@ impl Scope {
 
 struct Lower<'a> {
     program: LinearProgram,
+    brackets: &'a [Bracket],
     scopes: Vec<Scope>,
     bodies: Vec<(&'a Expr, u32, Reg)>,
     next: Reg,
@@ -168,7 +189,8 @@ fn append<T>(table: &mut Vec<T>, value: T) -> u32 {
 }
 
 impl LinearProgram {
-    pub(crate) fn lower(root: &Expr) -> Self {
+    pub(crate) fn lower(tree: &ParsedTree) -> Self {
+        let root = &tree.root;
         let mut lower = Lower {
             program: Self {
                 code: Vec::new(),
@@ -180,6 +202,7 @@ impl LinearProgram {
                 calls: Vec::new(),
                 functions: Vec::new(),
                 indexes: Vec::new(),
+                row_names: Vec::new(),
                 filters: Vec::new(),
                 iterations: Vec::new(),
                 registers: 0,
@@ -188,6 +211,7 @@ impl LinearProgram {
                     operation: Operation::Static(""),
                 },
             },
+            brackets: &tree.brackets,
             scopes: Vec::new(),
             bodies: Vec::new(),
             next: 0,
@@ -256,7 +280,9 @@ impl<'a> Lower<'a> {
             List(_) | Filter(..) => "[",
             Context(..) => "{",
             Member(..) => ".",
-            Number(_) | Null | Text(_) | Boolean(_) | Local(..) | Host(..) => "evaluate",
+            Number(_) | Null | Text(_) | Boolean(_) | Local(..) | Host(..) | RowName(_) => {
+                "evaluate"
+            }
         })
     }
 
@@ -289,11 +315,11 @@ impl<'a> Lower<'a> {
     }
 
     fn operand(&mut self, expr: &'a Expr) -> Operand {
-        self.lower_expr(expr, None)
+        self.lower_expr(expr, &expr.kind, None)
     }
 
     fn lower_into(&mut self, expr: &'a Expr, dest: Reg) {
-        self.lower_expr(expr, Some(dest));
+        self.lower_expr(expr, &expr.kind, Some(dest));
     }
 
     fn place_leaf(&mut self, expr: &Expr, destination: Option<Reg>, value: Operand) -> Operand {
@@ -315,14 +341,19 @@ impl<'a> Lower<'a> {
         self.place_leaf(expr, destination, value)
     }
 
-    fn lower_expr(&mut self, expr: &'a Expr, destination: Option<Reg>) -> Operand {
+    fn lower_expr(
+        &mut self,
+        expr: &'a Expr,
+        kind: &'a ExprKind,
+        destination: Option<Reg>,
+    ) -> Operand {
         use ExprKind::*;
         let mark = self.next;
         let dest = destination.unwrap_or(mark);
         self.next = self.next.max(dest + 1);
         self.registers = self.registers.max(self.next);
 
-        let instruction = match &expr.kind {
+        let instruction = match kind {
             Number(n) => {
                 return self.place_constant(expr, destination, mark, Value::Number(n.clone()));
             }
@@ -349,6 +380,36 @@ impl<'a> Lower<'a> {
             Host(slot, name) => {
                 let name = append(&mut self.program.names, Arc::clone(name));
                 Instr::Input(dest, *slot as u32, name)
+            }
+            RowName(name) => {
+                let Some((first, enclosing)) = self.row_registers(name) else {
+                    self.next = mark;
+                    let definition = name
+                        .definition()
+                        .expect("an index name has a value definition");
+                    return self.lower_expr(expr, &definition.kind, destination);
+                };
+                let miss = match &name.fallback {
+                    NameFallback::Definition(definition) => {
+                        if let Host(slot, _) = definition.kind {
+                            RowMiss::Input(slot)
+                        } else {
+                            RowMiss::Local(self.operand(definition))
+                        }
+                    }
+                    NameFallback::Function => RowMiss::Function,
+                    NameFallback::Missing => RowMiss::Missing,
+                };
+                let id = append(
+                    &mut self.program.row_names,
+                    RowNameSite {
+                        name: Arc::clone(&name.name),
+                        first,
+                        enclosing: enclosing.into_boxed_slice(),
+                        miss,
+                    },
+                );
+                Instr::ReadRowName(dest, id)
             }
             Binary(op, left, right) => {
                 let left = self.operand(left);
@@ -446,8 +507,8 @@ impl<'a> Lower<'a> {
                 self.call(expr, dest, target, args);
                 return self.finish_expr(mark, dest);
             }
-            Filter(receiver, selector, mode) => {
-                self.lower_selection(expr, receiver, selector, *mode, dest);
+            Filter(receiver, selector, bracket) => {
+                self.lower_selection(expr, receiver, selector, &self.brackets[*bracket], dest);
                 return self.finish_expr(mark, dest);
             }
             Iteration(kind, binding, body) => {
@@ -494,12 +555,28 @@ impl<'a> Lower<'a> {
         Operand::Temp(dest)
     }
 
+    fn row_registers(&self, name: &RowName) -> Option<(Reg, Vec<Reg>)> {
+        let bracket = name.next_row(self.brackets, Some(name.bracket))?;
+        let first = self.row_register(bracket);
+        let mut enclosing = Vec::new();
+        let mut parent = bracket.parent;
+        while let Some(bracket) = name.next_row(self.brackets, parent) {
+            enclosing.push(self.row_register(bracket));
+            parent = bracket.parent;
+        }
+        Some((first, enclosing))
+    }
+
+    fn row_register(&self, bracket: &Bracket) -> Reg {
+        self.scopes[bracket.depth - 1].first + u32::from(bracket.item.is_some())
+    }
+
     fn lower_selection(
         &mut self,
         expr: &'a Expr,
         receiver: &'a Expr,
         selector: &'a Expr,
-        mode: FilterMode,
+        bracket: &Bracket,
         dest: Reg,
     ) {
         let input = self.operand(receiver);
@@ -508,7 +585,7 @@ impl<'a> Lower<'a> {
             selector: selector.span,
             done: 0,
         };
-        match mode {
+        match bracket.mode {
             FilterMode::Index => {
                 let id = append(&mut self.program.indexes, selection);
                 self.emit(expr, Instr::Outlined(Outlined::BeginIndex(dest, input, id)));
@@ -517,12 +594,22 @@ impl<'a> Lower<'a> {
                 self.program.indexes[id as usize].done = self.pc();
             }
             FilterMode::Predicate => {
-                let binding = self.allocate(1);
+                let first = self.next;
+                let mut item = None;
+                if let Some(span) = bracket.item {
+                    item = Some((self.allocate(1), span));
+                }
+                let row = if bracket.reads_row {
+                    Some(self.allocate(1))
+                } else {
+                    None
+                };
                 let id = append(
                     &mut self.program.filters,
                     FilterSite {
                         selection,
-                        binding,
+                        item,
+                        row,
                         body: 0,
                     },
                 );
@@ -531,11 +618,8 @@ impl<'a> Lower<'a> {
                     Instr::Outlined(Outlined::BeginFilter(dest, input, id)),
                 );
                 self.program.filters[id as usize].body = self.pc();
-                let selected = self.lower_in_scope(selector, binding);
-                self.emit(
-                    expr,
-                    Instr::Outlined(Outlined::FilterNext(dest, selected, id)),
-                );
+                let selected = self.lower_in_scope(selector, first);
+                self.emit(expr, Instr::FilterNext(dest, selected, id));
                 self.program.filters[id as usize].selection.done = self.pc();
             }
         }

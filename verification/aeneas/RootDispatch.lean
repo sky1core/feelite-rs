@@ -82,22 +82,16 @@ private theorem issue (t : Text) (span : Span) (op : Str) (msg : String)
     feelite.diagnostic.Diagnostic.with_cause, core.convert.IntoFrom.into, t.2.1,
     feelite.eval.failure.semantic_stop, feelite.eval.numeric.NUMERIC_CAUSE, invalid, numeric]
 
-def nullMessage : TranscendentalBuiltin → Str
-  | .Sqrt => toStr "this numeric argument does not accept null"
-  | .Log => toStr "log needs a numeric value; null is not accepted"
-  | .Exp => toStr "exp needs a numeric value; null is not accepted"
-
 def Checks.null_argument : Prop :=
-  NumericBinding.Library → Text → ∀ slots (s : DecimalScale) (f : TranscendentalBuiltin)
-    (op : Str) (span : Span), ValidSlots slots →
-    evaluate slots s f op span (single .Null) = .ok (.Err (invalid span op (nullMessage f)), slots)
+  NumericBinding.Library → ∀ slots (s : DecimalScale) (f : TranscendentalBuiltin)
+    (op : Str) (span : Span),
+    evaluate slots s f op span (single .Null) = .ok (.Ok .Null, slots)
 
 theorem null_argument : Checks.null_argument := by
-  intro lib text slots s f op span _
+  intro lib slots s f op span
   have accepted : check_numeric_arguments span op .One (single .Null) = .ok (.Ok ()) :=
     NumericBinding.single lib span op none
-  cases f <;> simp only [evaluate, accepted, first, Std.bind_ok, core.result.Result.Insts.CoreOpsTry.branch,
-    nullMessage, issue text]
+  cases f <;> simp only [evaluate, accepted, first, Std.bind_ok, core.result.Result.Insts.CoreOpsTry.branch]
 
 theorem readOperand (n : Number) (read : IsNarrow n ∨ WideReads) :
     feelite.number.Number.exact_operand n = .ok (stored n).1 :=
@@ -308,12 +302,6 @@ theorem evaluatedFromWords : Checks.evaluatedFromWords :=
 def SameReturned (a b : Outcome Value) : Prop :=
   (∃ f, a = .Err f ∧ b = .Err f) ∨
   (∃ x y, a = .Ok (.Number x) ∧ b = .Ok (.Number y) ∧ stored x = stored y)
-
-def SameResult (a b : Result (Outcome Value × WideSlots)) : Prop :=
-  (∃ error, a = .fail error ∧ b = .fail error) ∨
-  (a = .div ∧ b = .div) ∨
-  (∃ x y sx sy, a = .ok (x, sx) ∧ b = .ok (y, sy) ∧
-    ValidSlots sx ∧ ValidSlots sy ∧ SameReturned x y)
 
 def SameBeforeStorage (slots₁ slots₂ : WideSlots)
     (left right : Result (Outcome Value × WideSlots)) : Prop :=

@@ -117,7 +117,7 @@ theorem operate_number_zero_and_range (target : PowerOperation.OperationTarget)
     {slots : WideSlots}
     {stops : ℕ → Bool} {span : Span} {base exponent : Option Number}
     {scale : DecimalScale} {remaining left : Usize} {n : Number}
-    (hs : scale.val ≤ 38) (hr : remaining.val ≤ 2 ^ 20)
+    (hs : scale.val ≤ 38)
     {out : WideSlots}
     (validSlots : ValidSlots slots)
     (run : PowerOperation.operate slots stops span base exponent scale remaining =
@@ -129,7 +129,7 @@ theorem operate_number_zero_and_range (target : PowerOperation.OperationTarget)
       (value nv ≠ 0 → (1 / (10 : ℚ)^38 ≤ |value nv| ∧ |value nv| < (10 : ℚ)^38) ∧
         (0 < value nv ↔ 0 < value bv ^ k) ∧ (value nv < 0 ↔ value bv ^ k < 0))) := by
   obtain ⟨validOut, nv, rn, b, e, bv, ev, k, be, ee, rb, re, int, range, valid, rounds, within, _⟩ :=
-    PowerOperation.operate_returned_number target hs hr validSlots run
+    PowerOperation.operate_returned_number target hs validSlots run
   refine ⟨validOut, nv, rn, b, e, bv, ev, k, be, ee, rb, re, int, range, valid,
     rounded_zero_threshold rounds, ?_⟩
   intro nz

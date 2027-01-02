@@ -36,18 +36,22 @@ actual = statement(probe["feelite_decnum." + words])
 expected = arrow_type(words, statements(division)[words])
 if " ".join(actual.split()) != "axiom feelite_decnum." + words + " : " + expected:
     raise ValueError("Different significant word count")
-minimum = "core.num.nonzero.NonZeroU64NonZeroU64Inner.MIN"
+constructor = "core.num.nonzero.NonZero.new"
+instance = "U128.Insts.CoreNumNonzeroZeroablePrimitiveNonZeroU128Inner"
 nonzero = statements(source_path(here, "NonZeroConstruction.lean").read_text())
-head = nonzero[minimum].split(":=", 1)[0].replace("def ", "axiom ")
-if " ".join(statement(probe[minimum]).split()) != " ".join(head.split()):
-    raise ValueError("Different nonzero minimum")
+sample = statements(source_path(here, "SampleRatioProbe.lean").read_text())
+if statement(probe[constructor]).split() != nonzero[constructor].split():
+    raise ValueError("Different nonzero constructor")
+if statement(probe[instance]).replace("  markerCopyInst := core.num.niche_types.",
+                                      "  markerCopyInst1 := core.num.niche_types.").split() != sample[instance].split():
+    raise ValueError("Different u128 nonzero instance")
 shared = "SharedAVec.Insts.CoreIterTraitsCollectIntoIteratorSharedATIter.into_iter"
 if statement(probe[shared]) != statement(root[shared]):
     raise ValueError("Different variance borrow iterator")
 blocks = ["import RootCallers", "open Aeneas Aeneas.Std Result ControlFlow Error",
           "noncomputable section", "namespace RootCall"]
 for name, decl in probe.items():
-    if name.startswith("core.iter.") or name.endswith("NonZeroU64NonZeroU64Inner.saturating_add"):
+    if name.startswith("core.iter."):
         code = statement(decl).replace("impl_def ", "def ")
         if name in root:
             if statement(root[name]).replace("impl_def ", "def ").split() != code.split():
@@ -66,8 +70,9 @@ for name in (prepare + "_loop.body", prepare + "_loop", prepare):
     body = statement(probe[name])
     if not body.startswith("def ") or "sorry" in body:
         raise ValueError("Missing variance preparation definition " + name)
-    if body.count(minimum) != int(name == prepare):
+    if any(body.count(key) != int(name == prepare) for key in (constructor, instance)):
         raise ValueError("Unexpected variance denominator initialization")
-    blocks.append(copied(text, name, body.replace(minimum, "feelite_decnum." + minimum)))
+    blocks.append(copied(text, name, body.replace(constructor, "feelite_decnum." + constructor)
+                         .replace(instance, "feelite_decnum." + instance)))
 blocks.append("end RootCall")
 output.write_text("\n\n".join(blocks) + "\n")

@@ -12,7 +12,7 @@ mod tests;
 use super::{builtin_binding::ItemDomain, *};
 use crate::{
     syntax::{Aggregate, Extremum, NumericAggregate},
-    value::{Kinds, ValueKind, ValueLayout},
+    value::{Kinds, ValueKind},
 };
 use feelite_decnum::{
     DecimalScale,
@@ -33,7 +33,7 @@ use feelite_decnum::{
     },
 };
 use std::cmp::Ordering;
-use std::num::NonZeroU64;
+use std::num::{NonZeroU64, NonZeroU128};
 
 pub(super) enum BoundAggregate<'a> {
     EmptyExtremum,
@@ -47,19 +47,27 @@ pub(super) fn inputs<'a>(
     span: Span,
     args: BuiltinArguments<'a>,
     name: &str,
-) -> EvaluationResult<BoundAggregate<'a>> {
+) -> EvaluationResult<Option<BoundAggregate<'a>>> {
     let domain = match operation {
         Aggregate::Numeric(_) => ItemDomain::Number,
         Aggregate::Extremum(_) => ItemDomain::Comparable,
     };
-    let (values, kinds) = builtin_binding::call_items(span, name, args, domain)?;
+    let Some((values, kinds)) = builtin_binding::call_items(span, name, args, domain)? else {
+        return Ok(None);
+    };
     let only = |kind| kinds.fits(Kinds::of(kind));
-    let refused = || builtin_binding::refused_items(span, name, args, kinds, domain);
-    Ok(match operation {
+    let refused = || {
+        if domain.takes(kinds) {
+            Ok(None)
+        } else {
+            Err(builtin_binding::item_type_error(span, name, args, domain))
+        }
+    };
+    Ok(Some(match operation {
         Aggregate::Numeric(numeric) if only(ValueKind::Number) => {
             BoundAggregate::Numeric(numeric, values)
         }
-        Aggregate::Numeric(_) => return Err(refused()),
+        Aggregate::Numeric(_) => return refused(),
         Aggregate::Extremum(direction) => match values.split_first() {
             None => BoundAggregate::EmptyExtremum,
             Some((Value::Number(first), tail)) if only(ValueKind::Number) => {
@@ -68,18 +76,18 @@ pub(super) fn inputs<'a>(
             Some((Value::String(first), tail)) if only(ValueKind::String) => {
                 BoundAggregate::StringExtremum(direction, first, tail)
             }
-            Some(_) => return Err(refused()),
+            Some(_) => return refused(),
         },
-    })
+    }))
 }
 
 pub(super) fn evaluate(
-    slots: &mut WideSlots,
+    state: &mut super::Evaluation<'_>,
     bound: BoundAggregate<'_>,
-    scale: DecimalScale,
     span: Span,
     name: &str,
 ) -> EvaluationResult<Value> {
+    let scale = state.automatic_scale;
     let (numeric, values) = match bound {
         BoundAggregate::EmptyExtremum => return Ok(Value::Null),
         BoundAggregate::NumberExtremum(direction, first, tail) => {
@@ -95,11 +103,11 @@ pub(super) fn evaluate(
         BoundAggregate::Numeric(numeric, values) => (numeric, values),
     };
     if values.is_empty() {
-        return Ok(if numeric == NumericAggregate::Mode {
-            Value::List(Collection::with_layout(Vec::new(), ValueLayout::empty()))
+        return if numeric == NumericAggregate::Mode {
+            state.list(span, name, Vec::new())
         } else {
-            Value::Null
-        });
+            Ok(Value::Null)
+        };
     }
     if values.len() == 1 && numeric == NumericAggregate::Stddev {
         return Ok(Value::Null);
@@ -120,7 +128,7 @@ pub(super) fn evaluate(
             )
         }
         NumericAggregate::Product => {
-            return product(slots, values, name, span).map(Value::Number);
+            return product(&mut state.wide_slots, values, name, span).map(Value::Number);
         }
         NumericAggregate::Median => {
             let (higher, lower) = median_pair(values);
@@ -137,17 +145,24 @@ pub(super) fn evaluate(
         NumericAggregate::Mode => {
             let mut numbers = number_references(values);
             aggregate_sort::sort(&mut numbers);
-            return mode(&numbers, name, span);
+            return mode(state, &numbers, name, span);
         }
         NumericAggregate::Stddev => {
             let (numerator, denominator) =
                 variance::Plan::prepare(values.len(), values.iter().filter_map(Value::as_number))
                     .calculate();
-            return stddev(slots, numerator, denominator, scale, name, span);
+            return stddev(
+                &mut state.wide_slots,
+                numerator,
+                denominator,
+                scale,
+                name,
+                span,
+            );
         }
     }
     .map_err(|_| numeric::range_overflow(span, name))?;
-    numeric::store_exact(slots, span, name, result).map(Value::Number)
+    numeric::store_exact(&mut state.wide_slots, span, name, result).map(Value::Number)
 }
 
 #[inline]
@@ -371,22 +386,18 @@ fn median_pair(values: &[Value]) -> (&Number, Option<&Number>) {
     (at(higher), lower.map(at))
 }
 
-fn mode(order: &[&Number], name: &str, span: Span) -> EvaluationResult<Value> {
-    let mut size = iteration_output::Size::new();
+fn mode(
+    state: &mut super::Evaluation<'_>,
+    order: &[&Number],
+    name: &str,
+    span: Span,
+) -> EvaluationResult<Value> {
     let maximum = numeric_runs(order).map(|(_, n)| n).max().unwrap_or(0);
-    let mut out = Vec::new();
-    for (number, count) in numeric_runs(order) {
-        if count == maximum {
-            let value = Value::Number(number.clone());
-            size.check_value(&value)
-                .map_err(|limit| super::collection_size_limit(limit, span, name))?;
-            out.push(value);
-        }
-    }
-    Ok(Value::List(Collection::with_layout(
-        out,
-        size.collection_layout(),
-    )))
+    let rows = numeric_runs(order)
+        .filter(|(_, count)| *count == maximum)
+        .map(|(number, _)| Value::Number(number.clone()))
+        .collect();
+    state.list(span, name, rows)
 }
 
 fn numeric_runs<'a, 'n>(
@@ -407,7 +418,7 @@ fn numeric_runs<'a, 'n>(
 fn stddev(
     slots: &mut WideSlots,
     numerator: variance::VarianceNumerator,
-    denominator: NonZeroU64,
+    denominator: NonZeroU128,
     scale: DecimalScale,
     name: &str,
     span: Span,

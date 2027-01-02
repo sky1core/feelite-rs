@@ -633,9 +633,7 @@ def generate():
         else:
             add(text, "INVALID_VALUE", kind="COMPILE")
             add(f'number("{text}")', "INVALID_VALUE", kind=SEMANTIC_ERROR)
-    # Evaluation returns RESOURCE_LIMIT with no result when the value is
-    # too large.
-    add("for x in 1..100001 return x", "RESOURCE_LIMIT", kind="ERR")
+    add("count(for x in 1..100001 return x)", 100001)
     add("null", None)
     add("-null", None)
     add("[-null,1/0]", "DIVISION_BY_ZERO", kind=SEMANTIC_ERROR)
@@ -643,7 +641,7 @@ def generate():
     add("[-null,not([true])]", ("SUBSET_UNSUPPORTED", ()), kind="INVALID")
     for source in ["floor(null)", "ceiling(null)", "round up(null)", "round down(null)",
                    'substring("abc",1,null)', "sublist([1,2],1,null)"]:
-        add(source, "INVALID_ARGUMENT", kind=SEMANTIC_ERROR)
+        add(source, None)
     digits = "10." + "0"*38
     for source in [f"-{digits}", f"- {digits}", f"-({digits})", f"0 -{digits}"]:
         add(source, -10)

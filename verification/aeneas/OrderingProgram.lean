@@ -4,12 +4,12 @@ namespace Feelite.OrderingEvaluation
 
 open Aeneas Aeneas.Std
 open PowerBudgetExtract (Polls)
-open PowerBudgetExtract.eval.state (Evaluation MAX_OPERATION_UNITS)
+open PowerBudgetExtract.eval.state (Evaluation)
 open ProgramExtract.evaluation_context (EvaluationContext)
 open OutcomeCall.eval (evaluate_host_aware_from_state)
-open ProgramProof (Inputs start Viewed Relates emptyWideSlots)
+open ProgramProof (Inputs start Viewed Relates emptyWideSlots limitsOf)
 open ProgramExtract.program (Program)
-open ProgramExtract.environment (PreparedInput PreparedInputData Environment)
+open ProgramExtract.environment (PreparedInput PreparedInputData Environment EvaluationLimits)
 
 noncomputable section
 
@@ -25,8 +25,8 @@ private theorem initial_slots :
   simp only [ProgramExtract.number.WideSlots.Insts.CoreDefaultDefault.default,
     emptyWideSlots, List.replicate_succ, List.replicate_zero]
 
-theorem host_with (i : Inputs p) (ctx : EvaluationContext) (n : Usize)
-    (takeSlots : ProgramProof.SlotsTake) (cost : MAX_OPERATION_UNITS = .ok n)
+theorem host_with (i : Inputs p) (ctx : EvaluationContext) (limits : EvaluationLimits)
+    (takeSlots : ProgramProof.SlotsTake) (configured : limitsOf p.environment = .ok limits)
     (loaded : ProgramProof.read arg.backing = .ok data) :
     (do
       let slots ← ProgramExtract.number.WideSlots.Insts.CoreDefaultDefault.default
@@ -35,22 +35,22 @@ theorem host_with (i : Inputs p) (ctx : EvaluationContext) (n : Usize)
       .ok (reply, registers)) =
     (do
       let r ← evaluate_host_aware_from_state.observed polls
-        { start i ctx n with input := some data.slots } p.program
+        { start i ctx limits with input := some data.slots } p.program limits.steps
       .ok (r, .new _)) := by
   have given : ProgramProof.slotsOf (some arg.backing) = .ok (some data.slots) := by
     simp only [core.option.Option.map, loaded, Std.bind_ok,
-      ProgramExtract.eval.evaluate_host_aware.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared6ArcPreparedInputDataShared7HashMapUsizeValueBuildHasherDefaultSlotHasherGlobal.call_once]
+      ProgramExtract.eval.state.Evaluation.start.closure_2.Insts.CoreOpsFunctionFnOnceTupleShared0ArcPreparedInputDataShared1HashMapUsizeValueBuildHasherDefaultSlotHasherGlobal.call_once]
     exact Std.bind_ok _ _
   rw [initial_slots, bind_tc_ok]
-  exact ProgramProof.host (takeSlots emptyWideSlots) polls p.program _ _ ctx n _ _ cost given i.environment
+  exact ProgramProof.host (takeSlots emptyWideSlots) polls p.program _ _ ctx limits _ _ configured given i.environment
 
-theorem prepared (i : Inputs p) (ctx : EvaluationContext) (n : Usize)
-    (takeSlots : ProgramProof.SlotsTake) (cost : MAX_OPERATION_UNITS = .ok n) (bound : p.environment = some env)
+theorem prepared (i : Inputs p) (ctx : EvaluationContext) (limits : EvaluationLimits)
+    (takeSlots : ProgramProof.SlotsTake) (configured : limitsOf p.environment = .ok limits) (bound : p.environment = some env)
     (loaded : ProgramProof.read arg.backing = .ok data) (same : matchesEnv env data = .ok true) :
     Relates i.source.source_id
-      (evaluate_host_aware_from_state.observed polls { start i ctx n with input := some data.slots } p.program)
+      (evaluate_host_aware_from_state.observed polls { start i ctx limits with input := some data.slots } p.program limits.steps)
       (Program.evaluate_with_context.observed polls p (some arg) ctx) := by
-  have link := host_with (polls := polls) i ctx n takeSlots cost loaded
+  have link := host_with (polls := polls) i ctx limits takeSlots configured loaded
   rw [initial_slots, bind_tc_ok] at link
   have opt := i.borrowed
   have stamp := ProgramProof.stamped p i

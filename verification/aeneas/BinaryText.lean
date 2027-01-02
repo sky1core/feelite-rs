@@ -19,22 +19,6 @@ structure Read (a : Arc Str) (n : Usize) : Prop where
   len : core.str.Str.len a.val = .ok n
   count : n.val = a.val.val.length
 
-theorem room :
-    ∃ k, limits.MAX_VALUE_STRING_BYTES = .ok k ∧ k.val < Usize.max := by
-  have bits : (10 : ℤ) < (System.Platform.numBits : ℤ) := by
-    rcases System.Platform.numBits_eq with h | h <;> rw [h] <;> decide
-  have spec := UScalar.ShiftLeft_IScalar_spec 64#usize 10#i32 (UScalar.size .Usize)
-    (by decide) bits rfl
-  unfold limits.MAX_VALUE_STRING_BYTES
-  generalize 64#usize <<< 10#i32 = answer at spec ⊢
-  cases answer with
-  | ret k =>
-    have value := ((WP.spec_ok k).1 spec).1
-    change k.val = (64 * (2 : ℕ)^10) % UScalar.size .Usize at value
-    exact ⟨k, rfl, value.trans_lt ((Nat.mod_le _ _).trans_lt (by scalar_tac))⟩
-  | vis _ _ => simp only [WP.spec_vis] at spec
-  | div => simp only [WP.spec_div] at spec
-
 theorem total (m n : Usize) :
     (core.num.Usize.saturating_add m n).val = min Usize.max (m.val + n.val) := by
   change min (UScalar.max .Usize) (m.val + n.val) % 2 ^ UScalarTy.Usize.numBits = _
@@ -44,22 +28,41 @@ theorem total (m n : Usize) :
   rw [Nat.mod_eq_of_lt (lt_of_le_of_lt (min_le_left _ _) below)]
   rw [show UScalar.max .Usize = Usize.max by scalar_tac]
 
+def unitCount (items bytes : Usize) : Nat :=
+  if items.val = Usize.max ∨ bytes.val = Usize.max then Usize.max else items.val / 64 + bytes.val / 256
+
+theorem data_units (items bytes : Usize) :
+    ∃ u, eval.data_units items bytes = .ok u ∧ u.val = unitCount items bytes := by
+  have maxValue : core.num.Usize.MAX.val = Usize.max := rfl
+  by_cases itemsFull : items.val = Usize.max
+  · have maxItems : items = core.num.Usize.MAX := UScalar.eq_of_val_eq itemsFull
+    exact ⟨core.num.Usize.MAX, by simp [eval.data_units, maxItems], by simp [unitCount, itemsFull, maxValue]⟩
+  · have maxItems : items ≠ core.num.Usize.MAX := fun h => itemsFull (congrArg UScalar.val h)
+    by_cases bytesFull : bytes.val = Usize.max
+    · have maxBytes : bytes = core.num.Usize.MAX := UScalar.eq_of_val_eq bytesFull
+      exact ⟨core.num.Usize.MAX, by simp [eval.data_units, maxItems, maxBytes], by simp [unitCount, bytesFull, maxValue]⟩
+    · have maxBytes : bytes ≠ core.num.Usize.MAX := fun h => bytesFull (congrArg UScalar.val h)
+      obtain ⟨a, left, itemsVal⟩ := UScalar.div_spec items (y := 64#usize) (by scalar_tac)
+      obtain ⟨b, right, bytesVal⟩ := UScalar.div_spec bytes (y := 256#usize) (by scalar_tac)
+      have unitsFit : a.val + b.val ≤ Usize.max := by scalar_tac
+      have added := Usize.add_spec (x := a) (y := b) unitsFit
+      cases sum : (a + b : Result Usize) with
+      | ret u =>
+        have value := (WP.spec_ok u).1 (sum ▸ added)
+        refine ⟨u, by simp [eval.data_units, maxItems, maxBytes, left, right, sum], ?_⟩
+        rw [unitCount, ite_eq_right (not_or.mpr ⟨itemsFull, bytesFull⟩), value, itemsVal, bytesVal]
+        rfl
+      | vis _ _ => simp only [sum, WP.spec_vis] at added
+      | div => simp only [sum, WP.spec_div] at added
+
 theorem units (len : Usize) :
     ∃ u, eval.data_units 0#usize len = .ok u := by
-  obtain ⟨a, left, low⟩ := UScalar.div_spec 0#usize (y := 64#usize) (by scalar_tac)
-  obtain ⟨b, right, _⟩ := UScalar.div_spec len (y := 256#usize) (by scalar_tac)
-  have low' : a.val = 0 := low
-  have sum := UScalar.add_spec (x := a) (y := b) (by scalar_tac)
-  simp only [eval.data_units, left, right, Std.bind_ok]
-  generalize a + b = answer at sum ⊢
-  cases answer with
-  | ret u => exact ⟨u, rfl⟩
-  | vis _ _ => simp only [WP.spec_vis] at sum
-  | div => simp only [WP.spec_div] at sum
+  obtain ⟨u, cost, _⟩ := data_units 0#usize len
+  exact ⟨u, cost⟩
 
 def overflow (span : Span) : feelite.diagnostic.Diagnostic :=
   ⟨span, .Borrowed (toStr "RESOURCE_LIMIT"), toStr "+",
-    toStr "concatenated string bytes", none, toStr ""⟩
+    toStr "evaluation memory limit exceeded", none, toStr ""⟩
 
 noncomputable abbrev convertDiagnostic :=
   eval.failure.EvaluationFailure.Insts.CoreConvertFromDiagnostic.from
@@ -71,145 +74,174 @@ theorem converted (d : feelite.diagnostic.Diagnostic) :
 noncomputable def run (s : Evaluation) (span : Span) (a b : Arc Str) :=
   eval.operate_binary s span .Plus (.String a) (.String b)
 
-noncomputable def append (s : Evaluation) (span : Span) (a b : Arc Str)
+abbrev appendCapacity (s : Evaluation) : Usize :=
+  core.cmp.impls.OrdUsize.min s.memory_remaining (IScalar.hcast .Usize core.num.Isize.MAX)
+
+private theorem append_capacity_lt (s : Evaluation) : (appendCapacity s).val < Usize.max := by
+  have val : core.num.Isize.MAX.val = Isize.max := Isize.ofInt_val_eq _
+  rw [appendCapacity, core.cmp.impls.OrdUsize.min_val]
+  refine lt_of_le_of_lt (min_le_right _ _) ?_
+  rw [IScalar.hcast_val_eq, val]
+  rcases System.Platform.numBits_eq with h | h <;>
+    norm_num [Isize.max, Isize.numBits, Usize.max, Usize.numBits, UScalarTy.Usize_numBits_eq, h]
+
+noncomputable def append (t : Evaluation) (span : Span) (a b : Arc Str)
     (len : Usize) : Result Packet := do
-  let u ← eval.data_units 0#usize len
-  let (result, t) ← PowerBudgetExtract.eval.account_data s span (toStr "+") u
-  match result with
-  | .Ok _ =>
-    let v ← eval.join_text a.val b.val len
-    .ok (.Ok v, t)
-  | .Err f =>
-    let reason ← convert f
-    .ok (.Err reason, t)
+  if len > appendCapacity t then .ok (.Err (.Failure (overflow span)), t)
+  else
+    let buffer ← alloc.string.String.with_capacity len
+    let first ← alloc.string.String.push_str buffer a.val
+    let joined ← alloc.string.String.push_str first b.val
+    let bytes ← alloc.string.String.Insts.CoreOpsDerefDerefStr.deref joined
+    eval.state.Evaluation.string t span (toStr "+") bytes
 
 theorem dispatch (s : Evaluation) (span : Span) {a b : Arc Str} {m n : Usize}
-    (left : Read a m) (right : Read b n) (text : Text)
-    {cap : Usize} (limit : limits.MAX_VALUE_STRING_BYTES = .ok cap) :
-    run s span a b =
-      (if cap.val < min Usize.max (m.val + n.val) then .ok (.Err (.Failure (overflow span)), s)
-       else append s span a b (core.num.Usize.saturating_add m n)) := by
+    (left : Read a m) (right : Read b n) (text : Text) :
+    run s span a b = (do
+      let len := core.num.Usize.saturating_add m n
+      let u ← eval.data_units 0#usize len
+      let (result, t) ← PowerBudgetExtract.eval.account_data s span (toStr "+") u
+      match result with
+      | .Ok _ => append t span a b len
+      | .Err f =>
+        let reason ← convert f
+        .ok (.Err reason, t)) := by
   have plus : BinaryExtract.«syntax».ast.Op.Insts.CoreCmpPartialEqOp.eq .Plus .Plus =
       .ok true := by
     simp [BinaryExtract.«syntax».ast.Op.Insts.CoreCmpPartialEqOp.eq, read_discriminant,
       OperandCall.«syntax».ast.Op.read_discriminant]
   simp only [run, eval.operate_binary, OperandCall.«syntax».ast.Op.text, plus,
     Std.bind_ok, Std.uncurry_apply_pair, Bool.false_eq_true, ite_false, ite_true,
-    left.view, left.len, right.view, right.len, lift, limit]
-  rw [← total]
-  split
-  · rename_i h
-    rw [ite_eq_left (show cap.val < (core.num.Usize.saturating_add m n).val from h)]
-    have cast := converted (overflow span)
-    unfold convertDiagnostic overflow at cast
-    simp only [make text, Std.bind_ok, feelite.diagnostic.Diagnostic.at_operation,
-      core.convert.IntoFrom.into, text.2.1, cast, overflow]
-  · rename_i h
-    rw [ite_eq_right (show ¬ cap.val < (core.num.Usize.saturating_add m n).val from h)]
-    unfold append
-    apply congrArg
-    funext units
-    apply congrArg
-    funext pair
-    rcases pair with ⟨(_ | failure), state⟩ <;>
-      simp only [Std.uncurry_apply_pair, core.result.Result.Insts.CoreOpsTry.branch,
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-        convert, Std.bind_tc_eq, Std.bind_assoc, Std.bind_ok]
+    left.view, left.len, right.view, right.len, lift]
+  apply congrArg
+  funext units
+  apply congrArg
+  funext pair
+  rcases pair with ⟨(_ | failure), state⟩
+  · simp only [Std.uncurry_apply_pair, core.result.Result.Insts.CoreOpsTry.branch, append,
+      eval.state.Evaluation.impl.memory_remaining, appendCapacity, Std.bind_ok]
+    split
+    · simp only [eval.state.memory_diagnostic, make text, Std.bind_ok,
+        PowerBudgetExtract.diagnostic.Diagnostic.at_operation, core.convert.IntoFrom.into,
+        text.2.1, converted, overflow]
+    · rfl
+  · simp only [Std.uncurry_apply_pair, core.result.Result.Insts.CoreOpsTry.branch,
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+      convert, Std.bind_tc_eq, Std.bind_assoc, Std.bind_ok]
 
-structure Writes (x y : String) (hx : x.toByteArray.size ≤ U32.max)
-    (hy : y.toByteArray.size ≤ U32.max) (hxy : (x ++ y).toByteArray.size ≤ U32.max)
-    (len : Usize) : Prop where
+structure Writes (a b : Arc Str) (len : Usize) (first joined : String) (bytes : Str) : Prop where
   reserve : alloc.string.String.with_capacity len = .ok ""
-  first : alloc.string.String.push_str "" (toStr x hx) = .ok x
-  second : alloc.string.String.push_str x (toStr y hy) = .ok (x ++ y)
-  share : alloc.rcs.arc.ArcStr.Insts.CoreConvertFromString.from (x ++ y) =
-    .ok ⟨toStr (x ++ y) hxy⟩
+  firstWrite : alloc.string.String.push_str "" a.val = .ok first
+  secondWrite : alloc.string.String.push_str first b.val = .ok joined
+  borrow : alloc.string.String.Insts.CoreOpsDerefDerefStr.deref joined = .ok bytes
+  contents : bytes.val = a.val.val ++ b.val.val
+  share : alloc.rcs.arc.ArcStr.Insts.CoreConvertFromShared0Str.from bytes = .ok ⟨bytes⟩
+  len : core.str.Str.len bytes = .ok len
+  debit : ∀ (v : Usize) args, PowerBudgetExtract.core.option.Option.ok_or_else
+    eval.state.Evaluation.spend_memory.closure.Insts.CoreOpsFunctionFnOnceTupleDiagnostic
+    (some v) args = .ok (.Ok v)
 
-theorem joined {x y : String} {hx hy hxy} {len : Usize}
-    (writes : Writes x y hx hy hxy len) :
-    eval.join_text (toStr x hx) (toStr y hy) len =
-      .ok (.String ⟨toStr (x ++ y) hxy⟩) := by
-  simp only [eval.join_text, core.convert.IntoFrom.into, writes.reserve, writes.first,
-    writes.second, writes.share, Std.bind_ok]
+theorem joined (t : Evaluation) (span : Span) {a b : Arc Str} {first output : String} {bytes : Str} {len : Usize}
+    (writes : Writes a b len first output bytes) (fits : len.val ≤ (appendCapacity t).val) :
+    ∃ left : Usize, left.val = t.memory_remaining.val - len.val ∧
+      append t span a b len = .ok (.Ok (.String ⟨bytes⟩), {t with memory_remaining := left}) := by
+  have enough : len.val ≤ t.memory_remaining.val := by
+    rw [appendCapacity, core.cmp.impls.OrdUsize.min_val] at fits
+    exact fits.trans (min_le_left _ _)
+  obtain ⟨left, sub, val, _⟩ := DivisionProof.checked (Usize.sub_spec (x := t.memory_remaining) (y := len) enough)
+  have checked : t.memory_remaining.checked_sub len = some left := by
+    unfold Usize.checked_sub core.num.checked_sub_UScalar
+    rw [sub]
+    rfl
+  have debit := writes.debit left (span, toStr "+")
+  refine ⟨left, val, ?_⟩
+  simp only [append, ite_eq_right (show ¬ appendCapacity t < len from not_lt_of_ge fits),
+    writes.reserve, writes.firstWrite, writes.secondWrite, writes.borrow, writes.len, writes.share,
+    eval.state.Evaluation.string, eval.state.Evaluation.spend_memory, lift, checked, debit,
+    core.result.Result.Insts.CoreOpsTry.branch, Std.uncurry_apply_pair, Std.bind_ok, core.convert.IntoFrom.into]
 
 theorem byte_count (x : String) (hx : x.toByteArray.size ≤ U32.max) :
     (toStr x hx).val.length = x.utf8ByteSize := by
   simp [toStr, Slice.from_val, ByteArray.length_toList]
 
-theorem oversized (s : Evaluation) (span : Span) {a b : Arc Str} {m n : Usize}
-    (left : Read a m) (right : Read b n) (text : Text)
-    {cap : Usize} (limit : limits.MAX_VALUE_STRING_BYTES = .ok cap)
-    (large : cap.val < a.val.val.length + b.val.val.length) :
-    run s span a b = .ok (.Err (.Failure (overflow span)), s) := by
-  obtain ⟨k, exactCap, finite⟩ := room
-  rw [limit] at exactCap
-  cases Result.ok_injective exactCap
-  rw [dispatch s span left right text limit, left.count, right.count,
-    ite_eq_left (lt_min finite large)]
+theorem oversized (t : Evaluation) (span : Span) (a b : Arc Str) (len : Usize)
+    (large : (appendCapacity t).val < len.val) :
+    append t span a b len = .ok (.Err (.Failure (overflow span)), t) := by
+  exact ite_eq_left (show appendCapacity t < len from large)
 
 theorem accounted (s : Evaluation) (span : Span) {a b : Arc Str} {m n : Usize}
     (left : Read a m) (right : Read b n) (text : Text)
-    {cap : Usize} (limit : limits.MAX_VALUE_STRING_BYTES = .ok cap)
-    (fits : m.val + n.val ≤ cap.val)
     (opt : OptionResult) (stop : Bool)
     (test : ∀ u, eval.data_units 0#usize (core.num.Usize.saturating_add m n) = .ok u →
       u ≠ 0#usize → Checked s stop) :
     ∃ u : Usize, eval.data_units 0#usize (core.num.Usize.saturating_add m n) = .ok u ∧
       match spend stop s.operations u with
-      | .inl rest => run s span a b = (do
-          let v ← eval.join_text a.val b.val (core.num.Usize.saturating_add m n)
-          .ok (.Ok v, {s with operations := rest}))
+      | .inl rest => run s span a b =
+          append {s with operations := rest} span a b (core.num.Usize.saturating_add m n)
       | .inr e => ∃ f, run s span a b = .ok (.Err f, s) ∧
           reports span (toStr "+") (.Err f) (ended e) := by
-  have bound : m.val + n.val ≤ Usize.max := by
-    exact fits.trans (by scalar_tac)
   obtain ⟨u, cost⟩ := units (core.num.Usize.saturating_add m n)
   refine ⟨u, cost, ?_⟩
-  have check := test u cost
-  have debit := charge text opt s span (toStr "+") u stop check
-  have output := dispatch s span left right text limit
-  rw [min_eq_right bound, ite_eq_right (not_lt.mpr fits)] at output
+  have debit := charge text opt s span (toStr "+") u stop (test u cost)
+  have output := dispatch s span left right text
   cases spent : spend stop s.operations u with
   | inr e =>
     simp only [spent] at debit
     obtain ⟨f, error, stopped, converted, message⟩ := debit
     refine ⟨error, ?_, message⟩
-    simp only [output, append, cost, stopped, Std.uncurry_apply_pair, converted, Std.bind_ok]
+    simp only [output, cost, stopped, Std.uncurry_apply_pair, converted, Std.bind_ok]
   | inl rest =>
     simp only [spent] at debit
-    simp only [output, append, cost, debit, Std.uncurry_apply_pair, Std.bind_ok]
+    simp only [output, cost, debit, Std.uncurry_apply_pair, Std.bind_ok]
 
-theorem correct (s : Evaluation) (span : Span) {m n : Usize} {x y : String}
-    {hx hy hxy}
-    (left : Read ⟨toStr x hx⟩ m) (right : Read ⟨toStr y hy⟩ n)
-    (text : Text) {cap : Usize} (limit : limits.MAX_VALUE_STRING_BYTES = .ok cap)
-    (fits : (x ++ y).utf8ByteSize ≤ cap.val)
+theorem correct (s : Evaluation) (span : Span) {a b : Arc Str} {m n : Usize}
+    (left : Read a m) (right : Read b n) (text : Text)
     (opt : OptionResult) (stop : Bool)
     (test : ∀ u, eval.data_units 0#usize (core.num.Usize.saturating_add m n) = .ok u →
-      u ≠ 0#usize → Checked s stop)
-    (writes : Writes x y hx hy hxy (core.num.Usize.saturating_add m n)) :
-    let result := run s span ⟨toStr x hx⟩ ⟨toStr y hy⟩
-    ∃ u : Usize, eval.data_units 0#usize (core.num.Usize.saturating_add m n) = .ok u ∧
+      u ≠ 0#usize → Checked s stop) :
+    let result := run s span a b
+    let len := core.num.Usize.saturating_add m n
+    let size := a.val.val.length + b.val.val.length
+    ∃ u : Usize, eval.data_units 0#usize len = .ok u ∧
       match spend stop s.operations u with
-      | .inl rest => result =
-          .ok (.Ok (.String ⟨toStr (x ++ y) hxy⟩), {s with operations := rest})
+      | .inl rest =>
+        let t := {s with operations := rest}
+        if size ≤ (appendCapacity t).val then
+          (∃ first output bytes, Writes a b len first output bytes) →
+            ∃ bytes remaining, bytes.val = a.val.val ++ b.val.val ∧
+              remaining.val = s.memory_remaining.val - size ∧
+              result = .ok (.Ok (.String ⟨bytes⟩), {t with memory_remaining := remaining})
+        else result = .ok (.Err (.Failure (overflow span)), t)
       | .inr e => ∃ f, result = .ok (.Err f, s) ∧
           reports span (toStr "+") (.Err f) (ended e) := by
-  have bytes : m.val + n.val = (x ++ y).utf8ByteSize := by
-    rw [left.count, right.count, String.utf8ByteSize_append]
-    exact congrArg₂ Nat.add (byte_count x hx) (byte_count y hy)
-  rw [← bytes] at fits
-  obtain ⟨u, cost, result⟩ := accounted s span left right text limit fits opt stop test
+  dsimp only
+  have count : m.val + n.val = a.val.val.length + b.val.val.length := by rw [left.count, right.count]
+  obtain ⟨u, cost, result⟩ := accounted s span left right text opt stop test
   refine ⟨u, cost, ?_⟩
-  cases spent : spend stop s.operations u
-  · simp only [spent, joined writes, Std.bind_ok] at result
-    exact result
-  · simpa only [spent] using result
+  cases spent : spend stop s.operations u with
+  | inl rest =>
+    simp only [spent] at result ⊢
+    let t := {s with operations := rest}
+    have cap := append_capacity_lt t
+    by_cases fits : a.val.val.length + b.val.val.length ≤ (appendCapacity t).val
+    · rw [ite_eq_left fits]
+      rintro ⟨first, output, bytes, writes⟩
+      have len : (core.num.Usize.saturating_add m n).val = a.val.val.length + b.val.val.length := by
+        rw [total]
+        exact (congrArg (min Usize.max) count).trans (min_eq_right (fits.trans cap.le))
+      obtain ⟨remaining, value, run⟩ := joined t span writes (by rwa [len])
+      exact ⟨bytes, remaining, writes.contents, by rwa [len] at value, result.trans run⟩
+    · rw [ite_eq_right fits]
+      have large : (appendCapacity t).val < (core.num.Usize.saturating_add m n).val := by
+        rw [total]
+        exact lt_min cap (count.symm ▸ Nat.lt_of_not_ge fits)
+      exact result.trans (oversized t span a b _ large)
+  | inr e => simpa only [spent] using result
 
 end Feelite.BinaryText
 
-#print axioms Feelite.BinaryText.room
 #print axioms Feelite.BinaryText.total
+#print axioms Feelite.BinaryText.data_units
 #print axioms Feelite.BinaryText.units
 #print axioms Feelite.BinaryText.converted
 #print axioms Feelite.BinaryText.dispatch

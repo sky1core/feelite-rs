@@ -158,9 +158,8 @@ fn nonnumeric_iteration_endpoints_report_a_type_error() {
         ("1..[3]", "[3]"),
         ("[1]..[3]", "[1]"),
         ("\"a\"..3", "\"a\""),
-        ("null..3", "null"),
-        ("1..null", "null"),
-        ("1.5..null", "null"),
+        (r#"null.."a""#, r#""a""#),
+        (r#""a"..null"#, r#""a""#),
         ("true..3", "true"),
     ] {
         let diagnostic = diagnose(endpoints, refused);
@@ -171,18 +170,35 @@ fn nonnumeric_iteration_endpoints_report_a_type_error() {
         assert_eq!(diagnostic.source_id(), expected.source_id(), "{endpoints}");
     }
 
+    for endpoints in ["null..3", "1..null"] {
+        let program = feelite::compile(&format!("for i in {endpoints} return i")).unwrap();
+        evaluation_outcomes::assert_value(&program, None, |value| assert!(value.is_null()));
+    }
+
+    let program = feelite::compile("for i in 1.5..null return i").unwrap();
+    evaluation_outcomes::assert_outcome(&program, None, |outcome| {
+        assert!(
+            matches!(outcome, feelite::EvaluationOutcome::Invalid { error, .. }
+                if error.code == "SUBSET_UNSUPPORTED" && error.operation.as_ref() == "for"),
+            "{outcome:?}"
+        );
+    });
+
     let program = feelite::compile("for i in 1..3 return i").unwrap();
     evaluation_outcomes::assert_value(&program, None, |value| {
         assert_eq!(render(value), "[n:1,n:2,n:3]");
     });
 }
 
-// A generated list must satisfy its own limits whether it is returned or an enclosing
-// expression only counts its items.
 #[test]
 fn generated_iteration_list_cannot_hide_its_limits() {
     use feelite::{Environment, RuntimeFailure};
-    let env = Environment::new(["text", "items"]).unwrap();
+    let env = Environment::new(["text", "items"])
+        .unwrap()
+        .with_evaluation_limits(feelite::EvaluationLimits {
+            memory_bytes: 1024,
+            ..Default::default()
+        });
     let input = env
         .prepare_input([
             ("text", Value::new_string(&vec![b'x'; 65536]).unwrap()),
@@ -201,17 +217,17 @@ fn generated_iteration_list_cannot_hide_its_limits() {
         (
             r#"count(for x in [true,false] return "123456789")"#,
             b"2".as_slice(),
-            "count(for x in 1..17 return text)",
+            "count(for x in 1..150 return text)",
         ),
         (
             r#"for x in [true,false] return "123456789""#,
             br#"["123456789","123456789"]"#.as_slice(),
-            "for x in 1..17 return text",
+            "for x in 1..150 return text",
         ),
         (
             r#"{xs:[true,false],r:for x in xs return "123456789"}.r"#,
             br#"["123456789","123456789"]"#.as_slice(),
-            "{xs:for x in 1..17 return x,r:for x in xs return text}.r",
+            "{xs:for x in 1..150 return x,r:for x in xs return text}.r",
         ),
     ] {
         assert_eq!(
@@ -219,7 +235,7 @@ fn generated_iteration_list_cannot_hide_its_limits() {
                 .unwrap()
                 .evaluate_value()
                 .unwrap()
-                .to_json()
+                .to_json(usize::MAX)
                 .unwrap(),
             normal_json
         );

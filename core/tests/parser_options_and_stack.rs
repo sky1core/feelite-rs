@@ -58,7 +58,14 @@ fn source_byte_and_tree_height_limits_are_fixed() {
 
     let group = |depth| format!("{}1{}", "(".repeat(depth), ")".repeat(depth));
     let grouped = compile_with_options(group(25_000).as_bytes(), options).unwrap();
-    assert_eq!(grouped.evaluate_value().unwrap().to_json().unwrap(), b"1");
+    assert_eq!(
+        grouped
+            .evaluate_value()
+            .unwrap()
+            .to_json(usize::MAX)
+            .unwrap(),
+        b"1"
+    );
     let over = group(45_000);
     assert!(matches!(
         compile_with_options(over.as_bytes(), options),
@@ -67,7 +74,14 @@ fn source_byte_and_tree_height_limits_are_fixed() {
 
     let unary = |height| format!("{}1", "-".repeat(height));
     let admitted = compile_with_options(unary(71).as_bytes(), options).unwrap();
-    assert_eq!(admitted.evaluate_value().unwrap().to_json().unwrap(), b"-1");
+    assert_eq!(
+        admitted
+            .evaluate_value()
+            .unwrap()
+            .to_json(usize::MAX)
+            .unwrap(),
+        b"-1"
+    );
     assert!(matches!(
         compile_with_options(unary(184).as_bytes(), options),
         Err(d) if d.code == "COMPILE_LIMIT" && d.source_id() == "fixed-compile-limits"

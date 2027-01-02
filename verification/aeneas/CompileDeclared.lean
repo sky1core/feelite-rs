@@ -12,7 +12,7 @@ open ProgramProof (Inputs read Viewed)
 open NumericLexer (Valid)
 open feelite.alloc.rcs.arc (Arc)
 open feelite.diagnostic (Diagnostic)
-open OutcomeCall.«syntax».ast (Expr)
+open OutcomeCall.«syntax».ast (ParsedTree)
 open LinearExtract.eval.linear (LinearProgram)
 
 noncomputable section
@@ -55,7 +55,7 @@ theorem copied : Copied none := by
   cases h
 
 variable {s : Str} {table : CompileTokens} {env : Environment} {names : Slice (Arc Str)} {shapes : Slice AtomExtract.host_shapes.Shape}
-  (namesRead : refOf env.names = .ok names) (shapesRead : refOf env.shapes = .ok shapes) {root : Expr}
+  (namesRead : refOf env.names = .ok names) (shapesRead : refOf env.shapes = .ok shapes) {root : ParsedTree}
 
 include namesRead shapesRead
 

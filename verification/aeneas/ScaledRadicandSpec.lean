@@ -92,9 +92,9 @@ structure Prepared (s : Words) (d : U64) (i j : Nat) (k : U128) (h : Nat)
     (input : Words) (t b : U64) (a : Nat) (sticky : Bool) : Prop where
   steps : ∃ w q r v, Cut s k w a b sticky ∧ Division w d q r ∧ Digits q r d h v t ∧ input = v.slice
   length : input.val.length ≤ s.val.length + blocks h
-  parts : Parts d t b k.val a sticky
+  parts : Parts (core.convert.num.FromU128U64.from d) (core.convert.num.FromU128U64.from t) b k.val a sticky
   scale : Scaled (wordsValue s.val * 10 ^ i) (d.val * 10 ^ j)
-    (num (wordsValue input.val) d t k.val a) (den d k.val)
+    (num (wordsValue input.val) (core.convert.num.FromU128U64.from d) (core.convert.num.FromU128U64.from t) k.val a) (den (core.convert.num.FromU128U64.from d) k.val)
 
 def PreparationStatement : Prop :=
   Contracts → ∀ (s : Words) (d : U64) (i j : Nat) (k : U128) (h : Nat), 0 < d.val →
@@ -113,9 +113,9 @@ def Statement : Prop :=
         ∀ root rem trial, Layout input root rem trial →
         ∃ out used inc, fixed_sqrt.restoring_root_into input root rem trial = .ok out ∧
           Correct input root rem trial out ∧ payload.integer_words out.2.1 = .ok used ∧
-          let exact := isExact used t b sticky
-          Ready (num (wordsValue input.val) d t k.val a) (den d k.val) (wordsValue out.1.val) exact ∧
-          Trace out.1 out.2.1 exact d t b sticky inc ∧
+          let exact := isExact used (core.convert.num.FromU128U64.from t) b sticky
+          Ready (num (wordsValue input.val) (core.convert.num.FromU128U64.from d) (core.convert.num.FromU128U64.from t) k.val a) (den (core.convert.num.FromU128U64.from d) k.val) (wordsValue out.1.val) exact ∧
+          Trace out.1 out.2.1 exact (core.convert.num.FromU128U64.from d) (core.convert.num.FromU128U64.from t) b sticky inc ∧
           Conclusion (wordsValue s.val * 10 ^ i) (d.val * 10 ^ j) out.1 inc e)
 
 def PositiveDivisionStatement : Prop :=

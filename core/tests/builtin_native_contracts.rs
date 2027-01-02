@@ -143,7 +143,7 @@ fn run_fixture(name: &str, fixture: &str, count: usize) {
 
 #[test]
 fn native_list_value_contract() {
-    run_fixture("list_native.tsv", include_str!("list_native.tsv"), 96);
+    run_fixture("list_native.tsv", include_str!("list_native.tsv"), 100);
 }
 
 #[test]

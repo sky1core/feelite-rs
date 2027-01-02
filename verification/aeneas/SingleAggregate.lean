@@ -22,10 +22,12 @@ open OutcomeCall.«syntax».ast (Expr)
 open OutcomeCall.«syntax».names (NumericAggregate)
 open ProgramExtract.program (Program)
 open ProgramExtract.evaluation_context (EvaluationContext CancellationSignal)
-open ProgramProof (ProgramTake ConstantReturns Inputs scaleOf Unset Viewed DefaultStorage units emptyWideSlots fixed_program fresh value_only)
+open ProgramProof (ProgramTake ConstantReturns Inputs scaleOf Unset Viewed DefaultStorage limits_available limitsOf start Projects emptyWideSlots fixed_program fresh value_only)
 open CallLowering (binaryArgs unaryArgs builtinName BorrowedNone ClonedNone)
 open LinearAggregateExtract.eval.linear (LinearProgram)
-open AggregatePublic (firstReply)
+open AggregateSum (Guarded WithSteps)
+open AggregateRun (RefusesOne OneSteps)
+open private cancelled_one from AggregateSum
 open SumCost (builtin single pair OneFold)
 open SumDispatch (Dispatch)
 open feelite.feelite_decnum.fixed_exact.normalized (ExactDecimal FixedExactError FixedExactDecimal)
@@ -56,50 +58,59 @@ def Both (post : Output) (p : Program) (a : Number) : Prop :=
     Program.evaluate_value p = .ok (.Ok v)
 
 def ObservedAt (kind : NumericAggregate) (post : Output) (p : Program) : Prop :=
-  ∀ (_i : Inputs p) (ctx : EvaluationContext)
+  ∀ (i : Inputs p) (ctx : EvaluationContext)
     (e l : Expr) (a : Number) (polls : Polls) (x y : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin kind) (unaryArgs l) →
     l.kind = .Number a → Fits 38 (toRational (stored a)) →
     polls 0#u32 ctx = .ok x → (x = false → polls 1#u32 ctx = .ok y) →
+    (x = false → y = false → WithSteps p OneSteps (IsNarrow a ∨ WideCopyValue ∧ WideReads)) →
+    (x = false → y = false → WithSteps p OneSteps (BoundaryCallerPremises.OkOrElsePremise @feelite.core.option.Option.ok_or_else)) →
     let out := Program.evaluate_with_context.observed polls p none ctx
-    if x then out = .ok (.Err .Cancelled)
-    else if y then Run (ConstantReturns p 0) out (· = .Err .Cancelled)
-    else
-      (IsNarrow a ∨ WideCopyValue ∧ WideReads) → BoundaryCallerPremises.OkOrElsePremise @feelite.core.option.Option.ok_or_else →
-      Run (ConstantReturns p 0) out
-        (fun r => Full post p a (.ok r))
+    ∃ limits, limitsOf p.environment = .ok limits ∧
+      Guarded (RefusesOne polls (start i ctx limits) limits.steps e l (builtin kind) a)
+        (AggregateRun.EntersOne polls (start i ctx limits) limits.steps)
+        i.source.source_id out (x = false ∧ y = false ∧
+          Run (ConstantReturns p 0) out (fun r => Full post p a (.ok r)))
 
 def Observed (kind : NumericAggregate) (post : Output) : Prop :=
   ProgramTake → ∀ p : Program, ObservedAt kind post p
 
 def ContextAt (kind : NumericAggregate) (post : Output) (p : Program) : Prop :=
-  ∀ (_i : Inputs p) (ctx : EvaluationContext)
+  ∀ (i : Inputs p) (ctx : EvaluationContext)
     (e l : Expr) (a : Number) (reply : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin kind) (unaryArgs l) →
     l.kind = .Number a → Fits 38 (toRational (stored a)) →
     EvaluationContext.is_cancelled ctx = .ok reply →
+    (reply = false → WithSteps p OneSteps (IsNarrow a ∨ WideCopyValue ∧ WideReads)) →
+    (reply = false → WithSteps p OneSteps (BoundaryCallerPremises.OkOrElsePremise @feelite.core.option.Option.ok_or_else)) →
     let out := Program.evaluate_with_context p none ctx
-    if reply then out = .ok (.Err .Cancelled)
-    else
-      (IsNarrow a ∨ WideCopyValue ∧ WideReads) → BoundaryCallerPremises.OkOrElsePremise @feelite.core.option.Option.ok_or_else →
-      Run (ConstantReturns p 0) out
-        (fun r => Full post p a (.ok r))
+    ∃ limits, limitsOf p.environment = .ok limits ∧
+      Guarded (RefusesOne Polls.fixed (start i ctx limits) limits.steps e l (builtin kind) a)
+        (AggregateRun.EntersOne Polls.fixed (start i ctx limits) limits.steps)
+        i.source.source_id out (reply = false ∧
+          Run (ConstantReturns p 0) out (fun r => Full post p a (.ok r)))
 
 def ContextResult (kind : NumericAggregate) (post : Output) : Prop :=
   ProgramTake → ∀ p : Program, ContextAt kind post p
 
 def BasicAt (kind : NumericAggregate) (post : Output) (p : Program) : Prop :=
-  ∀ (_i : Inputs p) (e l : Expr) (a : Number),
-    LinearProgram.lower e = .ok p.program →
+  ∀ (i : Inputs p) (e l : Expr) (a : Number),
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin kind) (unaryArgs l) →
     l.kind = .Number a → Fits 38 (toRational (stored a)) →
-    (IsNarrow a ∨ WideCopyValue ∧ WideReads) → BoundaryCallerPremises.OkOrElsePremise @feelite.core.option.Option.ok_or_else →
+    WithSteps p OneSteps (IsNarrow a ∨ WideCopyValue ∧ WideReads) →
+    WithSteps p OneSteps (BoundaryCallerPremises.OkOrElsePremise @feelite.core.option.Option.ok_or_else) →
     let returns := ConstantReturns p 0
-    Run returns (Program.evaluate p) (fun r => Full post p a (.ok r)) ∧
-    Run returns (Program.evaluate_value p) (fun r => ∃ v, post p (stored a) v ∧ r = .Ok v) ∧
-    ((∃ r, Program.evaluate p = .ok r) → (∃ r, Program.evaluate_value p = .ok r) → Both post p a)
+    ∃ ctx limits, EvaluationContext.new = .ok ctx ∧ limitsOf p.environment = .ok limits ∧
+      Projects (Program.evaluate p) (Program.evaluate_value p) ∧
+      Guarded (RefusesOne Polls.fixed (start i ctx limits) limits.steps e l (builtin kind) a)
+        (AggregateRun.EntersOne Polls.fixed (start i ctx limits) limits.steps)
+        i.source.source_id (Program.evaluate p)
+        (Run returns (Program.evaluate p) (fun r => Full post p a (.ok r)) ∧
+        Run returns (Program.evaluate_value p) (fun r => ∃ v, post p (stored a) v ∧ r = .Ok v) ∧
+        ((∃ r, Program.evaluate p = .ok r) → (∃ r, Program.evaluate_value p = .ok r) → Both post p a))
 
 def Basic (kind : NumericAggregate) (post : Output) : Prop :=
   ProgramTake → Unset → Viewed (none : Option CancellationSignal) → (∃ a, DefaultStorage = .ok a) →
@@ -122,40 +133,34 @@ theorem observedAt (borrowed : BorrowedNone) (cloned : ClonedNone)
     (dispatch : Dispatch kind compute) (c : ProgramSum.Contracts)
     (fold : OneFold) (take : ProgramTake) {p : Program}
     (calculate : AcceptedAt compute post emptyWideSlots p) : ObservedAt kind post p := by
-  intro i ctx e l a polls x y compiled shape lhs fit first second
-  dsimp only
-  obtain ⟨n, cost⟩ := units
-  let s := ProgramProof.start i ctx n
-  let op := builtinName (builtin kind)
-  have stopped (cancelled : (x || y) = true) :
-      Program.evaluate_with_context.observed polls p none ctx = .ok (.Err .Cancelled) := by
-    have run := AggregatePublic.observe_one borrowed cloned rangeClone asRef c.library p i ctx n
-      e l (builtin kind) a compiled shape lhs polls x y first second (.Ok .Null) s
-      (fun hx hy => by simp [hx, hy] at cancelled)
-    rw [ite_eq_left cancelled] at run
-    exact AggregatePublic.cancelled take cost run
-  cases x
-  case true => exact stopped rfl
-  case false =>
-    cases y
-    case true =>
-      have eq := stopped rfl
-      exact ⟨fun _ ret => Result.ok_injective (ret.symm.trans eq), fun _ => ⟨_, eq⟩⟩
-    case false =>
-      intro reads option
-      have read : IsNarrow a ∨ WideReads := reads.imp_right And.right
-      have empty : ValidSlots emptyWideSlots := by
-        unfold ValidSlots emptyWideSlots
-        scalar_tac
-      obtain ⟨v, next, computation, _, output, publication⟩ :=
-        calculate op a empty fit read option
-      have reply := AggregateSum.numeric_one_observed borrowed cloned rangeClone asRef c.library take
-        dispatch c.dispatch fold p i ctx e l a polls false false v compiled shape lhs first second
-        (fun _ _ => read) computation publication
-      have returned : Program.evaluate_with_context.observed polls p none ctx = .ok (.Ok (.Value v)) := reply
-      refine ⟨?_, fun _ => ⟨_, returned⟩⟩
-      intro observed eq
-      exact ⟨v, output, congrArg Result.ok (Result.ok_injective (eq.symm.trans returned))⟩
+  intro i ctx e l a polls x y compiled shape lhs fit first second reads option
+  obtain ⟨limits, config⟩ := limits_available p.environment
+  let s := start i ctx limits
+  let fn := builtin kind
+  let op := builtinName fn
+  refine ⟨limits, config, ?_⟩
+  rcases AggregateRun.observe_one_guards c.text polls s limits.steps e l fn a x y first second
+    with cancelled | ⟨d, limited⟩ | ⟨hx, hy, afterLoad, afterCall, loadPaid, callPaid⟩
+  · exact .inl ⟨cancelled, cancelled_one borrowed cloned c.library take p i ctx limits config e l fn a
+      polls compiled shape lhs cancelled⟩
+  · exact .inr (.inl ⟨d, limited, AggregatePublic.refused_one borrowed cloned c.library take p i ctx limits config
+      e l fn a polls compiled shape lhs d limited⟩)
+  · have paid : OneSteps limits.steps := ⟨afterLoad, afterCall, loadPaid, callPaid⟩
+    have read : IsNarrow a ∨ WideReads := (reads hx hy limits config paid).imp_right And.right
+    have empty : ValidSlots emptyWideSlots := by unfold ValidSlots emptyWideSlots; scalar_tac
+    obtain ⟨v, next, computation, _, output, publication⟩ :=
+      calculate op a empty fit read (option hx hy limits config paid)
+    obtain ⟨span, origin⟩ := AggregateSum.one_origin borrowed cloned c.library p e l fn a compiled shape lhs
+    rw [span] at computation
+    have run := AggregatePublic.observe_one borrowed cloned rangeClone asRef c.library p i ctx limits
+      e l fn a afterLoad afterCall loadPaid callPaid compiled shape lhs polls x y first second
+      (.Ok v) {s with wide_slots := next} (fun _ _ => AggregateSum.compute_one dispatch c.dispatch fold
+        s e.span op a (.Ok v) next read computation)
+    simp only [hx, hy, Bool.false_or, Bool.false_eq_true, ↓reduceIte] at run
+    have returned := AggregatePublic.accepted take config run rfl origin publication
+    exact .inr (.inr ⟨AggregateRun.enters_one first second hx hy ⟨afterLoad, afterCall, loadPaid, callPaid⟩, hx, hy, (fun _ eq =>
+      ⟨v, output, congrArg Result.ok (Result.ok_injective (eq.symm.trans returned))⟩),
+      fun _ => ⟨_, returned⟩⟩)
 
 theorem observedWith (borrowed : BorrowedNone) (cloned : ClonedNone)
     (rangeClone : CallInstructions.RangeCloned) (asRef : CallInstructions.AsRefNone)
@@ -166,10 +171,11 @@ theorem observedWith (borrowed : BorrowedNone) (cloned : ClonedNone)
     observedAt borrowed cloned rangeClone asRef dispatch c fold take (calculate emptyWideSlots p)
 
 theorem contextAt {kind post p} (checked : ObservedAt kind post p) : ContextAt kind post p := by
-  intro i ctx e l a reply compiled root lhs fit poll
-  have run := checked i ctx e l a Polls.fixed reply reply compiled root lhs fit poll (fun _ => poll)
+  intro i ctx e l a reply compiled root lhs fit poll reads option
+  obtain ⟨limits, config, run⟩ := checked i ctx e l a Polls.fixed reply reply compiled root lhs fit
+    poll (fun _ => poll) (fun h _ => reads h) (fun h _ => option h)
   rw [fixed_program] at run
-  cases reply <;> exact run
+  exact ⟨limits, config, run.map (fun _ ⟨h, _, full⟩ => ⟨h, full⟩)⟩
 
 theorem contextFor {kind post} (checked : Observed kind post) : ContextResult kind post :=
   fun take p => contextAt (checked take p)
@@ -178,9 +184,16 @@ theorem basicAt {kind post p} (unset : Unset) (signal : Viewed (none : Option Ca
     (heap : ∃ a, DefaultStorage = .ok a) (checked : ContextAt kind post p) : BasicAt kind post p := by
   intro i e l a compiled root lhs fit reads option
   obtain ⟨ctx, made, _, run⟩ := fresh unset signal heap
-  have full : Run (ConstantReturns p 0) (Program.evaluate p) (fun r => Full post p a (.ok r)) := by
+  obtain ⟨limits, config, checked⟩ := checked i ctx e l a false compiled root lhs fit run
+    (fun _ => reads) (fun _ => option)
+  have evaluated : Program.evaluate p = Program.evaluate_with_context p none ctx := by
     simp only [Program.evaluate, made, Std.bind_ok]
-    exact checked i ctx e l a false compiled root lhs fit run reads option
+  rw [← evaluated] at checked
+  refine ⟨ctx, limits, made, config, value_only p, ?_⟩
+  rcases checked with cancelled | limited | ⟨entered, _, full⟩
+  · exact .inl cancelled
+  · exact .inr (.inl limited)
+  refine .inr (.inr ⟨entered, ?_⟩)
   have both (r) (returned : Program.evaluate p = .ok r) : Both post p a := by
     obtain ⟨v, correct, answer⟩ := full.1 r returned
     have value := returned.trans answer

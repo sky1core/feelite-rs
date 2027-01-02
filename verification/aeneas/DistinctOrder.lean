@@ -359,12 +359,14 @@ def liftIndex {σ : Type}
   fresh := I.fresh
   saved s b a := by rw [I.saved, index_equal_iff]
 
-theorem distinct_from_order {σ β ε : Type}
+theorem distinct_from_order {σ : Type}
     (I : DistinctRows.Index (fun a b => indexCmp a b = .eq) σ)
-    (push : β → Tree → Except ε β) (start : β) (args : List (List Tree)) :
-    DistinctRows.stream (liftIndex I) push (liftIndex I).empty start 0 args.flatten =
-      DistinctRows.pushSeq push start (DistinctRows.specification Ident [] 0 args.flatten) :=
-  DistinctRows.stream_flatten_correct (liftIndex I) push start args
+    (args : List (List Tree)) :
+    (DistinctRows.indexed (liftIndex I) I.empty 0 args.flatten).map Prod.snd =
+      (DistinctRows.specification Ident [] 0 args.flatten).map Prod.snd :=
+  congrArg (List.map Prod.snd)
+    (DistinctRows.indexed_correct (liftIndex I) I.empty [] 0 args.flatten
+      (DistinctRows.covers_empty (liftIndex I)))
 
 #print axioms ticks_equal_after_alignment
 #print axioms ticks_lt_after_alignment

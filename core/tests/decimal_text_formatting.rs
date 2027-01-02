@@ -74,9 +74,9 @@ fn public_decimal_emitters_use_plain_spelling() {
         let tagged = format!(r#"["feelite/v1",["number","{expected}"]]"#);
         for (tagged_output, bytes) in [(false, expected), (true, tagged.as_str())] {
             let output = if tagged_output {
-                value.to_tagged_json()
+                value.to_tagged_json(usize::MAX)
             } else {
-                value.to_json()
+                value.to_json(usize::MAX)
             };
             assert_eq!(
                 output.unwrap(),

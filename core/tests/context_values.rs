@@ -70,7 +70,7 @@ fn get_value_matches_only_the_complete_key() {
             .prepare_input([("x", rows.clone()), ("key", Value::String(name.into()))])
             .unwrap();
         let output = value(p.evaluate_prepared(&input).unwrap());
-        assert_eq!(output.to_json().unwrap(), expected);
+        assert_eq!(output.to_json(usize::MAX).unwrap(), expected);
     }
 }
 
@@ -80,10 +80,10 @@ fn get_entries_turns_context_keys_into_strings_and_keeps_values() {
     let p = compile(source).unwrap();
     let output = value(p.evaluate().unwrap());
     assert_eq!(
-        output.to_json().unwrap(),
+        output.to_json(usize::MAX).unwrap(),
         br#"[{"key":"long_context_key","value":true}]"#
     );
-    let name = "x".repeat(65536);
+    let name = "x".repeat(80_000);
     let rows = context(vec![entry(&name, Value::Boolean(true))]);
     let env = Environment::new(["rows"]).unwrap();
     let input = env.prepare_input([("rows", rows)]).unwrap();
@@ -96,10 +96,6 @@ fn get_entries_turns_context_keys_into_strings_and_keeps_values() {
         output.as_list().unwrap()[0].get("key").unwrap().as_str(),
         Some(name.as_str())
     );
-    assert!(matches!(
-        Value::new_context(vec![entry(&(name + "x"), Value::Null)]),
-        Err(feelite::ValueBuildError::ResourceLimit)
-    ));
 }
 
 #[test]
@@ -128,7 +124,7 @@ fn lookup_and_projection_find_long_and_short_keys() {
                     .evaluate_prepared(&input)
                     .unwrap(),
             );
-            assert_eq!(output.to_json().unwrap(), expected, "{source}");
+            assert_eq!(output.to_json(usize::MAX).unwrap(), expected, "{source}");
         }
     }
 }
@@ -137,7 +133,7 @@ fn lookup_and_projection_find_long_and_short_keys() {
 fn context_put_replaces_a_nested_value_with_a_scalar() {
     assert_eq!(
         value(evaluate(r#"context put({flag:{nested:null}},"flag",true)"#))
-            .to_json()
+            .to_json(usize::MAX)
             .unwrap(),
         br#"{"flag":true}"#
     );
@@ -179,7 +175,7 @@ fn extending_context_preserves_existing_short_and_long_keys() {
             .unwrap();
         let result = value(p.evaluate_prepared(&input).unwrap());
         assert_eq!(
-            result.to_json().unwrap(),
+            result.to_json(usize::MAX).unwrap(),
             format!(r#"{{"{existing}":null,"z":true}}"#).as_bytes()
         );
     }
@@ -201,10 +197,10 @@ fn context_merge_preserves_key_order_and_uses_last_value() {
             .unwrap(),
     );
     assert_eq!(
-        output.to_json().unwrap(),
+        output.to_json(usize::MAX).unwrap(),
         format!(r#"{{"{b}":true,"{a}":null}}"#).as_bytes()
     );
-    assert_invalid_argument(evaluate("context merge([null])"), "context merge");
+    assert!(value(evaluate("context merge([null])")).is_null());
 }
 
 #[test]
@@ -212,9 +208,12 @@ fn context_from_entries_preserves_rows_and_rejects_bad_record_shapes() {
     let output = value(evaluate(
         r#"context([{key:"b",value:null},{key:"a",value:true}])"#,
     ));
-    assert_eq!(output.to_json().unwrap(), br#"{"b":null,"a":true}"#);
+    assert_eq!(
+        output.to_json(usize::MAX).unwrap(),
+        br#"{"b":null,"a":true}"#
+    );
+    assert!(value(evaluate("context([null])")).is_null());
     for source in [
-        "context([null])",
         r#"context([{key:"a"}])"#,
         "context([{key:null,value:null}])",
     ] {
@@ -262,11 +261,11 @@ fn context_from_entries_rejects_a_duplicate_key() {
 
 #[test]
 fn a_later_invalid_row_does_not_publish_a_partial_context() {
-    for (source, operation) in [
-        (r#"context([{key:"a",value:true},null])"#, "context"),
-        ("context merge([{a:true},null])", "context merge"),
+    for source in [
+        r#"context([{key:"a",value:true},null])"#,
+        "context merge([{a:true},null])",
     ] {
-        assert_invalid_argument(evaluate(source), operation);
+        assert!(value(evaluate(source)).is_null(), "{source}");
     }
 }
 
@@ -322,7 +321,7 @@ fn context_builtins_preserve_shallow_and_shared_nested_values() {
             context(vec![entry("selected", Value::Null)]),
             count,
         );
-        assert_eq!(output.to_json().unwrap(), br#"{"selected":null}"#);
+        assert_eq!(output.to_json(usize::MAX).unwrap(), br#"{"selected":null}"#);
     }
     let output = run(
         "context merge(xs)",
@@ -330,25 +329,25 @@ fn context_builtins_preserve_shallow_and_shared_nested_values() {
         8,
     );
     assert_eq!(
-        output.get("selected").unwrap().to_json().unwrap(),
-        nested.to_json().unwrap()
+        output.get("selected").unwrap().to_json(usize::MAX).unwrap(),
+        nested.to_json(usize::MAX).unwrap()
     );
 
     let output = run("context(xs)", entry_record("selected", Value::Null), 1);
-    assert_eq!(output.to_json().unwrap(), br#"{"selected":null}"#);
+    assert_eq!(output.to_json(usize::MAX).unwrap(), br#"{"selected":null}"#);
     let output = run("context(xs)", entry_record("selected", nested.clone()), 1);
     assert_eq!(
-        output.get("selected").unwrap().to_json().unwrap(),
-        nested.to_json().unwrap()
+        output.get("selected").unwrap().to_json(usize::MAX).unwrap(),
+        nested.to_json(usize::MAX).unwrap()
     );
 }
 
 #[test]
-fn context_put_preserves_rows_and_checks_result_size() {
+fn context_put_preserves_rows_and_checks_result_memory() {
     let source =
         r#"{o:{original:false},p:context put(o,"original",true),q:context put(o,"inserted",true)}"#;
     assert_eq!(
-        value(evaluate(source)).to_json().unwrap(),
+        value(evaluate(source)).to_json(usize::MAX).unwrap(),
         br#"{"o":{"original":false},"p":{"original":true},"q":{"original":false,"inserted":true}}"#
     );
     let chunk = Value::new_string(&vec![b'x'; 60_000]).unwrap();
@@ -356,7 +355,13 @@ fn context_put_preserves_rows_and_checks_result_size() {
         entry("original", Value::Boolean(false)),
         entry("retained", Value::new_list(vec![chunk; 10]).unwrap()),
     ]);
-    let env = Environment::new(["rows"]).unwrap();
+    let env =
+        Environment::new(["rows"])
+            .unwrap()
+            .with_evaluation_limits(feelite::EvaluationLimits {
+                memory_bytes: 64,
+                ..Default::default()
+            });
     let input = env.prepare_input([("rows", original)]).unwrap();
     for source in [
         r#"context put(rows,"inserted",rows.retained)"#,
@@ -393,7 +398,7 @@ fn context_put_preserves_existing_rows_and_appends_new_key() {
 #[test]
 fn context_put_replaces_an_existing_nested_leaf() {
     let result = value(evaluate(r#"context put({a:{b:0}},["a","b"],1)"#));
-    assert_eq!(result.to_json().unwrap(), br#"{"a":{"b":1}}"#);
+    assert_eq!(result.to_json(usize::MAX).unwrap(), br#"{"a":{"b":1}}"#);
 }
 
 #[test]
@@ -428,7 +433,7 @@ fn context_put_rejects_invalid_selectors_and_children() {
     };
     assert_eq!(
         value(run(r#"get value(context put(c,"k0000",0),"k0000")"#))
-            .to_json()
+            .to_json(usize::MAX)
             .unwrap(),
         b"0"
     );
@@ -449,7 +454,12 @@ fn assert_throughput_refusal(result: Result<EvaluationOutcome, RuntimeFailure>, 
 
 #[test]
 fn lookup_returns_the_exact_last_value_after_shared_prefixes_and_many_rows() {
-    let env = Environment::new(["rows", "key"]).unwrap();
+    let env = Environment::new(["rows", "key"])
+        .unwrap()
+        .with_evaluation_limits(feelite::EvaluationLimits {
+            data_units: 1 << 20,
+            ..Default::default()
+        });
     let program = env.compile("get value(rows,key)").unwrap();
     let prefix = "a".repeat(511);
     let rows = context(
@@ -471,7 +481,7 @@ fn lookup_returns_the_exact_last_value_after_shared_prefixes_and_many_rows() {
             .unwrap();
         assert_eq!(
             value(program.evaluate_prepared(&input).unwrap())
-                .to_json()
+                .to_json(usize::MAX)
                 .unwrap(),
             expected
         );
@@ -501,7 +511,12 @@ fn lookup_returns_the_exact_last_value_after_shared_prefixes_and_many_rows() {
 
 #[test]
 fn ordered_context_merge_refuses_when_the_input_exceeds_throughput() {
-    let env = Environment::new(["xs"]).unwrap();
+    let env = Environment::new(["xs"])
+        .unwrap()
+        .with_evaluation_limits(feelite::EvaluationLimits {
+            data_units: 1 << 16,
+            ..Default::default()
+        });
     let merge = env.compile("context merge(xs)").unwrap();
     let prefix = "a".repeat(256);
     let a = format!("{prefix}a");
@@ -557,9 +572,9 @@ fn context_operations_preserve_exactly_one_selected_row() {
                 .unwrap();
             assert_eq!(
                 value(program.evaluate_prepared(&input).unwrap())
-                    .to_json()
+                    .to_json(usize::MAX)
                     .unwrap(),
-                selected.to_json().unwrap()
+                selected.to_json(usize::MAX).unwrap()
             );
         }
     }
@@ -582,7 +597,9 @@ fn repeated_entry_key_is_invalid_even_when_the_first_value_is_null() {
 fn context_put_appends_the_new_entry_after_the_existing_row() {
     let program = compile(r#"context put({a:true},"b",false)"#).unwrap();
     assert_eq!(
-        value(program.evaluate().unwrap()).to_json().unwrap(),
+        value(program.evaluate().unwrap())
+            .to_json(usize::MAX)
+            .unwrap(),
         br#"{"a":true,"b":false}"#
     );
 }
@@ -620,7 +637,7 @@ fn context_merge_retains_insertion_order_on_replacement() {
         panic!("context merge must produce a context");
     };
     assert_eq!(
-        value.to_json().unwrap(),
+        value.to_json(usize::MAX).unwrap(),
         br#"{"a_long_key_whose_bytes_are_already_owned":true,"another_long_shared_name":false}"#
     );
 }
@@ -640,16 +657,23 @@ fn context_entries_keep_source_order() {
     assert!(matches!(third.value, Value::Null));
 }
 
-// Get entries generates a list of key/value contexts that cannot be published when the
-// generated item or byte count is too large.
 #[test]
-fn get_entries_checks_generated_items_and_bytes() {
+fn get_entries_checks_generated_memory() {
     let program = compile("get entries({aa:true})").unwrap();
     assert_eq!(
-        program.evaluate_value().unwrap().to_json().unwrap(),
+        program
+            .evaluate_value()
+            .unwrap()
+            .to_json(usize::MAX)
+            .unwrap(),
         br#"[{"key":"aa","value":true}]"#
     );
-    let env = Environment::new(["xs"]).unwrap();
+    let env = Environment::new(["xs"])
+        .unwrap()
+        .with_evaluation_limits(feelite::EvaluationLimits {
+            memory_bytes: 512,
+            ..Default::default()
+        });
     let item_rows = context(
         (0..33334)
             .map(|i| entry(&format!("k{i}"), Value::Null))

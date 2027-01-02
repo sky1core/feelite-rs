@@ -346,7 +346,6 @@ pub(super) enum BareReferenceRestriction {
     RangeConstructor,
     Sort,
     HiddenSpecial,
-    RequiresDefinition,
     RequiresCall,
 }
 
@@ -360,7 +359,6 @@ impl BareReferenceRestriction {
             Self::RangeConstructor => "range constructor references are outside the FEEL subset",
             Self::Sort => "sort is outside the FEEL subset",
             Self::HiddenSpecial => "this subset does not expose implicit special references",
-            Self::RequiresDefinition => "bare names require a visible definition",
             Self::RequiresCall => "a function name can be used only as a call target",
         };
         crate::Diagnostic::new(span, "SUBSET_UNSUPPORTED", message)
@@ -388,7 +386,6 @@ const SPECIAL_NAMES: &[(&str, ReferenceName)] = {
             "not",
             ReferenceName::Conversion(Conversion::Scalar(ScalarConversion::Not)),
         ),
-        ("item", Excluded(RequiresDefinition)),
         ("partial", Excluded(HiddenSpecial)),
         ("date", Excluded(Temporal)),
         ("duration", Excluded(Temporal)),

@@ -36,7 +36,11 @@ fn identifiers_are_exact_code_point_sequences() {
             .unwrap_or_else(|d| panic!("{source}: {d:?}"))
             .evaluate_value()
             .unwrap();
-        assert_eq!(value.to_json().unwrap(), result.as_bytes(), "{source}");
+        assert_eq!(
+            value.to_json(usize::MAX).unwrap(),
+            result.as_bytes(),
+            "{source}"
+        );
     }
 }
 
@@ -77,13 +81,13 @@ fn declaration_shape_host_and_interchange_use_the_same_names() {
     ] {
         for (name, n) in parts {
             assert_eq!(
-                data.get(name).unwrap().to_json().unwrap(),
+                data.get(name).unwrap().to_json(usize::MAX).unwrap(),
                 n.to_string().as_bytes()
             );
         }
         let input = env.prepare_input([("고객", data)]).unwrap();
         let result = program.evaluate_prepared_value(&input).unwrap();
-        assert_eq!(result.to_json().unwrap(), b"[2,3]");
+        assert_eq!(result.to_json(usize::MAX).unwrap(), b"[2,3]");
     }
     for source in [
         r#"{"e\u0301":1}"#,
@@ -106,7 +110,7 @@ fn declaration_shape_host_and_interchange_use_the_same_names() {
             .unwrap()
             .evaluate_prepared_value(&input)
             .unwrap()
-            .to_json()
+            .to_json(usize::MAX)
             .unwrap(),
         b"[1,2]"
     );
@@ -203,7 +207,7 @@ fn name_boundaries_distinguish_invalid_syntax_and_exclusions() {
             .unwrap()
             .evaluate_prepared_value(&input)
             .unwrap();
-        assert_eq!(value.to_json().unwrap(), b"true", "{name:?}");
+        assert_eq!(value.to_json(usize::MAX).unwrap(), b"true", "{name:?}");
         assert!(
             Value::from_json(format!(r#"{{"{name}":1}}"#).as_bytes()).is_ok(),
             "{name:?}"
@@ -304,7 +308,7 @@ fn only_source_initial_bom_and_ascii_whitespace_separate_tokens() {
                 .unwrap()
                 .evaluate_value()
                 .unwrap()
-                .to_json()
+                .to_json(usize::MAX)
                 .unwrap(),
             b"3"
         );
@@ -414,11 +418,13 @@ fn raw_comment_and_literal_restrictions_leave_escaped_and_host_data_unchanged() 
                 data.as_str()
             );
             assert_eq!(
-                Value::from_json(&data.to_json().unwrap()).unwrap().as_str(),
+                Value::from_json(&data.to_json(usize::MAX).unwrap())
+                    .unwrap()
+                    .as_str(),
                 data.as_str()
             );
             assert_eq!(
-                Value::from_tagged_json(&data.to_tagged_json().unwrap())
+                Value::from_tagged_json(&data.to_tagged_json(usize::MAX).unwrap())
                     .unwrap()
                     .as_str(),
                 data.as_str()
@@ -445,7 +451,7 @@ fn raw_comment_and_literal_restrictions_leave_escaped_and_host_data_unchanged() 
                 .unwrap()
                 .evaluate_value()
                 .unwrap()
-                .to_json()
+                .to_json(usize::MAX)
                 .unwrap(),
             b"3",
             "{source:?}"

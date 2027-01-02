@@ -37,7 +37,7 @@
 	"[1][item = 1]"	=[1]
 	"item"	!!SUBSET_UNSUPPORTED 0..4
 	"partial"	!!SUBSET_UNSUPPORTED 0..7
-	"[{a:1}][a=1]"	!!SUBSET_UNSUPPORTED *
+	"[{a:1}][a=1]"	=[{"a":1}]
 	"[{a:1}][item.a=1]"	=[{"a":1}]
 	"[1][[1][item = 1][1]]"	!!SUBSET_UNSUPPORTED *
 	"[{a:[1]}][item.a[1]=1]"	=[{"a":[1]}]
@@ -49,7 +49,7 @@
 	"{a:1}.\"a\""	!!SYNTAX_ERROR *
 	"{a:1}.a b"	!!SYNTAX_ERROR *
 	"{a:1}.a-b"	!!SUBSET_UNSUPPORTED *
-	"{a:1}.\u00e9"	!MISSING_FIELD 0..8 .
+	"{a:1}.\u00e9"	=null
 	"{a:1}.e\u0301"	!!SUBSET_UNSUPPORTED 6..9
 	"{a:1}.a?"	!!SUBSET_UNSUPPORTED 7..8
 	"{a:1}.a b:2"	!!SYNTAX_ERROR *
@@ -229,11 +229,11 @@
 	"1 in ((1),2)"	!!SUBSET_UNSUPPORTED *
 	"1 in (,)"	!!SYNTAX_ERROR *
 	"[1,2][3]"	=null
-	"[1,2][(false)]"	!!SUBSET_UNSUPPORTED *
-	"[1,2][1=1]"	!!SUBSET_UNSUPPORTED *
-	"[1,2][true and false]"	!!SUBSET_UNSUPPORTED *
-	"[1,2][contains(\"a\",\"a\")]"	!!SUBSET_UNSUPPORTED *
-	"[1,2][some a in [1] satisfies true]"	!!SUBSET_UNSUPPORTED *
+	"[1,2][(false)]"	=[]
+	"[1,2][1=1]"	=[1,2]
+	"[1,2][true and false]"	=[]
+	"[1,2][contains(\"a\",\"a\")]"	=[1,2]
+	"[1,2][some a in [1] satisfies true]"	=[1,2]
 	"[1,2][(item = 1)][1]"	=1
 	"[1][[1][1]]"	=1
 	"[1][1,]"	!!SYNTAX_ERROR 5..6
@@ -301,7 +301,7 @@
 	"for a in 3..1 return a"	!?SUBSET_UNSUPPORTED 12..13 for
 	"for a in .5..1 return a"	!?SUBSET_UNSUPPORTED 9..11 for
 	"for a in 1..1.5 return a"	!?SUBSET_UNSUPPORTED 12..15 for
-	"for a in null..1 return a"	!TYPE_MISMATCH 9..13 for
+	"for a in null..1 return a"	=null
 	"for a in 1..\"a\" return a"	!TYPE_MISMATCH 12..15 for
 	"for a in 1.. return a"	!!SYNTAX_ERROR *
 	"for a in 999999999999999999..999999999999999999 return a"	=[999999999999999999]
@@ -433,10 +433,10 @@
 	"{includes:1}"	!!SUBSET_UNSUPPORTED *
 	"{instance:1}"	!!SUBSET_UNSUPPORTED *
 	"{is:1}"	!!SUBSET_UNSUPPORTED *
-	"{item:1}"	!!SUBSET_UNSUPPORTED *
-	"for item in [] return 0"	!!SUBSET_UNSUPPORTED *
-	"some item in [] satisfies true"	!!SUBSET_UNSUPPORTED *
-	"every item in [] satisfies true"	!!SUBSET_UNSUPPORTED *
+	"{item:1}"	={"item":1}
+	"for item in [] return 0"	=[]
+	"some item in [] satisfies true"	=false
+	"every item in [] satisfies true"	=true
 {"v":{"item":7}}	"v.item"	=7
 	"{log:1}"	!!SUBSET_UNSUPPORTED *
 	"{matches:1}"	!!SUBSET_UNSUPPORTED *
@@ -1723,7 +1723,7 @@
 	"some a in [1] satisfies ({})"	=null
 	"some a in [1] satisfies ({a:1})"	=null
 	"some a in [1] satisfies ({a:{b:2}})"	=null
-	"every a in (null) satisfies true"	!TYPE_MISMATCH 11..17 every
+	"every a in (null) satisfies true"	=null
 	"every a in (true) satisfies true"	!?SUBSET_UNSUPPORTED 11..17 every
 	"every a in (false) satisfies true"	!?SUBSET_UNSUPPORTED 11..18 every
 	"every a in (0) satisfies true"	!?SUBSET_UNSUPPORTED 11..14 every
@@ -1745,7 +1745,7 @@
 	"every a in ({a:1}) satisfies true"	!?SUBSET_UNSUPPORTED 11..18 every
 	"every a in ({a:{b:2}}) satisfies true"	!?SUBSET_UNSUPPORTED 11..22 every
 	"[1,2][(null)]"	!?SUBSET_UNSUPPORTED 6..12 [
-	"[1,2][(true)]"	!!SUBSET_UNSUPPORTED *
+	"[1,2][(true)]"	=[1,2]
 	"[1,2][(0)]"	=null
 	"[1,2][(1)]"	=1
 	"[1,2][(-1)]"	=2
@@ -1805,7 +1805,7 @@
 	"[1][if item = 1 then ({}) else false]"	!?SUBSET_UNSUPPORTED 4..36 [
 	"[1][if item = 1 then ({a:1}) else false]"	!?SUBSET_UNSUPPORTED 4..39 [
 	"[1][if item = 1 then ({a:{b:2}}) else false]"	!?SUBSET_UNSUPPORTED 4..43 [
-	"for a in (null)..1 return a"	!TYPE_MISMATCH 9..15 for
+	"for a in (null)..1 return a"	=null
 	"for a in (true)..1 return a"	!TYPE_MISMATCH 9..15 for
 	"for a in (false)..1 return a"	!TYPE_MISMATCH 9..16 for
 	"for a in (0)..1 return a"	=[0,1]
@@ -1826,7 +1826,7 @@
 	"for a in ({})..1 return a"	!TYPE_MISMATCH 9..13 for
 	"for a in ({a:1})..1 return a"	!TYPE_MISMATCH 9..16 for
 	"for a in ({a:{b:2}})..1 return a"	!TYPE_MISMATCH 9..20 for
-	"for a in 1..(null) return a"	!TYPE_MISMATCH 12..18 for
+	"for a in 1..(null) return a"	=null
 	"for a in 1..(true) return a"	!TYPE_MISMATCH 12..18 for
 	"for a in 1..(false) return a"	!TYPE_MISMATCH 12..19 for
 	"for a in 1..(0) return a"	!?SUBSET_UNSUPPORTED 12..15 for
@@ -1851,7 +1851,7 @@
 	"contains(\"\u00e9\ud801\udc00\",\"a\")"	=false
 	"contains([1,\"a\",null],\"a\")"	!TYPE_MISMATCH 0..26 contains
 	"contains({a:{b:2}},\"a\")"	!TYPE_MISMATCH 0..23 contains
-	"contains(\"a\",null)"	!INVALID_ARGUMENT 0..18 contains
+	"contains(\"a\",null)"	=null
 	"contains(\"a\",true)"	!TYPE_MISMATCH 0..18 contains
 	"contains(\"a\",false)"	!TYPE_MISMATCH 0..19 contains
 	"contains(\"a\",0)"	!TYPE_MISMATCH 0..15 contains
@@ -2128,9 +2128,9 @@
 	"{f:function(a,) a,r:f(a:{a:1},)}.r"	={"a":1}
 	"{f:function(a,) a,r:f(a:{a:{b:2}},)}.r"	={"a":{"b":2}}
 	"1 = (2,)"	!!SYNTAX_ERROR 6..7
-	"(null).a"	!TYPE_MISMATCH 0..8 .
-	"for x in (null) return x"	!TYPE_MISMATCH 9..15 for
-	"some x in (null) satisfies true"	!TYPE_MISMATCH 10..16 some
+	"(null).a"	=null
+	"for x in (null) return x"	=null
+	"some x in (null) satisfies true"	=null
 	"every x in [1] satisfies (null)"	=null
 	"(null) instance of number"	=false
 	"(null) instance of string"	=false
@@ -2253,7 +2253,7 @@
 	"([]) instance of boolean"	=false
 	"([]) instance of Any"	=true
 	"([]) instance of Null"	=false
-	"([null]).a"	!TYPE_MISMATCH 0..10 .
+	"([null]).a"	=[null]
 	"for x in ([null]) return x"	=[null]
 	"some x in ([null]) satisfies true"	=true
 	"every x in [1] satisfies ([null])"	=null
@@ -2290,7 +2290,7 @@
 	"([1,\"a\",null]) instance of boolean"	=false
 	"([1,\"a\",null]) instance of Any"	=true
 	"([1,\"a\",null]) instance of Null"	=false
-	"({}).a"	!MISSING_FIELD 0..6 .
+	"({}).a"	=null
 	"for x in ({}) return x"	!?SUBSET_UNSUPPORTED 9..13 for
 	"some x in ({}) satisfies true"	!?SUBSET_UNSUPPORTED 10..14 some
 	"every x in [1] satisfies ({})"	=null

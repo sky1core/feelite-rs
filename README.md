@@ -28,7 +28,10 @@ passed in: `is_identifier` for a key of a context value, `is_field_name` for a
 field of a context shape, and `is_declarable_name` for a declared input, a host
 function or one of its parameters. A keyword such as `if` is an identifier but
 not a field name, and a builtin name such as `sum` is a field name but cannot
-be declared.
+be declared. `item` is an ordinary declaration name.
+A filter such as `employees[dept = 20]` reads `dept` from each row before
+consulting outer definitions. Implicit `item` reads the row's `item` key
+when present and the whole row otherwise.
 A context key, function parameter or loop variable cannot take the name of a
 function that is visible there. A function defined in an expression cannot take
 the name of a declared input. Both are compile errors. A key that is repeated in
@@ -91,14 +94,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-`expression` returns lists, contexts, conditions, loops and function definitions
-as `ExpressionKind::Other`, without their contents.
+`expression` exposes every parsed expression's kind and children. Use
+`ListLiteral::items` and `ContextLiteral::entries` to inspect literals in source order.
+`ExpressionKind::RowName` exposes a name that can read a filter row and its
+optional outer binding.
 
 For cancellation, call
 `program.evaluate_with_context(Some(&input), &context)`. Use `None` for a
 program without prepared input. `EvaluationContext::cancellable()` returns
 a context and a cancellation signal. Evaluation returns
-`RuntimeFailure::Cancelled` when it observes that the signal is set. Resource limits are fixed.
+`RuntimeFailure::Cancelled` when it observes that the signal is set. Set evaluation memory, steps, and data throughput with
+`Environment::with_evaluation_limits`. The defaults are 256 MiB, 100,000,000
+steps, and 104,857,600 data units. Values have a nesting limit of 512 and can
+contain any number of items or bytes. JSON encoding takes an output byte cap.
 
 A host function returns `HostCallReport::Success { value, warnings }` or
 `HostCallReport::Failure { warnings, error }` inside `Ok`. A callback that

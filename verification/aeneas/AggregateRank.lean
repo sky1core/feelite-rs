@@ -9,9 +9,10 @@ open BoundarySpec (Number)
 open RestatementView (IsNarrow WideReads)
 open OperandCall.value (Value)
 open PowerBudgetExtract (Polls)
-open PowerBudgetExtract.eval.state (Evaluation MAX_OPERATION_UNITS)
+open PowerBudgetExtract.eval.state (Evaluation)
 open ProgramExtract
 open program (Program)
+open environment (EvaluationLimits)
 open evaluation_context (EvaluationContext)
 open ProgramProof
 open LinearAggregateExtract.eval.source_eval (evaluate)
@@ -27,12 +28,12 @@ def Published (p : Program) (i : Inputs p) (op : Str) (item : Value) (numbers : 
       out = .ok (.Ok (.NullWithError d))
 
 theorem delivered (take : ProgramTake) (c : AggregateSum.DispatchContracts)
-    (p : Program) (i : Inputs p) (ctx : EvaluationContext) (polls : Polls) (units : Usize)
-    (cost : MAX_OPERATION_UNITS = .ok units) (state : Evaluation) (clean : state.warnings.val = [])
+    (p : Program) (i : Inputs p) (ctx : EvaluationContext) (polls : Polls) (limits : EvaluationLimits)
+    (cost : limitsOf p.environment = .ok limits) (state : Evaluation) (clean : state.warnings.val = [])
     (op : Str) (origin : p.program.origin.operation.text p.program = .ok op)
     (item : Value) (numbers : List Number) (contains : RankPublication.Contains item numbers)
     (reads : ∀ n, item = .Number n → IsNarrow n ∨ WideReads)
-    (run : evaluate.answer.observed polls (start i ctx units) p.program = .ok (.Ok item, state)) :
+    (run : evaluate.answer.observed polls (start i ctx limits) p.program limits.steps = .ok (.Ok item, state)) :
     Published p i op item numbers (Program.evaluate_with_context.observed polls p none ctx) := by
   have valid := RankPublication.validated c.backing c.projection c.text item numbers
     p.program.origin.span op contains reads

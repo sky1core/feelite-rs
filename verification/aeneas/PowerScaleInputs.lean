@@ -97,11 +97,11 @@ theorem selected_bound {scale} (chosen : Selected scale) : scale.val ≤ 38 := b
   | explicit inst run => exact (configured inst run).2
 
 theorem initialized
-    {state : Evaluation} {input scale ctx}
+    {state : Evaluation} {input scale ctx limits}
     (chosen : Selected scale)
-    (run : Evaluation.with_context input scale ctx state.wide_slots = .ok state) :
-    state.automatic_scale.val ≤ 38 ∧ state.operations.val ≤ 2 ^ 20 := by
-  obtain ⟨units, copied⟩ := PowerBudgetInputs.initialized run
+    (run : Evaluation.with_context input scale ctx state.wide_slots limits = .ok state) :
+    state.automatic_scale.val ≤ 38 ∧ state.operations = limits.data_units := by
+  obtain ⟨units, _, copied, _⟩ := PowerBudgetInputs.initialized run
   rw [copied]
   exact ⟨selected_bound chosen, units⟩
 

@@ -77,6 +77,7 @@ def binaryProgram (span : Span) (op : Op) (opName : Str) (a b : Number) : Linear
     calls := alloc.vec.Vec.new _
     functions := alloc.vec.Vec.new _
     indexes := alloc.vec.Vec.new _
+    row_names := alloc.vec.Vec.new _
     filters := alloc.vec.Vec.new _
     iterations := alloc.vec.Vec.new _
     registers := 2#u32
@@ -145,11 +146,12 @@ private theorem lower_empty_bodies (program : LinearProgram) (registers : U32) :
 theorem lowering (e l r : Expr) (op : Op) (opName : Str) (a b : Number)
     (root : e.kind = .Binary op l r) (lhs : l.kind = .Number a) (rhs : r.kind = .Number b)
     (spelling : op.text = .ok opName) :
-    LinearProgram.lower e = (do
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = (do
       let a' ← LinearExactExtract.number.Number.Insts.CoreCloneClone.clone a
       let b' ← LinearExactExtract.number.Number.Insts.CoreCloneClone.clone b
       .ok (binaryProgram e.span op opName a' b')) := by
-  simp only [LinearProgram.lower, Lower.operation, root, spelling, Std.bind_ok,
+  simp only [LinearProgram.lower, Lower.operation, Expr.kind._simpLemma_, Expr.span._simpLemma_,
+    root, spelling, Std.bind_ok,
     Lower.allocate, Lower.lower_into, Lower.lower_expr, Lower.operand, lhs, rhs,
     Lower.place_constant, Lower.constant, Lower.place_leaf, Lower.finish_expr,
     Lower.emit, Lower.emit_at,
@@ -163,35 +165,32 @@ theorem lowering (e l r : Expr) (op : Op) (opName : Str) (a b : Number)
   exact lower_empty_bodies (binaryProgram e.span op opName a' b') 2#u32
 
 
-def initialBudget : StepBudget := ⟨1000000#usize⟩
+def initialBudget (steps : Usize) : StepBudget := ⟨steps⟩
 
-private theorem start_budget : StepBudget.new = .ok initialBudget := by
-  simp [StepBudget.new, LinearExactExtract.eval.state.MAX_STEPS, initialBudget]
-
-private theorem initial_sub : Usize.checked_sub 1000000#usize 1#usize = some 999999#usize := by
-  have sound := Usize.checked_sub_bv_spec 1000000#usize 1#usize
-  cases sub : Usize.checked_sub 1000000#usize 1#usize with
-  | none =>
-    rw [sub] at sound
-    exfalso
-    scalar_tac
-  | some left =>
-    rw [sub] at sound
-    congr 1
-    apply UScalar.eq_of_val_eq
-    have value := sound.2.1
-    scalar_tac
+private theorem start_budget (steps : Usize) : StepBudget.new steps = .ok (initialBudget steps) := rfl
 
 theorem initial_admitted (poll : Poll) (ctx : PowerBudgetExtract.evaluation_context.EvaluationContext)
-    (site : Site) (program : LinearProgram) (running : poll ctx = .ok false) :
-    enterAt poll initialBudget ctx site program = .ok (.Ok (), ⟨999999#usize⟩) := by
+    (site : Site) (program : LinearProgram) (steps left : Usize) (running : poll ctx = .ok false)
+    (charged : Usize.checked_sub steps 1#usize = some left) :
+    enterAt poll (initialBudget steps) ctx site program = .ok (.Ok (), ⟨left⟩) := by
   simp only [enterAt, guard, StepBudget.spend_step.observed, running, Std.bind_ok,
-    Bool.false_eq_true, ↓reduceIte, lift, initialBudget, initial_sub, Std.uncurry_apply_pair]
+    Bool.false_eq_true, ↓reduceIte, lift, initialBudget, charged, Std.uncurry_apply_pair]
 
 theorem initial_cancelled (poll : Poll) (ctx : PowerBudgetExtract.evaluation_context.EvaluationContext)
-    (site : Site) (program : LinearProgram) (stopped : poll ctx = .ok true) :
-    enterAt poll initialBudget ctx site program = .ok (.Err (.Runtime .Cancelled), initialBudget) := by
-  simp [enterAt, guard, StepBudget.spend_step.observed, stopped, refusal_cancelled, initialBudget, initial_sub, lift]
+    (site : Site) (program : LinearProgram) (steps : Usize) (stopped : poll ctx = .ok true) :
+    enterAt poll (initialBudget steps) ctx site program = .ok (.Err (.Runtime .Cancelled), initialBudget steps) := by
+  simp only [enterAt, guard, StepBudget.spend_step.observed, stopped, refusal_cancelled,
+    Std.bind_ok, Std.uncurry_apply_pair, ↓reduceIte]
+
+theorem initial_limited (text : PowerDiagnostics.Text) (poll : Poll)
+    (ctx : PowerBudgetExtract.evaluation_context.EvaluationContext) (site : Site)
+    (program : LinearProgram) (steps : Usize) (op : Str) (atOp : site.operation.text program = .ok op)
+    (running : poll ctx = .ok false) (closed : Usize.checked_sub steps 1#usize = none) :
+    enterAt poll (initialBudget steps) ctx site program =
+      .ok (.Err (.Failure (limit site.span op)), initialBudget steps) := by
+  have result := classify text poll (initialBudget steps) ctx site program op false atOp running
+  unfold Classified Node at result
+  simpa only [initialBudget, Bool.false_eq_true, ↓reduceIte, closed, and_true] using result
 
 private def machineAt (pc : U32) (v : Value) : Machine :=
   {
@@ -333,38 +332,49 @@ theorem run_lowered {T : Type} (e l r : Expr) (op : Op) (opName : Str)
     (run : LinearProgram → Result T)
     (left : LinearExactExtract.number.Number.Insts.CoreCloneClone.clone a = .ok a)
     (right : LinearExactExtract.number.Number.Insts.CoreCloneClone.clone b = .ok b) :
-    (do let program ← LinearProgram.lower e; run program) =
+    (do let program ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; run program) =
       run (binaryProgram e.span op opName a b) := by
   rw [lowering e l r op opName a b root lhs rhs spelling, left, right]
   change Std.bind (Std.bind (.ok a) (fun a' =>
     Std.bind (.ok b) (fun b' => .ok (binaryProgram e.span op opName a' b')))) run = _
   simp only [Std.bind_ok]
 
-theorem binary_failure (poll : Poll) (s : Evaluation)
+theorem binary_refused (poll : Poll) (s : Evaluation) (steps : Usize)
+    (span : Span) (op : Op) (opName : Str) (a b : Number) (failure : Failure)
+    (refused : enterAt poll (initialBudget steps) s.context (binarySite span opName)
+      (binaryProgram span op opName a b) = .ok (.Err failure, initialBudget steps))
+    (left : LinearExactExtract.number.Number.Insts.CoreCloneClone.clone a = .ok a)
+    (right : LinearExactExtract.number.Number.Insts.CoreCloneClone.clone b = .ok b) :
+    evaluate.answer.observed poll s (binaryProgram span op opName a b) steps = .ok (.Err failure, s) := by
+  simp only [evaluate.answer.observed_start, start_machine, start_budget, Std.bind_ok]
+  rw [run_next.answer.observed_next]
+  simp [step_binary _ _ _ _ _ _ _ _ left right, refused, core.result.Result.Insts.CoreOpsTry.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, bind_tc_ok]
+
+theorem binary_failure (poll : Poll) (s : Evaluation) (steps : Usize)
     (e l r : Expr) (op : Op) (opName : Str) (a b : Number)
     (root : e.kind = .Binary op l r) (lhs : l.kind = .Number a) (rhs : r.kind = .Number b)
     (spelling : op.text = .ok opName)
     (stopped : poll s.context = .ok true)
     (left : LinearExactExtract.number.Number.Insts.CoreCloneClone.clone a = .ok a)
     (right : LinearExactExtract.number.Number.Insts.CoreCloneClone.clone b = .ok b) :
-    (do let program ← LinearProgram.lower e; evaluate.answer.observed poll s program) =
+    (do let program ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; evaluate.answer.observed poll s program steps) =
       .ok (.Err (.Runtime .Cancelled), s) := by
   refine (run_lowered e l r op opName a b root lhs rhs spelling
-    (evaluate.answer.observed poll s) left right).trans ?_
-  simp only [Std.bind_ok, evaluate.answer.observed_start, start_machine, start_budget]
-  rw [run_next.answer.observed_next]
-  simp [step_binary _ _ _ _ _ _ _ _ left right, initial_cancelled _ _ _ _ stopped, core.result.Result.Insts.CoreOpsTry.branch,
-    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, bind_tc_ok]
+    (fun program => evaluate.answer.observed poll s program steps) left right).trans ?_
+  exact binary_refused poll s steps e.span op opName a b _
+    (initial_cancelled _ _ _ _ steps stopped) left right
 
-theorem compute_copied (poll : Poll) (s : Evaluation) (span : Span) (op : Op) (opName : Str)
+theorem compute_copied (poll : Poll) (s : Evaluation) (steps leftSteps : Usize) (span : Span) (op : Op) (opName : Str)
     (a b : Number) (admitted : poll s.context = .ok false)
+    (charged : Usize.checked_sub steps 1#usize = some leftSteps)
     (left : LinearExactExtract.number.Number.Insts.CoreCloneClone.clone a = .ok a)
     (right : LinearExactExtract.number.Number.Insts.CoreCloneClone.clone b = .ok b) :
-    evaluate.answer.observed poll s (binaryProgram span op opName a b) =
+    evaluate.answer.observed poll s (binaryProgram span op opName a b) steps =
       operate_binary s span op (.Number a) (.Number b) := by
   simp only [evaluate.answer.observed_start, start_machine, start_budget, Std.bind_ok]
   rw [run_next.answer.observed_next]
-  simp only [step_binary _ _ _ _ _ _ _ _ left right, initial_admitted _ _ _ _ admitted,
+  simp only [step_binary _ _ _ _ _ _ _ _ left right, initial_admitted _ _ _ _ steps leftSteps admitted charged,
     Std.bind_ok, Std.uncurry_apply_pair, Std.bind_assoc]
   conv => rhs; rw [← Std.bind_pure (operate_binary s span op (.Number a) (.Number b))]
   congr 1
@@ -404,12 +414,12 @@ theorem run_with_literals {T : Type} (e l r : Expr) (op : Op) (opName : Str)
       LinearExactExtract.number.Number.Insts.CoreCloneClone.clone b = .ok b →
       Run returns (run (binaryProgram e.span op opName a b)) post) :
     Run (RestatementView.NumberCloneReturns a ∧ RestatementView.NumberCloneReturns b ∧ returns)
-      (do let program ← LinearProgram.lower e; run program) post := by
+      (do let program ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; run program) post := by
   have copyA := clone_run a (content a (by simp))
   have copyB := clone_run b (content b (by simp))
   constructor
   · intro out returned
-    change Std.bind (LinearProgram.lower e) run = .ok out at returned
+    change Std.bind (LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩) run = .ok out at returned
     obtain ⟨program, lowered, _⟩ := NumberStorageProof.bind_returned returned
     rw [lowering e l r op opName a b root lhs rhs spelling] at lowered
     change Std.bind (LinearExactExtract.number.Number.Insts.CoreCloneClone.clone a) (fun a' =>
@@ -430,23 +440,24 @@ theorem run_with_literals {T : Type} (e l r : Expr) (op : Op) (opName : Str)
     exact (afterCopy left right).2 ready
 
 theorem finish
-    (poll : Poll) (s : Evaluation)
+    (poll : Poll) (s : Evaluation) (steps leftSteps : Usize)
     (e l r : Expr) (op : Op) (opName : Str) (a b : Number)
     (_root : e.kind = .Binary op l r) (_lhs : l.kind = .Number a) (_rhs : r.kind = .Number b)
     (_spelling : op.text = .ok opName)
     (_admitted : poll s.context = .ok false)
+    (_charged : Usize.checked_sub steps 1#usize = some leftSteps)
     {result : core.result.Result Value feelite.eval.failure.EvaluationFailure} {last : Evaluation}
     (_run : operate_binary s e.span op (.Number a) (.Number b) = .ok (result, last)) :
     (∀ n ∈ [a, b], IsNarrow n ∨ WideCopyValue) →
     Run (RestatementView.NumberCloneReturns a ∧ RestatementView.NumberCloneReturns b ∧
-      (∀ program, LinearProgram.lower e = .ok program →
+      (∀ program, LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok program →
         constantReturns program.constants.val 0 ∧ constantReturns program.constants.val 1))
-      (do let program ← LinearProgram.lower e; evaluate.answer.observed poll s program)
+      (do let program ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; evaluate.answer.observed poll s program steps)
       (· = (result, last)) := by
   intro content
   apply run_with_literals e l r op opName a b _root _lhs _rhs _spelling content
   intro left right
-  have done := (compute_copied poll s e.span op opName a b _admitted left right).trans _run
+  have done := (compute_copied poll s steps leftSteps e.span op opName a b _admitted _charged left right).trans _run
   exact ⟨fun _ returned => Result.ok_injective (returned.symm.trans done),
     fun _ => ⟨_, done⟩⟩
 
@@ -456,7 +467,7 @@ theorem fixed_enter :
 
 theorem fixed_result :
     OutcomeCall.eval.evaluate_host_aware_from_state.observed Polls.fixed = OutcomeCall.eval.evaluate_host_aware_from_state := by
-  funext s program
+  funext s program steps
   simp only [OutcomeCall.eval.evaluate_host_aware_from_state.observed, OutcomeCall.eval.evaluate_host_aware_from_state,
     evaluate.answer.observed_fixed, OutcomeCall.eval.source_eval.evaluate.answer]
 

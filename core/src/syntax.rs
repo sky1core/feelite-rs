@@ -6,8 +6,9 @@ mod parser;
 mod token;
 
 pub(crate) use ast::{
-    Arguments, CalleeKind, Conversion, Expr, ExprKind, FilterMode, IterationKind, NamedArguments,
-    Op, ScalarConversion, SourceType,
+    Arguments, Bracket, CalleeKind, ContextEntry, Conversion, Expr, ExprKind, FilterMode,
+    IterationKind, NameFallback, NamedArguments, Op, ParsedTree, RowName, ScalarConversion,
+    SourceType,
 };
 pub(crate) use forms::{Element, Form, Formal, NamedForms, collection_forms};
 pub(crate) use names::{
@@ -16,7 +17,7 @@ pub(crate) use names::{
     RelationBuiltin, ScalarBuiltin, StringBuiltin, TranscendentalBuiltin, identifier, name_char,
     reserved_definition, valid_declaration_name, valid_raw_identifier,
 };
-pub(crate) use parser::parse_declared;
+pub(crate) use parser::{PrefixReader, parse_declared};
 pub(crate) use token::CompileTokens;
 
 /// Returns whether `text` has the form of an identifier: a nonempty name in
@@ -43,7 +44,7 @@ pub fn is_field_name(text: &str) -> bool {
 }
 
 /// Returns whether `text` is an identifier and not a reserved name (a keyword,
-/// `item`, `partial`, a builtin name, `div` or `divround`).
+/// `partial`, a builtin name, `div` or `divround`).
 /// [`crate::Environment::new`] and [`crate::Environment::from_declarations`]
 /// accept these names for declared inputs, and
 /// [`crate::Environment::with_host_functions`] accepts them for host functions

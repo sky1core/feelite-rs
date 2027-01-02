@@ -91,39 +91,53 @@ def ResultOf.calculated : Prop :=
     SumReader.Numbers xs (first :: rest) → rest.length < 2 ^ 63 →
     ProductReturn slots xs span op (first :: rest) (ProductRun slots xs span op)
 
+def Evaluated (state : PowerBudgetExtract.eval.state.Evaluation) (xs : Slice Value) (span : Span)
+    (op : Str) (ns : List Number) (run : Result (BoundarySpec.Outcome Value × PowerBudgetExtract.eval.state.Evaluation)) :
+    Prop :=
+  if ns.length = 0 then run = .ok (.Ok .Null, state)
+  else ProductReturn state.wide_slots xs span op ns
+    (do let (out, next) ← run; .ok (out, next.wide_slots)) ∧
+    (∀ out next, run = .ok (out, next) → next = { state with wide_slots := next.wide_slots })
+
 def ResultOf.evaluated : Prop :=
   Text →
-  ∀ slots (xs : Slice Value) scale span op ns,
+  ∀ (state : PowerBudgetExtract.eval.state.Evaluation) (xs : Slice Value) span op ns,
     SumReader.Numbers xs ns → ns.length ≤ 2 ^ 63 →
-    let run := StackExtract.eval.builtin_aggregate.evaluate slots (.Numeric .Product xs) scale span op
-    if ns.length = 0 then run = .ok (.Ok .Null, slots)
-    else ProductReturn slots xs span op ns run
+    Evaluated state xs span op ns (StackExtract.eval.builtin_aggregate.evaluate state (.Numeric .Product xs) span op)
 
 def ResultOf.delivered : Prop :=
   Text → SumArguments.Backing → SumDispatch.Transpose →
   ∀ (s t : PowerBudgetExtract.eval.state.Evaluation) (span : Span) (op : Str)
     (args : StackExtract.eval.BuiltinArguments) (xs : Slice Value) (ns : List Number) (units : Usize),
-    SumArguments.request span op args = .Ok xs →
+    SumArguments.request span op args = .Ok (some xs) →
     SumDispatch.cost args.values = .ok units →
     PowerBudgetExtract.eval.account_data s span op units = .ok (.Ok (), t) →
     SumReader.Numbers xs ns → ns.length ≤ 2 ^ 63 →
-    let run := StackExtract.eval.eval_builtin_values s span
-      (.Regular (.Aggregate (.Numeric .Product))) op args
-    if ns.length = 0 then run = .ok (.Ok .Null, t)
-    else ProductReturn t.wide_slots xs span op ns
-      (do let (out, next) ← run; .ok (out, next.wide_slots)) ∧
-      (∀ out next, run = .ok (out, next) → next = { t with wide_slots := next.wide_slots })
+    Evaluated t xs span op ns (StackExtract.eval.eval_builtin_values s span
+      (.Regular (.Aggregate (.Numeric .Product))) op args)
 
-private theorem evaluated_of_calculated (product : ResultOf.calculated) : ResultOf.evaluated := by
-  intro text slots xs scale span op ns numbers size
-  have len : xs.val.length = ns.length := by rw [numbers, List.length_map]
-  dsimp only
-  rw [ProductDispatch.selection, len]
+private theorem evaluated_of_selection (product : ResultOf.calculated) (text : Text)
+    (state : PowerBudgetExtract.eval.state.Evaluation) (xs : Slice Value) (span : Span) (op : Str)
+    (ns : List Number) (numbers : SumReader.Numbers xs ns) (size : ns.length ≤ 2 ^ 63)
+    (run : Result (BoundarySpec.Outcome Value × PowerBudgetExtract.eval.state.Evaluation))
+    (selected : run = if ns.length = 0 then .ok (.Ok .Null, state)
+      else SumDispatch.with_slots state (ProductDispatch.compute state.wide_slots xs state.automatic_scale span op)) :
+    Evaluated state xs span op ns run := by
+  rw [Evaluated, selected]
   cases ns with
   | nil => rfl
   | cons first rest =>
     simp only [List.length_cons, Nat.succ_ne_zero, ↓reduceIte]
-    exact product text slots xs span op first rest numbers (by simp only [List.length_cons] at size; omega)
+    constructor
+    · rw [SumDispatch.with_slots_project]
+      exact product text state.wide_slots xs span op first rest numbers (by simp only [List.length_cons] at size; omega)
+    · exact fun _ _ => SumDispatch.with_slots_state _ _
+
+private theorem evaluated_of_calculated (product : ResultOf.calculated) : ResultOf.evaluated := by
+  intro text state xs span op ns numbers size
+  have len : xs.val.length = ns.length := by rw [numbers, List.length_map]
+  apply evaluated_of_selection product text state xs span op ns numbers size
+  rw [ProductDispatch.selection, len]
 
 private theorem delivered_of_calculated (product : ResultOf.calculated) : ResultOf.delivered := by
   intro text access transpose s t span op args xs ns units accepted count paid numbers size
@@ -131,37 +145,8 @@ private theorem delivered_of_calculated (product : ResultOf.calculated) : Result
   have run := ProductDispatch.dispatch text access transpose s span op args
   rw [accepted] at run
   simp only [count, paid, Std.bind_ok, Std.uncurry_apply_pair, len] at run
-  dsimp only
-  rw [run]
-  split
-  · rfl
-  · rename_i nonempty
-    cases ns with
-    | nil => exact (nonempty rfl).elim
-    | cons first rest =>
-      constructor
-      · have projection :
-          (do
-            let (out, next) ← (do
-              let (reply, slots) ← ProductDispatch.compute t.wide_slots xs t.automatic_scale span op
-              .ok (reply, { t with wide_slots := slots }))
-            .ok (out, next.wide_slots)) =
-          ProductDispatch.compute t.wide_slots xs t.automatic_scale span op := by
-          simp only [Std.bind_assoc]
-          have identity : (fun (x : BoundarySpec.Outcome Value × WideSlots) => do
-              let (out, next) ← (let (reply, slots) := x
-                Result.ok (reply, { t with wide_slots := slots }))
-              .ok (out, next.wide_slots)) = Result.ok := by
-            funext ⟨out, slots⟩
-            exact bind_tc_ok _ _
-          exact (congrArg (Std.bind _) identity).trans (Std.bind_pure _)
-        rw [projection]
-        exact product text t.wide_slots xs span op first rest numbers
-          (by simp only [List.length_cons] at size; omega)
-      · intro reply next returned
-        obtain ⟨⟨out, slots⟩, _, h⟩ := NumberStorageProof.bind_returned returned
-        obtain ⟨_, rfl⟩ := Prod.mk.inj (Result.ok_injective h)
-        rfl
+  exact evaluated_of_selection product text t xs span op ns numbers size _ run
+
 
 open private rational_eq_value from BoundaryCommon in
 theorem publication_of_stored (slots : WideSlots) (span : Span) (op : Str) (q : ℚ)

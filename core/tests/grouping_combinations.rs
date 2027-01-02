@@ -15,7 +15,7 @@ const fn form(text: &'static str, level: u8, slots: &'static [u8]) -> Form {
     Form { text, level, slots }
 }
 
-const FORMS: [Form; 49] = [
+const FORMS: [Form; 50] = [
     form("§ or §", 1, &[1, 2]),
     form("§ and §", 2, &[2, 3]),
     form("§ = §", 3, &[3, 4]),
@@ -65,6 +65,7 @@ const FORMS: [Form; 49] = [
     form("get value(§, §)", 9, &[0, 0]),
     form("matches(§, §)", 9, &[0, 0]),
     form("missing(§)", 9, &[0]),
+    form("§[count([{}][active]) > 0]", 9, &[9]),
 ];
 
 const LEAVES: [(&str, u8); 13] = [
@@ -154,7 +155,9 @@ fn observe(source: &str, original: impl Fn(usize) -> usize) -> Observation {
         Err(error) => return seen("refused", Vec::new(), Some(issue(error))),
     };
     match program.evaluate() {
-        Ok(EvaluationOutcome::Value(value)) => seen("value", value.to_json().unwrap(), None),
+        Ok(EvaluationOutcome::Value(value)) => {
+            seen("value", value.to_json(usize::MAX).unwrap(), None)
+        }
         Ok(EvaluationOutcome::NullWithError(error)) => {
             seen("error", Vec::new(), Some(issue(error)))
         }
@@ -241,7 +244,7 @@ fn parentheses_keep_the_places_where_the_outermost_context_is_read() {
     for (open, close) in [("", ""), ("(", ")"), ("((", "))"), ("( ", " )")] {
         for source in definition(open, close) {
             let value = compile(&source).unwrap().evaluate_value().unwrap();
-            assert_eq!(value.to_json().unwrap(), b"2", "{source}");
+            assert_eq!(value.to_json(usize::MAX).unwrap(), b"2", "{source}");
         }
     }
     // Everywhere else a definition is refused, with or without parentheses.

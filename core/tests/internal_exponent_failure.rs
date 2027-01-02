@@ -37,7 +37,7 @@ fn value(program: &Program, expression: &str, expected: &[u8]) {
     let value = program
         .evaluate_value()
         .unwrap_or_else(|e| panic!("{expression}: {e:?}"));
-    assert_eq!(value.to_json().unwrap(), expected, "{expression}");
+    assert_eq!(value.to_json(usize::MAX).unwrap(), expected, "{expression}");
 }
 
 // Both unstorable exponent directions are semantic range failures with truthful diagnostics.
@@ -107,7 +107,7 @@ fn rounding_and_publication_keep_their_own_domains_at_storage_endpoints() {
     let expression = "exp(t)";
     let actual = program(EXTREMA, expression).evaluate_value().unwrap();
     general_decimal::assert_general(
-        std::str::from_utf8(&actual.to_json().unwrap()).unwrap(),
+        std::str::from_utf8(&actual.to_json(usize::MAX).unwrap()).unwrap(),
         "1.000000000000000000000000000000000000000000000000",
         19,
         expression,

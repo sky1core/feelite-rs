@@ -61,44 +61,46 @@ theorem control (k : Usize) (small : k.val ≤ 31) :
 def raw (s : Slice U8) := s.val.map (fun b => b.val)
 
 def flush (it : CharIndices) (w : Writer) (s : Str) (start i : Usize) (c : Char) (e : Slice U8) :
-    Result (Writer × Usize) := do
+    JsonWire.Run := do
   let a ← core.str.Str.as_bytes s
   let b ← core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice U8) a ⟨start, i⟩
-  let u ← w.put b
-  let v ← u.put e
-  let n ← core.char.methods.Char.len_utf8 c
-  let j ← i + n
-  Writer.quoted_loop it v s j
+  JsonWire.followedBy (·.put b) (JsonWire.followedBy (·.put e) (fun v => do
+    let n ← core.char.methods.Char.len_utf8 c
+    let j ← i + n
+    Writer.quoted_loop it v s j)) w
 
-def Selected (it : CharIndices) (w : Writer) (s : Str) (start i : Usize) (c : Char)
-    (run : Result (Writer × Usize)) (escaped : Option (List Nat)) : Prop :=
+def Selected (it : CharIndices) (s : Str) (start i : Usize) (c : Char)
+    (run : Writer → JsonWire.Run) (escaped : Option (List Nat)) : Prop :=
   match escaped with
-  | none => run = Writer.quoted_loop it w s start
-  | some codes => ∃ e, run = flush it w s start i c e ∧ raw e = codes
+  | none => ∀ w, run w = Writer.quoted_loop it w s start
+  | some codes => ∃ e, (∀ w, run w = flush it w s start i c e) ∧ raw e = codes
 
-private theorem selectBranch {it w s start i c} {p : Prop} [Decidable p] {a b x y}
-    (yes : p → Selected it w s start i c a x)
-    (no : Selected it w s start i c b y) :
-    Selected it w s start i c (if p then a else b) (if p then x else y) := by
-  split
-  · exact yes ‹_›
-  · exact no
+private theorem selectBranch {it s start i c} {p : Prop} [Decidable p] {a b x y}
+    (yes : p → Selected it s start i c a x)
+    (no : Selected it s start i c b y) :
+    Selected it s start i c (fun w => if p then a w else b w) (if p then x else y) := by
+  by_cases h : p
+  · simpa only [ite_eq_left h] using yes h
+  · simpa only [ite_eq_right h] using no
 
-theorem step (w : Writer) (s : Str) (start : Usize) {it it' : CharIndices} {i : Usize} {c : Char}
+theorem step (s : Str) (start : Usize) {it it' : CharIndices} {i : Usize} {c : Char}
     (read : next it = .ok (some (i, c), it')) :
-    Selected it' w s start i c (Writer.quoted_loop it w s start) (escape c.toNat) := by
+    Selected it' s start i c (fun w => Writer.quoted_loop it w s start) (escape c.toNat) := by
   obtain ⟨k, cast, val⟩ : ∃ k : Usize, codepoint c = .ok k ∧ k.val = c.toNat := ⟨_, rfl, rfl⟩
-  rw [Writer.quoted_loop.eq_1, ← val, escape]
+  conv in (fun w => Writer.quoted_loop it w s start) =>
+    intro w
+    rw [Writer.quoted_loop.eq_1]
+  rw [← val, escape]
   simp only [read, Std.uncurry_apply_pair, Std.bind_ok, cast, lift, UScalar.eq_equiv, UScalar.le_equiv]
   iterate 12
     apply selectBranch
-    · exact fun _ => ⟨_, rfl, rfl⟩
-  refine selectBranch ?_ rfl
+    · exact fun _ => ⟨_, fun _ => rfl, rfl⟩
+  refine selectBranch ?_ (fun _ => rfl)
   intro small
   obtain ⟨j, a, b, shift, high, low, digits⟩ := control k small
   unfold Writer.quoted.HEX at high low
   simp only [shift, high, low, Std.bind_ok]
-  exact ⟨_, rfl, digits⟩
+  exact ⟨_, fun _ => rfl, digits⟩
 
 end
 end Feelite.JsonEscape

@@ -21,7 +21,7 @@ noncomputable def prepared (s : Evaluation) (span : Span) (x y : Option Number) 
   | .Ok (.Ready n) => .ok (.Ok (inject n), {s with wide_slots := slots})
   | .Ok (.Certify operands) =>
     operate_binary_loop s.input slots s.context s.callbacks
-      s.automatic_scale s.division_mode s.operations s.warnings span (toStr "**") operands
+      s.automatic_scale s.division_mode s.operations s.memory_remaining s.warnings span (toStr "**") operands
       feelite.feelite_decnum.rounded_power.PowerPrecision.INITIAL
 
 theorem dispatch :

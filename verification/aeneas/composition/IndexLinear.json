@@ -10,27 +10,29 @@
       "LinearIndexExtract.eval.linear.LinearProgram.lower",
       "LinearIndexExtract.eval.source_eval.evaluate.answer",
       "Feelite.IndexPreparedRun.ExecutionReturns",
-      "Feelite.RestatementView.Run"
+      "Feelite.RestatementView.Run",
+      "Feelite.IndexPreparedRun.afterSteps"
     ],
     "Feelite.IndexPublic.basic_selected": [
-      "Feelite.IndexPreparedRun.Form.result",
-      "Feelite.IndexPublic.BothReturns"
+      "Feelite.IndexPublic.BothReturns",
+      "Feelite.IndexPublic.selectedOutcome"
     ],
     "Feelite.IndexPublic.context_selected": [
-      "Feelite.IndexPreparedRun.Form.result",
       "Feelite.IndexPublic.FullReturn",
-      "ProgramExtract.program.Program.evaluate_with_context"
+      "ProgramExtract.program.Program.evaluate_with_context",
+      "Feelite.IndexPublic.selectedOutcome"
     ],
     "Feelite.IndexPublic.host_selected": [
-      "Feelite.IndexPreparedRun.Form.result",
       "Feelite.IndexPublic.BothReturns",
       "Feelite.IndexPublic.NumericReturn",
-      "Feelite.OrderingEvaluation.lookupResult"
+      "Feelite.OrderingEvaluation.lookupResult",
+      "Feelite.IndexPublic.selectedOutcome"
     ],
     "Feelite.IndexPublic.index": [
       "Feelite.IndexOperand.answer",
       "Feelite.IndexOperand.rows",
-      "Feelite.IndexPublic.BothReturns"
+      "Feelite.IndexPublic.BothReturns",
+      "Feelite.IndexPublic.selectedOutcome"
     ],
     "Feelite.IndexRun.receiver_missing": [
       "Feelite.OrderingEvaluation.missing",
@@ -39,6 +41,11 @@
     "Feelite.IndexRun.receiver_rejected": [
       "Feelite.IndexInstructions.rejectedReceiver",
       "LinearIndexExtract.eval.source_eval.run_next.answer"
+    ],
+    "Feelite.IndexPublic.literal_singleton": [
+      "Feelite.IndexLiteralRun.result",
+      "Feelite.ProgramProof.limitsOf",
+      "Feelite.RestatementView.Run"
     ]
   },
   "kinds": {
@@ -67,7 +74,13 @@
       "ProgramExtract.program.Program.evaluate_prepared_value",
       "ProgramExtract.program.Program.evaluate_with_context",
       "WordDivisionDigitExtract.div_word.divide_limb",
-      "WordDivisionInPlace.div_word.div_word_in_place_loop.body"
+      "WordDivisionInPlace.div_word.div_word_in_place_loop.body",
+      "Feelite.IndexPreparedRun.Form.steps",
+      "Feelite.IndexPreparedRun.afterSteps",
+      "Feelite.IndexPublic.selectedOutcome",
+      "Feelite.IndexLiteralRun.result",
+      "LinearIndexExtract.eval.state.Evaluation.list_from",
+      "LinearIndexExtract.eval.source_eval.Machine.take_list"
     ],
     "inductive": [
       "Feelite.ProgramProof.RangeReport"
@@ -84,7 +97,9 @@
       "Feelite.IndexSelection.selected",
       "Feelite.IntegerBoundary.contracts",
       "Feelite.WordDivisionTraversal.divide",
-      "feelite.Feelite.IntegerProjectionMapOrDischarged.complete"
+      "feelite.Feelite.IntegerProjectionMapOrDischarged.complete",
+      "Feelite.IndexCollection.built_list",
+      "Feelite.IndexLiteralRun.singleton"
     ]
   },
   "premises": {},
@@ -103,6 +118,7 @@
     "Feelite.IndexPublic.host_selected",
     "Feelite.IndexPublic.index",
     "Feelite.IndexRun.receiver_missing",
-    "Feelite.IndexRun.receiver_rejected"
+    "Feelite.IndexRun.receiver_rejected",
+    "Feelite.IndexPublic.literal_singleton"
   ]
 }

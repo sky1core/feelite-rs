@@ -80,6 +80,7 @@ def orderedProgram (root lhs rhs : Span) (op : Op) (spellingText : Str) (left ri
     calls := alloc.vec.Vec.new _
     functions := alloc.vec.Vec.new _
     indexes := alloc.vec.Vec.new _
+    row_names := alloc.vec.Vec.new _
     filters := alloc.vec.Vec.new _
     iterations := alloc.vec.Vec.new _
     registers := if left.names.isEmpty then 2#u32 else 3#u32
@@ -208,13 +209,14 @@ theorem lowering_reads_names
     (root : e.kind = .Binary op l r) (lhs : l.kind = left.kind) (rhs : r.kind = right.kind)
     (spelling : op.text = .ok spellingText)
     (leftName : left.copiesName) (rightName : right.copiesName) :
-    LinearProgram.lower e =
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ =
       Std.bind left.lowered (fun a => Std.bind right.lowered
         (fun b => .ok (orderedProgram e.span l.span r.span op spellingText a b))) := by
   cases left <;> cases right <;>
     simp only [OperandShape.kind] at lhs rhs <;>
     simp only [OperandShape.copiesName] at leftName rightName <;>
-    simp only [LinearProgram.lower, Lower.operation, root, spelling, Std.bind_ok,
+    simp only [LinearProgram.lower, Lower.operation, Expr.kind._simpLemma_, Expr.span._simpLemma_,
+      root, spelling, Std.bind_ok,
       Lower.allocate, Lower.lower_into, Lower.lower_expr, Lower.operand, lhs, rhs,
       Lower.place_constant, Lower.constant, Lower.place_leaf, Lower.finish_expr, Lower.emit, Lower.emit_at,
       LinearOrderingExtract.alloc.vec.Vec.Insts.CoreDefaultDefault.default, LinearOrderingExtract.core.mem.take,
@@ -245,7 +247,7 @@ theorem lowering_names
     (spelling : op.text = .ok spellingText)
     (leftName : left.copiesName) (rightName : right.copiesName)
     (leftNumber : left.copiesNumber) (rightNumber : right.copiesNumber) :
-    LinearProgram.lower e = .ok (orderedProgram e.span l.span r.span op spellingText left right) := by
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok (orderedProgram e.span l.span r.span op spellingText left right) := by
   have copies (shape : OperandShape) (copied : shape.copiesNumber) : shape.lowered = .ok shape := by
     cases shape <;> simp only [OperandShape.copiesNumber] at copied <;>
       simp only [OperandShape.lowered, copied, Std.bind_ok]
@@ -257,7 +259,7 @@ theorem lowering_returned
     (root : e.kind = .Binary op l r) (lhs : l.kind = left.kind) (rhs : r.kind = right.kind)
     (spelling : op.text = .ok spellingText)
     (leftName : left.copiesName) (rightName : right.copiesName)
-    (compiled : LinearProgram.lower e = .ok p) :
+    (compiled : LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p) :
     ∃ a b, left.lowered = .ok a ∧ right.lowered = .ok b ∧
       p = orderedProgram e.span l.span r.span op spellingText a b := by
   rw [lowering_reads_names e l r op spellingText left right root lhs rhs spelling leftName rightName] at compiled
@@ -283,7 +285,7 @@ theorem lowering (shared : SharedCopy)
     (root : e.kind = .Binary op l r) (lhs : l.kind = left.kind) (rhs : r.kind = right.kind)
     (spelling : op.text = .ok spellingText)
     (leftNumber : left.copiesNumber) (rightNumber : right.copiesNumber) :
-    LinearProgram.lower e = .ok (orderedProgram e.span l.span r.span op spellingText left right) :=
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok (orderedProgram e.span l.span r.span op spellingText left right) :=
   lowering_names e l r op spellingText left right root lhs rhs spelling
     (left.name_copied shared) (right.name_copied shared) leftNumber rightNumber
 

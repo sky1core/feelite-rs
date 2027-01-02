@@ -62,14 +62,14 @@ private theorem adjust (x : FixedExactDecimal) (s : Words) (used : Usize)
     exact h
 
 private theorem bounded {b : I64} {w : ℕ} {xs done todo : List FixedExactDecimal}
-    (len : xs.length ≤ 2 ^ 20) (p : Profile xs b w) (eq : nonzero xs = done ++ todo) :
+    (len : xs.length < radix) (p : Profile xs b w) (eq : nonzero xs = done ++ todo) :
     Bounds xs.length w (folded (done.map (aligned b))) := by
   apply SampleVarianceMoment.bounds
   · have le : (nonzero xs).length ≤ xs.length := List.length_filter_le _ _
     rw [eq, List.length_append] at le
     rw [List.length_map]
     omega
-  · exact len.trans_lt (by decide)
+  · exact len
   · intro y hy
     obtain ⟨x, mem, rfl⟩ := List.mem_map.mp hy
     obtain ⟨k, row, small⟩ := p.1 x (by rw [eq]; exact List.mem_append_left _ mem)
@@ -140,7 +140,7 @@ private theorem step (a : SampleRatioLeaves.Arithmetic) (mac : MulCarryContract)
 
 private theorem run (a : SampleRatioLeaves.Arithmetic) (mac : MulCarryContract)
     (combine : Combine combine_ordered) {xs : List FixedExactDecimal} {w : ℕ} {b : I64}
-    (len : xs.length ≤ 2 ^ 20) (p : Profile xs b w)
+    (len : xs.length < radix) (p : Profile xs b w)
     (todo prior : List FixedExactDecimal) (eq : nonzero xs = prior ++ todo)
     (it : Iter) (rest : it.slice.val.drop it.i = todo) (back : Restore) (pres : Preserves w back)
     (row square spare sum : Words) (i : Usize) (squares : Words) (j : Usize) (neg : Bool)
@@ -196,7 +196,7 @@ private theorem run (a : SampleRatioLeaves.Arithmetic) (mac : MulCarryContract)
 
 theorem calculate (a : SampleRatioLeaves.Arithmetic) (mac : MulCarryContract)
     (combine : Combine combine_ordered) {xs : List FixedExactDecimal} {w : ℕ} {b : I64}
-    (len : xs.length ≤ 2 ^ 20) (p : Profile xs b w)
+    (len : xs.length < radix) (p : Profile xs b w)
     (it : Iter) (rest : it.slice.val.drop it.i = nonzero xs)
     (back : Restore) (pres : Preserves w back)
     (row square spare sum squares : Words)

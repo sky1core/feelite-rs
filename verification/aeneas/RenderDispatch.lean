@@ -13,8 +13,8 @@ open feelite.diagnostic (Span)
 open feelite.eval.failure (EvaluationFailure)
 open RenderCharge (Access)
 open RenderFrames (Library)
-open RenderText (Bytes)
-open RenderSpelling (ResultFor)
+open RenderText (Bytes appendCalls)
+open RenderSpelling (ResultFor booleanText booleanCalls)
 open private make from PowerDiagnostics
 
 noncomputable section
@@ -26,46 +26,19 @@ theorem null (state : Evaluation) (span : Span) (s : Slice Value) (arg : s.val =
     Std.bind_ok, eval.publication.validate, Value.numeric_domain, core.result.Result.Insts.CoreOpsTry.branch,
     Value.layout, value.LayoutUse.scalar, ValueLayout.scalar, Value.is_null, Bool.false_eq_true]
 
-private theorem finishLeaf (lib : Library) (span : Span) (v : Value) (x : String)
-    (step : let ready : StringRendering := ⟨alloc.vec.Vec.new RenderStep, "", span⟩
-      ready.advance (.Value v) = .ok (RenderText.outcome ready x)) :
-    ResultFor span x (render_string_loop ⟨RenderValue.one (.Value v), "", span⟩) := by
-  let ready : StringRendering := ⟨alloc.vec.Vec.new RenderStep, "", span⟩
-  have emitted := RenderFrames.single ready (.Value v) x step
-  have popped := RenderFrames.popped lib ready (.Value v) ready.pending
-    (RenderValue.one (.Value v)) rfl x emitted
-  rw [show render_string_loop ⟨RenderValue.one (.Value v), "", span⟩ =
-    render_string_loop ⟨RenderValue.one (.Value v), ready.text, ready.span⟩ by rfl, popped]
-  simp only [ResultFor, RenderFrames.after, ready, String.utf8ByteSize_empty,
-    Nat.zero_add, String.empty_append]
-  split
-  · exact RenderValue.finish lib.toLibrary span x (by assumption)
-  · rfl
-
-def booleanText (b : Bool) := if b then "true" else "false"
-
-theorem boolean (lib : Library) (text : PowerDiagnostics.Text) (_c : DecimalTextRenderingPremises.Contracts)
+theorem boolean (lib : Library) (text : PowerDiagnostics.Text) (c : DecimalTextRenderingPremises.Contracts)
     (state : Evaluation) (span : Span) (s : Slice Value) (b : Bool) (arg : s.val = [.Boolean b]) :
-    ∃ a : Arc Str, Bytes a.val (booleanText b) ∧
-      eval.finish_conversion state .String s span = .ok (.Ok (.String a), state) := by
+    ResultFor state span (booleanText b) (booleanCalls b) (eval.finish_conversion state .String s span) := by
   obtain ⟨len, get⟩ := RenderValue.argument arg
-  obtain ⟨k, cap, size⟩ := RenderText.capacity
-  have small : (booleanText b).utf8ByteSize ≤ 65536 := by cases b <;> decide
-  have done := finishLeaf lib span (.Boolean b) (booleanText b) (by
-    cases b
-    · exact RenderText.write lib.toBuffer text _ _ _ (RenderFrames.literal "false" _) (by simp)
-    · exact RenderText.write lib.toBuffer text _ _ _ (RenderFrames.literal "true" _) (by simp))
-  rw [ResultFor, ite_eq_left small] at done
-  obtain ⟨a, eq, finish⟩ := done
-  refine ⟨a, eq, ?_⟩
-  have ready : render_string s span =
-      render_string_loop ⟨RenderValue.one (.Value (.Boolean b)), "", span⟩ := by
-    simp only [render_string, len, ↓reduceIte, get, Std.bind_ok, eval.publication.validate,
-      Value.numeric_domain, core.result.Result.Insts.CoreOpsTry.branch, Value.layout, value.LayoutUse.scalar,
-      ValueLayout.scalar, Value.is_null, Bool.false_eq_true, cap, lift, Std.uncurry_apply_pair, lib.reserved size]
-    exact congrArg (fun a => Std.bind a (fun pending =>
-      render_string_loop ⟨pending, "", span⟩)) (RenderValue.push (.Value (.Boolean b))) |>.trans (Std.bind_ok _ _)
-  simp only [eval.finish_conversion, «syntax».ast.Conversion.text, len, ↓reduceIte, get, ready, finish, Std.bind_ok]
+  obtain ⟨_, two, _⟩ := DivisionProof.checked
+    (Usize.add_spec (x := 1#usize) (y := 1#usize) (by scalar_tac))
+  simp only [eval.finish_conversion, «syntax».ast.Conversion.text, len, ↓reduceIte, get, Std.bind_ok,
+    render_string, eval.publication.validate, Value.numeric_domain, core.result.Result.Insts.CoreOpsTry.branch,
+    Value.layout, value.LayoutUse.scalar, ValueLayout.scalar, Value.is_null, Bool.false_eq_true,
+    two, alloc.vec.Vec.with_capacity, RenderValue.push, lib.empty,
+    eval.state.Evaluation.memory_remaining, BinaryExtract.eval.state.Evaluation.impl.memory_remaining]
+  exact RenderSpelling.finish lib text c state span _ _ (.bool b) (by scalar_tac)
+    (fun wide => by cases wide)
 
 def arityError (span : Span) : EvaluationFailure :=
   .SemanticStop ⟨span, .Borrowed (toStr "INVALID_ARITY"), toStr "string",
@@ -83,59 +56,53 @@ theorem arity (text : PowerDiagnostics.Text) (state : Evaluation) (span : Span) 
     text.2.1, feelite.eval.failure.semantic_stop, arityError]
 
 def stringLayout (n : Usize) : ValueLayout :=
-  ⟨⟨1#usize, n, n⟩, 1#usize, value.Kinds.EMPTY, value.Kinds.EMPTY, false, none⟩
+  ⟨⟨1#usize, n⟩, 1#usize, value.Kinds.EMPTY, value.Kinds.EMPTY, false, none⟩
 
 def Paid (state : Evaluation) (span : Span) (s : Slice Value) (stop : Bool)
-    (cost : Nat) (outcome : Result RenderCharge.Reply → Prop) : Prop :=
+    (cost : Nat) (outcome : Evaluation → Result RenderValue.Packet → Prop) : Prop :=
   let run := eval.finish_conversion state .String s span
   ∃ u : Usize, u.val = cost ∧
     match RoundedPowerDriver.spend stop state.operations u with
     | .inl left =>
-      ∃ reply, run = .ok (reply, {state with operations := left}) ∧
-        outcome (.ok reply)
+      outcome {state with operations := left} run
     | .inr e =>
       ∃ f, run = .ok (.Err f, state) ∧
         PowerBinary.reports span (toStr "string") (.Err f) (PowerOperation.ended e)
 
+def stringCost (x : String) : Nat :=
+  if x.utf8ByteSize = Usize.max then Usize.max else x.utf8ByteSize / 256
+
 theorem string (lib : Library) (access : Access) (text : PowerDiagnostics.Text)
-    (_c : DecimalTextRenderingPremises.Contracts) (opt : OptionResult) (state : Evaluation)
+    (c : DecimalTextRenderingPremises.Contracts) (opt : OptionResult) (state : Evaluation)
     (span : Span) (s : Slice Value) (a : Arc Str) (x : String) (stop : Bool)
     (arg : s.val = [.String a]) (same : Bytes a.val x)
-    (test : x.utf8ByteSize / 256 ≠ 0 → Checked state stop) :
-    Paid state span s stop (x.utf8ByteSize / 256) (ResultFor span x) := by
+    (test : stringCost x ≠ 0 → Checked state stop) :
+    Paid state span s stop (stringCost x) (fun t => ResultFor t span x (appendCalls a.val x)) := by
   obtain ⟨n, read, size⟩ := lib.size a.val
-  have bytes : n.val = x.utf8ByteSize := by
-    have eq := congrArg List.length same
-    simp [String.toUTF8_eq_toByteArray, String.size_toByteArray] at eq
-    exact size.trans eq
-  have cost : RenderCharge.amount (stringLayout n) = x.utf8ByteSize / 256 := by
-    simp [RenderCharge.amount, stringLayout, bytes]
+  have bytes : n.val = x.utf8ByteSize := size.trans (RenderText.length same)
+  have cost : RenderCharge.amount (stringLayout n) = stringCost x := by
+    have one : Usize.max ≠ 1 := by scalar_tac
+    simp [RenderCharge.amount, BinaryText.unitCount, stringLayout, bytes, stringCost, one]
   have view : Value.layout (.String a) = .ok (stringLayout n) := by
     simp only [Value.layout, lib.view, read, Std.bind_ok, value.LayoutUse.scalar, ValueLayout.scalar,
       stringLayout]
   rw [← cost] at test ⊢
   have paid := RenderCharge.paid access text opt state span s (.String a) (stringLayout n) stop
-    (.string a) view arg test (ResultFor span x)
-  have render : ∃ reply, render_string s span = .ok reply ∧ ResultFor span x (.ok reply) := by
+    (.string a) view arg test (fun t => ResultFor t span x (appendCalls a.val x))
+  have render (t : Evaluation) : ResultFor t span x (appendCalls a.val x) (render_string s span t) := by
     obtain ⟨len, get⟩ := RenderValue.argument arg
-    obtain ⟨k, cap, size⟩ := RenderText.capacity
-    have ready : render_string s span =
-        render_string_loop ⟨RenderValue.one (.Value (.String a)), "", span⟩ := by
-      simp only [render_string, len, ↓reduceIte, get, Std.bind_ok, eval.publication.validate,
-        Value.numeric_domain, core.result.Result.Insts.CoreOpsTry.branch, view, stringLayout,
-        Value.is_null, Bool.false_eq_true, cap, lift, Std.uncurry_apply_pair, lib.reserved size]
-      exact congrArg (fun a => Std.bind a (fun pending =>
-        render_string_loop ⟨pending, "", span⟩)) (RenderValue.push (.Value (.String a))) |>.trans (Std.bind_ok _ _)
-    have done := finishLeaf lib span (.String a) x (by
-      simp only [StringRendering.advance, lib.view, Std.bind_ok]
-      exact RenderText.write lib.toBuffer text _ _ _ same (by simp))
-    rw [← ready] at done
-    unfold ResultFor at done ⊢
-    split at done
-    · obtain ⟨v, hv, eq⟩ := done
-      exact ⟨_, eq, by rw [ite_eq_left (by assumption)]; exact ⟨v, hv, rfl⟩⟩
-    · exact ⟨_, done, by rw [ite_eq_right (by assumption)]⟩
-  obtain ⟨units, cost, result⟩ := paid (fun _ => render)
+    obtain ⟨_, two, _⟩ := DivisionProof.checked
+      (Usize.add_spec (x := 1#usize) (y := 1#usize) (by scalar_tac))
+    have ready : render_string s span t =
+        render_string_loop span t ⟨RenderValue.one (.Value (.String a)), "", span, t.memory_remaining⟩ := by
+      simp only [render_string, len, ↓reduceIte, get, Std.bind_ok, eval.publication.validate, Value.numeric_domain,
+        core.result.Result.Insts.CoreOpsTry.branch, view, stringLayout, Value.is_null, Bool.false_eq_true,
+        two, alloc.vec.Vec.with_capacity, RenderValue.push, lib.empty,
+        eval.state.Evaluation.memory_remaining, BinaryExtract.eval.state.Evaluation.impl.memory_remaining]
+    rw [ready]
+    exact RenderSpelling.finish lib text c t span _ _ (.string same) (by scalar_tac)
+      (fun wide => by cases wide)
+  obtain ⟨units, cost, result⟩ := paid (fun t _ => render t)
   refine ⟨units, cost, ?_⟩
   cases charge : RoundedPowerDriver.spend stop state.operations units with
   | inl _ =>
@@ -152,10 +119,10 @@ def Checks.arguments : Prop :=
     (s.val.length ≠ 1 → run = .ok (.Err (arityError span), state)) ∧
     (s.val = [.Null] → run = .ok (.Ok .Null, state)) ∧
     (∀ b, s.val = [.Boolean b] →
-      ∃ a : Arc Str, Bytes a.val (booleanText b) ∧ run = .ok (.Ok (.String a), state)) ∧
+      ResultFor state span (booleanText b) (booleanCalls b) run) ∧
     (∀ (a : Arc Str) (x : String) (stop : Bool), s.val = [.String a] → Bytes a.val x →
-      (x.utf8ByteSize / 256 ≠ 0 → Checked state stop) →
-      Paid state span s stop (x.utf8ByteSize / 256) (ResultFor span x))
+      (stringCost x ≠ 0 → Checked state stop) →
+      Paid state span s stop (stringCost x) (fun t => ResultFor t span x (appendCalls a.val x)))
 
 theorem arguments : Checks.arguments := by
   intro lib access text c opt state span s

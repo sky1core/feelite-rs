@@ -21,15 +21,15 @@ private theorem steps_append {digit : DigitFn} {append : AppendFn} {d i w r v t}
     intro digitOk appendOk
     exact .succ firstDigit firstAppend (ih digitOk appendOk)
 
-private theorem scaled_numerator_lt (w : Words) (r d : U64) (i : Nat)
-    (remainderLt : r.val < d.val) :
-    numerator w r d * 10 ^ i < radix ^ (w.val.length + blocks i) * d.val := by
-  have initial : numerator w r d < radix ^ w.val.length * d.val := by
+theorem scaled_numerator_lt (w : Words) (r d i : Nat)
+    (remainderLt : r < d) :
+    (wordsValue w.val * d + r) * 10 ^ i < radix ^ (w.val.length + blocks i) * d := by
+  have initial : wordsValue w.val * d + r < radix ^ w.val.length * d := by
     calc
-      numerator w r d < wordsValue w.val * d.val + d.val :=
+      wordsValue w.val * d + r < wordsValue w.val * d + d :=
         Nat.add_lt_add_left remainderLt _
-      _ = (wordsValue w.val + 1) * d.val := by rw [Nat.add_mul, Nat.one_mul]
-      _ ≤ radix ^ w.val.length * d.val := Nat.mul_le_mul_right _ (wordsValue_lt w.val)
+      _ = (wordsValue w.val + 1) * d := by rw [Nat.add_mul, Nat.one_mul]
+      _ ≤ radix ^ w.val.length * d := Nat.mul_le_mul_right _ (wordsValue_lt w.val)
   have places : i ≤ 19 * blocks i := by unfold blocks; omega
   have scale : (10 : Nat) ^ i ≤ radix ^ blocks i := by
     calc
@@ -37,12 +37,12 @@ private theorem scaled_numerator_lt (w : Words) (r d : U64) (i : Nat)
       _ = (10 ^ 19) ^ blocks i := by rw [pow_mul]
       _ ≤ radix ^ blocks i := Nat.pow_le_pow_left (by decide) _
   calc
-    numerator w r d * 10 ^ i < (radix ^ w.val.length * d.val) * 10 ^ i :=
+    (wordsValue w.val * d + r) * 10 ^ i < (radix ^ w.val.length * d) * 10 ^ i :=
       Nat.mul_lt_mul_of_pos_right initial (Nat.pow_pos (by decide))
-    _ = (radix ^ w.val.length * 10 ^ i) * d.val := Nat.mul_right_comm ..
-    _ ≤ (radix ^ w.val.length * radix ^ blocks i) * d.val :=
+    _ = (radix ^ w.val.length * 10 ^ i) * d := Nat.mul_right_comm ..
+    _ ≤ (radix ^ w.val.length * radix ^ blocks i) * d :=
       Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ scale)
-    _ = radix ^ (w.val.length + blocks i) * d.val := by rw [pow_add]
+    _ = radix ^ (w.val.length + blocks i) * d := by rw [pow_add]
 
 theorem expand : ExpansionStatement := by
   intro mul w r d i remainderLt
@@ -76,7 +76,7 @@ theorem expand : ExpansionStatement := by
         10 * wordsValue v.val + x.val ≤ numerator w r d * 10 ^ (i + 1) / d.val :=
           (Nat.le_div_iff_mul_le divisorPos).2 (by rw [nextValue]; exact Nat.le_add_right _ _)
         _ < _ := (Nat.div_lt_iff_lt_mul divisorPos).2
-          (scaled_numerator_lt w r d (i + 1) remainderLt)
+          (scaled_numerator_lt w r.val d.val (i + 1) remainderLt)
     obtain ⟨u, appendOk, appendValue, appendLength⟩ :=
       AggregateDigitStream.append_correct mul v x (previous.length.trans_lt previousLimit) digitBound
     refine ⟨u, s, steps_append previous.steps digitOk appendOk, nextRemainder, ?_, ?_⟩

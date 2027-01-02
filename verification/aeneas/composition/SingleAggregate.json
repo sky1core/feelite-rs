@@ -78,7 +78,6 @@
       "Feelite.AggregatePublic.cancelled",
       "Feelite.AggregatePublic.observe_one",
       "Feelite.AggregatePublication.stored",
-      "Feelite.AggregateSum.numeric_one_observed",
       "Feelite.BandWalk.body",
       "Feelite.BandWalk.captured",
       "Feelite.BandWalk.finished",
@@ -104,7 +103,10 @@
       "Feelite.SumCost.oneCharge",
       "Feelite.SumDispatch.dispatch",
       "Feelite.SumStorage.forwards",
-      "Feelite.WordDivisionTraversal.divide"
+      "Feelite.WordDivisionTraversal.divide",
+      "Feelite.AggregateRun.observe_one_guards",
+      "Feelite.AggregatePublic.refused_one",
+      "Feelite.AggregatePublic.accepted"
     ]
   },
   "premises": {

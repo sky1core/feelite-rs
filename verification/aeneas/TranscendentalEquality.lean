@@ -44,7 +44,7 @@ theorem same_nonzero (padding : SumGroupsSpec.Padding) (x y : FixedExactDecimal)
 theorem zero_kernel (drop : AggregateDecimalDownshiftSpec.Contracts) (x : FixedExactDecimal) (scale : DecimalScale)
     (zero : exactValue x = 0) :
     fixed_sqrt.decimal_sqrt x scale = (do
-      let _ ← core.num.nonzero.NonZeroU64NonZeroU64Inner.MIN
+      let _ ← core.num.nonzero.NonZeroU128NonZeroU128Inner.MIN
       let z ← fixed_exact.normalized.FixedExactDecimal.from_u64 0#u64
       ok (.Ok z)) := by
   obtain ⟨u, run, trim⟩ := AggregateDecimalDownshift.used_correct drop (Array.to_slice x.coefficient)

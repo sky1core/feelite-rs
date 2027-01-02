@@ -91,10 +91,17 @@ fn evaluate_numbers(
     scale: i32,
 ) -> ([u64; 4], i64, bool) {
     let values: Vec<_> = values.iter().cloned().map(Value::Number).collect();
-    let Ok(value) = evaluate(
-        &mut WideSlots::default(),
-        BoundAggregate::Numeric(operation, &values),
+    let context = EvaluationContext::new();
+    let mut state = Evaluation::with_context(
+        None,
         DecimalScale::new(scale).unwrap(),
+        &context,
+        WideSlots::default(),
+        crate::EvaluationLimits::default(),
+    );
+    let Ok(value) = evaluate(
+        &mut state,
+        BoundAggregate::Numeric(operation, &values),
         Span {
             start: 0,
             end: 0,

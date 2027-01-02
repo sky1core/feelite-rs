@@ -38,8 +38,6 @@ open RestatementView (stored IsNarrow WideReads)
 
 open Aeneas Aeneas.Std RenderExtract JsonExtract
 open JsonExtract.json_wire (Writer Format)
-open JsonExtract.json_interchange (write_value JsonError)
-open JsonExtract.json_interchange.write_value.closure.Insts.CoreOpsFunctionFnTupleMut4WriterShared2StrShared5SliceU8Tuple (call)
 open RenderExtract.value (Value Entry Collection)
 open RenderExtract.alloc.rcs.arc (Arc)
 open JsonWire (bytes unit atom)
@@ -79,7 +77,7 @@ inductive Spells (f : Format) : Part → Fragment → Prop where
       Spells f (.value (.Number n)) (complete (numeric f digits))
   | rejected {n : feelite.number.Number} {d} :
       ¬ Publishable (signedValue (stored n).1) → (stored n).2 = .Err d →
-      Spells f (.value (.Number n)) ⟨introBytes f JsonLabels.number, .Err (JsonNumbers.failure d)⟩
+      Spells f (.value (.Number n)) ⟨introBytes f JsonLabels.number, .Err (.NumberFormat d)⟩
   | list {c : Collection Value} {x} : Spells f (.items false c.rows.val.rows.val) x →
       Spells f (.value (.List c)) (enclose f listTag 91 93 x)
   | context {c : Collection Entry} {x} : Spells f (.fields false c.rows.val.rows.val) x →
@@ -138,21 +136,6 @@ private theorem plain_stored (d : PublicClassificationSpecIndependent.Decimal) (
   · exact ⟨[48], .inl ⟨DecimalTextRenderingDigits.signed_zero zero, rfl⟩⟩
   · exact ⟨_, (DecimalTextRenderingDomain.public_placement zero fits).2⟩
 
-private theorem join_rejected {p q x y pre child post tail}
-    (start : Puts p pre) (first : Writes x child) (rejected : x.reply ≠ .Ok ()) :
-    Writes (append p x q y) (withChild pre child post tail) := by
-  rcases x with ⟨data, reply⟩
-  cases reply with
-  | Ok u => cases u; exact (rejected rfl).elim
-  | Err e =>
-    intro w room
-    simp only [append, List.length_append] at room
-    obtain ⟨a, runA, ba⟩ := start w (by omega)
-    obtain ⟨b, runB, bb⟩ := first a (by rw [ba, List.length_append]; dsimp; omega)
-    refine ⟨b, ?_, ?_⟩
-    · simp only [withChild, runA, runB, Std.bind_ok, append]
-    · simp only [bb, ba, append, List.append_assoc]
-
 private theorem append_domains {p q : List Nat} {x y : Fragment}
     {ns ms : List feelite.number.Number}
     (first : x.reply = .Ok () → ∀ n ∈ ns, GoodDomain n)
@@ -173,8 +156,8 @@ private theorem enclosed_success {f label left right x}
   | Ok u => cases u; rfl
   | Err e => simp [enclose, append, reply] at ok
 
-theorem traversal (lib : Library) (text : PowerDiagnostics.Text) (c : DecimalTextRenderingPremises.Contracts) (f : Format)
-    {p : Part} {i b : Nat} (shape : Shape p i b) :
+theorem traversal (lib : Library) (c : DecimalTextRenderingPremises.Contracts)
+    (f : Format) {p : Part} {i b : Nat} (shape : Shape p i b) :
     ∃ ns x, PartLeaves p ns ∧ Spells f p x ∧
       ((WideBeforeRejection ns → WideReads) → WritesPart f p x) ∧
       (x.reply = .Ok () → ∀ n ∈ ns, GoodDomain n) ∧
@@ -189,7 +172,7 @@ theorem traversal (lib : Library) (text : PowerDiagnostics.Text) (c : DecimalTex
   | @string a s h =>
     refine ⟨[], _, .scalar _ trivial, .string h, (fun _ => JsonLeaves.string lib f a s h), by simp, ?_⟩
     have lim := JsonUnicode.stringBound h
-    cases f <;> simp only [complete, stringBytes, introBytes, closeBytes, tagged, tag, stringTag,
+    cases f <;> simp only [complete, stringBytes, JsonNumbers.tagBytes, JsonNumbers.closeBytes, tagged, tag, stringTag,
       List.length_append, List.length_cons, List.length_nil, Bool.false_eq_true, ite_false, ite_true, edge] <;> omega
   | @number n valid =>
     have reads (read : WideBeforeRejection [n] → WideReads) : IsNarrow n ∨ WideReads := by
@@ -213,17 +196,17 @@ theorem traversal (lib : Library) (text : PowerDiagnostics.Text) (c : DecimalTex
       exact (fits valid).elim
     | Err d =>
       refine ⟨[n], _, .number n, .rejected fits h,
-        (fun read => JsonLeaves.rejected lib text f n d (reads read) h), ?_, ?_⟩
+        (fun read => JsonLeaves.rejected lib f n d (reads read) h), ?_, ?_⟩
       · intro rejected
         cases rejected
-      · cases f <;> simp [introBytes, tagged, tag, JsonLabels.number, edge]
+      · cases f <;> simp [JsonNumbers.tagBytes, tagged, tag, JsonLabels.number, edge]
   | @list a i b _ ih =>
     obtain ⟨ns, x, leaves, spelled, runs, domains, length⟩ := ih
     refine ⟨ns, _, .list a leaves, .list spelled,
       (fun read => JsonContainers.list lib f a (runs read)), ?_, ?_⟩
     · exact fun ok => domains (enclosed_success ok)
     · have h := size (introBytes f listTag ++ [91]) x ([93] ++ closeBytes f) (complete [])
-      cases f <;> simp only [enclose, introBytes, closeBytes, tag, tagged, listTag, edge, complete, List.length_append,
+      cases f <;> simp only [enclose, JsonNumbers.tagBytes, JsonNumbers.closeBytes, tag, tagged, listTag, edge, complete, List.length_append,
         List.length_cons, List.length_nil, Bool.false_eq_true, ite_false, ite_true] at h length ⊢ <;> omega
   | @context a i b _ ih =>
     obtain ⟨ns, x, leaves, spelled, runs, domains, length⟩ := ih
@@ -231,10 +214,10 @@ theorem traversal (lib : Library) (text : PowerDiagnostics.Text) (c : DecimalTex
       (fun read => JsonContainers.context lib f a (runs read)), ?_, ?_⟩
     · exact fun ok => domains (enclosed_success ok)
     · have h := size (introBytes f contextTag ++ [(left f).val]) x ([(right f).val] ++ closeBytes f) (complete [])
-      cases f <;> simp only [enclose, introBytes, closeBytes, tag, tagged, contextTag, edge, complete, List.length_append,
+      cases f <;> simp only [enclose, JsonNumbers.tagBytes, JsonNumbers.closeBytes, tag, tagged, contextTag, edge, complete, List.length_append,
         List.length_cons, List.length_nil, Bool.false_eq_true, ite_false, ite_true] at h length ⊢ <;> omega
-  | noItems more => exact ⟨[], _, .nil, .noItems more, (fun _ => JsonRows.empty f more), by simp, by simp [complete, edge]⟩
-  | noFields more => exact ⟨[], _, .nil, .noFields more, (fun _ => JsonFields.empty f more), by simp, by simp [complete, edge]⟩
+  | noItems more => exact ⟨[], _, .nil, .noItems more, (fun _ => JsonRows.empty lib f more), by simp, by simp [complete, edge]⟩
+  | noFields more => exact ⟨[], _, .nil, .noFields more, (fun _ => JsonFields.empty lib f more), by simp, by simp [complete, edge]⟩
   | @item more v vs i b j d _ _ ih₁ ih₂ =>
     obtain ⟨ns, x, nx, sx, hx, gx, lx⟩ := ih₁
     obtain ⟨ms, y, ny, sy, hy, gy, ly⟩ := ih₂
@@ -242,11 +225,11 @@ theorem traversal (lib : Library) (text : PowerDiagnostics.Text) (c : DecimalTex
     · intro read
       have first := hx (reads_first read)
       by_cases ok : x.reply = .Ok ()
-      · exact JsonRows.item f more first (hy (reads_rest read (gx ok)))
+      · exact JsonRows.item lib f more first (hy (reads_rest read (gx ok)))
       · intro it rows
         obtain ⟨t, step, _⟩ := JsonRows.next it rows
         rw [JsonRows.itemStep f it t v more step rows.2.1]
-        exact join_rejected (punctuation more 44#u8) first ok
+        exact joinRejected (punctuation lib more 44#u8) first ok
     · have h := size (comma more) x [] y
       have sep : (comma more).length ≤ 1 := by cases more <;> decide
       simp only [edge, List.length_nil] at lx ly h ⊢
@@ -261,12 +244,12 @@ theorem traversal (lib : Library) (text : PowerDiagnostics.Text) (c : DecimalTex
       · exact JsonFields.field lib f more e key first (hy (reads_rest read (gx ok)))
       · intro it rows
         obtain ⟨t, step, _⟩ := JsonRows.next it rows
-        rw [JsonFields.fieldStep f it t e more step rows.2.1]
-        exact join_rejected (JsonFields.key lib f more e.name s key) first ok
+        rw [JsonFields.fieldStep lib f it t e more step rows.2.1]
+        exact joinRejected (JsonFields.key lib f more e.name.val s key) first ok
     · have h := size (JsonFields.keyBytes f more s) x (closeBytes f) y
       have sep : (comma more).length ≤ 1 := by cases more <;> decide
       have lim := JsonUnicode.stringBound key
-      cases f <;> simp only [edge, JsonFields.keyBytes, closeBytes, tagged, List.length_append, List.length_cons,
+      cases f <;> simp only [edge, JsonFields.keyBytes, JsonFields.separator, JsonNumbers.closeBytes, tagged, List.length_append, List.length_cons,
         List.length_nil, Bool.false_eq_true, ite_false, ite_true] at h lx ly ⊢ <;> omega
 
 end

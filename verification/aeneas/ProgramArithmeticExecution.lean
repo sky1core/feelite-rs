@@ -9,6 +9,7 @@ open ExactStack
 open ExactOperators (Calls Projection)
 open ExactOperators.Checks (symbol operatorName)
 open ProgramExtract.program (Program)
+open ProgramExtract.environment (EvaluationLimits)
 open ProgramExtract.evaluation_context (EvaluationContext)
 open OutcomeCall.syntax.ast (Expr)
 open OperandCall.value (Value)
@@ -33,21 +34,23 @@ abbrev ArithmeticObservation := Evaluated → StackDelivery.Returned →
 
 def ExecutionFor (observe : ArithmeticObservation) : Prop :=
   ∀ (_calls : Calls) (_text : PowerDiagnostics.Text) (_projection : Projection)
-    (p : Program) (i : Inputs p) (ctx : EvaluationContext) (n : Usize)
+    (p : Program) (i : Inputs p) (ctx : EvaluationContext) (limits : EvaluationLimits)
     (e l r : Expr) (o : Operation) (a b : Number) (poll : Polls) (reply : Reply),
-    poll ctx = .ok reply → LinearProgram.lower e = .ok p.program →
+    poll ctx = .ok reply → LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Binary (symbol o) l r → l.kind = .Number a → r.kind = .Number b →
-    let s := start i ctx n
-    let out := evaluate_host_aware_from_state.observed poll s p.program
-    if reply then out = .ok (.Err .Cancelled)
-    else
+    let s := start i ctx limits
+    let out := evaluate_host_aware_from_state.observed poll s p.program limits.steps
+    match reply, Usize.checked_sub limits.steps 1#usize with
+    | true, _ => out = .ok (.Err .Cancelled)
+    | false, none => out = .ok (.Err (.Diagnostic (limit e.span (operatorName o))))
+    | false, some _ =>
       (IsNarrow a ∧ IsNarrow b ∨ WideReads ∧ WideCopyValue) →
       let kernel := arithmeticKernel o a b
       (∀ d, kernel = .ok (.Ok d) →
         PublicClassificationPremises.StorageContracts DecimalClassificationProved.Calls
           (Fits 76 (RestatementView.value (toFixed d))) ∧
         BoundaryCallerPremises.OkOrElsePremise @feelite.core.option.Option.ok_or_else) →
-      let raw := evaluate.answer.observed poll s p.program
+      let raw := evaluate.answer.observed poll s p.program limits.steps
       let returns := ConstantReturns p 0 ∧ ConstantReturns p 1 ∧
         (∀ d, kernel = .ok (.Ok d) →
           SumBoundary.StorageReturnsAt s.wide_slots d)
@@ -110,17 +113,22 @@ theorem execute_with_facts
     (core : Calls → BoundaryArithmeticProof.KernelCanonical
       feelite.feelite_decnum.fixed_exact.normalized.exact_arithmetic) :
     ExecutionFor ArithmeticFacts := by
-  intro calls text projection p i ctx n e l r o a b poll reply response compiled root lhs rhs
+  intro calls text projection p i ctx limits e l r o a b poll reply response compiled root lhs rhs
   cases reply with
   | true =>
     have spelling : (symbol o).text = .ok (operatorName o) := by cases o <;> rfl
-    exact cancelled p i ctx n poll e l r (symbol o) (operatorName o) a b compiled root lhs rhs spelling response
+    exact cancelled p i ctx limits poll e l r (symbol o) (operatorName o) a b compiled root lhs rhs spelling response
   | false =>
-    simp only [Bool.false_eq_true, ↓reduceIte]
+    have spelling : (symbol o).text = .ok (operatorName o) := by cases o <;> rfl
+    cases charged : Usize.checked_sub limits.steps 1#usize
+    · exact step_refused text p i ctx limits poll e l r (symbol o) (operatorName o) a b compiled root lhs rhs
+        spelling response charged
+    rename_i left
+    dsimp only
     intro inputReads storage content
-    let s := start i ctx n
-    let raw := evaluate.answer.observed poll s p.program
-    let out := evaluate_host_aware_from_state.observed poll s p.program
+    let s := start i ctx limits
+    let raw := evaluate.answer.observed poll s p.program limits.steps
+    let out := evaluate_host_aware_from_state.observed poll s p.program limits.steps
     let q := combined o (value (stored a)) (value (stored b))
     let R := ∀ d, arithmeticKernel o a b = .ok (.Ok d) → SumBoundary.StorageReturnsAt s.wide_slots d
     let CopyReturns := ConstantReturns p 0 ∧ ConstantReturns p 1 ∧ R
@@ -131,9 +139,8 @@ theorem execute_with_facts
     have copies : IsNarrow a ∧ IsNarrow b ∨ WideCopyValue :=
       inputReads.imp id And.right
     have searched := calls.digits.search
-    have spelling : (symbol o).text = .ok (operatorName o) := by cases o <;> rfl
-    obtain ⟨code, rawModel⟩ := compiled_binary_answer poll s p e l r (symbol o) (operatorName o) a b compiled
-      root lhs rhs spelling response copies
+    obtain ⟨code, rawModel⟩ := compiled_binary_answer poll s limits.steps left p e l r (symbol o) (operatorName o) a b compiled
+      root lhs rhs spelling response charged copies
     have valid : ValidSlots s.wide_slots := by change (0 : Nat) < 8; decide
     have cleaned : s.warnings.val = [] := rfl
     have aRead := BoundaryFinalStatementTypes.operand_of_search searched a (fun wide => reads.resolve_right (wide ·.1))
@@ -228,7 +235,7 @@ theorem execute_with_facts
             | Wide w => exact .inl (outputRead d w computed shape)
           have outputTag := ExactStack.classifies held
           have publication := ExactOperators.publish projection text e.span (operatorName o) number held canRead
-          have done := Feelite.ExactStack.published_number projection text poll s after e o a b number q
+          have done := Feelite.ExactStack.published_number projection text poll s after limits.steps e o a b number q
             valid (by dsimp only [after]) observed held canonical outputTag canRead publication.1
           simpa only [raw, out, code] using done
         refine ⟨?_, fun readsOutput => ⟨?_, ?_⟩⟩
@@ -259,13 +266,16 @@ theorem execute_of_core
     (core : Calls → BoundaryArithmeticProof.KernelCanonical
       feelite.feelite_decnum.fixed_exact.normalized.exact_arithmetic) :
     Checks.execute := by
-  intro calls text projection p i ctx n e l r o a b poll reply response compiled root lhs rhs
-  have ran := execute_with_facts core calls text projection p i ctx n e l r o a b
+  intro calls text projection p i ctx limits e l r o a b poll reply response compiled root lhs rhs
+  have ran := execute_with_facts core calls text projection p i ctx limits e l r o a b
     poll reply response compiled root lhs rhs
   cases reply with
   | true => exact ran
   | false =>
-    simp only [Bool.false_eq_true, ↓reduceIte] at ran ⊢
+    cases charged : Usize.checked_sub limits.steps 1#usize
+    · simpa only [charged] using ran
+    simp only [charged] at ran
+    dsimp only
     intro reads storage content
     obtain ⟨raw, observed⟩ := ran reads storage content
     refine ⟨raw, fun readOutput => ?_⟩

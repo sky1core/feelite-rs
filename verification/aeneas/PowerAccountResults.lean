@@ -52,23 +52,18 @@ theorem charged (option : CheckedOption) {s t initial remaining}
       exact ⟨eq.trans (spent option debit).1, cost :: costs, .cons debit steps⟩
 
 theorem inputs
-    {start : Evaluation} {input initial ctx s remaining} {slots : WideSlots}
+    {start : Evaluation} {input initial ctx limits s remaining} {slots : WideSlots}
     (option : CheckedOption)
     (selected : PowerScaleInputs.Selected initial)
-    (init : Evaluation.with_context input initial ctx slots = .ok start)
+    (init : Evaluation.with_context input initial ctx slots limits = .ok start)
     (trace : Accounted start.automatic_scale start.operations s remaining) :
-    s = initial ∧ s.val ≤ 38 ∧ remaining.val ≤ 2 ^ 20 := by
-  have sameSlots : start.wide_slots = slots := by
-    unfold Evaluation.with_context at init
-    obtain ⟨_, _, rest⟩ := bind_result init
-    obtain ⟨_, _, rest⟩ := bind_result rest
-    obtain ⟨_, _, returned⟩ := bind_result rest
-    exact (congrArg Evaluation.wide_slots (Result.ok_injective returned)).symm
-  have initialized : Evaluation.with_context input initial ctx start.wide_slots = .ok start := by
-    rw [sameSlots]
+    s = initial ∧ s.val ≤ 38 ∧ remaining.val ≤ limits.data_units.val := by
+  obtain ⟨_, _, scaleCopy, slotsCopy⟩ := PowerBudgetInputs.initialized init
+  have initialized : Evaluation.with_context input initial ctx start.wide_slots limits = .ok start := by
+    rw [slotsCopy]
     exact init
   obtain ⟨same, _, debits⟩ := charged option trace
-  have eq := same.trans (PowerBudgetInputs.initialized initialized).2
+  have eq := same.trans scaleCopy
   exact ⟨eq, eq.symm ▸ PowerScaleInputs.selected_bound selected,
     power_remaining_bound initialized (checked_charges option debits)⟩
 
@@ -133,10 +128,10 @@ theorem outcomes (integers : feelite.Feelite.IntegerProjectionPremises.Contracts
     (std : RoundedPowerDriver.CoreUnits)
     (domain : (PublicClassificationPremises.Contracts ∧ PublicClassificationSpec.I64ToI32Contract)) (stageStd : RoundedPowerStageBoundProof.CoreContracts)
     (rpos : RoundedPowerStageBoundDigits.RPositionFor RoundedPowerStageBoundDigits.extractedRightmost)
-    {start : Evaluation} {input initial ctx s remaining}
+    {start : Evaluation} {input initial ctx limits s remaining}
     (option : CheckedOption)
     (selected : PowerScaleInputs.Selected initial)
-    (init : Evaluation.with_context input initial ctx start.wide_slots = .ok start)
+    (init : Evaluation.with_context input initial ctx start.wide_slots limits = .ok start)
     (trace : Accounted start.automatic_scale start.operations s remaining)
     {stops : ℕ → Bool} {span : Span} {base exponent : Option Number} {left : Usize} {outcome : Ended}
     {out : WideSlots}
@@ -155,7 +150,7 @@ theorem outcomes (integers : feelite.Feelite.IntegerProjectionPremises.Contracts
         ¬ Overflows s.val (value bv ^ k) ∧ Fits 76 (value nv) ∧ Classified nv
     | .failure f => exponentReads → baseReads → ObservedFailure base exponent s span f
     | .stopped | .limit => exponentReads → baseReads → CutoffInputs base exponent) := by
-  obtain ⟨_, hs, hr⟩ := inputs option selected init trace
+  obtain ⟨_, hs, _⟩ := inputs option selected init trace
   have execution := (LinkedPower.operation integers exponents lib p gap std domain stageStd rpos).1
   have validOut := LinkedPower.operate_preserves_slots validSlots run
   refine ⟨validOut, ?_⟩
@@ -177,7 +172,7 @@ theorem outcomes (integers : feelite.Feelite.IntegerProjectionPremises.Contracts
       (content : ∀ n, outcome = .value (some n) → IsNarrow n ∨ StoreValue) :
       Evidence outcome := by
     obtain ⟨null, exponentCases⟩ :=
-      execution start.wide_slots stops span base exponent s remaining hs hr
+      execution start.wide_slots stops span base exponent s remaining hs
     have missing (why : NullInputs base exponent)
         (observed : LinkedPower.operate start.wide_slots stops span base exponent s remaining =
           .ok ((.value none, remaining), start.wide_slots)) : Evidence outcome := by
@@ -301,7 +296,7 @@ theorem outcomes (integers : feelite.Feelite.IntegerProjectionPremises.Contracts
         | none => exact Or.inl rfl
         | some e =>
           obtain ⟨_, exponentCases⟩ :=
-            execution start.wide_slots stops span base (some e) s remaining hs hr
+            execution start.wide_slots stops span base (some e) s remaining hs
           obtain ⟨fraction, large, _⟩ := exponentCases e rfl (readE e rfl)
           by_cases integer : ∃ k : ℤ, value (stored e) = (k : ℚ)
           · obtain ⟨k, exp⟩ := integer

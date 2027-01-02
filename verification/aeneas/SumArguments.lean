@@ -60,10 +60,6 @@ private theorem several (xs : Slice Value) (many : Slice.len xs ≠ 1#usize) (v 
 def subset (span : Span) (op msg : Str) : Failure :=
   .SubsetStop ⟨span, .Borrowed (toStr "SUBSET_UNSUPPORTED"), op, msg, none, toStr ""⟩
 
-def outside (span : Span) (op msg : Str) : Failure :=
-  .SemanticStop ⟨span, .Borrowed (toStr "INVALID_ARGUMENT"), op, msg, none,
-    toStr "DMN 1.6 Tables 75, 76, 81, 82"⟩
-
 def mismatch (span : Span) (op : Str) : Failure :=
   .SemanticStop ⟨span, .Borrowed (toStr "TYPE_MISMATCH"), op,
     toStr "argument types do not match this function", none, toStr ""⟩
@@ -77,15 +73,12 @@ private theorem refusals (text : Text) (span : Span) (op : Str) :
     unwrap_refused span op =
       .ok (subset span op (toStr "this subset does not unwrap a list argument for this call")) ∧
     kinds_mismatch span op = .ok (mismatch span op) ∧
-    StackExtract.eval.failure.arity_error span op = .ok (arity span op) ∧
-    ∀ (msg : String) (h : msg.toByteArray.size ≤ U32.max),
-      StackExtract.eval.builtin_collection.failure span op (toStr msg h) =
-        .ok (outside span op (toStr msg h)) := by
-  refine ⟨?_, ?_, ?_, ?_, fun msg h => ?_⟩ <;>
+    StackExtract.eval.failure.arity_error span op = .ok (arity span op) := by
+  refine ⟨?_, ?_, ?_, ?_⟩ <;>
     simp only [list_required, unwrap_refused, kinds_mismatch, StackExtract.eval.failure.type_error,
-      StackExtract.eval.failure.arity_error, StackExtract.eval.builtin_collection.failure, make text,
-      Std.bind_ok, Diagnostic.at_operation, Diagnostic.with_cause, core.convert.IntoFrom.into, text.2.1,
-      feelite.eval.failure.semantic_stop, subset, outside, mismatch, arity]
+      StackExtract.eval.failure.arity_error, make text,
+      Std.bind_ok, Diagnostic.at_operation, core.convert.IntoFrom.into, text.2.1,
+      feelite.eval.failure.semantic_stop, subset, mismatch, arity]
 
 def kind : Value → ValueKind
   | .Null => .Null
@@ -239,35 +232,42 @@ theorem unwrap (access : Backing) (args : Slice Value) :
       exact absurd row (several _ one _)
     · rfl
 
-def refusal (items : ItemDomain) (span : Span) (op : Str) (args : BuiltinArguments) (known : Kinds) : Failure :=
-  if domain items known then
-    outside span op (toStr "the function does not take a null item")
+def refusal {A : Type} (items : ItemDomain) (span : Span) (op : Str) (args : BuiltinArguments) (known : Kinds) :
+    Outcome (Option A) :=
+  if domain items known then .Ok none
   else if domain items (unwrapped args.values) then
-    subset span op (toStr "this subset does not unwrap a list argument for this call")
-  else mismatch span op
+    .Err (subset span op (toStr "this subset does not unwrap a list argument for this call"))
+  else .Err (mismatch span op)
 
 def Checks.refused : Prop :=
   Text → Backing → ∀ (items : ItemDomain) (span : Span) (op : Str) (args : BuiltinArguments) (known : Kinds),
-    refused_items span op args known items = .ok (refusal items span op args known)
+    inputs.closure_1.Insts.CoreOpsFunctionFnTupleResultOptionBoundAggregateEvaluationFailure.call
+      (items, known, span, op, args) () = .ok (refusal items span op args known)
 
 theorem refused : Checks.refused := by
   intro text access items span op args known
-  obtain ⟨_, second, third, _, stop⟩ := refusals text span op
-  simp only [refused_items, takes, Std.bind_ok, unwrap access, refusal]
+  obtain ⟨_, unwrapError, mismatchError, _⟩ := refusals text span op
+  change (do
+    let valid ← ItemDomain.takes items known
+    if valid then Result.ok (core.result.Result.Ok none)
+    else
+      let failure ← item_type_error span op args items
+      Result.ok (core.result.Result.Err failure)) = _
+  simp only [Std.bind_tc_eq, item_type_error, takes, Std.bind_ok, unwrap access, refusal]
   cases domain items known <;> cases domain items (unwrapped args.values) <;>
-    simp only [↓reduceIte, Bool.false_eq_true, second, third, stop]
+    simp only [↓reduceIte, Bool.false_eq_true, unwrapError, mismatchError, Std.bind_ok]
 
-def ordinary (items : ItemDomain) (span : Span) (op : Str) (args : BuiltinArguments) : Outcome (Slice Value × Kinds) :=
+def ordinary (items : ItemDomain) (span : Span) (op : Str) (args : BuiltinArguments) : Outcome (Option (Slice Value × Kinds)) :=
   if args.form.isSome then
     .Err (if domain items args.kinds then subset span op (toStr "list argument must be a list")
       else mismatch span op)
-  else .Ok (args.values, args.kinds)
+  else .Ok (some (args.values, args.kinds))
 
-def elements (items : ItemDomain) (span : Span) (op : Str) (args : BuiltinArguments) : Outcome (Slice Value × Kinds) :=
+def elements (items : ItemDomain) (span : Span) (op : Str) (args : BuiltinArguments) : Outcome (Option (Slice Value × Kinds)) :=
   match args.values.val with
   | [] => .Err (arity span op)
-  | [.Null] => .Err (outside span op (toStr "a list value is required"))
-  | [.List xs] => .Ok (rows xs, kinds xs)
+  | [.Null] => .Ok none
+  | [.List xs] => .Ok (some (rows xs, kinds xs))
   | _ => ordinary items span op args
 
 def Checks.called : Prop :=
@@ -276,7 +276,7 @@ def Checks.called : Prop :=
 
 theorem called : Checks.called := by
   intro text access items span op args
-  obtain ⟨first, _, third, fourth, stop⟩ := refusals text span op
+  obtain ⟨first, _, third, fourth⟩ := refusals text span op
   by_cases empty : Slice.len args.values = 0#usize
   · have row : args.values.val = [] := by
       have e := congrArg UScalar.val empty
@@ -293,7 +293,7 @@ theorem called : Checks.called := by
         else
           let ef ← kinds_mismatch span op
           Result.ok (core.result.Result.Err ef)
-      else Result.ok (core.result.Result.Ok (args.values, args.kinds))) =
+      else Result.ok (core.result.Result.Ok (some (args.values, args.kinds)))) =
       Result.ok (ordinary items span op args) := by
     cases form : args.form <;> cases accepts : domain items args.kinds <;>
       simp only [ordinary, form, core.option.Option.is_some, Option.isSome, Bool.false_eq_true, ↓reduceIte,
@@ -303,7 +303,7 @@ theorem called : Checks.called := by
   · obtain ⟨v, row, read⟩ := singleton args.values one
     simp only [one, ↓reduceIte, read, Std.bind_ok, elements, row]
     cases v
-    case Null => simp only [stop, Std.bind_ok]
+    case Null => rfl
     case List xs => simp only [(fields access xs).1, (fields access xs).2, Std.bind_ok, children]
     all_goals exact plain
   · have pos : 0 < args.values.val.length := by
@@ -323,14 +323,16 @@ theorem called : Checks.called := by
       exact absurd row (several _ one _)
     · rfl
 
-def request (span : Span) (op : Str) (args : BuiltinArguments) : Outcome (Slice Value) :=
+def request (span : Span) (op : Str) (args : BuiltinArguments) : Outcome (Option (Slice Value)) :=
   match elements .Number span op args with
   | .Err e => .Err e
-  | .Ok (xs, known) =>
-    if within 4#u8 known then .Ok xs else .Err (refusal .Number span op args known)
+  | .Ok none => .Ok none
+  | .Ok (some (xs, known)) =>
+    if within 4#u8 known then .Ok (some xs)
+    else refusal .Number span op args known
 
-def bound (kind : NumericAggregate) : Outcome (Slice Value) → Outcome BoundAggregate
-  | .Ok xs => .Ok (.Numeric kind xs)
+def bound (kind : NumericAggregate) : Outcome (Option (Slice Value)) → Outcome (Option BoundAggregate)
+  | .Ok xs => .Ok (xs.map (.Numeric kind))
   | .Err e => .Err e
 
 def Checks.numericBinding : Prop :=
@@ -345,11 +347,16 @@ theorem numericBinding : Checks.numericBinding := by
     simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, bound, bind_tc_ok,
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, core.convert.FromSame.from]
   | Ok found =>
-    obtain ⟨xs, known⟩ := found
-    simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, Std.uncurry_apply_pair,
-      inputs.closure.Insts.CoreOpsFunctionFnTupleValueKindBool.call, of, mask, fits,
-      inputs.closure_1.Insts.CoreOpsFunctionFnTupleEvaluationFailure.call, refused text access]
-    cases within 4#u8 known <;> rfl
+    cases found with
+    | none => simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, bound, Option.map]
+    | some found =>
+      obtain ⟨xs, known⟩ := found
+      simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, Std.uncurry_apply_pair,
+        inputs.closure.Insts.CoreOpsFunctionFnTupleValueKindBool.call, of, mask, fits, refused text access]
+      cases within 4#u8 known
+      · cases good : domain .Number known <;> cases convertible : domain .Number (unwrapped args.values) <;>
+          simp [refusal, bound, good, convertible]
+      · rfl
 
 def Checks.binding : Prop :=
   Text → Backing → ∀ (span : Span) (op : Str) (args : BuiltinArguments),

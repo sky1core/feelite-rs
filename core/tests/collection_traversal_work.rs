@@ -73,7 +73,7 @@ fn concatenate_checks_the_last_variadic_argument() {
         .unwrap()
         .evaluate_value()
         .unwrap();
-    assert_eq!(accepted.to_json().unwrap(), b"[]");
+    assert_eq!(accepted.to_json(usize::MAX).unwrap(), b"[]");
     let rejected = feelite::compile(&source("false"))
         .unwrap()
         .evaluate()
@@ -119,7 +119,7 @@ fn flatten_keeps_only_leaves_across_a_deep_cursor_chain() {
     for (inner, expected) in [("", "[]"), ("1,2", "[1,2]")] {
         let expr = format!("flatten({}{inner}{})", "[".repeat(96), "]".repeat(96));
         let value = feelite::compile(&expr).unwrap().evaluate_value().unwrap();
-        assert_eq!(value.to_json().unwrap(), expected.as_bytes());
+        assert_eq!(value.to_json(usize::MAX).unwrap(), expected.as_bytes());
     }
 }
 
@@ -195,7 +195,11 @@ fn distinct_and_union_compare_nested_values_and_retain_the_first_key_order() {
         format!("union([{left}],[],[{equal},{different},[0,1],[1,0]],[null,false,0,[0.0,1],null])"),
     ] {
         let result = evaluate(&source, Value::Null);
-        assert_eq!(result.to_json().unwrap(), expected.as_bytes(), "{source}");
+        assert_eq!(
+            result.to_json(usize::MAX).unwrap(),
+            expected.as_bytes(),
+            "{source}"
+        );
     }
 }
 
@@ -207,7 +211,7 @@ fn collection_order_and_scalar_index_misses() {
         ("index of([true,true,true],true)", b"[1,2,3]".as_slice()),
     ] {
         let value = feelite::compile(source).unwrap().evaluate_value().unwrap();
-        assert_eq!(value.to_json().unwrap(), expected, "{source}");
+        assert_eq!(value.to_json(usize::MAX).unwrap(), expected, "{source}");
     }
 }
 
@@ -219,8 +223,6 @@ fn boolean_list_operations_handle_many_identical_elements() {
     }
 }
 
-// A generated list that exceeds the value size limit returns an error, not a partially
-// populated list.
 #[test]
 fn growing_collection_result_fails_without_partial_output() {
     let row = "for i in 1..100 return i";
@@ -228,7 +230,13 @@ fn growing_collection_result_fails_without_partial_output() {
     let program = feelite::compile(&source).unwrap();
     let value = program.evaluate_value().unwrap();
     assert_eq!(value.as_list().unwrap().len(), 300);
-    let env = Environment::new(["rows"]).unwrap();
+    let env =
+        Environment::new(["rows"])
+            .unwrap()
+            .with_evaluation_limits(feelite::EvaluationLimits {
+                memory_bytes: 64 << 10,
+                ..Default::default()
+            });
     let input = env
         .prepare_input([("rows", Value::new_list(vec![Value::Null; 33334]).unwrap())])
         .unwrap();
@@ -262,5 +270,5 @@ fn sublist_distinguishes_fractional_and_unrepresentable_positions() {
         .unwrap()
         .evaluate_value()
         .unwrap();
-    assert_eq!(value.to_json().unwrap(), b"[1,2,3]");
+    assert_eq!(value.to_json(usize::MAX).unwrap(), b"[1,2,3]");
 }

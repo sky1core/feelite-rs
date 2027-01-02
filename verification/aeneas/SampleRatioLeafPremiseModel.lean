@@ -81,8 +81,10 @@ private theorem subModelHolds : RadixCombineChecked.BorrowWord subModel := by
       exact Nat.sub_add_cancel (by omega)
 
 theorem jointlySatisfiable :
-    ∃ (N : Type) (mean : MeanOperations N), ∃ carry borrow intoIter iterCmp orderingEq view, ∃ (thenSome : Bool → FixedExactDecimal → Result (Option FixedExactDecimal)),
-      ArithmeticFor mean carry borrow intoIter iterCmp orderingEq view ∧
+    ∃ (N W : Type) (mean : MeanOperations N), ∃ carry borrow intoIter iterCmp orderingEq view,
+      ∃ (wideGet : W → Result U128) (wideNew : U128 → Result (Option W))
+      (thenSome : Bool → FixedExactDecimal → Result (Option FixedExactDecimal)),
+      ArithmeticFor mean carry borrow intoIter iterCmp orderingEq view wideGet wideNew ∧
       (∃ remove, SumGroupsSpec.PaddingFor remove mean.absDiff mean.fromU32) ∧
       (∀ b v, thenSome b v = ok (if b then some v else none)) := by
   obtain ⟨N, search, absDiff, fromU32, multiply, get, new,
@@ -91,9 +93,17 @@ theorem jointlySatisfiable :
   let mean : MeanOperations N :=
     ⟨search, absDiff, fromU32, multiply, get, new,
       reserve, truncate, first, isGt, isEq, zeros, divide, separate, firstMut⟩
-  refine ⟨N, mean, addModel, subModel, core.slice.Slice.iter_mut, cmpRevWords,
+  let W := { d : U128 // 0 < d.val }
+  let wideGet (n : W) := ok n.val
+  let wideNew (d : U128) : Result (Option W) := if h : 0 < d.val then ok (some ⟨d, h⟩) else ok none
+  have nonzero : SampleRatioCompose.NonZeroFor wideGet wideNew := by
+    refine ⟨fun n => ⟨n.val, rfl, n.property⟩, ?_⟩
+    intro d h
+    have pos := Nat.pos_of_ne_zero h
+    exact ⟨⟨d, pos⟩, by simp [wideNew, pos], rfl⟩
+  refine ⟨N, W, mean, addModel, subModel, core.slice.Slice.iter_mut, cmpRevWords,
     (fun a b => .ok (decide (a = b))),
-    (fun v => .ok (alloc.vec.Vec.deref_mut v)),
+    (fun v => .ok (alloc.vec.Vec.deref_mut v)), wideGet, wideNew,
     (fun b v => .ok (if b then some v else none)), ?_, ?_, fun _ _ => rfl⟩
   · exact {
       shared := shared
@@ -103,6 +113,7 @@ theorem jointlySatisfiable :
       iterCmp := fun _ _ _ _ _ => rfl
       orderingEq := fun _ _ => rfl
       view := MeanFinish.possible
+      nonzero := nonzero
     }
   · exact ⟨DecimalPadding.model DivisionSpec.coefficientValue DivisionCorePremises.encode256,
       DecimalPadding.model_removesZeros _ _ DivisionCorePremises.coefficientValue_lt

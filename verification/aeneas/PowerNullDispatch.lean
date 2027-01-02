@@ -19,12 +19,12 @@ noncomputable def nullResult (span : Span) (base exponent : Option Number)
 
 private theorem operate_null_run (target : OperationTarget) (slots : WideSlots)
     (stops : ℕ → Bool) (span : Span) (base exponent : Option Number) (scale : DecimalScale)
-    (remaining : Usize) (hs : scale.val ≤ 38) (hr : remaining.val ≤ 2 ^ 20)
+    (remaining : Usize) (hs : scale.val ≤ 38)
     (missing : base = none ∨ exponent = none) :
     operate slots stops span base exponent scale remaining =
       (do let out ← nullResult span base exponent remaining; .ok (out, slots)) := by
   classical
-  obtain ⟨nullExponent, casesExponent⟩ := target slots stops span base exponent scale remaining hs hr
+  obtain ⟨nullExponent, casesExponent⟩ := target slots stops span base exponent scale remaining hs
   by_cases good : NullInputs base exponent
   · have result : operate slots stops span base exponent scale remaining =
         .ok ((.value none, remaining), slots) := by
@@ -87,20 +87,20 @@ private theorem preserve_slots {α : Type} (run : Result α) (slots : WideSlots)
 
 theorem operate_null_dispatch :
   OperationTarget → ∀ slots stops span base exponent scale remaining,
-    scale.val ≤ 38 → remaining.val ≤ 2 ^ 20 →
+    scale.val ≤ 38 →
     (base = none ∨ exponent = none) →
     let run := operate slots stops span base exponent scale remaining
     (do let out ← run; .ok out.1) = nullResult span base exponent remaining ∧
     ∀ out, run = .ok out → out.2 = slots := by
-  intro target slots stops span base exponent scale remaining hs hr missing
+  intro target slots stops span base exponent scale remaining hs missing
   dsimp only
-  rw [operate_null_run target slots stops span base exponent scale remaining hs hr missing]
+  rw [operate_null_run target slots stops span base exponent scale remaining hs missing]
   exact ⟨by simp only [Std.bind_assoc, Std.bind_ok, Std.bind_pure], preserve_slots _ _⟩
 
 theorem operate_null_representation_independent :
   OperationTarget →
   ∀ slots₁ slots₂ stops₁ stops₂ span base₁ base₂ exponent₁ exponent₂ scale₁ scale₂ remaining,
-    scale₁.val ≤ 38 → scale₂.val ≤ 38 → remaining.val ≤ 2 ^ 20 →
+    scale₁.val ≤ 38 → scale₂.val ≤ 38 →
     (base₁ = none ∨ exponent₁ = none) → (base₂ = none ∨ exponent₂ = none) →
     SameOptionValue base₁ base₂ → SameOptionValue exponent₁ exponent₂ →
     let a := operate slots₁ stops₁ span base₁ exponent₁ scale₁ remaining
@@ -108,10 +108,10 @@ theorem operate_null_representation_independent :
     (do let out ← a; .ok out.1) = (do let out ← b; .ok out.1) ∧
     (∀ out, a = .ok out → out.2 = slots₁) ∧ (∀ out, b = .ok out → out.2 = slots₂) := by
   intro target slots₁ slots₂ stops₁ stops₂ span base₁ base₂ exponent₁ exponent₂ scale₁ scale₂ remaining
-    hs₁ hs₂ hr missing₁ missing₂ base exponent
+    hs₁ hs₂ missing₁ missing₂ base exponent
   dsimp only
-  rw [operate_null_run target slots₁ stops₁ span base₁ exponent₁ scale₁ remaining hs₁ hr missing₁,
-    operate_null_run target slots₂ stops₂ span base₂ exponent₂ scale₂ remaining hs₂ hr missing₂,
+  rw [operate_null_run target slots₁ stops₁ span base₁ exponent₁ scale₁ remaining hs₁ missing₁,
+    operate_null_run target slots₂ stops₂ span base₂ exponent₂ scale₂ remaining hs₂ missing₂,
     null_result_congr span remaining base exponent]
   refine ⟨?_, preserve_slots _ _, preserve_slots _ _⟩
   change Std.bind (Std.bind _ (fun out => .ok (out, slots₁))) (fun out => .ok out.1) = _
@@ -186,30 +186,30 @@ theorem power_call :
 
 theorem power_null :
   OperationTarget → ∀ slots stops span x y scale remaining,
-    scale.val ≤ 38 → remaining.val ≤ 2 ^ 20 →
+    scale.val ≤ 38 →
     (x = none ∨ y = none) →
     power slots stops span (inject x) (inject y) scale remaining =
       (do let out ← nullResult span x y remaining; .ok (out, slots)) := by
-  intro target slots stops span x y scale remaining hs hr missing
+  intro target slots stops span x y scale remaining hs missing
   rw [power_call]
-  exact operate_null_run target slots stops span x y scale remaining hs hr missing
+  exact operate_null_run target slots stops span x y scale remaining hs missing
 
 theorem power_null_independent :
   OperationTarget → ∀ slots₁ slots₂ stops stops' span x x' y y' s t remaining,
-    s.val ≤ 38 → t.val ≤ 38 → remaining.val ≤ 2 ^ 20 →
+    s.val ≤ 38 → t.val ≤ 38 →
     (x = none ∨ y = none) → SameOptionValue x x' → SameOptionValue y y' →
     let a := power slots₁ stops span (inject x) (inject y) s remaining
     let b := power slots₂ stops' span (inject x') (inject y') t remaining
     a = (do let (out, _) ← b; .ok (out, slots₁)) ∧
     (∀ out, a = .ok out → out.2 = slots₁) ∧ (∀ out, b = .ok out → out.2 = slots₂) := by
-  intro target slots₁ slots₂ stops stops' span x x' y y' s t remaining hs ht hr missing base exponent
+  intro target slots₁ slots₂ stops stops' span x x' y y' s t remaining hs ht missing base exponent
   have missing' : x' = none ∨ y' = none := by
     rcases missing with hx | hy
     · exact Or.inl ((map_none_iff x').mp (base.symm.trans ((map_none_iff x).mpr hx)))
     · exact Or.inr ((map_none_iff y').mp (exponent.symm.trans ((map_none_iff y).mpr hy)))
   dsimp only
-  rw [power_null target slots₁ stops span x y s remaining hs hr missing,
-    power_null target slots₂ stops' span x' y' t remaining ht hr missing',
+  rw [power_null target slots₁ stops span x y s remaining hs missing,
+    power_null target slots₂ stops' span x' y' t remaining ht missing',
     null_result_congr span remaining base exponent]
   exact ⟨by simp only [Std.bind_assoc, Std.bind_ok, Std.uncurry_apply_pair],
     preserve_slots _ _, preserve_slots _ _⟩

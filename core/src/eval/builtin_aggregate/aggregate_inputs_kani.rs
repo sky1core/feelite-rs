@@ -108,6 +108,12 @@ fn value(kind: u8) -> Value {
 #[kani::proof]
 #[kani::unwind(4)]
 fn sum_scalar_arguments() {
+    enum Expected {
+        Bound,
+        Null,
+        Refusal(&'static str),
+    }
+
     let a: u8 = kani::any();
     let b: u8 = kani::any();
     let n: usize = kani::any();
@@ -132,24 +138,25 @@ fn sum_scalar_arguments() {
     };
     let list_required = named && a == 1;
     let want = if n == 0 {
-        Some("INVALID_ARITY")
+        Expected::Refusal("INVALID_ARITY")
     } else if list_required {
-        Some("SUBSET_UNSUPPORTED")
+        Expected::Refusal("SUBSET_UNSUPPORTED")
     } else if a > 1 || (n == 2 && b > 1) {
-        Some("TYPE_MISMATCH")
+        Expected::Refusal("TYPE_MISMATCH")
     } else if a == 0 || (n == 2 && b == 0) {
-        Some("INVALID_ARGUMENT")
+        Expected::Null
     } else {
-        None
+        Expected::Bound
     };
     match (
         inputs(Aggregate::Numeric(NumericAggregate::Sum), span, args, "sum"),
         want,
     ) {
-        (Ok(BoundAggregate::Numeric(NumericAggregate::Sum, selected)), None) => {
+        (Ok(Some(BoundAggregate::Numeric(NumericAggregate::Sum, selected))), Expected::Bound) => {
             assert!(std::ptr::eq(selected, values));
         }
-        (Err(failure), Some(code)) => {
+        (Ok(None), Expected::Null) => {}
+        (Err(failure), Expected::Refusal(code)) => {
             let d = match failure {
                 EvaluationFailure::SemanticStop(d) if !list_required => d,
                 EvaluationFailure::SubsetStop(d) if list_required => d,

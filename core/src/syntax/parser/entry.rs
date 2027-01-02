@@ -2,9 +2,9 @@
 
 use super::{Arguments, Builtin, Callee, CalleeKind, Conversion, Infix, NamedForms, TailAction};
 use super::{
-    ContextEntry, Expr, ExprKind, ExpressionStop, FilterItems, FunctionRestriction,
-    IterationHeader, IterationKind, Label, LocalBinding, LocalScope, Op, Parser, ReferenceAction,
-    TokenKind, find_ordered_name, keyword, primary_exclusion, unsupported,
+    ContextEntry, Expr, ExprKind, ExpressionStop, FunctionRestriction, IterationHeader,
+    IterationKind, Label, LocalBinding, LocalScope, Op, Parser, ReferenceAction, TokenKind,
+    find_ordered_name, keyword, primary_exclusion, unsupported,
 };
 use crate::{Diagnostic, Span};
 use std::sync::Arc;
@@ -62,7 +62,7 @@ enum PendingHead<'a> {
         start: Span,
         arity: usize,
     },
-    Filter(Box<Expr>, FilterItems),
+    Filter(Box<Expr>),
     Conditional(Span, ConditionalPhase),
     Infix {
         left: Box<Expr>,
@@ -282,12 +282,11 @@ impl<'a> Parser<'a> {
                     }
                     TailProgress::Filter(receiver) => {
                         self.bump();
-                        self.push_scope(LocalScope::default());
-                        let previous_items = self.filter_items.enter(self.scopes.len());
+                        self.enter_bracket();
                         let previous_stop = self.expression_stop.replace(ExpressionStop::Nested);
 
                         pending.push(ExpressionFrame {
-                            head: PendingHead::Filter(Box::new(receiver), previous_items),
+                            head: PendingHead::Filter(Box::new(receiver)),
                             precedence,
                             previous_stop,
                         });
@@ -493,11 +492,7 @@ impl<'a> Parser<'a> {
             PendingHead::Function { start, arity } => {
                 Complete(self.finish_function_scope(start, arity, complete)?)
             }
-            PendingHead::Filter(receiver, previous_items) => {
-                self.scopes.pop();
-                let uses_item = std::mem::replace(&mut self.filter_items, previous_items).used();
-                Complete(self.finish_filter(receiver, complete, uses_item)?)
-            }
+            PendingHead::Filter(receiver) => Complete(self.finish_filter(receiver, complete)?),
             PendingHead::Infix {
                 left,
                 infix,
@@ -515,7 +510,11 @@ impl<'a> Parser<'a> {
         mut left: Expr,
         precedence: u8,
     ) -> Result<TailProgress, Diagnostic> {
-        let mut shape = match &left.kind {
+        let base = match &left.kind {
+            ExprKind::RowName(name) => name.definition().unwrap_or(&left),
+            _ => &left,
+        };
+        let mut shape = match &base.kind {
             ExprKind::Host(slot, _) => self.shapes.get(*slot),
             _ => None,
         };

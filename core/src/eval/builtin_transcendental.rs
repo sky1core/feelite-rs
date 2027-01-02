@@ -26,12 +26,7 @@ pub(super) fn evaluate(
     };
     check_numeric_arguments(span, name, NumericArity::One, args)?;
     let Value::Number(input) = &args[0] else {
-        let message = match operation {
-            Operation::Sqrt => "this numeric argument does not accept null",
-            Operation::Log => "log needs a numeric value; null is not accepted",
-            Operation::Exp => "exp needs a numeric value; null is not accepted",
-        };
-        return Err(issue("INVALID_ARGUMENT", message, NUMERIC_CAUSE));
+        return Ok(Value::Null);
     };
     let operand = input.exact_operand();
     let number = match operation {

@@ -67,7 +67,7 @@ def OperationCases (finish : Finish) (read : Number → Prop)
     (certified : WideSlots → (ℕ → Bool) → Span → PowerOperands → ℕ → ℚ → Usize → Prop) :
     Prop :=
   ∀ slots stops span base exponent scale remaining,
-    scale.val ≤ 38 → remaining.val ≤ 2 ^ 20 →
+    scale.val ≤ 38 →
     let run := operateWith finish slots stops span base exponent scale remaining
     let rejected := fun error => feelite.eval.numeric.PowerDomainError.failure error span
     let reject := fun error => run = (do
@@ -117,7 +117,7 @@ def operation_execution_to_target (finish : Finish) (kernel : Stage) : Prop :=
 theorem execution_of_prepare_and_drive {finish : Finish} {kernel : Stage}
     (prepared : PowerTarget feelite.eval.numeric.prepare_power)
     (drives : DriveTargets finish kernel) : OperationExecutionTarget finish kernel := by
-  intro slots stops span base exponent scale remaining hs hr
+  intro slots stops span base exponent scale remaining hs
   dsimp only
   have rejected (error : PowerDomainError)
       (run : feelite.eval.numeric.prepare_power slots span base exponent scale = (do
@@ -149,7 +149,7 @@ theorem execution_of_prepare_and_drive {finish : Finish} {kernel : Stage}
     exact ⟨n, ready _ run, holds⟩
   · rcases request hz hk hs with ⟨operands, run, requests⟩ | ⟨positive, rounds, failure | success⟩
     · refine Or.inl ⟨operands, requests, ?_,
-        fun valid => drives slots stops span operands _ scale remaining valid requests hs hr⟩
+        fun valid => drives slots stops span operands _ scale remaining valid requests hs⟩
       simp only [operateWith, run, Std.bind_ok, Std.uncurry_apply_pair]
     · refine Or.inr ⟨positive, rounds, Or.inl ⟨failure.1, ?_⟩⟩
       have ran : feelite.eval.numeric.prepare_power slots span base exponent scale =
@@ -163,8 +163,8 @@ theorem execution_of_prepare_and_drive {finish : Finish} {kernel : Stage}
 
 theorem target_of_execution (finish : Finish) (kernel : Stage) :
     operation_execution_to_target finish kernel := by
-  intro content read returns execution slots stops span base exponent scale remaining hs hr
-  obtain ⟨none, exponentCases⟩ := execution slots stops span base exponent scale remaining hs hr
+  intro content read returns execution slots stops span base exponent scale remaining hs
+  obtain ⟨none, exponentCases⟩ := execution slots stops span base exponent scale remaining hs
   refine ⟨none, fun e he _ => ?_⟩
   obtain ⟨fractional, tooLarge, validExponent⟩ := exponentCases e he (Or.inr read)
   refine ⟨fractional, tooLarge, fun k eq small => ?_⟩

@@ -134,6 +134,7 @@ fn code(source: &str) -> Option<String> {
         .evaluate()
         .unwrap_or_else(|error| panic!("{source}: {error:?}"));
     match outcome {
+        EvaluationOutcome::Value(feelite::Value::Null) => Some("value null".to_owned()),
         EvaluationOutcome::Value(_) => None,
         EvaluationOutcome::NullWithError(error) => Some(format!("null {}", error.code)),
         EvaluationOutcome::Invalid { error, .. } => Some(format!("refused {}", error.code)),
@@ -142,12 +143,16 @@ fn code(source: &str) -> Option<String> {
 }
 
 fn check(source: &str, expected: Option<&str>) {
-    assert_eq!(code(source).as_deref(), expected, "{source}");
+    let actual = code(source);
+    if expected.is_none() && actual.as_deref() == NULL_VALUE {
+        return;
+    }
+    assert_eq!(actual.as_deref(), expected, "{source}");
 }
 
 const ARITY: Option<&str> = Some("null INVALID_ARITY");
 const MISMATCH: Option<&str> = Some("null TYPE_MISMATCH");
-const NULL_ITEM: Option<&str> = Some("null INVALID_ARGUMENT");
+const NULL_VALUE: Option<&str> = Some("value null");
 const NO_CONVERSION: Option<&str> = Some("refused SUBSET_UNSUPPORTED");
 
 /// The outcome for an argument outside its domain. The subset refuses a call
@@ -331,12 +336,12 @@ fn a_list_and_separate_items_are_classified_alike() {
             (format!("{first},[[{second}]]"), MISMATCH),
             (format!("{first},[]"), MISMATCH),
             (format!("[{first},[{second}]]"), MISMATCH),
-            ("null".to_owned(), NULL_ITEM),
+            ("null".to_owned(), NULL_VALUE),
         ];
         let null_item = if *domain == "boolean" {
             None
         } else {
-            NULL_ITEM
+            NULL_VALUE
         };
         for (left, right) in [(*first, "null"), ("null", *second)] {
             calls.push((format!("{left},{right}"), null_item));
@@ -372,7 +377,7 @@ fn a_named_list_argument_that_is_not_a_list_is_refused_only_in_the_item_domain()
         check(&format!("{name}(list:[{first}])"), None);
         check(&format!("{name}(list:{first})"), NO_CONVERSION);
         check(&format!("{name}(list:[[{first}]])"), NO_CONVERSION);
-        check(&format!("{name}(list:null)"), NULL_ITEM);
+        check(&format!("{name}(list:null)"), NULL_VALUE);
         for (kind, item) in ITEMS {
             let taken = kind == domain
                 || matches!(*name, "min" | "max") && matches!(*kind, "number" | "string");

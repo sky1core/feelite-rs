@@ -30,7 +30,7 @@ private theorem drive_replay (text : Text) (opt : OptionResult)
     {e : Ended} {left : Usize} {out : WideSlots} (test : Checked s stop)
     (run : LinkedPower.drive s.wide_slots (fun _ => stop) span ops s.operations = .ok ((e, left), out)) :
     ∃ reply, operate_binary_loop s.input s.wide_slots s.context s.callbacks s.automatic_scale
-        s.division_mode s.operations s.warnings span (toStr "**") ops
+        s.division_mode s.operations s.memory_remaining s.warnings span (toStr "**") ops
         feelite.feelite_decnum.rounded_power.PowerPrecision.INITIAL =
       .ok (reply, {s with operations := left, wide_slots := out}) ∧
       reports span (toStr "**") reply (ended e) := by
@@ -39,7 +39,7 @@ private theorem drive_replay (text : Text) (opt : OptionResult)
       loop (LinkedPower.pass (fun _ => stop) span ops) (i, t.operations, p, t.wide_slots) =
         .ok ((e, left), out) →
       ∃ reply, operate_binary_loop t.input t.wide_slots t.context t.callbacks t.automatic_scale
-          t.division_mode t.operations t.warnings span (toStr "**") ops p =
+          t.division_mode t.operations t.memory_remaining t.warnings span (toStr "**") ops p =
         .ok (reply, {t with operations := left, wide_slots := out}) ∧
         reports span (toStr "**") reply (ended e) := by
     intro fuel
@@ -80,7 +80,7 @@ theorem drive :
     LinkedPower.drive s.wide_slots (fun _ => stop) span ops s.operations = .ok ((e, left), slots') →
     ValidSlots slots' ∧ ∃ reply out,
       operate_binary_loop s.input s.wide_slots s.context s.callbacks s.automatic_scale
-        s.division_mode s.operations s.warnings span (toStr "**") ops
+        s.division_mode s.operations s.memory_remaining s.warnings span (toStr "**") ops
         feelite.feelite_decnum.rounded_power.PowerPrecision.INITIAL = .ok (reply, out) ∧
       StateAfter s out left ∧ out.wide_slots = slots' ∧ reports span (toStr "**") reply (ended e) := by
   intro text opt s stop span ops e left slots valid check run
@@ -139,7 +139,7 @@ private theorem pass_returns (text : Text) (opt : OptionResult)
     {s : Evaluation} {stop : Bool} {span : Span} {ops : PowerOperands}
     (i : ℕ) {p : PowerPrecision} (check : Checked s stop) {step}
     (ret : operate_binary_loop.body span (toStr "**") ops s.input s.wide_slots s.context
-      s.callbacks s.automatic_scale s.division_mode s.operations s.warnings p = .ok step) :
+      s.callbacks s.automatic_scale s.division_mode s.operations s.memory_remaining s.warnings p = .ok step) :
     ∃ event, LinkedPower.pass (fun _ => stop) span ops (i, s.operations, p, s.wide_slots) =
       .ok event := by
   unfold operate_binary_loop.body at ret
@@ -171,13 +171,13 @@ private theorem drive_returns (text : Text) (opt : OptionResult)
     {s : Evaluation} {stop : Bool} {span : Span} {ops : PowerOperands}
     (check : Checked s stop) {reply out}
     (ret : operate_binary_loop s.input s.wide_slots s.context s.callbacks s.automatic_scale
-      s.division_mode s.operations s.warnings span (toStr "**") ops
+      s.division_mode s.operations s.memory_remaining s.warnings span (toStr "**") ops
       feelite.feelite_decnum.rounded_power.PowerPrecision.INITIAL = .ok (reply, out)) :
     ∃ result, LinkedPower.drive s.wide_slots (fun _ => stop) span ops s.operations = .ok result := by
   have main : ∀ (fuel i : ℕ) (p : PowerPrecision) (t : Evaluation),
       0 < p.val → Usize.max < p.val + fuel → Checked t stop →
       operate_binary_loop t.input t.wide_slots t.context t.callbacks t.automatic_scale
-        t.division_mode t.operations t.warnings span (toStr "**") ops p = .ok (reply, out) →
+        t.division_mode t.operations t.memory_remaining t.warnings span (toStr "**") ops p = .ok (reply, out) →
       ∃ result, loop (LinkedPower.pass (fun _ => stop) span ops) (i, t.operations, p, t.wide_slots) =
         .ok result := by
     intro fuel
@@ -238,9 +238,9 @@ def BinaryOutcome (s : Evaluation) (stop : Bool) (span : Span) (a b : Value)
       (¬ (Numeric a ∧ Numeric b) ∧ outcome = .failure (typeError span (toStr "**"))))
 
 def BinaryTarget : Prop :=
-  ∀ {s start : Evaluation} {stop : Bool} {input initial ctx},
+  ∀ {s start : Evaluation} {stop : Bool} {input initial ctx limits},
     CheckedOption → PowerScaleInputs.Selected initial →
-    Evaluation.with_context input initial ctx start.wide_slots = .ok start →
+    Evaluation.with_context input initial ctx start.wide_slots limits = .ok start →
     Accounted start.automatic_scale start.operations s.automatic_scale s.operations →
     Checked s stop → ValidSlots s.wide_slots → ∀ span a b,
     (∀ x y, a = inject x → b = inject y → PowerRead x y) →
@@ -259,15 +259,14 @@ theorem correct :
   RoundedPowerStageBoundProof.CoreContracts →
   RoundedPowerStageBoundDigits.RPositionFor RoundedPowerStageBoundDigits.extractedRightmost →
   BinaryTarget := by
-  intro text opt integers exponents lib p gap std domain stageStd rpos s start stop input initial ctx
+  intro text opt integers exponents lib p gap std domain stageStd rpos s start stop input initial ctx limits
     option selected init trace check valid span a b reads content
-  have initAt : Evaluation.with_context input initial ctx s.wide_slots =
+  have initAt : Evaluation.with_context input initial ctx s.wide_slots limits =
       .ok {start with wide_slots := s.wide_slots} := by
     unfold Evaluation.with_context at init ⊢
     obtain ⟨callbacks, call, rest⟩ := bind_result init
     obtain ⟨mode, modeCall, rest⟩ := bind_result rest
-    obtain ⟨units, unitsCall, rest⟩ := bind_result rest
-    simp only [call, modeCall, unitsCall, Std.bind_ok]
+    simp only [call, modeCall, Std.bind_ok]
     exact congrArg (fun t : Evaluation => Result.ok {t with wide_slots := s.wide_slots})
       (Result.ok_injective rest)
   have complete : PowerCompletion.OperandCompletion :=

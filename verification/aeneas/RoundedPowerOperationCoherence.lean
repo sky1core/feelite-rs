@@ -16,7 +16,9 @@ open RestatementView (IsNarrow SelectsNarrow)
 open RoundedPowerDriver hiding Ended
 open PublicClassificationSpec (coefficientValue)
 open BoundaryCommon (coefficient_lt)
-open private wide_work_lower_bound workspace_returns next_precision_bounds before_charge placed_slots from RoundedPowerDriverProof
+open private wide_work_value workspace_returns next_precision_bounds before_charge placed_slots
+  precisionCutoff precision_cutoff_room precision_cutoff_kernel admitted_precision
+  precision_charge_positive from RoundedPowerDriverProof
 open feelite.feelite_decnum.rounded_power (PowerWorkspace PowerPrecision.doubled)
 open feelite.feelite_decnum.fixed_exact.normalized (FixedExactDecimal)
 open feelite.number (NumberStorage)
@@ -46,7 +48,6 @@ theorem operate_returned_equal (target : OperationTarget)
     {e₁View : StoredValue} (read_e₁ : RestatementView.stored e₁ = e₁View)
     {e₂View : StoredValue} (read_e₂ : RestatementView.stored e₂ = e₂View)
     (hs₁ : scale₁.val ≤ 38) (hs₂ : scale₂.val ≤ 38)
-    (hr₁ : initial₁.val ≤ 2 ^ 20) (hr₂ : initial₂.val ≤ 2 ^ 20)
     (scale : scale₁.val = scale₂.val) (base : value b₁View = value b₂View)
     (exponent : value e₁View = value e₂View)
     {out₁ out₂ : WideSlots}
@@ -58,9 +59,9 @@ theorem operate_returned_equal (target : OperationTarget)
       .ok ((.value (some n₂), left₂), out₂)) :
   ValidSlots out₁ ∧ ValidSlots out₂ ∧ (∃ v w, RestatementView.stored n₁ = v ∧ RestatementView.stored n₂ = w ∧ value v = value w) := by
   obtain ⟨outValid₁, v, hv, b, e, bv, ev, k, hb, he, hbr, her, integral₁, _, _, round₁, _, _⟩ :=
-    operate_returned_number target hs₁ hr₁ validSlots₁ first
+    operate_returned_number target hs₁ validSlots₁ first
   obtain ⟨outValid₂, w, hw, b', e', bv', ev', k', hb', he', hbr', her', integral₂, _, _, round₂, _, _⟩ :=
-    operate_returned_number target hs₂ hr₂ validSlots₂ second
+    operate_returned_number target hs₂ validSlots₂ second
   cases Option.some.inj hb
   cases Option.some.inj he
   cases Option.some.inj hb'
@@ -96,7 +97,7 @@ theorem operate_allowed_failure (target : OperationTarget)
     {f : Failure} {b e : Number} {k : ℤ}
     {bView : StoredValue} (read_b : RestatementView.stored b = bView)
     {eView : StoredValue} (read_e : RestatementView.stored e = eView)
-    (hs : scale.val ≤ 38) (hr : initial.val ≤ 2 ^ 20)
+    (hs : scale.val ≤ 38)
     (integer : value eView = (k : ℚ)) (inRange : |k| ≤ 999999999)
     (valid : value bView ≠ 0 ∨ 0 < k)
     {out : WideSlots}
@@ -104,7 +105,7 @@ theorem operate_allowed_failure (target : OperationTarget)
     (returned : operate slots stops span (some b) (some e) scale initial = .ok ((.failure f, left), out)) :
   ValidSlots out ∧ (Overflows scale.val (value bView ^ k) ∧
       feelite.eval.numeric.range_overflow span (toStr "**") = .ok f) := by
-  have casesAll := target slots stops span (some b) (some e) scale initial hs hr
+  have casesAll := target slots stops span (some b) (some e) scale initial hs
   obtain ⟨_, _, domain⟩ := casesAll.2 e rfl trivial
   obtain ⟨_, values⟩ := domain k (by rwa [read_e]) inRange
   obtain ⟨_, _, zeroPos, one, general⟩ := values b rfl trivial
@@ -287,7 +288,7 @@ private theorem returned_after_stage {kernel : Stage} {finish : Finish}
 set_option backward.isDefEq.respectTransparency false in
 private theorem before_storage_overflow (kernel : KernelStage) (bound : StageBound) (std : CoreUnits)
     {stops : ℕ → Bool} {operands : PowerOperands} {q : ℚ} {scale : DecimalScale} {remaining : Usize}
-    (req : Requests operands q scale) (hs : scale.val ≤ 38) (hrem : remaining.val ≤ 2 ^ 20) :
+    (req : Requests operands q scale) (hs : scale.val ≤ 38) :
     ∃ report left,
       driveBeforeStorage feelite.feelite_decnum.rounded_power.fixed_integer_power_stage
         stops operands remaining = .ok (report, left) ∧
@@ -306,11 +307,12 @@ private theorem before_storage_overflow (kernel : KernelStage) (bound : StageBou
       rw [split']
       exact Nat.le_mul_of_pos_right _ (Nat.pow_pos (by norm_num))
     exact lt_of_le_of_lt le (coefficient_lt operands.base)
-  have usize := usize_ge
+  have cutoffRoom := precision_cutoff_room
+  have cutoffKernel := precision_cutoff_kernel
   have u64 : U64.max = 2 ^ 64 - 1 := by scalar_tac
   have main : ∀ (fuel index : ℕ) (rem p : Usize),
-      131328 - p.val ≤ fuel → rem.val ≤ remaining.val → 308 ≤ p.val → p.val < 131328 →
-      (p.val = 308 ∨ ∃ p0, p.val = 2 * p0 ∧ p0 < width c * operands.power.val ∧ p0 < 65664) →
+      (2 * precisionCutoff) - p.val ≤ fuel → rem.val ≤ remaining.val → 308 ≤ p.val → p.val < (2 * precisionCutoff) →
+      (p.val = 308 ∨ ∃ p0, p.val = 2 * p0 ∧ p0 < width c * operands.power.val ∧ p0 < precisionCutoff ∧ rem.val < Usize.max) →
       let before := loop (passBeforeStorage feelite.feelite_decnum.rounded_power.fixed_integer_power_stage
         stops operands) (index, rem, p)
       ∃ report left, before = .ok (report, left) ∧
@@ -323,23 +325,9 @@ private theorem before_storage_overflow (kernel : KernelStage) (bound : StageBou
     | succ fuel ih =>
       intro index rem p hf within low high inv
       obtain ⟨operations, wide, hb, wv, ops4⟩ := bound operands p c t split' bare cPos (by omega)
-      obtain ⟨blocks, hw, bv⟩ := wide_work_lower_bound std wide
+      obtain ⟨blocks, hw, bv⟩ := wide_work_value std wide
       obtain ⟨units, hm, uv⟩ := std.mul operations blocks
       have charge : Charged operands p units := ⟨operations, wide, blocks, hb, hw, hm⟩
-      have small : (units.val = 0 ∨ units.val ≤ rem.val) → p.val < 65664 := by
-        intro charged
-        rcases inv with first | ⟨p0, double, more, -⟩
-        · omega
-        · by_contra big
-          have large : 65664 ≤ 2 * wide.val := by rw [wv]; omega
-          have blocksLarge := bv large
-          have power2 : 2 ≤ operands.power.val := by
-            by_contra one
-            have one' : operands.power.val = 1 := by omega
-            rw [one'] at more
-            omega
-          have exceeds := blocksLarge.trans_le (Nat.mul_le_mul_right blocks.val (ops4 power2))
-          omega
       dsimp only
       rw [loop.eq_1, before_storage_step]
       simp only [hb, hw, hm, Std.bind_ok]
@@ -350,7 +338,7 @@ private theorem before_storage_overflow (kernel : KernelStage) (bound : StageBou
       · simp only [spent, Std.bind_ok]
         exact ⟨_, _, rfl, fun h => by cases h⟩
       · simp only [spent]
-        have pSmall := small (by omega)
+        have pSmall := admitted_precision width78 npos wv ops4 bv uv inv (by omega)
         obtain ⟨w, hnew, wp, wlen⟩ := workspace_returns p (by omega)
         obtain ⟨rp, rest, hk, meets, complete⟩ := kernel operands.base operands.power
           operands.scale operands.inverse w cpos (by omega) (by rwa [scaleEq])
@@ -380,10 +368,14 @@ private theorem before_storage_overflow (kernel : KernelStage) (bound : StageBou
             hnext, Std.bind_ok]
           obtain ⟨fuelLe, nextLow, nextHigh⟩ := next_precision_bounds hf low pSmall nv
           have leftLe : left.val ≤ remaining.val := by omega
+          have positive := precision_charge_positive width78 npos wv ops4 bv uv low more
           exact ih (index + 1) left next fuelLe leftLe nextLow nextHigh
-            (Or.inr ⟨p.val, nv.trans (Nat.mul_comm _ _), more, pSmall⟩)
+            (Or.inr ⟨p.val, nv.trans (Nat.mul_comm _ _), more, pSmall,
+              by have top : rem.val ≤ Usize.max := by scalar_tac
+                 omega⟩)
   unfold driveBeforeStorage feelite.feelite_decnum.rounded_power.PowerPrecision.INITIAL
-  exact main 131328 0 remaining 308#usize (by omega) le_rfl (by decide) (by decide)
+  have first : (308#usize).val = 308 := rfl
+  exact main (2 * precisionCutoff) 0 remaining 308#usize (by omega) le_rfl (by decide) (by omega)
     (Or.inl rfl)
 
 theorem store_exact_preserves_slots {slots next : WideSlots} {span : Span}
@@ -461,7 +453,7 @@ theorem operate_proved_returned_number
     {slots : WideSlots}
     {stops : ℕ → Bool} {span : Span} {base exponent : Option Number}
     {scale : DecimalScale} {remaining left : Usize} {n : Number}
-    (hs : scale.val ≤ 38) (hr : remaining.val ≤ 2 ^ 20)
+    (hs : scale.val ≤ 38)
     {out : WideSlots}
     (validSlots : ValidSlots slots)
     (ret : operate slots stops span base exponent scale remaining = .ok ((.value (some n), left), out)) :
@@ -474,7 +466,7 @@ theorem operate_proved_returned_number
       ¬ Overflows scale.val (value bv ^ k) ∧
       PublicClassificationSpec.allowedResult (PublicClassificationSpec.coefficientValue nv.1.coefficient) nv.1.exponent.val nv.2) := by
   intro reads outputContent
-  obtain ⟨null, casesExponent⟩ := (operation_holds integers exponents lib kernel bound std domain) slots stops span base exponent scale remaining hs hr
+  obtain ⟨null, casesExponent⟩ := (operation_holds integers exponents lib kernel bound std domain) slots stops span base exponent scale remaining hs
   cases exponent with
   | none =>
     have same := Result.ok_injective ((null rfl).symm.trans ret)
@@ -561,7 +553,6 @@ theorem operate_proved_returned_equal
     {e₁View : StoredValue} (read_e₁ : RestatementView.stored e₁ = e₁View)
     {e₂View : StoredValue} (read_e₂ : RestatementView.stored e₂ = e₂View)
     (hs₁ : scale₁.val ≤ 38) (hs₂ : scale₂.val ≤ 38)
-    (hr₁ : initial₁.val ≤ 2 ^ 20) (hr₂ : initial₂.val ≤ 2 ^ 20)
     (scale : scale₁.val = scale₂.val) (base : value b₁View = value b₂View)
     (exponent : value e₁View = value e₂View)
     {out₁ out₂ : WideSlots}
@@ -586,10 +577,10 @@ theorem operate_proved_returned_equal
       · exact Option.some.inj hbase ▸ h.2.1
       · exact Option.some.inj hexp ▸ h.2.2.2) id
   obtain ⟨outValid₁, v, hv, b, e, bv, ev, k, hb, he, hbr, her, integral₁, _, _, round₁, _, _⟩ :=
-    operate_proved_returned_number integers exponents lib kernel bound std domain hs₁ hr₁
+    operate_proved_returned_number integers exponents lib kernel bound std domain hs₁
       validSlots₁ first reads₁ (content.imp And.left id)
   obtain ⟨outValid₂, w, hw, b', e', bv', ev', k', hb', he', hbr', her', integral₂, _, _, round₂, _, _⟩ :=
-    operate_proved_returned_number integers exponents lib kernel bound std domain hs₂ hr₂
+    operate_proved_returned_number integers exponents lib kernel bound std domain hs₂
       validSlots₂ second reads₂ (content.imp And.right id)
   cases Option.some.inj hb
   cases Option.some.inj he
@@ -614,7 +605,7 @@ theorem operate_proved_allowed_failure
     {f : Failure} {b e : Number} {k : ℤ}
     {bView : StoredValue} (read_b : RestatementView.stored b = bView)
     {eView : StoredValue} (read_e : RestatementView.stored e = eView)
-    (hs : scale.val ≤ 38) (hr : initial.val ≤ 2 ^ 20)
+    (hs : scale.val ≤ 38)
     (integer : value eView = (k : ℚ)) (inRange : |k| ≤ 999999999)
     (valid : value bView ≠ 0 ∨ 0 < k)
     {out : WideSlots}
@@ -642,7 +633,7 @@ theorem operate_proved_allowed_failure
       · have operating : operate slots stops span (some b) (some e) scale initial =
             lifted (drive slots stops span operands initial) := by simp only [operateWith, prepared, Std.bind_ok, Std.uncurry_apply_pair]
         have driverRun := lifted_failure (operating.symm.trans returned)
-        obtain ⟨report, _, beforeRun, overflow⟩ := before_storage_overflow kernel bound std requests hs hr
+        obtain ⟨report, _, beforeRun, overflow⟩ := before_storage_overflow kernel bound std requests hs
         have shape := returned_after_stage (fun _ _ _ _ => rfl) driverRun beforeRun
         cases report with
         | stopped => cases shape

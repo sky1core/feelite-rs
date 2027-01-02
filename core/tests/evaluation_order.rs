@@ -10,7 +10,7 @@ type Calls = Arc<Mutex<Vec<String>>>;
 const STOPPED: &str = "<stopped>";
 
 fn json(value: &Value) -> String {
-    String::from_utf8(value.to_json().unwrap()).unwrap()
+    String::from_utf8(value.to_json(usize::MAX).unwrap()).unwrap()
 }
 
 fn recorder(
@@ -151,6 +151,25 @@ fn children_are_evaluated_in_source_order() {
             "for i in trace(1)..trace(3) return trace(i * 10)",
             "1 3 10 20 30",
             "[10,20,30]",
+        ),
+    ]);
+}
+
+#[test]
+fn null_iteration_skips_the_body_after_evaluating_the_source_and_endpoints() {
+    assert_order(&[
+        ("for i in trace(null) return trace(i)", "null", "null"),
+        ("some i in trace(null) satisfies trace(i)", "null", "null"),
+        ("every i in trace(null) satisfies trace(i)", "null", "null"),
+        (
+            "for i in trace(null)..trace(2) return trace(i)",
+            "null 2",
+            "null",
+        ),
+        (
+            "for i in trace(1)..trace(null) return trace(i)",
+            "1 null",
+            "null",
         ),
     ]);
 }
@@ -298,22 +317,42 @@ fn host_argument_values_are_checked_after_the_arguments() {
 }
 
 #[test]
-fn filter_condition_without_item_is_refused_at_compile() {
-    let calls = Calls::default();
-    let environment = environment(&calls, &CancellationSignal::default());
-    for source in [
-        "[1, 2, 3][true]",
-        "[1, 2, 3][false]",
-        "[1, 2, 3][trace(1) = 1]",
-        "[1, 2, 3][1 < 2 and 2 < 3]",
-        "[1, 2, 3][not(trace(false))]",
-        "[1, 2, 3][1 in [1]]",
-        "[1, 2, 3][some x in [1] satisfies x = 1]",
-        "[[1], [2]][count(item) > 0][true]",
-        "if false then [1, 2, 3][true] else 1",
-    ] {
-        let error = environment.compile(source).err().expect(source);
-        assert_eq!(error.code, "SUBSET_UNSUPPORTED", "{source}");
-    }
-    assert!(calls.lock().unwrap().is_empty());
+fn filter_condition_without_item_runs_in_row_order() {
+    assert_order(&[
+        ("[1, 2, 3][true]", "", "[1,2,3]"),
+        ("[1, 2, 3][false]", "", "[]"),
+        ("[1, 2, 3][trace(1) = 1]", "1 1 1", "[1,2,3]"),
+        ("[1, 2, 3][1 < 2 and 2 < 3]", "", "[1,2,3]"),
+        (
+            "[1, 2, 3][not(trace(false))]",
+            "false false false",
+            "[1,2,3]",
+        ),
+        ("[1, 2, 3][1 in [1]]", "", "[1,2,3]"),
+        ("[1, 2, 3][some x in [1] satisfies x = 1]", "", "[1,2,3]"),
+        ("[[1], [2]][count(item) > 0][true]", "", "[[1],[2]]"),
+        ("if false then [1, 2, 3][true] else 1", "", "1"),
+        (
+            "[{x:1},{x:2}][trace(x) < trace(2)]",
+            "1 2 2 2",
+            "[{\"x\":1}]",
+        ),
+        (
+            "{flag:true, r:[1,2][trace(flag) and flag]}.r",
+            "true true",
+            "[1,2]",
+        ),
+        (
+            "{flag:false, r:[1,2][flag or trace(flag)]}.r",
+            "false false",
+            "[]",
+        ),
+        ("[][trace(true) and true]", "", "[]"),
+        ("null[trace(true) or false]", "", "null"),
+        (
+            "[1,2][trace(false) and trace(item) = 1]",
+            "false false",
+            "[]",
+        ),
+    ]);
 }

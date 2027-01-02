@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-use feelite::{EvaluationOutcome, compile};
+use feelite::{
+    CompileOptions, Environment, EvaluationOutcome, ExpressionKind, IterationKind, compile,
+};
 use std::collections::BTreeMap;
 
 // Lowest to highest: the order of the alternatives in DMN 1.6 grammar rules 2 and 4.
@@ -44,7 +46,9 @@ const INSTANCES: [&str; 5] = [
 fn observe(source: &str) -> String {
     let program = compile(source).unwrap_or_else(|error| panic!("{source}: {error:?}"));
     match program.evaluate().unwrap() {
-        EvaluationOutcome::Value(value) => String::from_utf8(value.to_json().unwrap()).unwrap(),
+        EvaluationOutcome::Value(value) => {
+            String::from_utf8(value.to_json(usize::MAX).unwrap()).unwrap()
+        }
         EvaluationOutcome::NullWithError(error) => {
             format!("null {} {}", error.code, error.operation)
         }
@@ -155,7 +159,19 @@ fn operand_tails_bind_tighter_than_every_operator() {
 
 #[test]
 fn trailing_bodies_take_the_whole_expression() {
-    let mut decided = BTreeMap::new();
+    let env = Environment::new([] as [&str; 0]).unwrap();
+    let parsed = env
+        .parse(b"for x in [true] return {b:2}.a", CompileOptions::default())
+        .unwrap();
+    assert!(matches!(
+        parsed.expression().kind(),
+        ExpressionKind::Iteration {
+            kind: IterationKind::For,
+            body,
+            ..
+        } if matches!(body.kind(), ExpressionKind::Member { name: "a", .. })
+    ));
+    let mut decided = BTreeMap::from([(("for", ".a"), true)]);
     for (form, head) in [
         ("if", "if true then [7] else "),
         ("for", "for x in [true] return "),

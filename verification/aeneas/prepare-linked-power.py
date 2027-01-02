@@ -103,7 +103,7 @@ private theorem drive_valid {{slots stops span operands remaining result out}}
 
 {returned}
   PowerOperation.returned_number_with_finish target
-    (fun {{_ _ _ _ _ _ _}} valid run => drive_valid valid run) hs hr validSlots ret
+    (fun {{_ _ _ _ _ _ _}} valid run => drive_valid valid run) hs validSlots ret
 
 open PowerOperation (lifted_failure direct_returned_failure NullInputs DomainRejection ObservedFailure CutoffInputs)
 
@@ -135,13 +135,13 @@ open private logicalPower logicalResult toLogicalOutcome valueFromNumber logical
 
 def StoredResults : Prop :=
   ∀ slots stops span base exponent scale remaining left n slots',
-    scale.val ≤ 38 → remaining.val ≤ 2 ^ 20 →
+    scale.val ≤ 38 →
     operate slots stops span base exponent scale remaining = .ok ((.value (some n), left), slots') →
     ∃ v, RestatementView.stored n = v ∧ DecimalStorage.Fits 76 (value v) ∧ Classified v
 
 def StoredExecutionResults : Prop :=
   ∀ slots stops span base exponent scale remaining left n slots',
-    ValidSlots slots → scale.val ≤ 38 → remaining.val ≤ 2 ^ 20 →
+    ValidSlots slots → scale.val ≤ 38 →
     operate slots stops span base exponent scale remaining = .ok ((.value (some n), left), slots') →
     (IsNarrow n ∨ StoreValue) →
     ∃ v, RestatementView.stored n = v ∧ DecimalStorage.Fits 76 (value v) ∧ Classified v ∧ ValidSlots slots'

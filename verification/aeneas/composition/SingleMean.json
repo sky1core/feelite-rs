@@ -72,7 +72,6 @@
       "Feelite.AggregateDivision.separate",
       "Feelite.AggregatePublic.cancelled",
       "Feelite.AggregatePublic.observe_one",
-      "Feelite.AggregateSum.numeric_one_observed",
       "Feelite.BoundaryCommon.store_exact",
       "Feelite.CallLowering.lower_builtin_one",
       "Feelite.DecimalClassificationProved.Calls.contracts",

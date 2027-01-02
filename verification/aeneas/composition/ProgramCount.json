@@ -1,6 +1,21 @@
 {
   "absent": [],
-  "conclusions": {},
+  "conclusions": {
+    "Feelite.CountBinding.valid": [],
+    "Feelite.CountDispatch.run": [],
+    "Feelite.ProgramCount.context": [
+      "Feelite.CountRun.guardLimit",
+      "Feelite.ProgramCount.Full"
+    ],
+    "Feelite.ProgramCount.observed": [
+      "Feelite.CountRun.guardLimit",
+      "Feelite.ProgramCount.Full"
+    ],
+    "Feelite.ProgramCount.prepared": [
+      "Feelite.CountRun.guardLimit",
+      "Feelite.ProgramCount.Both"
+    ]
+  },
   "kinds": {
     "axiom": [
       "ProgramExtract.core.option.Option.Insts.CoreDefaultDefault.default",
@@ -37,7 +52,6 @@
       "LinearCountExtract.syntax.names.Builtin.text",
       "OperandCall.eval.builtin_list.count",
       "PowerBudgetExtract.eval.state.Evaluation.with_context",
-      "PowerBudgetExtract.eval.state.MAX_OPERATION_UNITS",
       "ProgramExtract.Tuple.Insts.CoreOpsFunctionFnOnceTupleDiagnosticValueEvaluationError.call_once",
       "ProgramExtract.Tuple.Insts.CoreOpsFunctionFnOnceTupleRuntimeFailureValueEvaluationError.call_once",
       "ProgramExtract.Tuple.Insts.CoreOpsFunctionFnOnceTupleShared0CancellationSignalBool.call_once",
@@ -46,9 +60,6 @@
       "ProgramExtract.diagnostic.Diagnostic.at_source",
       "ProgramExtract.environment.DivisionMode.Insts.CoreDefaultDefault.default",
       "ProgramExtract.eval.evaluate_host_aware",
-      "ProgramExtract.eval.evaluate_host_aware.closure.Insts.CoreOpsFunctionFnOnceTupleShared6EnvironmentDecimalScale.call_once",
-      "ProgramExtract.eval.evaluate_host_aware.closure_2.Insts.CoreOpsFunctionFnOnceTupleShared6EnvironmentDivisionMode.call_once",
-      "ProgramExtract.eval.evaluate_host_aware.closure_3.Insts.CoreOpsFunctionFnOnceTupleShared6EnvironmentShared7SliceValidHostFunction.call_once",
       "ProgramExtract.eval.evaluate_host_aware.observed",
       "ProgramExtract.evaluation_context.EvaluationContext.Insts.CoreDefaultDefault.default",
       "ProgramExtract.evaluation_context.EvaluationContext.is_cancelled",
@@ -72,8 +83,6 @@
       "StackExtract.eval.builtin_binding.conforms",
       "StackExtract.eval.builtin_binding.match_candidates",
       "StackExtract.eval.builtin_binding.validate_call",
-      "StackExtract.eval.builtin_collection.require_list",
-      "StackExtract.eval.builtin_collection.require_list_collection",
       "StackExtract.eval.builtin_list.evaluate",
       "StackExtract.eval.eval_builtin_values",
       "StackExtract.eval.eval_host",
@@ -82,7 +91,15 @@
       "StackExtract.value.Collection.as_slice",
       "feelite.core.option.Option.Insts.CoreCloneClone.clone",
       "feelite.core.option.Option.map_or",
-      "feelite.number.Number.from_u64"
+      "feelite.number.Number.from_u64",
+      "Feelite.ProgramProof.limitsOf",
+      "Feelite.CountRun.guardLimit",
+      "ProgramExtract.environment.Environment.evaluation_limits",
+      "ProgramExtract.environment.Environment.callbacks",
+      "ProgramExtract.environment.Environment.division_mode",
+      "ProgramExtract.eval.state.Evaluation.start",
+      "ProgramExtract.eval.state.Evaluation.start.closure.Insts.CoreOpsFunctionFnOnceTupleShared0EnvironmentEvaluationLimits.call_once",
+      "ProgramExtract.eval.state.Evaluation.start.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared0EnvironmentDecimalScale.call_once"
     ],
     "inductive": [
       "Feelite.CountBinding.Library",
@@ -105,7 +122,10 @@
       "Feelite.OrderingEvaluation.step_finish",
       "Feelite.OrderingEvaluation.step_input",
       "Feelite.OrderingPublication.accepted",
-      "Feelite.ProgramProof.projections"
+      "Feelite.ProgramProof.projections",
+      "Feelite.CallInstructions.guarded_refused",
+      "Feelite.OrderingEvaluation.input_refused",
+      "Feelite.OrderingPublication.diagnostic"
     ]
   },
   "premises": {

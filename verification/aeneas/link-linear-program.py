@@ -90,6 +90,7 @@ def link_inputs(program, p, w, scale_source, here):
         p["host_shapes.Shape"],
         p["host_callbacks.ValidHostFunction"],
         p["environment.EnvironmentIdentity"],
+        p["environment.EvaluationLimits"],
         p["environment.Environment"],
         "abbrev value.Value := OperandCall.value.Value",
         p["slot_map.SlotHasher"],
@@ -114,7 +115,8 @@ def link(program, wrapper, linear, scale_source, budget, here):
     for key in ("environment.Environment", "environment.PreparedInputData",
                 "outcome.RuntimeFailure", "outcome.EvaluationOutcome", "std.collections.hash.map.HashMap",
                 "slot_map.SlotHasher", "core.hash.BuildHasherDefault", "host_callbacks.ValidHostFunction",
-                "alloc.rcs.arc.Arc.Insts.CoreOpsDerefDeref.deref", "environment.DivisionMode"):
+                "alloc.rcs.arc.Arc.Insts.CoreOpsDerefDeref.deref", "environment.DivisionMode",
+                "environment.EvaluationLimits"):
         require(compact(statement(p[key])) == compact(statement(w[key])), key)
     key = "eval.linear.LinearProgram"
     require(statement(p[key]) == f"axiom {key} : Type", key)
@@ -123,7 +125,7 @@ def link(program, wrapper, linear, scale_source, budget, here):
     require(compact(statement(w[key])) == fields, "linear program fields")
     require(compact(statement(w["eval.source_eval.evaluate"])) ==
             "axiom eval.source_eval.evaluate : eval.state.Evaluation → eval.linear.LinearProgram → "
-            "alloc.vec.Vec value.Value → Result ((core.result.Result value.Value "
+            "alloc.vec.Vec value.Value → Std.Usize → Result ((core.result.Result value.Value "
             "eval.failure.EvaluationFailure) × eval.state.Evaluation × (alloc.vec.Vec value.Value))",
             "evaluator signature")
     require(compact(statement(p["eval.evaluate_host_aware"])) ==
@@ -161,6 +163,8 @@ def link(program, wrapper, linear, scale_source, budget, here):
 
     state = "eval.state.Evaluation"
     require(compact(statement(w[state])) == compact(decl(budget, state)), "evaluation state alias")
+    limits = "environment.EvaluationLimits"
+    require(compact(statement(p[limits])) == compact(decl(budget, limits)), "evaluation limits alias")
     key = state + ".with_context"
     slots = ("Option (std.collections.hash.map.HashMap Std.Usize value.Value "
              "(core.hash.BuildHasherDefault slot_map.SlotHasher) alloc.alloc.Global)")
@@ -199,16 +203,18 @@ abbrev outcome.RuntimeFailure.Insts.CoreConvertFromDiagnostic :=
 
 """
     parts = [f"abbrev {wide} := feelite.{wide}", p[default_wide], w[wide_instance], w[take]]
-    for key in ("core.result.Result.and_then", *(k for k in w if k.startswith("eval.evaluate_host_aware.")),
+    for key in ("core.result.Result.and_then", "core.option.Option.map_or_else",
+                *(k for k in w if k.startswith(("environment.EvaluationLimits.Insts.",
+                                               "Tuple.Insts.CoreOpsFunctionFnOnceTupleEvaluationLimits",
+                                               state + ".start", "eval.evaluate_host_aware."))),
                 "eval.evaluate_host_aware"):
         text = w[key]
         require(statement(text).startswith("def") and "sorry" not in text, key + " body")
-        if key == "eval.evaluate_host_aware":
-            require(text.count("eval.source_eval.evaluate") == 1, "host-aware evaluator call")
+        if key == state + ".start":
             text = once(unrecorded(text, statement(text)), "let ds ← feelite_decnum.DecimalScale.DEFAULT",
                         "let ds := ProgramExtract.feelite_decnum.DecimalScale.DEFAULT")
-            text = once(text, "let dm ← environment.DivisionMode.Insts.CoreDefaultDefault.default",
-                        "let dm ← ProgramExtract.environment.DivisionMode.Insts.CoreDefaultDefault.default")
+        if key == "eval.evaluate_host_aware":
+            require(text.count("eval.source_eval.evaluate") == 1, "host-aware evaluator call")
             text, count = re.subn(r"(?<![.\w])eval\.failure\.EvaluationFailure\.(Runtime|SemanticStop|SubsetStop|Failure)\b",
                                   r"feelite.eval.failure.EvaluationFailure.\1", text)
             require(count == 4, "host-aware error variants")
@@ -244,6 +250,13 @@ def stage(here, parent, out):
     (out / "NumberDomainProbe.lean").write_text((exact / "NumberDomainProbe.lean").read_text())
     budget = (exact / "OperationBudgetProbe.lean").read_text()
     budget = once(budget, "import OperandCalls", "import ProgramInputs")
+    limits = "environment.EvaluationLimits"
+    body = decl(budget, limits)
+    require(compact(body) == compact(decl((out / "ProgramInputs.lean").read_text(), limits)),
+            "prepared evaluation limits alias")
+    end = budget.index(body)
+    block = budget[budget.rindex("/--", 0, end):end] + body
+    budget = once(budget, block, f"abbrev {limits} := ProgramExtract.{limits}")
     for key in BUDGET:
         found, = re.finditer(r"(?m)^axiom " + re.escape(key) + r"(?=\s)[\s\S]*?(?=\n\n)", budget)
         start = budget.rindex("/--", 0, found.start())

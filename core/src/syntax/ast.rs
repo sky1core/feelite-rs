@@ -151,6 +151,61 @@ pub(crate) enum FilterMode {
     Predicate,
 }
 
+pub(crate) type BracketId = usize;
+
+pub(crate) struct Bracket {
+    pub(crate) parent: Option<BracketId>,
+    pub(crate) depth: usize,
+    pub(crate) mode: FilterMode,
+    pub(crate) item: Option<Span>,
+    pub(crate) reads_row: bool,
+}
+
+pub(crate) struct RowName {
+    pub(crate) name: Arc<str>,
+    pub(crate) bracket: BracketId,
+    pub(crate) definition_depth: usize,
+    pub(crate) fallback: NameFallback,
+}
+
+impl RowName {
+    pub(crate) fn next_row<'a>(
+        &self,
+        brackets: &'a [Bracket],
+        mut from: Option<BracketId>,
+    ) -> Option<&'a Bracket> {
+        while let Some(id) = from {
+            let bracket = &brackets[id];
+            if bracket.depth <= self.definition_depth {
+                break;
+            }
+            if matches!(bracket.mode, FilterMode::Predicate) {
+                return Some(bracket);
+            }
+            from = bracket.parent;
+        }
+        None
+    }
+
+    pub(crate) fn definition(&self) -> Option<&Expr> {
+        match &self.fallback {
+            NameFallback::Definition(expr) => Some(expr),
+            NameFallback::Function | NameFallback::Missing => None,
+        }
+    }
+}
+
+pub(crate) enum NameFallback {
+    Definition(Box<Expr>),
+    Function,
+    Missing,
+}
+
+pub(crate) struct ParsedTree {
+    pub(crate) root: Expr,
+    pub(crate) brackets: Vec<Bracket>,
+}
+
 pub(crate) enum ExprKind {
     Conversion(Conversion, Arguments),
     Builtin(Builtin, Arguments),
@@ -160,6 +215,7 @@ pub(crate) enum ExprKind {
     Boolean(bool),
     Local(usize, usize),
     Host(usize, Arc<str>),
+    RowName(RowName),
     If(Box<Expr>, Box<Expr>, Box<Expr>),
     Iteration(IterationKind, IterationBinding, Box<Expr>),
     Function(usize, Box<Expr>),
@@ -167,7 +223,7 @@ pub(crate) enum ExprKind {
     List(Vec<Expr>),
     Context(Vec<ContextEntry>),
     Member(Box<Expr>, Arc<str>),
-    Filter(Box<Expr>, Box<Expr>, FilterMode),
+    Filter(Box<Expr>, Box<Expr>, BracketId),
     Negate(Box<Expr>),
     Binary(Op, Box<Expr>, Box<Expr>),
     Logical(LogicalOp, Box<Expr>, Box<Expr>),

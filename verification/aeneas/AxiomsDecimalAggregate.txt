@@ -110,6 +110,7 @@
  core.num.U64.carrying_add,
  core.num.U64.carrying_mul_add,
  core.num.U64.trailing_zeros,
+ core.num.niche_types.NonZeroU128Inner,
  core.num.niche_types.NonZeroU64Inner,
  core.num.nonzero.NonZero,
  core.slice.Slice.first,
@@ -119,6 +120,7 @@
  core.cmp.Ordering.Insts.CoreCmpPartialEqOrdering.eq,
  core.iter.traits.iterator.Iterator.cmp.default,
  core.iter.traits.iterator.Iterator.rposition.default,
+ core.num.niche_types.NonZeroU128Inner.Insts.CoreCloneClone.clone,
  core.num.niche_types.NonZeroU64Inner.Insts.CoreCloneClone.clone,
  core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
 'Feelite.DecimalVariance.encode' depends on axioms: [propext,
@@ -136,6 +138,7 @@
  core.num.U64.carrying_add,
  core.num.U64.carrying_mul_add,
  core.num.U64.trailing_zeros,
+ core.num.niche_types.NonZeroU128Inner,
  core.num.niche_types.NonZeroU64Inner,
  core.num.nonzero.NonZero,
  core.slice.Slice.first,
@@ -145,6 +148,7 @@
  core.cmp.Ordering.Insts.CoreCmpPartialEqOrdering.eq,
  core.iter.traits.iterator.Iterator.cmp.default,
  core.iter.traits.iterator.Iterator.rposition.default,
+ core.num.niche_types.NonZeroU128Inner.Insts.CoreCloneClone.clone,
  core.num.niche_types.NonZeroU64Inner.Insts.CoreCloneClone.clone,
  core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
 'Feelite.DecimalVariance.sample' depends on axioms: [propext,
@@ -162,6 +166,7 @@
  core.num.U64.carrying_add,
  core.num.U64.carrying_mul_add,
  core.num.U64.trailing_zeros,
+ core.num.niche_types.NonZeroU128Inner,
  core.num.niche_types.NonZeroU64Inner,
  core.num.nonzero.NonZero,
  core.slice.Slice.first,
@@ -171,6 +176,7 @@
  core.cmp.Ordering.Insts.CoreCmpPartialEqOrdering.eq,
  core.iter.traits.iterator.Iterator.cmp.default,
  core.iter.traits.iterator.Iterator.rposition.default,
+ core.num.niche_types.NonZeroU128Inner.Insts.CoreCloneClone.clone,
  core.num.niche_types.NonZeroU64Inner.Insts.CoreCloneClone.clone,
  core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
 'Feelite.DecimalVariance.overflow_pair' depends on axioms: [propext,
@@ -188,6 +194,7 @@
  core.num.U64.carrying_add,
  core.num.U64.carrying_mul_add,
  core.num.U64.trailing_zeros,
+ core.num.niche_types.NonZeroU128Inner,
  core.num.niche_types.NonZeroU64Inner,
  core.num.nonzero.NonZero,
  core.slice.Slice.first,
@@ -197,6 +204,7 @@
  core.cmp.Ordering.Insts.CoreCmpPartialEqOrdering.eq,
  core.iter.traits.iterator.Iterator.cmp.default,
  core.iter.traits.iterator.Iterator.rposition.default,
+ core.num.niche_types.NonZeroU128Inner.Insts.CoreCloneClone.clone,
  core.num.niche_types.NonZeroU64Inner.Insts.CoreCloneClone.clone,
  core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
 'Feelite.DecimalAggregate.counterexamples' depends on axioms: [propext,

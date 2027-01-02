@@ -316,7 +316,7 @@ private theorem lowered_origin {e dest s out t} (plan : Lowered e dest s out t) 
     exact (finished_origin finished).trans ((emitted_origin emitted).trans (right.trans left))
 
 theorem lowered_root_plan {e : Expr} {k : Nat} {op : Str} {x : Expected} {program : LinearProgram}
-    (tree : Calculation e k op x) (compiled : LinearProgram.lower e = .ok program) :
+    (tree : Calculation e k op x) (compiled : LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok program) :
     ∃ out last site,
       Lowered e (some 0#u32) (start e (.Static op)) out last ∧
       program.code.val = last.program.code.val ++ [.Finish 0#u32] ∧
@@ -326,7 +326,8 @@ theorem lowered_root_plan {e : Expr} {k : Nat} {op : Str} {x : Expected} {progra
   have reserve : Lower.allocate (initial e (.Static op)) 1#u32 = .ok (0#u32, start e (.Static op)) := by
     simp [Lower.allocate, initial, start, lift, Std.bind_ok,
       show (0#u32 + 1#u32 : Result U32) = .ok 1#u32 from rfl, core.cmp.impls.OrdU32.max]
-  unfold LinearProgram.lower at compiled
+  have original : Expr.mk e.span e.kind e.height = e := by cases e; rfl
+  simp only [LinearProgram.lower, original] at compiled
   change Std.bind (Lower.operation (initial e (.Static (toStr ""))) e) _ = _ at compiled
   rw [calculation_operation tree _, Std.bind_ok, Std.uncurry_apply_pair] at compiled
   change Std.bind (Lower.allocate (initial e (.Static op)) 1#u32) _ = _ at compiled

@@ -13,6 +13,7 @@
  feelite_decnum.core.num.U64.carrying_add,
  feelite_decnum.core.num.U64.carrying_mul_add,
  feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.num.niche_types.NonZeroU128Inner,
  feelite_decnum.core.num.niche_types.NonZeroU64Inner,
  feelite_decnum.core.num.nonzero.NonZero,
  feelite_decnum.core.slice.Slice.first,
@@ -21,6 +22,7 @@
  feelite_decnum.core.num.nonzero.NonZero.new,
  feelite_decnum.core.cmp.Ordering.Insts.CoreCmpPartialEqOrdering.eq,
  feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite_decnum.core.num.niche_types.NonZeroU128Inner.Insts.CoreCloneClone.clone,
  feelite_decnum.core.num.niche_types.NonZeroU64Inner.Insts.CoreCloneClone.clone,
  feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
 'Feelite.VarianceWords.add_magnitude' depends on axioms: [propext,
@@ -58,6 +60,7 @@
  feelite_decnum.core.num.U64.carrying_add,
  feelite_decnum.core.num.U64.carrying_mul_add,
  feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.num.niche_types.NonZeroU128Inner,
  feelite_decnum.core.num.niche_types.NonZeroU64Inner,
  feelite_decnum.core.num.nonzero.NonZero,
  feelite_decnum.core.slice.Slice.first,
@@ -66,6 +69,7 @@
  feelite_decnum.core.num.nonzero.NonZero.new,
  feelite_decnum.core.cmp.Ordering.Insts.CoreCmpPartialEqOrdering.eq,
  feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite_decnum.core.num.niche_types.NonZeroU128Inner.Insts.CoreCloneClone.clone,
  feelite_decnum.core.num.niche_types.NonZeroU64Inner.Insts.CoreCloneClone.clone,
  feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
 'Feelite.VarianceFinish.numerator' depends on axioms: [propext,
@@ -83,6 +87,7 @@
  feelite_decnum.core.num.U64.carrying_add,
  feelite_decnum.core.num.U64.carrying_mul_add,
  feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.num.niche_types.NonZeroU128Inner,
  feelite_decnum.core.num.niche_types.NonZeroU64Inner,
  feelite_decnum.core.num.nonzero.NonZero,
  feelite_decnum.core.slice.Slice.first,
@@ -91,6 +96,7 @@
  feelite_decnum.core.num.nonzero.NonZero.new,
  feelite_decnum.core.cmp.Ordering.Insts.CoreCmpPartialEqOrdering.eq,
  feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite_decnum.core.num.niche_types.NonZeroU128Inner.Insts.CoreCloneClone.clone,
  feelite_decnum.core.num.niche_types.NonZeroU64Inner.Insts.CoreCloneClone.clone,
  feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
 'Feelite.VarianceCalculate.moments' depends on axioms: [propext,
@@ -115,6 +121,7 @@
  feelite_decnum.core.num.U64.carrying_add,
  feelite_decnum.core.num.U64.carrying_mul_add,
  feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.num.niche_types.NonZeroU128Inner,
  feelite_decnum.core.num.niche_types.NonZeroU64Inner,
  feelite_decnum.core.num.nonzero.NonZero,
  feelite_decnum.core.slice.Slice.first,
@@ -123,6 +130,7 @@
  feelite_decnum.core.num.nonzero.NonZero.new,
  feelite_decnum.core.cmp.Ordering.Insts.CoreCmpPartialEqOrdering.eq,
  feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite_decnum.core.num.niche_types.NonZeroU128Inner.Insts.CoreCloneClone.clone,
  feelite_decnum.core.num.niche_types.NonZeroU64Inner.Insts.CoreCloneClone.clone,
  feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
 'Feelite.VarianceCaller.possible' depends on axioms: [propext,
@@ -140,6 +148,7 @@
  feelite_decnum.core.num.U64.carrying_add,
  feelite_decnum.core.num.U64.carrying_mul_add,
  feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.num.niche_types.NonZeroU128Inner,
  feelite_decnum.core.num.niche_types.NonZeroU64Inner,
  feelite_decnum.core.num.nonzero.NonZero,
  feelite_decnum.core.slice.Slice.first,
@@ -149,6 +158,7 @@
  feelite_decnum.core.cmp.Ordering.Insts.CoreCmpPartialEqOrdering.eq,
  feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default,
  feelite_decnum.core.iter.traits.iterator.Iterator.rposition.default,
+ feelite_decnum.core.num.niche_types.NonZeroU128Inner.Insts.CoreCloneClone.clone,
  feelite_decnum.core.num.niche_types.NonZeroU64Inner.Insts.CoreCloneClone.clone,
  feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
 'Feelite.VarianceCaller.encoded' depends on axioms: [propext,
@@ -167,6 +177,7 @@
  feelite_decnum.core.num.U64.carrying_add,
  feelite_decnum.core.num.U64.carrying_mul_add,
  feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.num.niche_types.NonZeroU128Inner,
  feelite_decnum.core.num.niche_types.NonZeroU64Inner,
  feelite_decnum.core.num.nonzero.NonZero,
  feelite_decnum.core.slice.Slice.first,
@@ -175,6 +186,7 @@
  feelite_decnum.core.num.nonzero.NonZero.new,
  feelite_decnum.core.cmp.Ordering.Insts.CoreCmpPartialEqOrdering.eq,
  feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default,
+ feelite_decnum.core.num.niche_types.NonZeroU128Inner.Insts.CoreCloneClone.clone,
  feelite_decnum.core.num.niche_types.NonZeroU64Inner.Insts.CoreCloneClone.clone,
  feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
 'Feelite.VarianceCaller.sample' depends on axioms: [propext,
@@ -204,6 +216,7 @@
  feelite_decnum.core.num.U64.carrying_add,
  feelite_decnum.core.num.U64.carrying_mul_add,
  feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.num.niche_types.NonZeroU128Inner,
  feelite_decnum.core.num.niche_types.NonZeroU64Inner,
  feelite_decnum.core.num.nonzero.NonZero,
  feelite_decnum.core.slice.Slice.first,
@@ -222,6 +235,7 @@
  feelite.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition,
  feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default,
  feelite_decnum.core.iter.traits.iterator.Iterator.rposition.default,
+ feelite_decnum.core.num.niche_types.NonZeroU128Inner.Insts.CoreCloneClone.clone,
  feelite_decnum.core.num.niche_types.NonZeroU64Inner.Insts.CoreCloneClone.clone,
  feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
 'Feelite.VarianceCaller.overflow' depends on axioms: [propext,
@@ -251,6 +265,7 @@
  feelite_decnum.core.num.U64.carrying_add,
  feelite_decnum.core.num.U64.carrying_mul_add,
  feelite_decnum.core.num.U64.trailing_zeros,
+ feelite_decnum.core.num.niche_types.NonZeroU128Inner,
  feelite_decnum.core.num.niche_types.NonZeroU64Inner,
  feelite_decnum.core.num.nonzero.NonZero,
  feelite_decnum.core.slice.Slice.first,
@@ -269,6 +284,7 @@
  feelite.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition,
  feelite_decnum.core.iter.traits.iterator.Iterator.cmp.default,
  feelite_decnum.core.iter.traits.iterator.Iterator.rposition.default,
+ feelite_decnum.core.num.niche_types.NonZeroU128Inner.Insts.CoreCloneClone.clone,
  feelite_decnum.core.num.niche_types.NonZeroU64Inner.Insts.CoreCloneClone.clone,
  feelite_decnum.core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.rposition]
 'Feelite.VariancePremises.satisfiable' depends on axioms: [propext, Classical.choice, Quot.sound]

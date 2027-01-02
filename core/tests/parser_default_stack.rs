@@ -35,7 +35,7 @@ fn check_fixed_depth_policy(
 }
 
 fn assert_number(value: &Value, expected: &str) {
-    assert_eq!(value.to_json().unwrap(), expected.as_bytes());
+    assert_eq!(value.to_json(usize::MAX).unwrap(), expected.as_bytes());
 }
 
 // Exercise bounded parsing without fixing its exact cutoff.

@@ -16,7 +16,8 @@ Function	Trusted behavior
 `u128::trailing_zeros`	Returns the number of trailing zero bits: for a nonzero x the largest z such that 2^z divides x, and 128 for zero.
 `u64::bit_width`	Returns zero for zero and otherwise the minimum number of bits needed to represent the integer.
 `u32::ilog2`	For a nonzero x, returns the largest l such that 2^l <= x.
-`NonZero<u64>::new`, `NonZero<u64>::get`	`new(0)` is `None`. For a nonzero x, `new(x)` is `Some(n)` and `n.get()` is x. `get` does not return zero.
+`NonZero<u64>::new`, `NonZero<u64>::get`, `NonZero<u128>::new`, `NonZero<u128>::get`	`new(0)` is `None`. For a nonzero x, `new(x)` is `Some(n)` and `n.get()` is x. Each getter returns the contained nonzero value.
+`Clone for NonZero<u128>`	Returns the same wrapped nonzero value.
 `NonZero<u64>::MIN`	The associated constant wraps the integer 1.
 `NonZero<u64>::saturating_add`	Returns the nonzero sum of the wrapped value and the unsigned operand, saturating at `u64::MAX`.
 `Ord::cmp` for `&A`	Returns the order that `A` gives the referenced values.
@@ -29,12 +30,15 @@ Function	Trusted behavior
 `Option::as_deref`	Returns `None` for `None`. For `Some(v)`, wraps the reference returned by `Deref::deref` on v in `Some`.
 `Option::map_or`	Returns the default for `None`; for `Some(v)` calls the function once with v and returns its result.
 `Option<&T>::cloned`	Returns `None` for `None`. For `Some(&v)`, clones v with `T`'s `Clone` implementation and wraps the result in `Some`.
+`Option::map_or_else`	For None, calls the default function and returns its result. For Some(v), calls the other function with v and returns its result.
 `Option::is_none_or`	Returns true for `None` without a call; for `Some(v)` calls the predicate once with v and returns its result.
 `Option::filter`	Returns `None` for `None` without a call; for `Some(v)` calls the predicate once with a reference to v and returns `Some(v)` when it is true, otherwise `None`.
 `Option::and_then`	Returns `None` for `None` without a call; for `Some(v)` calls the function once with v and returns its result.
 `Option::ok_or_else`	Returns `Ok(v)` for `Some(v)` without a call; for `None` calls the function once and returns `Err` of its result.
 `Option::transpose`	Returns `Ok(None)` for `None`, `Ok(Some(v))` for `Some(Ok(v))` and `Err(e)` for `Some(Err(e))`.
 `Option::or`	Returns the first option when it is `Some` and otherwise returns the second.
+`Option::expect`	Returns the contained value for `Some` and panics for `None`.
+`Option::get_or_insert`	Stores the supplied value when the option is `None` and returns a reference to the contained value; a write through it changes only that value.
 `Default for Option<T>`	Returns `None`.
 `Option::unwrap_or_else`	Returns the contained value for `Some` and calls the supplied function to obtain the result for `None`.
 `PartialEq for Option<u8>`	The equality comparison of `None` and `Some` is false.
@@ -49,7 +53,7 @@ Function	Trusted behavior
 `Arc::ptr_eq`	Returns true exactly when the pointers refer to the same allocation, ignoring metadata for a trait object.
 `From<String> for Arc<str>`	When the call returns, the shared string contains the text of the input string.
 `Default for Arc<[T]>`	When the call returns, the shared slice is empty.
-`From<&str> for Arc<str>`	When the call returns, the shared string contains the text of the input string slice.
+`From<&str> for Arc<str>`	A normally returned shared string contains the text of the input string slice.
 `bool::then_some`	Returns `Some(value)` for true and `None` for false.
 `?` on `Option` (the question-mark operator of the language; the extraction shows it as `Try::branch` and `FromResidual::from_residual`)	`Some(v)` continues with v; `None` returns `None` from the function.
 `RangeInclusive::contains` for `u32` and `i64`	For a range that has not been iterated, true exactly when start <= x <= end.
@@ -85,6 +89,7 @@ Tuple `PartialEq::eq`	When `eq` of each element type returns whether its `partia
 `Iterator::rposition` on `slice::Iter<T>`	Calls the predicate on the remaining elements from the back until it is true and returns that element's index, or `None` when it is true for none.
 `Iterator::any` on `slice::Iter<T>`	Calls the predicate on the remaining elements in order until it is true and returns whether it was true for one.
 `Iterator::fold` on `slice::Iter<T>`	Applies the function to the accumulator and each remaining element in order and returns the last accumulator.
+`Iterator::filter` (`Filter::next`)	Yields the elements for which the predicate returns true, in source iteration order. Ends when no such element remains.
 `Iterator::filter_map` on `slice::Iter<T>` (`FilterMap::next`)	Calls the function on the remaining elements in order until a result is `Some(v)` and returns `Some(v)`; the elements after that one remain. Returns `None` when the function gives `Some` for no remaining element.
 `Iterator::map` (`Map::next`)	Creating the adapter calls nothing. `next` takes one item from the inner iterator; for `Some(x)` it calls the function once with x and returns `Some` of its result, and for `None` it returns `None` without a call.
 `Iterator::collect` into `Vec<T>`	On a finite iterator, when the call returns, the vector contains the yielded values in iteration order.
@@ -94,10 +99,12 @@ Tuple `PartialEq::eq`	When `eq` of each element type returns whether its `partia
 `Clone for slice::Iter<T>`, `Clone for Map<I, F>`, `Clone for FilterMap<I, F>`	The clone of a slice iterator is at the same position of the same slice. The clone of `Map` or `FilterMap` holds the clone of its iterator and the clone of its function.
 `Default for Vec<T>`	Returns an empty vector.
 `Vec::truncate`	Keeps the first n elements.
+`size_of::<T>()`	Returns the size in bytes of the Rust type, including its alignment padding. Equivalently, the byte stride of array elements of that type.
+`Vec<u8>::capacity`	Returns how many bytes fit without reallocating. This is at least the length and at most `isize::MAX`.
 `Vec::clear`	Removes every element; the vector is empty when the call returns.
 `Vec::pop`	Returns `None` for an empty vector and leaves it empty; otherwise removes the last element and returns `Some` of it, and the other elements are unchanged.
 `Vec::as_mut_slice`	Returns a mutable slice of all elements of the vector in order; a write to an element through it changes only that element of the vector.
-`Vec::reserve_exact` on a vector of `u64` words	Does not panic when the requested capacity in bytes fits `isize`. When the call returns, the elements are unchanged.
+`Vec::reserve_exact` on vectors of `u64` or `u8`	Panics if the new capacity exceeds `isize::MAX` bytes. A normal return preserves the elements and provides capacity for the current length plus the requested additional elements.
 `Extend<T> for Vec<T>`	When the call returns, the vector contains its original elements followed by the elements yielded by the iterator in order.
 `mem::take`	Returns the value and leaves the default value of the type in its place.
 `Default for HashMap<K, V, S>`	Constructs an empty map with the default hash builder of type S.
@@ -118,6 +125,10 @@ Tuple `PartialEq::eq`	When `eq` of each element type returns whether its `partia
 `str::bytes` (`Bytes::next`)	Yields the bytes of the string's UTF-8 encoding in order and then `None`.
 `From<&str> for Cow<str>`	Returns `Borrowed` with the same text.
 `ToOwned for str`, `From<&str> for String`, `From<&str> for Box<str>`, `String::into_boxed_str`	When the call returns, the result holds the same text.
+`String::capacity`	Returns the string capacity in bytes, which is at least the byte length.
 `String::len`	Returns the number of bytes in the string.
+`String::new`	Returns an empty string.
+`Deref for String`	Returns a shared str with the same UTF-8 bytes.
 `String::with_capacity`	When the call returns, the string is empty and its capacity is at least the requested number of bytes.
-`String::push_str`	When the call returns, the string contains its former text followed by the given string slice.
+`String::push_str`	On normal return, the string contains its former text followed by the given string slice.
+`String::reserve_exact`	Panics if the new capacity exceeds `isize::MAX` bytes. A normal return preserves the contents and provides capacity for the current byte length plus the requested additional bytes.

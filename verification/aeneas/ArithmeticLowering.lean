@@ -53,7 +53,7 @@ theorem place_eq (s : Lower) (e : Expr) (destination : Option U32)
     simp [Std.uncurry_apply_pair, Std.bind_ok]
 
 theorem operand_eq (s : Lower) (e : Expr) :
-    Lower.operand s e = Lower.lower_expr s e none := by rw [Lower.operand]
+    Lower.operand s e = Lower.lower_expr s e e.kind none := by rw [Lower.operand]
 
 inductive Lowered : Expr → Option U32 → Lower → Operand → Lower → Prop where
   | number {e : Expr} {n copied : Number} {s t : Lower} {dest next registers index : U32}
@@ -86,7 +86,7 @@ inductive Lowered : Expr → Option U32 → Lower → Operand → Lower → Prop
       Lowered e destination s (.Temp dest) w
 
 theorem lowering {e : Expr} {destination : Option U32} {s t : Lower} {out : Operand}
-    (plan : Lowered e destination s out t) : Lower.lower_expr s e destination = .ok (out, t) := by
+    (plan : Lowered e destination s out t) : Lower.lower_expr s e e.kind destination = .ok (out, t) := by
   induction plan with
   | @number e n copied s t dest next registers index destination constants kind alloc clone constant leaf =>
     rw [Lower.lower_expr, ← withReserve, alloc]
@@ -227,11 +227,13 @@ def initial (e : Expr) (op : LinearArithmeticExtract.eval.linear.Operation) : Lo
       calls := alloc.vec.Vec.new _
       functions := alloc.vec.Vec.new _
       indexes := alloc.vec.Vec.new _
+      row_names := alloc.vec.Vec.new _
       filters := alloc.vec.Vec.new _
       iterations := alloc.vec.Vec.new _
       registers := 0#u32
       origin := ⟨e.span, op⟩
     }
+    brackets := (alloc.vec.Vec.new _).deref
     scopes := alloc.vec.Vec.new _
     bodies := alloc.vec.Vec.new _
     next := 0#u32
@@ -261,12 +263,14 @@ theorem lower_root {e : Expr} {op : LinearArithmeticExtract.eval.linear.Operatio
     (plan : Lowered e (some 0#u32) (start e op) out s)
     (finish : Lower.emit s e (.Finish 0#u32) = .ok (pc, t))
     (complete : t.bodies = alloc.vec.Vec.new _) :
-    LinearArithmeticExtract.eval.linear.LinearProgram.lower e = .ok { t.program with registers := t.registers } := by
+    LinearArithmeticExtract.eval.linear.LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ =
+      .ok { t.program with registers := t.registers } := by
   have reserved : Lower.allocate (initial e op) 1#u32 = .ok (0#u32, start e op) := by
     simp [Lower.allocate, initial, start, lift, Std.bind_ok,
       show (0#u32 + 1#u32 : Result U32) = .ok 1#u32 from rfl, core.cmp.impls.OrdU32.max]
   have lower := lowering plan
-  unfold LinearArithmeticExtract.eval.linear.LinearProgram.lower
+  have original : Expr.mk e.span e.kind e.height = e := by cases e; rfl
+  simp only [LinearArithmeticExtract.eval.linear.LinearProgram.lower, original]
   change (do
     let (o, lower) ← Lower.operation (initial e (.Static (toStr ""))) e
     let (result, first) ← Lower.allocate { lower with program := { lower.program with origin :=

@@ -17,7 +17,8 @@
       "Feelite.ModeRuns.select"
     ],
     "Feelite.ModeLayout.append": [
-      "StackExtract.iteration.iteration_output.Size.check_value",
+      "StackExtract.value.ValueLayout.push",
+      "StackExtract.value.ValueLayout.check_depth",
       "Feelite.ModeLayout.Matches",
       "Feelite.ModeLayout.add"
     ],
@@ -26,6 +27,14 @@
       "Feelite.IteratorItems.Yields",
       "Feelite.ModeReader.unpack",
       "Feelite.ModeRuns.runs"
+    ],
+    "Feelite.HostWarningMemory.charge_value": [
+      "Feelite.HostWarningMemory.charge"
+    ],
+    "Feelite.HostWarningMemory.retained": [
+      "Feelite.HostWarningMemory.charge",
+      "Feelite.HostWarningMemory.retain",
+      "Feelite.ModeLayout.memoryDiagnostic"
     ]
   },
   "kinds": {
@@ -54,7 +63,11 @@
       "StackExtract.core.slice.Slice.split_first",
       "RootCall.core.slice.iter.Iter.Insts.CoreCloneClone.clone",
       "feelite.alloc.rcs.arc.Arc.Insts.CoreCloneClone.clone",
-      "feelite.alloc.slice.Slice.sort_by"
+      "feelite.alloc.slice.Slice.sort_by",
+      "StackExtract.core.mem.size_of",
+      "StackExtract.core.iter.traits.iterator.Iterator.filter.default",
+      "StackExtract.core.iter.adapters.filter.Filter",
+      "StackExtract.core.iter.adapters.filter.Filter.Insts.CoreIterTraitsIteratorIterator.next"
     ],
     "def": [
       "Aeneas.Std.core.option.Option.expect",
@@ -71,10 +84,8 @@
       "Feelite.MedianReader.Sorts",
       "Feelite.ModeBoundary.ResultOf",
       "Feelite.ModeBoundary.SelectedCloneReturns",
-      "Feelite.ModeBoundary.overflow",
       "Feelite.ModeLayout.Matches",
       "Feelite.ModeLayout.add",
-      "Feelite.ModeLayout.capacity",
       "Feelite.ModeLayout.child",
       "Feelite.ModeLayout.error",
       "Feelite.ModeLayout.height",
@@ -95,7 +106,6 @@
       "Feelite.ModeRuns.same",
       "Feelite.ModeRuns.select",
       "Feelite.RankDispatch.New",
-      "Feelite.RankDispatch.empty",
       "Feelite.RankDispatch.mostFrequent",
       "Feelite.RestatementView.CloneReturns",
       "Feelite.RestatementView.IsNarrow",
@@ -131,9 +141,6 @@
       "StackExtract.eval.builtin_aggregate.inputs",
       "StackExtract.eval.builtin_aggregate.median_pair",
       "StackExtract.eval.builtin_aggregate.mode",
-      "StackExtract.eval.builtin_aggregate.mode.closure.Insts.CoreOpsFunctionFnMutTuplePairShared3NumberUsizeUsize.call_mut",
-      "StackExtract.eval.builtin_aggregate.mode.closure_1.Insts.CoreOpsFunctionFnOnceTupleSizeLimitEvaluationFailure.call_once",
-      "StackExtract.eval.builtin_aggregate.mode_next",
       "StackExtract.eval.builtin_aggregate.number_extremum",
       "StackExtract.eval.builtin_aggregate.number_extremum_next",
       "StackExtract.eval.builtin_aggregate.number_references",
@@ -152,12 +159,11 @@
       "StackExtract.eval.builtin_binding.call_items",
       "StackExtract.eval.builtin_binding.kinds_mismatch",
       "StackExtract.eval.builtin_binding.list_required",
-      "StackExtract.eval.builtin_binding.refused_items",
+      "StackExtract.eval.builtin_binding.item_type_error",
+      "StackExtract.eval.builtin_aggregate.inputs.closure_1.Insts.CoreOpsFunctionFnTupleResultOptionBoundAggregateEvaluationFailure.call",
       "StackExtract.eval.builtin_binding.unwrap_refused",
       "StackExtract.eval.builtin_binding.unwrapped_kinds",
       "StackExtract.eval.builtin_binding.validate_call",
-      "StackExtract.eval.builtin_collection.failure",
-      "StackExtract.eval.collection_size_limit",
       "StackExtract.eval.eval_builtin_values",
       "StackExtract.feelite_decnum.DecimalScale.get",
       "StackExtract.feelite_decnum.fixed_division.mean_quotient.calculate",
@@ -167,10 +173,6 @@
       "StackExtract.ProductExtraction.fixed_exact.product.fixed_product_loop",
       "StackExtract.ProductExtraction.fixed_exact.product.fixed_product_loop.body",
       "StackExtract.feelite_decnum.wide.mean.store_sum",
-      "StackExtract.iteration.iteration_output.Size.check_child_layout",
-      "StackExtract.iteration.iteration_output.Size.check_value",
-      "StackExtract.iteration.iteration_output.Size.collection_layout",
-      "StackExtract.iteration.iteration_output.Size.new",
       "StackExtract.syntax.names.NumericAggregate.Insts.CoreCmpPartialEqNumericAggregate.eq",
       "StackExtract.value.Collection.as_slice",
       "StackExtract.value.Collection.layout",
@@ -183,13 +185,10 @@
       "StackExtract.value.LayoutUse.scalar",
       "StackExtract.value.Value.Number.constructor",
       "StackExtract.value.Value.kind",
-      "StackExtract.value.ValueLayout.check_size",
       "StackExtract.value.ValueLayout.child_size",
       "StackExtract.value.ValueLayout.empty",
-      "StackExtract.value.ValueLayout.push_checked",
       "StackExtract.value.ValueLayout.push_sized",
       "StackExtract.value.ValueLayout.scalar",
-      "StackExtract.value.ValueLayout.with_child_size",
       "feelite.eval.builtin_aggregate.aggregate_sort.sort",
       "feelite.eval.builtin_aggregate.aggregate_sort.sort.closure.Insts.CoreOpsFunctionFnMutPairShared4Shared2NumberShared5Shared3NumberOrdering",
       "feelite.eval.builtin_aggregate.aggregate_sort.sort.closure.Insts.CoreOpsFunctionFnMutPairShared4Shared2NumberShared5Shared3NumberOrdering.call_mut",
@@ -201,7 +200,23 @@
       "feelite.number.Number.exact_operand",
       "feelite.number.Number.exact_operand_ref",
       "feelite_decnum.fixed_division.mean_quotient.calculate",
-      "feelite_decnum.wide.mean.store_sum"
+      "feelite_decnum.wide.mean.store_sum",
+      "Feelite.ModeBoundary.FilterItems",
+      "Feelite.ModeBoundary.MapItems",
+      "Feelite.ModeBoundary.ListIter",
+      "Feelite.ModeLayout.memoryDiagnostic",
+      "StackExtract.eval.state.Evaluation.list",
+      "StackExtract.eval.state.Evaluation.list_loop",
+      "StackExtract.eval.state.Evaluation.list_loop.body",
+      "StackExtract.eval.state.Evaluation.list_from",
+      "StackExtract.eval.state.Evaluation.spend_memory",
+      "StackExtract.value.ValueLayout.push",
+      "StackExtract.value.ValueLayout.check_depth",
+      "StackExtract.eval.builtin_aggregate.mode.closure_1.Insts.CoreOpsFunctionFnMutTupleShared7PairShared5NumberUsizeBool.call_mut",
+      "StackExtract.eval.builtin_aggregate.mode.closure_2.Insts.CoreOpsFunctionFnMutTuplePairShared5NumberUsizeValue.call_mut",
+      "Feelite.HostWarningMemory.charge",
+      "Feelite.HostWarningMemory.retain",
+      "Feelite.HostWarningMemory.Checks.retained"
     ],
     "inductive": [
       "Feelite.ModeBoundary.Library",
@@ -216,12 +231,15 @@
       "Feelite.ModeReader.compareValues",
       "Feelite.ModeReader.frequency",
       "Feelite.ModeRuns.correct",
-      "Feelite.NumberStorageProof.run_map",
       "Feelite.RankDispatch.modeSelection",
       "Feelite.RankDispatch.modes",
       "Feelite.SumDispatch.route",
       "Feelite.SumReader.read",
-      "_private.ModeReader.0.Feelite.ModeReader.prefixEnds"
+      "_private.ModeReader.0.Feelite.ModeReader.prefixEnds",
+      "Feelite.ModeLayout.memory_admitted",
+      "Feelite.ModeLayout.list_backing_refused",
+      "Feelite.ModeLayout.list_rows_refused",
+      "Feelite.ModeLayout.memory_refused"
     ]
   },
   "premises": {},
@@ -229,12 +247,15 @@
     "Feelite.ModeBoundary.delivered": "Feelite.ModeBoundary.Checks.delivered",
     "Feelite.ModeBoundary.result": "Feelite.ModeBoundary.Checks.result",
     "Feelite.ModeLayout.append": "Feelite.ModeLayout.Checks.append",
-    "Feelite.ModeReader.scanned": "Feelite.ModeReader.Checks.scanned"
+    "Feelite.ModeReader.scanned": "Feelite.ModeReader.Checks.scanned",
+    "Feelite.HostWarningMemory.retained": "Feelite.HostWarningMemory.Checks.retained"
   },
   "targets": [
     "Feelite.ModeBoundary.delivered",
     "Feelite.ModeBoundary.result",
     "Feelite.ModeLayout.append",
-    "Feelite.ModeReader.scanned"
+    "Feelite.ModeReader.scanned",
+    "Feelite.HostWarningMemory.charge_value",
+    "Feelite.HostWarningMemory.retained"
   ]
 }

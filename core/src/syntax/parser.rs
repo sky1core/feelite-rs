@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 mod entry;
+pub(super) mod prefix;
+
+pub(crate) use prefix::PrefixReader;
 
 use super::{ast::*, forms::NamedForms, names::*, token::*};
 use crate::{
@@ -200,29 +203,20 @@ struct Parser<'a> {
     declarations: &'a [Arc<str>],
     shapes: &'a [crate::Shape],
     callbacks: &'a [crate::host_callbacks::ValidHostFunction],
-    filter_items: FilterItems,
+    brackets: Vec<Bracket>,
+    open_brackets: Vec<OpenBracket>,
+    extent: ParseExtent,
 }
 
-#[derive(Clone, Copy)]
-enum FilterItems {
-    Outside,
-    Single { used: bool, depth: usize },
-    Nested,
+enum ParseExtent {
+    Whole,
+    Prefix,
 }
 
-impl FilterItems {
-    fn enter(&mut self, depth: usize) -> Self {
-        let previous = *self;
-        *self = match previous {
-            Self::Outside => Self::Single { used: false, depth },
-            Self::Single { .. } | Self::Nested => Self::Nested,
-        };
-        previous
-    }
-
-    fn used(self) -> bool {
-        matches!(self, Self::Single { used: true, .. })
-    }
+struct OpenBracket {
+    id: BracketId,
+    free_name: Option<Span>,
+    shape_error: Option<Diagnostic>,
 }
 
 impl<'a> Parser<'a> {
@@ -682,15 +676,6 @@ impl<'a> Parser<'a> {
         ) {
             self.reject_reference_suffix(boundary)?;
         }
-        if matches!(
-            entry,
-            Some(ReferenceName::Excluded(
-                BareReferenceRestriction::RequiresDefinition
-            ))
-        ) && let Some(item) = self.filter_item_reference(span)?
-        {
-            return Ok(ReferenceAction::Finished(item));
-        }
         if matches!(boundary.kind, TokenKind::Word(_))
             && let Some(MultiwordName {
                 span: full,
@@ -709,6 +694,9 @@ impl<'a> Parser<'a> {
 
         let called = matches!(boundary.kind, TokenKind::Open);
         if let Some(entry) = entry {
+            if !called && !self.open_brackets.is_empty() {
+                return self.bracket_reference(name, span, 0, NameFallback::Function);
+            }
             return entry.reference(span, called);
         }
         self.resolve_plain_reference(name, span, called)
@@ -722,22 +710,70 @@ impl<'a> Parser<'a> {
         }
     }
 
-    fn filter_item_reference(&mut self, span: Span) -> Result<Option<Expr>, Diagnostic> {
-        match &mut self.filter_items {
-            FilterItems::Outside => Ok(None),
-            FilterItems::Single { used, depth } => {
-                *used = true;
-                Ok(Some(Self::leaf(
-                    span,
-                    ExprKind::Local(self.scopes.len() - *depth, 0),
-                )))
-            }
-            FilterItems::Nested => Err(Diagnostic::new(
-                span,
-                "SUBSET_UNSUPPORTED",
-                "implicit item is ambiguous inside nested filters",
-            )),
+    fn value_reference(
+        &mut self,
+        name: &str,
+        expr: Expr,
+        depth: usize,
+    ) -> Result<ReferenceAction, Diagnostic> {
+        if let Some(open) = self.open_brackets.last()
+            && depth < self.brackets[open.id].depth
+        {
+            return self.bracket_reference(
+                name,
+                expr.span,
+                depth,
+                NameFallback::Definition(Box::new(expr)),
+            );
         }
+        Ok(ReferenceAction::Finished(expr))
+    }
+
+    fn bracket_reference(
+        &mut self,
+        name: &str,
+        span: Span,
+        definition_depth: usize,
+        fallback: NameFallback,
+    ) -> Result<ReferenceAction, Diagnostic> {
+        let open = self.open_brackets.last_mut().expect("open bracket");
+        let id = open.id;
+        let bracket = &mut self.brackets[id];
+        if name == "item" {
+            if bracket.parent.is_some() {
+                return Err(unsupported(
+                    span,
+                    "implicit item is ambiguous inside nested filters",
+                ));
+            }
+            bracket.item.get_or_insert(span);
+            return Ok(ReferenceAction::Finished(Self::leaf(
+                span,
+                ExprKind::Local(self.scopes.len() - bracket.depth, 0),
+            )));
+        }
+
+        if !matches!(fallback, NameFallback::Definition(_)) {
+            open.free_name.get_or_insert(span);
+        }
+        let mut candidate = Some(id);
+        while let Some(id) = candidate {
+            let bracket = &mut self.brackets[id];
+            if bracket.depth <= definition_depth {
+                break;
+            }
+            bracket.reads_row = true;
+            candidate = bracket.parent;
+        }
+        Ok(ReferenceAction::Finished(Self::leaf(
+            span,
+            ExprKind::RowName(RowName {
+                name: Arc::from(name),
+                bracket: id,
+                definition_depth,
+                fallback,
+            }),
+        )))
     }
 
     fn resolve_plain_reference(
@@ -757,6 +793,9 @@ impl<'a> Parser<'a> {
         }
         if let Some((up, binding)) = local {
             if binding.function.is_some() && !called {
+                if !self.open_brackets.is_empty() {
+                    return self.bracket_reference(name, span, 0, NameFallback::Function);
+                }
                 return Err(BareReferenceRestriction::RequiresCall.diagnostic(span));
             }
             if binding.function.is_none() && called {
@@ -766,14 +805,17 @@ impl<'a> Parser<'a> {
                 ));
             }
 
-            return Ok(if let Some(function) = binding.function {
-                ReferenceAction::Invocation(Callee {
+            if let Some(function) = binding.function {
+                return Ok(ReferenceAction::Invocation(Callee {
                     span,
                     kind: CalleeKind::Function(function),
-                })
-            } else {
-                ReferenceAction::Finished(Self::leaf(span, ExprKind::Local(up, binding.slot)))
-            });
+                }));
+            }
+            return self.value_reference(
+                name,
+                Self::leaf(span, ExprKind::Local(up, binding.slot)),
+                self.scopes.len() - up,
+            );
         }
         if let Ok(slot) = find_ordered_name(self.declarations.len(), |index| {
             self.declarations[index].as_ref().cmp(name)
@@ -785,15 +827,22 @@ impl<'a> Parser<'a> {
                 ));
             }
 
-            return Ok(ReferenceAction::Finished(Self::leaf(
-                span,
-                ExprKind::Host(slot, Arc::clone(&self.declarations[slot])),
-            )));
+            return self.value_reference(
+                name,
+                Self::leaf(
+                    span,
+                    ExprKind::Host(slot, Arc::clone(&self.declarations[slot])),
+                ),
+                0,
+            );
         }
         if let Ok(slot) = find_ordered_name(self.callbacks.len(), |index| {
             self.callbacks[index].name.as_ref().cmp(name)
         }) {
             if !called {
+                if !self.open_brackets.is_empty() {
+                    return self.bracket_reference(name, span, 0, NameFallback::Function);
+                }
                 return Err(BareReferenceRestriction::RequiresCall.diagnostic(span));
             }
             return Ok(ReferenceAction::Invocation(Callee {
@@ -801,12 +850,13 @@ impl<'a> Parser<'a> {
                 kind: CalleeKind::Host(slot),
             }));
         }
-        let (rejected, message) = self
-            .bare_name_call_suffix()
-            .map_or((span, "bare names require a visible definition"), |last| {
-                (span.join(last), MULTIWORD_PRIMARY)
-            });
-        Err(Diagnostic::new(rejected, "SUBSET_UNSUPPORTED", message))
+        if let Some(last) = self.bare_name_call_suffix() {
+            return Err(unsupported(span.join(last), MULTIWORD_PRIMARY));
+        }
+        if !called && !self.open_brackets.is_empty() {
+            return self.bracket_reference(name, span, 0, NameFallback::Missing);
+        }
+        Err(unsupported(span, "bare names require a visible definition"))
     }
 
     fn atom(&mut self) -> Result<Expr, Diagnostic> {
@@ -839,6 +889,17 @@ impl<'a> Parser<'a> {
         }
     }
 
+    fn at_outer_prefix(&self) -> bool {
+        matches!(
+            self,
+            Self {
+                extent: ParseExtent::Prefix,
+                expression_stop: None,
+                ..
+            }
+        )
+    }
+
     fn tail_action(&mut self, precedence: u8) -> Result<TailAction, Diagnostic> {
         let token = self.current();
         let infix = |operator, binding| {
@@ -862,7 +923,13 @@ impl<'a> Parser<'a> {
             TokenKind::Word("then" | "else" | "return" | "satisfies" | "between") => {
                 TailAction::Stop
             }
-            TokenKind::Word(s) if keyword(s) => return Err(self.unexpected_token(token)),
+            TokenKind::Word(s) if keyword(s) => {
+                if self.at_outer_prefix() {
+                    TailAction::Stop
+                } else {
+                    return Err(self.unexpected_token(token));
+                }
+            }
             _ => TailAction::Stop,
         })
     }
@@ -914,7 +981,7 @@ impl<'a> Parser<'a> {
         }
         if let Some(current) = shape {
             use crate::host_shapes::ShapeMemberError;
-            shape = current.member(key).map_err(|error| match error {
+            shape = match current.member(key).map_err(|error| match error {
                 ShapeMemberError::Scalar => Diagnostic::new(
                     name.span,
                     "TYPE_MISMATCH",
@@ -925,7 +992,16 @@ impl<'a> Parser<'a> {
                     "MISSING_FIELD",
                     "the declared context shape has no field with this name",
                 ),
-            })?;
+            }) {
+                Ok(shape) => shape,
+                Err(error) => {
+                    let Some(bracket) = self.open_brackets.last_mut() else {
+                        return Err(error);
+                    };
+                    bracket.shape_error.get_or_insert(error);
+                    None
+                }
+            };
         }
         if let ExprKind::Context(entries) = &left.kind
             && entries.iter().any(|entry| {
@@ -934,8 +1010,9 @@ impl<'a> Parser<'a> {
         {
             return Err(FunctionRestriction::ReturnedDeclaration.diagnostic(name.span));
         }
-        if matches!(self.current().kind, TokenKind::Word(word) if !keyword(word) || matches!(word, "true" | "false" | "null"))
-            || matches!(self.current().kind, TokenKind::Number(_))
+        if (matches!(self.current().kind, TokenKind::Word(word) if !keyword(word) || matches!(word, "true" | "false" | "null"))
+            || matches!(self.current().kind, TokenKind::Number(_)))
+            && !self.at_outer_prefix()
         {
             let token = self.current();
             return Err(self.unexpected_token(token));
@@ -994,86 +1071,94 @@ impl<'a> Parser<'a> {
         }
         let source_type = source_type.ok_or_else(|| excluded(span))?;
 
-        if matches!(suffix.kind, TokenKind::Number(_))
-            || matches!(suffix.kind, TokenKind::Word(word) if !keyword(word) || matches!(word,"true" | "false" | "null"))
+        if !self.at_outer_prefix()
+            && (matches!(suffix.kind, TokenKind::Number(_))
+                || matches!(suffix.kind, TokenKind::Word(word) if !keyword(word) || matches!(word,"true" | "false" | "null")))
         {
             return Err(excluded(span));
         }
         Ok((source_type, self.bump().span))
     }
 
-    fn boolean_form(mut expression: &Expr) -> bool {
-        let mut pending = Vec::new();
-        let mut boolean = true;
-        loop {
-            let leaf = match &expression.kind {
-                ExprKind::Boolean(_)
-                | ExprKind::Conversion(Conversion::Scalar(ScalarConversion::Not), _)
-                | ExprKind::Membership(..)
-                | ExprKind::Instance(..)
-                | ExprKind::Iteration(IterationKind::Some | IterationKind::Every, _, _)
-                | ExprKind::Binary(Op::Eq | Op::Ne | Op::Lt | Op::Le | Op::Gt | Op::Ge, _, _) => {
-                    true
-                }
-                ExprKind::Builtin(operation, _) => matches!(
-                    operation,
-                    Builtin::Regular(RegularBuiltin::Collection(
-                        CollectionBuiltin::CollectionRelation(
-                            CollectionRelation::Contains | CollectionRelation::Is
-                        ) | CollectionBuiltin::String(
-                            StringBuiltin::Contains
-                                | StringBuiltin::StartsWith
-                                | StringBuiltin::EndsWith
-                        ) | CollectionBuiltin::Regex(RegexBuiltin::Matches)
-                            | CollectionBuiltin::Relation(_)
-                    )) | Builtin::Regular(RegularBuiltin::Scalar(
-                        ScalarBuiltin::Odd | ScalarBuiltin::Even
-                    )) | Builtin::BooleanList(_)
-                ),
-                ExprKind::Logical(_, left, right) => {
-                    pending.push(right.as_ref());
-                    expression = left;
-                    continue;
-                }
-                _ => false,
-            };
-            boolean &= leaf;
-            let Some(next) = pending.pop() else {
-                return boolean;
-            };
-            expression = next;
+    fn boolean_form(expression: &Expr) -> bool {
+        match &expression.kind {
+            ExprKind::Logical(..)
+            | ExprKind::Boolean(_)
+            | ExprKind::Conversion(Conversion::Scalar(ScalarConversion::Not), _)
+            | ExprKind::Membership(..)
+            | ExprKind::Instance(..)
+            | ExprKind::Iteration(IterationKind::Some | IterationKind::Every, _, _)
+            | ExprKind::Binary(Op::Eq | Op::Ne | Op::Lt | Op::Le | Op::Gt | Op::Ge, _, _) => true,
+            ExprKind::Builtin(operation, _) => matches!(
+                operation,
+                Builtin::Regular(RegularBuiltin::Collection(
+                    CollectionBuiltin::CollectionRelation(
+                        CollectionRelation::Contains | CollectionRelation::Is
+                    ) | CollectionBuiltin::String(
+                        StringBuiltin::Contains
+                            | StringBuiltin::StartsWith
+                            | StringBuiltin::EndsWith
+                    ) | CollectionBuiltin::Regex(RegexBuiltin::Matches)
+                        | CollectionBuiltin::Relation(_)
+                )) | Builtin::Regular(RegularBuiltin::Scalar(
+                    ScalarBuiltin::Odd | ScalarBuiltin::Even
+                )) | Builtin::BooleanList(_)
+            ),
+            _ => false,
         }
     }
 
-    fn finish_filter(
-        &mut self,
-        receiver: Box<Expr>,
-        selector: Expr,
-        uses_item: bool,
-    ) -> Result<Expr, Diagnostic> {
+    fn enter_bracket(&mut self) {
+        self.push_scope(LocalScope::default());
+        let id = self.brackets.len();
+        self.brackets.push(Bracket {
+            parent: self.open_brackets.last().map(|bracket| bracket.id),
+            depth: self.scopes.len(),
+            mode: FilterMode::Index,
+            item: None,
+            reads_row: false,
+        });
+        self.open_brackets.push(OpenBracket {
+            id,
+            free_name: None,
+            shape_error: None,
+        });
+    }
+
+    fn finish_filter(&mut self, receiver: Box<Expr>, selector: Expr) -> Result<Expr, Diagnostic> {
         if !matches!(self.current().kind, TokenKind::CloseList) {
             return Err(self.unexpected_token(self.current()));
         }
         let span = receiver.span.join(self.bump().span);
-
-        if !uses_item && Self::boolean_form(&selector) {
+        self.scopes.pop();
+        let open = self.open_brackets.pop().expect("open bracket");
+        let bracket = &mut self.brackets[open.id];
+        let explicit_condition = bracket.item.is_some() || Self::boolean_form(&selector);
+        if !explicit_condition
+            && bracket.parent.is_some()
+            && let Some(span) = open.free_name
+        {
             return Err(unsupported(
-                selector.span,
-                "a filter condition must use item",
+                span,
+                "a bare name is ambiguous in a nested filter selector; compare the field explicitly (e.g. active = true)",
             ));
         }
+        if explicit_condition || open.free_name.is_some() {
+            bracket.mode = FilterMode::Predicate;
+        } else if let Some(error) = open.shape_error {
+            if let Some(parent) = self.open_brackets.last_mut() {
+                parent.shape_error.get_or_insert(error);
+            } else {
+                return Err(error);
+            }
+        }
+
         let height = receiver.height.max(selector.height) + 1;
-        let mode = if uses_item {
-            FilterMode::Predicate
-        } else {
-            FilterMode::Index
-        };
-        let node = self.finish_node(
+        self.finish_node(
             span,
-            ExprKind::Filter(receiver, Box::new(selector), mode),
+            ExprKind::Filter(receiver, Box::new(selector), open.id),
             height,
-        )?;
-        Ok(node)
+        )
     }
 
     fn list_item(
@@ -1200,7 +1285,7 @@ pub(crate) fn parse_declared<'a>(
     declarations: &'a [Arc<str>],
     shapes: &'a [crate::Shape],
     callbacks: &'a [crate::host_callbacks::ValidHostFunction],
-) -> Result<Expr, Diagnostic> {
+) -> Result<ParsedTree, Diagnostic> {
     let mut parser = Parser {
         source,
         tokens,
@@ -1215,14 +1300,19 @@ pub(crate) fn parse_declared<'a>(
         declarations,
         shapes,
         callbacks,
-        filter_items: FilterItems::Outside,
+        brackets: Vec::new(),
+        open_brackets: Vec::new(),
+        extent: ParseExtent::Whole,
     };
     let root = parser.expression()?;
     let stop = parser.current();
     if !matches!(stop.kind, TokenKind::Eof) {
         return Err(parser.unexpected_token(stop));
     }
-    Ok(root)
+    Ok(ParsedTree {
+        root,
+        brackets: parser.brackets,
+    })
 }
 
 #[cfg(all(kani, extended_numeric_checks))]
@@ -1306,7 +1396,9 @@ mod comparison_bindings_kani {
             declarations,
             shapes,
             callbacks: &[],
-            filter_items: FilterItems::Outside,
+            brackets: Vec::new(),
+            open_brackets: Vec::new(),
+            extent: ParseExtent::Whole,
         }
     }
 

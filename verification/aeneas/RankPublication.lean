@@ -90,7 +90,7 @@ theorem validated : Checks.validated := by
         simp only [PublicationExtract.value.Value.numeric_domain, read, Std.bind_ok,
           h, project.1, project.2, error, List.findSome?_cons, List.findSome?_nil]
     case List c =>
-      have cache := contains.2.2.2.2.2.2.2.2
+      have cache := contains.2.2.2.2.2.2.2
       simp only [PublicationExtract.value.Value.numeric_domain, BinaryExtract.value.Collection.layout,
         backing c, Std.bind_ok, cache]
   rw [validate, cached, Std.bind_ok]

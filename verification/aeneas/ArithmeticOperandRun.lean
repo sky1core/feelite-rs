@@ -65,7 +65,7 @@ theorem copy_operand_step {schedule program mark destination} (cursor : Cursor)
     have write := write_register m dest (.Number n) base fits
     dsimp only [m] at read write
     simpa only [Std.bind_ok, Std.uncurry_apply_pair, read, consumed, write] using entered
-  exact ⟨next, .advance done debited (.empty next), rfl, nextPc,
+  exact ⟨next, .advance done debited nextPc (.empty next), rfl, nextPc,
     (advance_frame cursor.machine pc mark destination).then (write_frame m mark dest destination (.Number n) uses.1),
     update_self m dest (.Number n) fits⟩
 
@@ -100,8 +100,10 @@ theorem binary_operands_step {schedule program mark destination} (cursor : Curso
       next.machine.pc.val = cursor.machine.pc.val + 1 ∧
       RegisterFrame mark destination cursor.machine next.machine ∧
       next.machine.registers.val[dest.val]? = some (.Number n)) ∧
-    (¬Fits 76 total → atLoop schedule program cursor =
-      .ok (.Err (PowerDiagnostics.overflow site.span (operatorName op)), cursor.state)) := by
+    (¬Fits 76 total → ∃ (afterRead : Machine) (remaining : LinearArithmeticExtract.eval.state.StepBudget),
+      remaining.remaining.val + 1 = cursor.budget.remaining.val ∧
+      scheduleStep schedule program cursor =
+        .ok (.Err (PowerDiagnostics.overflow site.span (operatorName op)), cursor.state, afterRead, remaining)) := by
   obtain ⟨pc, advanced, nextPc⟩ := increment cursor.machine.pc pcRoom
   let m := { cursor.machine with pc }
   have stepped := Instructions.step_binary (schedule cursor.machine.pc) cursor.state program
@@ -150,17 +152,20 @@ theorem binary_operands_step {schedule program mark destination} (cursor : Curso
     dsimp only [reads, m] at write
     have done : scheduleStep schedule program cursor = .ok (.Ok .Continue, next.state, next.machine, next.budget) := by
       simpa only [computed, write, bind_tc_ok, Std.bind_ok, Std.uncurry_apply_pair] using entered
-    exact ⟨n, next, held, canonical, .advance done debited (.empty next),
-      preserved, by change reads.pc.val = _; rw [samePc]; exact nextPc,
+    have position : next.machine.pc.val = cursor.machine.pc.val + 1 := by
+      change reads.pc.val = _
+      rw [samePc]
+      exact nextPc
+    exact ⟨n, next, held, canonical, .advance done debited position (.empty next),
+      preserved, position,
       (((advance_frame cursor.machine pc mark destination).then (read_frame m mark destination left uses.2.1)).then
         (read_frame (consumed m left) mark destination right uses.2.2)).then
           (write_frame reads mark dest destination (.Number n) uses.1),
       update_self reads dest (.Number n) (by rw [capacity]; exact fits)⟩
   · intro outside
     have refused := computations.2 outside
-    exact failed_after (.empty cursor)
-      (afterRead := reads) (remaining := remaining)
-      (by simpa only [refused, Std.bind_ok, Std.uncurry_apply_pair] using entered)
+    exact ⟨reads, remaining, debited,
+      by simpa only [refused, Std.bind_ok, Std.uncurry_apply_pair] using entered⟩
 
 theorem negate_operand_step {schedule program mark destination} (cursor : Cursor)
     {dest : U32} {site : Site} {operand} {n : Number} {q : ℚ} {e : Expr}
@@ -215,9 +220,12 @@ theorem negate_operand_step {schedule program mark destination} (cursor : Cursor
   dsimp only [read, m] at write
   have done : scheduleStep schedule program cursor = .ok (.Ok .Continue, next.state, next.machine, next.budget) := by
     simpa only [computed, write, bind_tc_ok, Std.bind_ok, Std.uncurry_apply_pair] using entered
-  exact ⟨value, next, held, canonical, .advance done debited (.empty next),
-    ⟨slotsValid, by dsimp only [next]⟩,
-    by change read.pc.val = _; rw [consumed_pc]; exact nextPc,
+  have position : next.machine.pc.val = cursor.machine.pc.val + 1 := by
+    change read.pc.val = _
+    rw [consumed_pc]
+    exact nextPc
+  exact ⟨value, next, held, canonical, .advance done debited position (.empty next),
+    ⟨slotsValid, by dsimp only [next]⟩, position,
     ((advance_frame cursor.machine pc mark destination).then (read_frame m mark destination operand uses.2)).then
       (write_frame read mark dest destination (.Number value) uses.1),
     update_self read dest (.Number value) (by rw [capacity]; exact fits)⟩

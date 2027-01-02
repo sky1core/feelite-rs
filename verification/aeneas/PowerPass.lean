@@ -35,11 +35,11 @@ theorem pass (text : Text) (opt : OptionResult)
     {i : ℕ} {p : PowerPrecision} {event : Step} (test : Checked s (stops i))
     (run : LinkedPower.pass stops span ops (i, s.operations, p, s.wide_slots) = .ok event) :
     let body := operate_binary_loop.body span (toStr "**") ops s.input s.wide_slots s.context
-      s.callbacks s.automatic_scale s.division_mode s.operations s.warnings p
+      s.callbacks s.automatic_scale s.division_mode s.operations s.memory_remaining s.warnings p
     match event with
     | .cont (j, left, next, out) => j = i + 1 ∧ next.val = 2 * p.val ∧
         body = .ok (cont (s.input, out, s.context, s.callbacks, s.automatic_scale,
-          s.division_mode, left, s.warnings, next))
+          s.division_mode, left, s.memory_remaining, s.warnings, next))
     | .done ((e, left), out) => ∃ reply,
         body = .ok (done (reply, {s with operations := left, wide_slots := out})) ∧
         reports span (toStr "**") reply (ended e) := by

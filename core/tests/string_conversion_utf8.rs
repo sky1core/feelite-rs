@@ -16,7 +16,12 @@ fn public_string_preserves_complete_large_utf8() {
 // Rendering enforces the output byte limit even when each input string fits.
 #[test]
 fn public_string_refuses_utf8_output_over_the_cap() {
-    let env = Environment::new(["x"]).unwrap();
+    let env = Environment::new(["x"])
+        .unwrap()
+        .with_evaluation_limits(feelite::EvaluationLimits {
+            memory_bytes: 63_000,
+            ..Default::default()
+        });
     let program = env.compile("string(x)").unwrap();
     for (count, fits) in [(4_000, true), (4_400, false)] {
         let text = "a😀".repeat(count);

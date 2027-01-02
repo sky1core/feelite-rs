@@ -24,7 +24,11 @@ fn split_preserves_all_empty_items_for_cr_delimiters() {
             panic!("explicit CR control was refused: {pattern}");
         };
         let expected = format!("[{}]", vec!["\"\""; items].join(","));
-        assert_eq!(list.to_json().unwrap(), expected.as_bytes(), "{pattern}");
+        assert_eq!(
+            list.to_json(usize::MAX).unwrap(),
+            expected.as_bytes(),
+            "{pattern}"
+        );
     }
 }
 

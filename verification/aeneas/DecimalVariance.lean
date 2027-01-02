@@ -8,7 +8,7 @@ namespace Feelite.DecimalVariance
 open Aeneas Aeneas.Std
 open DivisionSpec (FixedExactDecimal exactValue decimalValue)
 open DivisionCorePremises (wordsValue)
-open MeanQuotientRunSpec (Divisor word)
+open SampleRatioCompose (Divisor divisorWord)
 open SampleVarianceMomentSpec (variance nonzero Basis Profile slot outputExp)
 open SumGroupsSpec (Converted)
 open DecimalStorage (Fits)
@@ -57,32 +57,47 @@ private theorem alignment (a : SampleRatioLeaves.Arithmetic) :
   exact MeanGrouping.alignment a.shared
 
 structure Encoded (xs : List FixedExactDecimal) (words : Slice U64)
-    (n : Divisor) (d : U64) (e : I128) : Prop where
+    (n : Divisor) (d : U128) (e : I128) : Prop where
   positive : 0 < d.val
   count : d.val = xs.length * (xs.length - 1)
-  wrap : core.num.nonzero.NonZero.new word d = .ok (some n)
-  get : core.num.nonzero.NonZero.get word n = .ok d
+  wrap : core.num.nonzero.NonZero.new divisorWord d = .ok (some n)
+  get : core.num.nonzero.NonZero.get divisorWord n = .ok d
   lower : -(2 ^ 64 : ℤ) ≤ e.val
   upper : wordsValue words.val ≠ 0 → e.val ≤ 152
   length : words.val.length * 128 ≤ Usize.max
   exact : decimalValue (wordsValue words.val) e.val = variance xs * d.val
 
 theorem encode (a : SampleRatioLeaves.Arithmetic)
-    (xs : List FixedExactDecimal) (two : 2 ≤ xs.length) (size : xs.length ≤ 2 ^ 20)
+    (xs : List FixedExactDecimal) (two : 2 ≤ xs.length) (size : xs.length ≤ Usize.max)
     (valid : ∀ x ∈ xs, Fits 76 (exactValue x)) :
     ∃ words n d e, Encoded xs words n d e := by
   have p := SampleRatioLeaves.premises a
   obtain ⟨ys, converted⟩ := SumGroups.convert SumGroups.padding (MeanGrouping.padding a.shared) xs
   obtain ⟨len, same⟩ := logical converted
-  obtain ⟨b, w, d, basis, profile, hd, count, _, _, enc, eq, _⟩ :=
-    SampleVarianceMoment.statement ⟨alignment a, p.prepare⟩ ys (by omega) (by omega)
+  have max : Usize.max ≤ U64.max := by
+    rcases Usize.bounds_eq with h | h
+    · rw [h, U32.max_eq, U64.max_eq]; decide
+    · rw [h]
+  have smallCount : ys.length < DivisionCorePremises.radix := by
+    have bound := size.trans max
+    rw [U64.max_eq] at bound
+    rw [DivisionCorePremises.radix]
+    omega
+  obtain ⟨b, basis⟩ := SampleVarianceMoment.basis ys
+  let contracts : SampleVarianceMomentSpec.Contracts := ⟨alignment a, p.prepare⟩
+  obtain ⟨w, profile⟩ := SampleVarianceMoment.profile contracts ys b basis
+  obtain ⟨exact, _, enc⟩ :=
+    SampleVarianceMoment.exact_encoding SampleVarianceMoment.pair_identity SampleVarianceMoment.fold_correct
+      SampleVarianceMoment.exact_moments SampleVarianceMoment.bounds SampleVarianceMoment.encoding
+      contracts ys b w profile smallCount
+  obtain ⟨d, hd, count⟩ := SampleVarianceMoment.denominator_wide ys.length (by omega) smallCount
   obtain ⟨small, high⟩ := measured converted valid basis profile
   have usize : 4294967295 ≤ Usize.max := by
     rcases Usize.bounds_eq with h | h
     · rw [h, U32.max_eq]
     · rw [h, U64.max_eq]; decide
   obtain ⟨words, value, short, _⟩ := enc (by unfold slot; omega)
-  obtain ⟨n, wrap, get⟩ := p.mean.nonzero.wrap d hd.ne'
+  obtain ⟨n, wrap, get⟩ := p.nonzero.wrap d hd.ne'
   let z := outputExp (wordsValue words.val) b
   have bound : -(2 ^ 64 : ℤ) ≤ z ∧ z ≤ 152 := by
     unfold z outputExp
@@ -94,7 +109,8 @@ theorem encode (a : SampleRatioLeaves.Arithmetic)
     by unfold slot at short; omega, ?_⟩
   rw [exponent]
   unfold z
-  rw [value, eq, same]
+  rw [value, exact.numerator, ← same, variance, ← count,
+    div_mul_cancel₀ _ (by exact_mod_cast hd.ne'), exact.pairwise]
 
 open SampleRatioScalingSpec (numerator denominator shift)
 theorem sample (arithmetic : SampleRatioLeaves.Arithmetic)
@@ -141,7 +157,8 @@ theorem overflow_pair (arithmetic : SampleRatioLeaves.Arithmetic) :
   have good : ∀ z ∈ [x, y], Fits 76 (exactValue z) := by
     simp only [List.forall_mem_cons, hx, hy]
     exact ⟨positive, negative, by simp⟩
-  refine ⟨x, y, hx, hy, good, encode arithmetic [x, y] (by simp) (by norm_num) good, ?_⟩
+  refine ⟨x, y, hx, hy, good, encode arithmetic [x, y] (by simp)
+    (by have := Usize.cMax_bound_concrete.1; simp; omega) good, ?_⟩
   intro words n d e encoded
   obtain ⟨hb, ratio, out, run, correct⟩ := sample arithmetic encoded 0#u8 (by decide)
   let a := numerator (wordsValue words.val) (shift e 0#u8)

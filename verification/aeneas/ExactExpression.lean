@@ -81,21 +81,29 @@ theorem visit {budget : StepBudget} {span : Span} {op : Str} {reply : Reply}
       simp only [Node, Bool.false_eq_true, ↓reduceIte, sub] at checked ⊢
       exact ⟨checked.1, refuse _ _ checked.1⟩
 
-def Run (s : Evaluation) (e : Expr) (o : Operation) (a b : Number)
-    (reply : Reply) (raw : Evaluated) (output : StackDelivery.Returned) : Prop :=
-  if reply then
-    (∀ n ∈ [a, b], IsNarrow n ∨ WideCopyValue) →
-      RestatementView.Run (RestatementView.NumberCloneReturns a ∧ RestatementView.NumberCloneReturns b)
-        raw (· = (.Err (.Runtime .Cancelled), s)) ∧
-      RestatementView.Run (RestatementView.NumberCloneReturns a ∧ RestatementView.NumberCloneReturns b)
-        output (· = .Err .Cancelled)
-  else
-    Delivered raw output s e o a b
+def Refused (s : Evaluation) (a b : Number) (failure : Failure)
+    (result : core.result.Result OutcomeCall.outcome.EvaluationOutcome feelite.outcome.RuntimeFailure)
+    (raw : Evaluated) (output : StackDelivery.Returned) : Prop :=
+  (∀ n ∈ [a, b], IsNarrow n ∨ WideCopyValue) →
+    RestatementView.Run (RestatementView.NumberCloneReturns a ∧ RestatementView.NumberCloneReturns b)
+      raw (· = (.Err failure, s)) ∧
+    RestatementView.Run (RestatementView.NumberCloneReturns a ∧ RestatementView.NumberCloneReturns b)
+      output (· = result)
 
-theorem narrow_cancelled (s : Evaluation) (e : Expr) (o : Operation) (a b : Number)
+def Run (s : Evaluation) (e : Expr) (o : Operation) (a b : Number)
+    (steps : Usize) (reply : Reply) (raw : Evaluated) (output : StackDelivery.Returned) : Prop :=
+  if reply then Refused s a b (.Runtime .Cancelled) (.Err .Cancelled) raw output
+  else
+    match Usize.checked_sub steps 1#usize with
+    | some _ => Delivered raw output s e o a b
+    | none =>
+      let d := limit e.span (operatorName o)
+      Refused s a b (.Failure d) (.Err (.Diagnostic d)) raw output
+
+theorem narrow_cancelled (s : Evaluation) (steps : Usize) (e : Expr) (o : Operation) (a b : Number)
     (raw : Evaluated) (output : StackDelivery.Returned)
     (left : IsNarrow a) (right : IsNarrow b)
-    (run : Run s e o a b true raw output) :
+    (run : Run s e o a b steps true raw output) :
     raw = .ok (.Err (.Runtime .Cancelled), s) ∧
       reports s.warnings output (.Runtime .Cancelled) := by
   have content : ∀ n ∈ [a, b], IsNarrow n ∨ WideCopyValue := by
@@ -106,7 +114,8 @@ theorem narrow_cancelled (s : Evaluation) (e : Expr) (o : Operation) (a b : Numb
     · exact .inl right
   have returns : RestatementView.NumberCloneReturns a ∧ RestatementView.NumberCloneReturns b := by
     cases a <;> cases b <;> simp_all [IsNarrow, RestatementView.NumberCloneReturns]
-  obtain ⟨rawRun, publishedRun⟩ := run content
+  have refused : Refused s a b (.Runtime .Cancelled) (.Err .Cancelled) raw output := run
+  obtain ⟨rawRun, publishedRun⟩ := refused content
   obtain ⟨r, ran⟩ := rawRun.2 returns
   obtain ⟨out, published⟩ := publishedRun.2 returns
   exact ⟨ran.trans (congrArg Result.ok (rawRun.1 r ran)),
@@ -116,72 +125,92 @@ def observations (reply : Reply) : Poll := fun _ => .ok reply
 
 def Checks.observed : Prop :=
   Calls → PowerDiagnostics.Text → Projection →
-  ∀ (s : Evaluation) (reply : Reply) (e l r : Expr)
+  ∀ (s : Evaluation) (steps : Usize) (reply : Reply) (e l r : Expr)
     (o : Operation) (a b : Number),
     e.kind = .Binary (symbol o) l r → l.kind = .Number a → r.kind = .Number b →
     let poll := observations reply
     (reply = false → NumberStorageSpec.ExactStoreContracts PublicClassificationPremises.Contracts) →
-    Run s e o a b reply
-      (do let program ← LinearProgram.lower e; evaluate.answer.observed poll s program)
-      (do let program ← LinearProgram.lower e; evaluate_host_aware_from_state.observed poll s program)
+    Run s e o a b steps reply
+      (do let program ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; evaluate.answer.observed poll s program steps)
+      (do let program ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; evaluate_host_aware_from_state.observed poll s program steps)
 
 def Checks.expression : Prop :=
   Calls → PowerDiagnostics.Text → Projection →
-  ∀ (s : Evaluation) (reply : Reply) (e l r : Expr)
+  ∀ (s : Evaluation) (steps : Usize) (reply : Reply) (e l r : Expr)
     (o : Operation) (a b : Number),
     EvaluationContext.is_cancelled s.context = .ok reply →
     e.kind = .Binary (symbol o) l r → l.kind = .Number a → r.kind = .Number b →
     (reply = false → NumberStorageSpec.ExactStoreContracts PublicClassificationPremises.Contracts) →
-    Run s e o a b reply
-      (do let program ← LinearProgram.lower e; evaluate.answer s program)
-      (do let program ← LinearProgram.lower e; evaluate_host_aware_from_state s program)
+    Run s e o a b steps reply
+      (do let program ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; evaluate.answer s program steps)
+      (do let program ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; evaluate_host_aware_from_state s program steps)
+
+private theorem refused_at_entry (poll : Poll) (s : Evaluation) (steps : Usize)
+    (e l r : Expr) (o : Operation) (a b : Number)
+    (root : e.kind = .Binary (symbol o) l r) (lhs : l.kind = .Number a) (rhs : r.kind = .Number b)
+    {failure : Failure} {out : core.result.Result OutcomeCall.outcome.EvaluationOutcome feelite.outcome.RuntimeFailure}
+    (stopped : enterAt poll (initialBudget steps) s.context (binarySite e.span (operatorName o))
+      (binaryProgram e.span (symbol o) (operatorName o) a b) = .ok (.Err failure, initialBudget steps))
+    (report_exact : ∀ delivery, reports s.warnings delivery failure → delivery = .ok out) :
+    Refused s a b failure out
+      (do let program ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; evaluate.answer.observed poll s program steps)
+      (do let program ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; evaluate_host_aware_from_state.observed poll s program steps) := by
+  intro content
+  have spelling : (symbol o).text = .ok (operatorName o) := by cases o <;> rfl
+  have liftRun {T : Type} (run : LinearProgram → Result T) (result : T)
+      (ready : ∀
+        (_left : LinearExactExtract.number.Number.Insts.CoreCloneClone.clone a = .ok a)
+        (_right : LinearExactExtract.number.Number.Insts.CoreCloneClone.clone b = .ok b),
+        run (binaryProgram e.span (symbol o) (operatorName o) a b) = .ok result) :
+      RestatementView.Run (RestatementView.NumberCloneReturns a ∧ RestatementView.NumberCloneReturns b)
+        (do let program ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; run program) (· = result) := by
+    have checked := run_with_literals e l r (symbol o) (operatorName o) a b root lhs rhs spelling content
+      run (returns := True) (post := (· = result)) (fun left right =>
+        ⟨fun _ ran => Result.ok_injective (ran.symm.trans (ready left right)),
+          fun _ => ⟨_, ready left right⟩⟩)
+    exact ⟨checked.1, fun returns => checked.2 ⟨returns.1, returns.2, trivial⟩⟩
+  have raw := binary_refused poll s steps e.span (symbol o) (operatorName o) a b failure stopped
+  exact ⟨liftRun (fun p => evaluate.answer.observed poll s p steps) _ raw,
+    liftRun (fun p => evaluate_host_aware_from_state.observed poll s p steps) _
+      (fun left right => report_exact _ (StackDelivery.failed (raw left right)))⟩
 
 theorem interpret (calls : Calls) (text : PowerDiagnostics.Text)
-    (projection : Projection) (s : Evaluation) (poll : Poll)
+    (projection : Projection) (s : Evaluation) (poll : Poll) (steps : Usize)
     (reply : Reply) (e l r : Expr) (o : Operation) (a b : Number)
     (response : poll s.context = .ok reply)
     (root : e.kind = .Binary (symbol o) l r) (lhs : l.kind = .Number a) (rhs : r.kind = .Number b) :
     (reply = false → NumberStorageSpec.ExactStoreContracts PublicClassificationPremises.Contracts) →
-    Run s e o a b reply
-      (do let program ← LinearProgram.lower e; evaluate.answer.observed poll s program)
-      (do let program ← LinearProgram.lower e; evaluate_host_aware_from_state.observed poll s program) := by
+    Run s e o a b steps reply
+      (do let program ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; evaluate.answer.observed poll s program steps)
+      (do let program ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; evaluate_host_aware_from_state.observed poll s program steps) := by
   intro storage
   cases reply with
   | false =>
-    exact delivered calls text projection s o a b e l r root lhs rhs response (storage rfl)
+    cases charged : Usize.checked_sub steps 1#usize with
+    | none =>
+      simp only [Run, Bool.false_eq_true, ↓reduceIte, charged]
+      apply refused_at_entry poll s steps e l r o a b root lhs rhs
+        (initial_limited text poll s.context _ _ steps (operatorName o) rfl response charged)
+      intro _ delivered
+      simpa only [reports, binarySite,
+        OutcomeCall.outcome.RuntimeFailure.Insts.CoreConvertFromDiagnostic.from, Std.bind_ok] using delivered
+    | some left =>
+      simpa only [Run, Bool.false_eq_true, ↓reduceIte, charged] using
+        delivered calls text projection s steps left o a b e l r root lhs rhs response charged (storage rfl)
   | true =>
-    intro content
-    have spelling : (symbol o).text = .ok (operatorName o) := by cases o <;> rfl
-    have cancelled := binary_failure poll s e l r (symbol o) (operatorName o) a b
-      root lhs rhs spelling response
-    have stopped (left : LinearExactExtract.number.Number.Insts.CoreCloneClone.clone a = .ok a)
-        (right : LinearExactExtract.number.Number.Insts.CoreCloneClone.clone b = .ok b) :=
-      (run_lowered e l r (symbol o) (operatorName o) a b root lhs rhs spelling
-        (evaluate.answer.observed poll s) left right).symm.trans (cancelled left right)
-    have liftRun {T : Type} (run : LinearProgram → Result T) (out : T)
-        (ready : ∀
-          (_left : LinearExactExtract.number.Number.Insts.CoreCloneClone.clone a = .ok a)
-          (_right : LinearExactExtract.number.Number.Insts.CoreCloneClone.clone b = .ok b),
-          run (binaryProgram e.span (symbol o) (operatorName o) a b) = .ok out) :
-        RestatementView.Run (RestatementView.NumberCloneReturns a ∧ RestatementView.NumberCloneReturns b)
-          (do let program ← LinearProgram.lower e; run program) (· = out) := by
-      have checked := run_with_literals e l r (symbol o) (operatorName o) a b root lhs rhs spelling content
-        run (returns := True) (post := (· = out)) (fun left right =>
-          ⟨fun _ ran => Result.ok_injective (ran.symm.trans (ready left right)),
-            fun _ => ⟨_, ready left right⟩⟩)
-      exact ⟨checked.1, fun returns => checked.2 ⟨returns.1, returns.2, trivial⟩⟩
-    exact ⟨liftRun (evaluate.answer.observed poll s) _ stopped,
-      liftRun (evaluate_host_aware_from_state.observed poll s) _
-        (fun left right => StackDelivery.failed (stopped left right))⟩
+    apply refused_at_entry poll s steps e l r o a b root lhs rhs
+      (initial_cancelled poll s.context _ _ steps response)
+    intro _ delivered
+    exact delivered
 
 theorem observed : Checks.observed := by
-  intro calls text projection s reply e l r o a b root lhs rhs
-  exact interpret calls text projection s (observations reply) reply e l r o a b
+  intro calls text projection s steps reply e l r o a b root lhs rhs
+  exact interpret calls text projection s (observations reply) steps reply e l r o a b
     rfl root lhs rhs
 
 theorem expression : Checks.expression := by
-  intro calls text projection s reply e l r o a b poll root lhs rhs storage
-  have run := interpret calls text projection s Polls.fixed reply e l r o a b
+  intro calls text projection s steps reply e l r o a b poll root lhs rhs storage
+  have run := interpret calls text projection s Polls.fixed steps reply e l r o a b
     poll root lhs rhs storage
   rw [evaluate.answer.observed_fixed, fixed_result] at run
   exact run

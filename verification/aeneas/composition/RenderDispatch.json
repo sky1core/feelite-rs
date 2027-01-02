@@ -1,6 +1,12 @@
 {
   "absent": [],
-  "conclusions": {},
+  "conclusions": {
+    "Feelite.RenderDispatch.arguments": [
+      "Feelite.RenderSpelling.ResultFor",
+      "Feelite.RenderSpelling.booleanCalls",
+      "Feelite.RenderText.appendCalls"
+    ]
+  },
   "kinds": {
     "axiom": [],
     "def": [
@@ -19,7 +25,18 @@
       "RenderExtract.eval.finish_conversion",
       "RenderExtract.eval.publication.validate",
       "RenderExtract.value.Value.is_null",
-      "RenderExtract.value.Value.layout"
+      "RenderExtract.value.Value.layout",
+      "RenderExtract.eval.state.Evaluation.string",
+      "BinaryExtract.eval.state.Evaluation.spend_memory",
+      "BinaryExtract.eval.state.Evaluation.impl.memory_remaining",
+      "Feelite.RenderText.AppendReturns",
+      "Feelite.RenderText.AppendsReturn",
+      "Feelite.RenderText.Continues",
+      "Feelite.RenderSpelling.booleanCalls",
+      "Feelite.RenderText.appendCalls",
+      "Feelite.RenderValue.ShareReturns",
+      "Feelite.RestatementView.Run",
+      "Feelite.RenderValue.ResultFor"
     ],
     "inductive": [
       "Feelite.RenderCharge.Metered"

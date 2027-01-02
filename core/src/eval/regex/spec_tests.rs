@@ -225,7 +225,7 @@ fn invalid_replacement_and_zero_length_patterns_keep_distinct_errors() {
         assert_eq!(
             execute(Operation::Split, input, ",", "", "")
                 .unwrap()
-                .to_json()
+                .to_json(usize::MAX)
                 .unwrap(),
             expected.as_bytes()
         );

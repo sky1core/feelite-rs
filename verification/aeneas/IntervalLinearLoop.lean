@@ -13,12 +13,13 @@ open OperandCall.value (Value)
 open OutcomeCall.«syntax».ast (Expr)
 open PowerBudgetExtract.eval.state (Evaluation)
 open PowerBudgetExtract.evaluation_context (EvaluationContext)
-open LinearIntervalExtract.eval.linear (LinearProgram)
-open LinearIntervalExtract.eval.source_eval (evaluate)
+open LinearIntervalExtract.eval.linear (LinearProgram Site)
+open LinearIntervalExtract.eval.source_eval (Machine evaluate)
 open IntervalEndpoints (Endpoint permitted)
 open IntervalInstructions (Failure)
 open IntervalLiteralRun (StackAccess)
-open IntervalBuilder (ResultValue limited)
+open IntervalBuilder (ResultValue memoryFailure MemorySizes MemoryFits)
+open IntervalRun (MemoryOnly)
 
 noncomputable section
 
@@ -33,6 +34,8 @@ structure Library : Prop where
     StackExtract.core.option.Option.or a b = .ok (a.or b)
   integers : feelite.Feelite.IntegerProjectionPremises.Contracts
   text : PowerDiagnostics.Text
+  memory : ModeLayout.MemoryOption
+  sizes : ∃ header width, MemorySizes header width
 
 structure Form (root : Expr) where
   left : Expr
@@ -58,20 +61,33 @@ def OpenFailure (f : Form root) (e : Failure) : Prop :=
     Endpoint f.right.span (toStr "for") (RestatementView.value (RestatementView.stored f.b).1) (.Ok hi) ∧ hi.val < lo.val ∧
     e = IntervalEndpoints.reversed f.right.span (toStr "for"))
 
-def Done (n : Number) (count : Nat) (span : Span) (r : Outcome Value) : Prop :=
-  if count ≤ ModeLayout.capacity then
-    ∃ v, ResultValue n count v ∧ r = .Ok v
-  else r = .Err (limited span .Bytes)
+def Exhausted (program : LinearProgram) (s : Evaluation) (steps : Usize) (count : Nat)
+    (site : Site) (op : Str) : Prop :=
+  steps.val ≤ count ∧
+    ∃ first, Machine.new program (.new _) = .ok first ∧
+      IntervalRun.Exhausted program 0#u32 0#u32 (.Constant 2#u32) ⟨s, first, ⟨steps⟩⟩ (count + 1) site op
 
-def Exhausted (f : Form root) (r : Outcome Value) : Prop :=
-  ∃ m site op, IntervalRun.AtRow f.program 0#u32 0#u32 (.Constant 2#u32) m site ∧
-    site.operation.text f.program = .ok op ∧ r = .Err (IntervalInstructions.exhausted site op)
+def MemoryRejected (program : LinearProgram) (s : Evaluation) (steps : Usize) (count : Nat) (span : Span) : Prop :=
+  ∃ first, Machine.new program (.new _) = .ok first ∧
+    IntervalRun.RowRejected program 0#u32 0#u32 (.Constant 2#u32)
+      ⟨s, first, ⟨steps⟩⟩ (count + 1) (memoryFailure span)
 
-def SpanResult (f : Form root) (r : Outcome Value) : Prop :=
-  (∃ e, OpenFailure f e ∧ r = .Err e) ∨
+def Done (f : Form root) (program : LinearProgram) (count : Nat) (s : Evaluation) (steps : Usize) (r : Outcome Value) : Prop :=
+  ∃ header width, MemorySizes header width ∧
+    ((count < steps.val ∧ MemoryFits header width s.memory_remaining count ∧
+        ∃ v, ResultValue f.n count v ∧ r = .Ok v) ∨
+      (¬ MemoryFits header width s.memory_remaining count ∧
+        MemoryRejected program s steps count root.span ∧ r = .Err (memoryFailure root.span)))
+
+def SpanResult (f : Form root) (program : LinearProgram) (s : Evaluation) (steps : Usize) (r : Outcome Value) : Prop :=
+  (IntervalLiteralRun.InitialExhausted program s steps (IntervalLowering.site root) ∧
+    r = .Err (IntervalInstructions.exhausted (IntervalLowering.site root) (toStr "for"))) ∨
+  (0 < steps.val ∧ ∃ e, OpenFailure f e ∧ r = .Err e) ∨
     ∃ lo hi, Endpoint f.left.span (toStr "for") (RestatementView.value (RestatementView.stored f.a).1) (.Ok lo) ∧
       Endpoint f.right.span (toStr "for") (RestatementView.value (RestatementView.stored f.b).1) (.Ok hi) ∧ lo.val ≤ hi.val ∧
-      (Done f.n (IntervalCursor.remainingCount lo hi) root.span r ∨ Exhausted f r)
+      let count := IntervalCursor.remainingCount lo hi
+      (Done f program count s steps r ∨ ∃ site op, Exhausted program s steps count site op ∧
+        r = .Err (IntervalInstructions.exhausted site op))
 
 structure Calls : Prop where
   stack : StackAccess
@@ -84,6 +100,8 @@ structure Calls : Prop where
     StackExtract.core.option.Option.or a b = .ok (a.or b)
   integers : IntegerBoundary.Calls
   text : PowerDiagnostics.Text
+  memory : ModeLayout.MemoryOption
+  sizes : ∃ header width, MemorySizes header width
 
 def LeftAccepted (f : Form root) (lo : I64) : Prop :=
   Endpoint f.left.span (toStr "for") (RestatementView.value (RestatementView.stored f.a).1) (.Ok lo)
@@ -99,7 +117,7 @@ def EndpointReads (f : Form root) : Prop :=
 theorem lower (lib : Library) (f : Form root)
     (content : ∀ n ∈ [f.a, f.b, f.n], RestatementView.IsNarrow n ∨ RestatementView.WideCopyValue) :
     RestatementView.Run (RestatementView.NumberCloneReturns f.a ∧ RestatementView.NumberCloneReturns f.b ∧
-      RestatementView.NumberCloneReturns f.n) (LinearProgram.lower root) (· = f.program) :=
+      RestatementView.NumberCloneReturns f.n) (LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩) (· = f.program) :=
   IntervalDispatch.beginFor.1 root f.left f.right f.body f.a f.b f.n f.kind f.first f.last f.literal
     lib.scopes content
 
@@ -110,44 +128,48 @@ theorem rows (lib : Library) (f : Form root)
     (abs : BoundaryCallerPremises.UnsignedAbsPremise feelite.core.num.I64.unsigned_abs)
     (start : IntervalLiteralRun.CloneNumber f.a) (endValue : IntervalLiteralRun.CloneNumber f.b)
     (body : IntervalLiteralRun.CloneNumber f.n) (reads : RestatementView.IsNarrow f.n ∨ RestatementView.WideReads)
-    (s : Evaluation)
+    (s : Evaluation) (steps : Usize) (positiveSteps : 0 < steps.val)
     (check : EvaluationContext.is_cancelled s.context = .ok false)
     (lo hi : I64) (left : LinearIntervalExtract.eval.iteration_endpoint f.left.span (toStr "for") f.a = .ok (.Ok lo))
     (right : LinearIntervalExtract.eval.iteration_endpoint f.right.span (toStr "for") f.b = .ok (.Ok hi))
     (lower : permitted lo.val) (upper : permitted hi.val) (order : lo.val ≤ hi.val) :
-    ∃ r, (Done f.n (IntervalCursor.remainingCount lo hi) root.span r ∨ Exhausted f r) ∧
-      evaluate.answer s f.program = .ok (r, s) := by
+    ∃ r final, (Done f f.program (IntervalCursor.remainingCount lo hi) s steps r ∨
+        ∃ site op, Exhausted f.program s steps (IntervalCursor.remainingCount lo hi) site op ∧
+          r = .Err (IntervalInstructions.exhausted site op)) ∧
+      evaluate.answer s f.program steps = .ok (r, final) ∧ MemoryOnly s final := by
   let count := IntervalCursor.remainingCount lo hi
   have positive : 0 < count := by
     change 0 < (hi.val - lo.val + 1).toNat
     omega
-  obtain ⟨returned, builder, result, failure⟩ := IntervalBuilder.plan lib.size lib.share lib.text
-    root.span f.n count 0 IntervalBuilder.empty (IntervalBuilder.initial_fill f.n) (Nat.zero_le _) positive reads
-  let refused := fun e => count > ModeLayout.capacity ∧ e = limited root.span .Bytes
-  have builder' : IntervalLiteralRun.Rows f.n root.span returned refused count IntervalBuilder.empty :=
-    by simpa only [Nat.zero_add] using builder
-  obtain ⟨r, ran, exec, stable⟩ := IntervalLiteralRun.evaluate_opened lib.stack
-    start endValue body lib.text abs s check returned refused lo hi
-    IntervalBuilder.empty left right order lower.1 upper.2 IntervalBuilder.initial builder'
-  refine ⟨r, ?_, exec⟩
+  obtain ⟨header, width, sizes⟩ := lib.sizes
+  obtain ⟨returned, builder, result, failure⟩ := IntervalBuilder.plan lib.size lib.share lib.text lib.memory
+    header width sizes root.span f.n count 0 IntervalBuilder.empty s (IntervalBuilder.initial_fill f.n)
+    (by scalar_tac) positive reads
+  let refused := fun e => ¬ MemoryFits header width s.memory_remaining count ∧ e = memoryFailure root.span
+  obtain ⟨r, final, first, made, ran, exec, kept, stable⟩ := IntervalLiteralRun.evaluate_opened lib.stack
+    start endValue body lib.text abs s check steps positiveSteps returned refused lo hi
+    IntervalBuilder.empty left right order lower.1 upper.2 IntervalBuilder.initial builder
+  refine ⟨r, final, ?_, exec, kept⟩
   cases ran with
   | complete =>
-    have within : count ≤ ModeLayout.capacity := by
+    have fits : MemoryFits header width s.memory_remaining count := by
       by_contra beyond
-      have null := failure (by simpa only [Nat.zero_add] using lt_of_not_ge beyond)
-      obtain ⟨c, list⟩ := stable rfl
+      have null := failure beyond
+      obtain ⟨_, c, list⟩ := stable rfl
       rw [null] at list
       contradiction
-    apply Or.inl
-    change IntervalCursor.remainingCount lo hi ≤ ModeLayout.capacity at within
-    rw [Done, ite_eq_left within]
-    exact ⟨returned, by simpa only [Nat.zero_add] using result (by simpa only [Nat.zero_add] using within), rfl⟩
-  | row_limit e limited =>
-    apply Or.inl
-    have beyond : ¬ IntervalCursor.remainingCount lo hi ≤ ModeLayout.capacity := not_le_of_gt limited.1
-    rw [Done, ite_eq_right beyond, limited.2]
-  | exhausted atMachine site op atSite spelling =>
-    exact .inr ⟨atMachine, site, op, atSite, spelling, rfl⟩
+    exact .inl ⟨header, width, sizes, .inl ⟨(stable rfl).1, fits, returned,
+      by simpa only [Nat.zero_add] using result fits, rfl⟩⟩
+  | row_limit e limited reached =>
+    exact .inl ⟨header, width, sizes, .inr
+      ⟨limited.1, ⟨first, made, limited.2 ▸ reached⟩, congrArg core.result.Result.Err limited.2⟩⟩
+  | exhausted site op reached =>
+    have consumed : steps.val ≤ count := by
+      obtain ⟨visited, last, path, before, _, _, zero, _⟩ := reached
+      have remaining := path.remaining
+      change visited + last.budget.remaining.val = steps.val at remaining
+      omega
+    exact .inr ⟨site, op, ⟨consumed, first, made, reached⟩, rfl⟩
 
 def ExecutionReturns (f : Form root) (p : LinearProgram) : Prop :=
   ExactStack.constantReturns p.constants.val 0 ∧ ExactStack.constantReturns p.constants.val 1 ∧
@@ -170,15 +192,21 @@ private theorem constantCopy (n : Number)
     obtain ⟨v, returned⟩ := copied.2 returns
     exact returned.trans (congrArg Result.ok (copied.1 v returned))
 
-theorem executeWithAbs (lib : Library) (f : Form root) (s : Evaluation)
+theorem executeWithAbs (lib : Library) (f : Form root) (s : Evaluation) (steps : Usize)
     (abs : BoundaryCallerPremises.UnsignedAbsPremise feelite.core.num.I64.unsigned_abs)
     (check : EvaluationContext.is_cancelled s.context = .ok false)
     (content : ExecutionContent f)
     (start : RestatementView.NumberCloneReturns f.a) (endValue : RestatementView.NumberCloneReturns f.b)
     (body : Ascending f → RestatementView.NumberCloneReturns f.n)
     (bodyValue : Number) (bodySame : Ascending f → bodyValue = f.n) :
-    ∃ r, SpanResult f r ∧
-      evaluate.answer s (IntervalLowering.program root f.left f.right f.a f.b bodyValue) = .ok (r, s) := by
+    ∃ r final, SpanResult f (IntervalLowering.program root f.left f.right f.a f.b bodyValue) s steps r ∧
+      evaluate.answer s (IntervalLowering.program root f.left f.right f.a f.b bodyValue) steps =
+        .ok (r, final) ∧ MemoryOnly s final := by
+  by_cases empty : steps.val = 0
+  · exact ⟨_, s, .inl ⟨IntervalLiteralRun.initial_exhausted s steps check empty, rfl⟩,
+      IntervalLiteralRun.evaluate_initial_exhausted lib.text s steps check empty,
+      by cases s; rfl⟩
+  have positive := Nat.pos_of_ne_zero empty
   rcases content with ⟨aCopy, bCopy, nReady, aRead, bRead⟩
   have copiedA := constantCopy f.a aCopy start
   have copiedB := constantCopy f.b bCopy endValue
@@ -186,10 +214,11 @@ theorem executeWithAbs (lib : Library) (f : Form root) (s : Evaluation)
   have stop (e : Failure) (why : OpenFailure f e)
       (refused : LinearIntervalExtract.eval.source_eval.open_iteration (IntervalLowering.point f.left f.right)
         (toStr "for") (.Number f.a) (some (f.right.span, .Number f.b)) = .ok (.Err e)) :
-      ∃ r, SpanResult f r ∧
-        evaluate.answer s (IntervalLowering.program root f.left f.right f.a f.b bodyValue) = .ok (r, s) :=
-    ⟨.Err e, .inl ⟨e, why, rfl⟩,
-      IntervalLiteralRun.evaluate_refused copiedA copiedB s e check refused⟩
+      ∃ r final, SpanResult f (IntervalLowering.program root f.left f.right f.a f.b bodyValue) s steps r ∧
+        evaluate.answer s (IntervalLowering.program root f.left f.right f.a f.b bodyValue) steps =
+          .ok (r, final) ∧ MemoryOnly s final :=
+    ⟨.Err e, s, .inr (.inl ⟨positive, e, why, rfl⟩),
+      IntervalLiteralRun.evaluate_refused copiedA copiedB s steps positive e check refused, by cases s; rfl⟩
   cases a with
   | Err e =>
     exact stop e (.inl aSpec) (IntervalEndpoints.open_refused lib.text _ _ _ _ _ _ rfl
@@ -204,10 +233,11 @@ theorem executeWithAbs (lib : Library) (f : Form root) (s : Evaluation)
       by_cases order : lo.val ≤ hi.val
       · have ascending : Ascending f := ⟨lo, hi, aSpec, bSpec, order⟩
         have ready := nReady ascending
-        obtain ⟨r, answer, run⟩ := rows lib f abs copiedA copiedB
+        obtain ⟨r, final, answer, run, kept⟩ := rows lib f abs copiedA copiedB
           (constantCopy f.n (ready.imp_right And.left) (body ascending)) (ready.imp_right And.right)
-          s check lo hi first last aSpec.2 bSpec.2 order
-        exact ⟨r, .inr ⟨lo, hi, aSpec, bSpec, order, answer⟩, by simpa only [bodySame ascending] using run⟩
+          s steps positive check lo hi first last aSpec.2 bSpec.2 order
+        exact ⟨r, final, .inr (.inr ⟨lo, hi, aSpec, bSpec, order, by simpa only [bodySame ascending] using answer⟩),
+          by simpa only [bodySame ascending] using run, kept⟩
       · have descending := lt_of_not_ge order
         exact stop _ (.inr (.inr ⟨lo, hi, aSpec, bSpec, descending, rfl⟩))
           (IntervalEndpoints.open_refused lib.text _ _ _ _ _ _ rfl
@@ -215,15 +245,15 @@ theorem executeWithAbs (lib : Library) (f : Form root) (s : Evaluation)
 
 def Checks.program : Prop :=
   BoundaryCallerPremises.UnsignedAbsPremise feelite.core.num.I64.unsigned_abs →
-  ∀ {root : Expr} (_lib : Library) (f : Form root) (s : Evaluation),
+  ∀ {root : Expr} (_lib : Library) (f : Form root) (s : Evaluation) (steps : Usize),
     EvaluationContext.is_cancelled s.context = .ok false →
     (∀ n ∈ [f.a, f.b, f.n], RestatementView.IsNarrow n ∨ RestatementView.WideCopyValue) →
     let returns := RestatementView.NumberCloneReturns f.a ∧ RestatementView.NumberCloneReturns f.b ∧
       RestatementView.NumberCloneReturns f.n
-    RestatementView.Run returns (LinearProgram.lower root) (· = f.program) ∧
-    ∀ p, LinearProgram.lower root = .ok p →
-      ExecutionContent f → RestatementView.Run (ExecutionReturns f p) (evaluate.answer s p)
-        (fun (r, next) => SpanResult f r ∧ next = s)
+    RestatementView.Run returns (LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩) (· = f.program) ∧
+    ∀ p, LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok p →
+      ExecutionContent f → RestatementView.Run (ExecutionReturns f p) (evaluate.answer s p steps)
+        (fun (r, next) => SpanResult f p s steps r ∧ MemoryOnly s next)
 
 theorem cloneReturned (n : Number) {v : Number}
     (run : LinearIntervalExtract.number.Number.Insts.CoreCloneClone.clone n = .ok v) :
@@ -238,7 +268,7 @@ theorem cloneReturned (n : Number) {v : Number}
     exact ⟨copied, returned⟩
 
 theorem loweredConstants (lib : Library) (f : Form root) {p : LinearProgram}
-    (lowered : LinearProgram.lower root = .ok p) :
+    (lowered : LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok p) :
     ∃ a b n, LinearIntervalExtract.number.Number.Insts.CoreCloneClone.clone f.a = .ok a ∧
       LinearIntervalExtract.number.Number.Insts.CoreCloneClone.clone f.b = .ok b ∧
       LinearIntervalExtract.number.Number.Insts.CoreCloneClone.clone f.n = .ok n ∧
@@ -259,32 +289,32 @@ theorem copiedValue (n : Number) {v : Number}
   | Wide ptr => exact (ExactStack.copy (.Wide ptr) (content.resolve_left id)).1 v run
 
 theorem program : Checks.program := by
-  intro abs root lib f s active content
+  intro abs root lib f s steps active content
   refine ⟨lower lib f content, ?_⟩
   intro p built ready
   obtain ⟨_, _, _, first, last, body, _⟩ := loweredConstants lib f built
   have same := (lower lib f content).1 p built
   rw [same]
-  obtain ⟨r, spec, run⟩ := executeWithAbs lib f s abs active ready
+  obtain ⟨r, final, spec, run, kept⟩ := executeWithAbs lib f s steps abs active ready
     (cloneReturned f.a first) (cloneReturned f.b last) (fun _ => cloneReturned f.n body)
     f.n (fun _ => rfl)
   rw [run]
-  exact ⟨fun _ h => (Result.ok_injective h).symm ▸ ⟨spec, rfl⟩, fun _ => ⟨_, rfl⟩⟩
+  exact ⟨fun _ h => (Result.ok_injective h).symm ▸ ⟨spec, kept⟩, fun _ => ⟨_, rfl⟩⟩
 
 def Checks.programFromWords : Prop :=
   BoundaryCallerPremises.UnsignedAbsPremise feelite.core.num.I64.unsigned_abs →
-  ∀ {root : Expr} (_calls : Calls) (f : Form root) (s : Evaluation),
+  ∀ {root : Expr} (_calls : Calls) (f : Form root) (s : Evaluation) (steps : Usize),
     EvaluationContext.is_cancelled s.context = .ok false →
     (∀ n ∈ [f.a, f.b, f.n], RestatementView.IsNarrow n ∨ RestatementView.WideCopyValue) →
     let returns := RestatementView.NumberCloneReturns f.a ∧ RestatementView.NumberCloneReturns f.b ∧
       RestatementView.NumberCloneReturns f.n
-    RestatementView.Run returns (LinearProgram.lower root) (· = f.program) ∧
-    ∀ p, LinearProgram.lower root = .ok p →
-      ExecutionContent f → RestatementView.Run (ExecutionReturns f p) (evaluate.answer s p)
-        (fun (r, next) => SpanResult f r ∧ next = s)
+    RestatementView.Run returns (LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩) (· = f.program) ∧
+    ∀ p, LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok p →
+      ExecutionContent f → RestatementView.Run (ExecutionReturns f p) (evaluate.answer s p steps)
+        (fun (r, next) => SpanResult f p s steps r ∧ MemoryOnly s next)
 
 theorem Calls.library (c : Calls) : Library :=
-  ⟨c.stack, c.scopes, c.share, c.projection, c.firstDomain, IntegerBoundary.contracts c.integers, c.text⟩
+  ⟨c.stack, c.scopes, c.share, c.projection, c.firstDomain, IntegerBoundary.contracts c.integers, c.text, c.memory, c.sizes⟩
 
 theorem programFromWords : Checks.programFromWords := by
   intro abs root calls

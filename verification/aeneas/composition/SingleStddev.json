@@ -48,7 +48,6 @@
     "thm": [
       "Feelite.AggregatePublic.cancelled",
       "Feelite.AggregatePublic.observe_one",
-      "Feelite.AggregateSum.numeric_one_observed",
       "Feelite.CallLowering.lower_builtin_one",
       "Feelite.ProgramProof.fixed_program",
       "Feelite.ProgramProof.fresh",
@@ -61,7 +60,10 @@
       "Feelite.SumCost.computed",
       "Feelite.SumCost.free",
       "Feelite.SumCost.oneBound",
-      "Feelite.SumCost.oneCharge"
+      "Feelite.SumCost.oneCharge",
+      "Feelite.AggregateRun.observe_one_guards",
+      "Feelite.AggregatePublic.refused_one",
+      "Feelite.AggregatePublic.accepted"
     ]
   },
   "premises": {

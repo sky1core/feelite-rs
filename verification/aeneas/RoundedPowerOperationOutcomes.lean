@@ -71,9 +71,9 @@ private inductive Dispatch (base exponent : Option Number) (span : Span)
 private theorem dispatch (target : OperationTarget)
     {slots : WideSlots} {stops : ℕ → Bool} {span : Span} {base exponent : Option Number}
     {scale : DecimalScale} {remaining : Usize}
-    (hs : scale.val ≤ 38) (hr : remaining.val ≤ 2 ^ 20) :
+    (hs : scale.val ≤ 38) :
     Dispatch base exponent span remaining slots (operate slots stops span base exponent scale remaining) := by
-  obtain ⟨null, casesExponent⟩ := target slots stops span base exponent scale remaining hs hr
+  obtain ⟨null, casesExponent⟩ := target slots stops span base exponent scale remaining hs
   cases exponent with
   | none => exact .missing (Or.inl rfl) (null rfl)
   | some e =>
@@ -140,13 +140,13 @@ theorem operate_null_iff (target : OperationTarget)
     {stops : ℕ → Bool} {span : Span} {base exponent : Option Number}
     {scale : DecimalScale} {remaining : Usize}
     (validSlots : ValidSlots slots)
-    (hs : scale.val ≤ 38) (hr : remaining.val ≤ 2 ^ 20) :
+    (hs : scale.val ≤ 38) :
   (∃ left out, operate slots stops span base exponent scale remaining = .ok ((.value none, left), out) ∧ ValidSlots out) ↔
       NullInputs base exponent := by
   constructor
   · rintro ⟨left, out, observed, _⟩
     cases dispatch target (stops := stops) (span := span) (slots := slots)
-      (base := base) (exponent := exponent) hs hr with
+      (base := base) (exponent := exponent) hs with
     | missing why _ => exact why
     | reject _ _ eq =>
       obtain ⟨_, impossible, _, _⟩ := rejected_observed (eq.symm.trans observed)
@@ -157,7 +157,7 @@ theorem operate_null_iff (target : OperationTarget)
       cases impossible
     | certified _ _ _ _ _ _ _ _ _ _ eq => exact False.elim (lifted_not_null (eq.symm.trans observed))
   · intro why
-    obtain ⟨null, casesExponent⟩ := target slots stops span base exponent scale remaining hs hr
+    obtain ⟨null, casesExponent⟩ := target slots stops span base exponent scale remaining hs
     rcases why with absent | ⟨e, ev, k, bas, exp, re, integer, inRange⟩
     · exact ⟨remaining, slots, null absent, validSlots⟩
     · obtain ⟨_, _, domain⟩ := casesExponent e exp trivial
@@ -167,13 +167,13 @@ theorem operate_observed_failure (target : OperationTarget)
     {slots : WideSlots}
     {stops : ℕ → Bool} {span : Span} {base exponent : Option Number}
     {scale : DecimalScale} {remaining left : Usize} {f : Failure}
-    (hs : scale.val ≤ 38) (hr : remaining.val ≤ 2 ^ 20)
+    (hs : scale.val ≤ 38)
     {out : WideSlots}
     (validSlots : ValidSlots slots)
     (observed : operate slots stops span base exponent scale remaining = .ok ((.failure f, left), out)) :
   ValidSlots out ∧ (ObservedFailure base exponent scale span f) := by
   cases dispatch target (stops := stops) (span := span) (slots := slots)
-    (base := base) (exponent := exponent) hs hr with
+    (base := base) (exponent := exponent) hs with
   | missing _ eq => cases Result.ok_injective (eq.symm.trans observed)
   | reject err why eq =>
     obtain ⟨_, same, outEq, diagnostic⟩ := rejected_observed (eq.symm.trans observed)
@@ -185,14 +185,14 @@ theorem operate_observed_failure (target : OperationTarget)
     have valid : value (stored b) ≠ 0 ∨ 0 < k := Or.inl nz
     rw [bas, exp] at observed
     obtain ⟨validOut, exceeds, diagnostic⟩ :=
-      operate_allowed_failure target rfl rfl hs hr integer inRange valid validSlots observed
+      operate_allowed_failure target rfl rfl hs integer inRange valid validSlots observed
     exact ⟨validOut, .overflow b e k bas rfl exp rfl integer inRange valid exceeds diagnostic⟩
 
 theorem operate_observed_cutoff (target : OperationTarget)
     {slots : WideSlots}
     {stops : ℕ → Bool} {span : Span} {base exponent : Option Number}
     {scale : DecimalScale} {remaining left : Usize} {outcome : Ended}
-    (hs : scale.val ≤ 38) (hr : remaining.val ≤ 2 ^ 20)
+    (hs : scale.val ≤ 38)
     {out : WideSlots}
     (validSlots : ValidSlots slots)
     (observed : operate slots stops span base exponent scale remaining = .ok ((outcome, left), out))
@@ -200,7 +200,7 @@ theorem operate_observed_cutoff (target : OperationTarget)
   ValidSlots out ∧ (CutoffInputs base exponent) := by
   refine ⟨operate_preserves_slots validSlots observed, ?_⟩
   cases dispatch target (stops := stops) (span := span) (slots := slots)
-    (base := base) (exponent := exponent) hs hr with
+    (base := base) (exponent := exponent) hs with
   | missing _ eq =>
     rcases cutoff with rfl | rfl <;> cases Result.ok_injective (eq.symm.trans observed)
   | reject _ _ eq =>
@@ -218,7 +218,7 @@ theorem operate_observed_outcomes (target : OperationTarget)
     {slots : WideSlots}
     {stops : ℕ → Bool} {span : Span} {base exponent : Option Number}
     {scale : DecimalScale} {remaining left : Usize} {outcome : Ended}
-    (hs : scale.val ≤ 38) (hr : remaining.val ≤ 2 ^ 20)
+    (hs : scale.val ≤ 38)
     {out : WideSlots}
     (validSlots : ValidSlots slots)
     (observed : operate slots stops span base exponent scale remaining = .ok ((outcome, left), out)) :
@@ -236,11 +236,11 @@ theorem operate_observed_outcomes (target : OperationTarget)
     cases opt with
     | none =>
       have validOut := operate_preserves_slots validSlots observed
-      exact ⟨validOut, (operate_null_iff target validSlots hs hr).1 ⟨left, out, observed, validOut⟩⟩
-    | some n => exact operate_returned_number target hs hr validSlots observed
-  | failure f => exact operate_observed_failure target hs hr validSlots observed
-  | stopped => exact operate_observed_cutoff target hs hr validSlots observed (Or.inl rfl)
-  | limit => exact operate_observed_cutoff target hs hr validSlots observed (Or.inr rfl)
+      exact ⟨validOut, (operate_null_iff target validSlots hs).1 ⟨left, out, observed, validOut⟩⟩
+    | some n => exact operate_returned_number target hs validSlots observed
+  | failure f => exact operate_observed_failure target hs validSlots observed
+  | stopped => exact operate_observed_cutoff target hs validSlots observed (Or.inl rfl)
+  | limit => exact operate_observed_cutoff target hs validSlots observed (Or.inr rfl)
 
 #print axioms operate_null_iff
 #print axioms operate_observed_failure

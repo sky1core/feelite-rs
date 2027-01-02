@@ -8,7 +8,8 @@ open RenderExtract.value (Value Entry Collection CollectionBacking)
 open RenderExtract.alloc.rcs.arc (Arc)
 open feelite.eval.failure (EvaluationFailure)
 open feelite.diagnostic (Span)
-open RenderText (Bytes limit)
+open PowerBudgetExtract.eval.state (Evaluation)
+open RenderText (Bytes limit AppendsReturn Continues writeCalls)
 open PublicClassificationSpecIndependent (Publishable signedValue)
 open DecimalTextRenderingSpec (Plain)
 
@@ -24,17 +25,18 @@ structure Library : Prop extends RenderValue.Library where
     ∃ t, core.slice.Slice.split_first s = .ok (some (v, t)) ∧ t.val = vs
 
 def Valid (r : StringRendering) : Prop :=
-  r.text.utf8ByteSize ≤ 65536 ∧ r.pending.val.length ≤ r.text.utf8ByteSize
+  r.text.utf8ByteSize ≤ RenderText.capacity r
 
-def Emitted (r : StringRendering) (s : RenderStep) (y : String) (v : alloc.vec.Vec RenderStep) : Prop :=
-  if r.text.utf8ByteSize + y.utf8ByteSize ≤ 65536 then
-    r.advance s = .ok (.Ok (), ⟨v, r.text ++ y, r.span⟩)
-  else ∃ z, r.advance s = .ok (.Err (.Failure (limit r.span)), z)
+def Emitted (r : StringRendering) (s : RenderStep) (y : String) (v : alloc.vec.Vec RenderStep)
+    (calls : List (String × Str)) : Prop :=
+  if r.text.utf8ByteSize + y.utf8ByteSize ≤ RenderText.capacity r then
+    Continues (AppendsReturn calls) (r.advance s) (.ok (.Ok (), {r with pending := v, text := r.text ++ y}))
+  else ∃ z, Continues (AppendsReturn calls) (r.advance s) (.ok (.Err (.Failure (limit r.span)), z))
 
-def after (v : alloc.vec.Vec RenderStep) (span : Span) (x y : String) :=
-  if x.utf8ByteSize + y.utf8ByteSize ≤ 65536 then
-    render_string_loop ⟨v, x ++ y, span⟩
-  else .ok (.Err (.Failure (limit span)))
+def after (state : Evaluation) (r : StringRendering) (y : String) :=
+  if r.text.utf8ByteSize + y.utf8ByteSize ≤ RenderText.capacity r then
+    render_string_loop r.span state {r with text := r.text ++ y}
+  else .ok (.Err (.Failure (limit r.span)), state)
 
 theorem forward (T : Type) (e : EvaluationFailure) :
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
@@ -43,44 +45,63 @@ theorem forward (T : Type) (e : EvaluationFailure) :
   simp only [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, core.convert.FromSame.from]
   exact Std.bind_ok e (fun ef => .ok (core.result.Result.Err (T := T) ef))
 
-theorem popped (lib : Library) (r : StringRendering) (s : RenderStep) (v stack : alloc.vec.Vec RenderStep)
-    (top : stack.val = r.pending.val ++ [s]) (y : String) (step : Emitted r s y v) :
-    render_string_loop ⟨stack, r.text, r.span⟩ = after v r.span r.text y := by
+theorem popped (lib : Library) (state : Evaluation) (r : StringRendering) (s : RenderStep)
+    (v stack : alloc.vec.Vec RenderStep)
+    (top : stack.val = r.pending.val ++ [s]) (y : String) {calls} (step : Emitted r s y v calls) :
+    Continues (AppendsReturn calls) (render_string_loop r.span state {r with pending := stack})
+      (after state {r with pending := v} y) := by
   have pop := lib.pop stack s r.pending top
   cases r
-  unfold Emitted at step
+  unfold Emitted RenderText.capacity at step
   rw [render_string_loop, loop.eq_1]
   simp only [render_string_loop.body, pop, Std.uncurry_apply_pair, Std.bind_ok]
-  unfold after
+  unfold after RenderText.capacity
   split at step
   · rename_i h
     rw [ite_eq_left h]
-    simp only [step, Std.bind_ok, Std.uncurry_apply_pair, core.result.Result.Insts.CoreOpsTry.branch]
+    intro out
+    simp only [Std.bind_assoc, step.bind, Std.bind_ok, Std.uncurry_apply_pair, core.result.Result.Insts.CoreOpsTry.branch]
     rfl
   · rename_i h
     obtain ⟨z, err⟩ := step
     rw [ite_eq_right h]
-    simp only [err, Std.bind_ok, Std.uncurry_apply_pair, core.result.Result.Insts.CoreOpsTry.branch,
-      forward]
+    intro out
+    simp only [Std.bind_assoc, err.bind, Std.bind_ok, Std.uncurry_apply_pair, core.result.Result.Insts.CoreOpsTry.branch, forward]
 
-theorem follow (a b : alloc.vec.Vec RenderStep) (span : Span) (x y z : String)
-    (run : (x ++ y).utf8ByteSize ≤ 65536 →
-      render_string_loop ⟨a, x ++ y, span⟩ = after b span (x ++ y) z) :
-    after a span x y = after b span x (y ++ z) := by
-  rw [after]
-  split
-  · rename_i h
-    rw [run (by simpa using h)]
-    simp only [after, String.utf8ByteSize_append, String.append_assoc, Nat.add_assoc]
-  · rename_i h
-    rw [after, ite_eq_right (by rw [String.utf8ByteSize_append]; omega)]
+abbrev Calls := String → Nat → List (String × Str)
+
+def following (y : String) (tail : Calls) (x : String) (cap : Nat) : List (String × Str) :=
+  if x.utf8ByteSize + y.utf8ByteSize ≤ cap then tail (x ++ y) cap else []
+
+def thenCalls (y : String) (first tail : Calls) (x : String) (cap : Nat) : List (String × Str) :=
+  first x cap ++ following y tail x cap
+
+theorem follow (state : Evaluation) (r : StringRendering) (b : alloc.vec.Vec RenderStep) (y z : String)
+    (calls : Calls) (run : (r.text ++ y).utf8ByteSize ≤ RenderText.capacity r →
+      Continues (AppendsReturn (calls (r.text ++ y) (RenderText.capacity r)))
+        (render_string_loop r.span state {r with text := r.text ++ y})
+        (after state {r with pending := b, text := r.text ++ y} z)) :
+    Continues (AppendsReturn (following y calls r.text (RenderText.capacity r)))
+      (after state r y) (after state {r with pending := b} (y ++ z)) := by
+  by_cases h : r.text.utf8ByteSize + y.utf8ByteSize ≤ RenderText.capacity r
+  · have next := run (by simpa using h)
+    simp only [following, after, ite_eq_left h]
+    simpa only [after, RenderText.capacity, String.utf8ByteSize_append,
+      String.append_assoc, Nat.add_assoc] using next
+  · have bad : ¬r.text.utf8ByteSize + (y ++ z).utf8ByteSize ≤ RenderText.capacity {r with pending := b} := by
+      change ¬r.text.utf8ByteSize + (y ++ z).utf8ByteSize ≤ RenderText.capacity r
+      rw [String.utf8ByteSize_append]
+      omega
+    simp only [following, after, ite_eq_right h, ite_eq_right bad, Continues, AppendsReturn, true_and,
+      iff_self, implies_true]
 
 theorem literal (y : String) (h : y.toByteArray.size ≤ U32.max) : Bytes (toStr y h) y := by
   simp only [Bytes, toStr, Slice.from_val, List.map_map, String.toUTF8_eq_toByteArray, BoundaryCommon.toList_eq]
   rfl
 
-theorem single (r : StringRendering) (s : RenderStep) (y : String)
-    (run : r.advance s = .ok (RenderText.outcome r y)) : Emitted r s y r.pending := by
+theorem single (r : StringRendering) (s : RenderStep) (y : String) (piece : Str)
+    (run : Continues (AppendsReturn (writeCalls r piece y)) (r.advance s) (.ok (RenderText.outcome r y))) :
+    Emitted r s y r.pending (writeCalls r piece y) := by
   unfold Emitted
   unfold RenderText.outcome at run
   split at run
@@ -112,67 +133,72 @@ theorem done (it : Iter) (rows : it.slice.val.drop it.i = []) :
   rw [List.length_drop, List.length_nil] at eq
   rw [core.slice.iter.IteratorSliceIter.next, dite_eq_right (by simp; omega)]
 
-def Runs (s : RenderStep) (cost : Nat) (word : String) : Prop :=
-  ∀ (r : StringRendering) (stack : alloc.vec.Vec RenderStep), stack.val = r.pending.val ++ [s] →
-    r.text.utf8ByteSize ≤ 65536 → r.pending.val.length + cost ≤ r.text.utf8ByteSize →
-    render_string_loop ⟨stack, r.text, r.span⟩ = after r.pending r.span r.text word
+def Runs (s : RenderStep) (frames : Nat) (word : String) (calls : Calls) : Prop :=
+  ∀ (state : Evaluation) (r : StringRendering) (stack : alloc.vec.Vec RenderStep),
+    stack.val = r.pending.val ++ [s] → Valid r → r.pending.val.length + frames ≤ Usize.max →
+    Continues (AppendsReturn (calls r.text (RenderText.capacity r)))
+      (render_string_loop r.span state {r with pending := stack}) (after state r word)
 
-theorem leaf (lib : Library) {s : RenderStep} {y : String} {cost : Nat}
-    (step : ∀ r : StringRendering, Valid r → Emitted r s y r.pending) :
-    Runs s cost y := by
-  intro r stack top small space
-  exact popped lib r s r.pending stack top y (step r ⟨small, by omega⟩)
+theorem leaf (lib : Library) {s : RenderStep} {y : String} {frames : Nat} {calls : Calls}
+    (step : ∀ r : StringRendering, Valid r → Emitted r s y r.pending (calls r.text (RenderText.capacity r))) :
+    Runs s frames y calls := by
+  intro state r stack top small _
+  exact popped lib state r s r.pending stack top y (step r small)
 
-theorem descend (lib : Library) {s next : RenderStep} {x y : String}
-    (start : 1 ≤ x.utf8ByteSize)
-    (step : ∀ r : StringRendering, Valid r →
-      ∃ v : alloc.vec.Vec RenderStep, v.val = r.pending.val ++ [next] ∧ Emitted r s x v)
-    (tail : Runs next 1 y) : Runs s 0 (x ++ y) := by
-  intro r stack top small space
-  obtain ⟨v, eq, run⟩ := step r ⟨small, space⟩
-  rw [popped lib r s v stack top x run]
-  apply follow
-  intro h
-  exact tail ⟨r.pending, r.text ++ x, r.span⟩ v eq h (by
-    simp only [String.utf8ByteSize_append]; omega)
+theorem descend (lib : Library) {s next : RenderStep} {x y : String} {frames : Nat} {first rest : Calls}
+    (step : ∀ r : StringRendering, Valid r → r.pending.val.length < Usize.max →
+      ∃ v : alloc.vec.Vec RenderStep, v.val = r.pending.val ++ [next] ∧
+        Emitted r s x v (first r.text (RenderText.capacity r)))
+    (tail : Runs next frames y rest) : Runs s (max 1 frames) (x ++ y) (thenCalls x first rest) := by
+  intro state r stack top small space
+  obtain ⟨v, eq, run⟩ := step r small (by omega)
+  have later := follow state {r with pending := v} r.pending x y rest (fun h =>
+    tail state {r with text := r.text ++ x} v eq h (by
+      change r.pending.val.length + frames ≤ Usize.max
+      omega))
+  exact (popped lib state r s v stack top x run).trans later
 
 def Adds (r : StringRendering) (s : RenderStep) (x : String)
-    (next : RenderStep) (child : Value) : Prop :=
+    (next : RenderStep) (child : Value) (calls : Calls) : Prop :=
   ∃ a b : alloc.vec.Vec RenderStep, a.val = r.pending.val ++ [next] ∧ b.val = a.val ++ [.Value child] ∧
-    Emitted r s x b
+    Emitted r s x b (calls r.text (RenderText.capacity r))
 
-theorem visit (lib : Library) {s next : RenderStep} {child : Value} {x y z : String}
-    (step : ∀ r, Valid r → Adds r s x next child)
-    (item : Runs (.Value child) 0 y) (tail : Runs next 1 z) :
-    Runs s 1 (x ++ (y ++ z)) := by
-  intro r stack top small space
-  obtain ⟨a, b, ea, eb, run⟩ := step r ⟨small, by omega⟩
-  rw [popped lib r s b stack top x run]
-  apply follow
-  intro h
-  rw [item ⟨a, r.text ++ x, r.span⟩ b eb h (by
-    simp only [ea, List.length_append, List.length_cons, List.length_nil, String.utf8ByteSize_append]
-    omega)]
-  apply follow
-  intro h'
-  exact tail ⟨r.pending, (r.text ++ x) ++ y, r.span⟩ a ea h' (by
-    simp only [String.utf8ByteSize_append]; omega)
+def visitFrames (child tail : Nat) := max (max 2 (1 + child)) tail
 
-theorem push (r : StringRendering) (t : RenderStep) (h : Valid r) :
+theorem visit (lib : Library) {s next : RenderStep} {child : Value} {x y z : String} {cf tf : Nat}
+    {calls children rest : Calls}
+    (step : ∀ r, Valid r → r.pending.val.length + 2 ≤ Usize.max → Adds r s x next child calls)
+    (item : Runs (.Value child) cf y children) (tail : Runs next tf z rest) :
+    Runs s (visitFrames cf tf) (x ++ (y ++ z)) (thenCalls x calls (thenCalls y children rest)) := by
+  intro state r stack top small space
+  unfold visitFrames at space
+  obtain ⟨a, b, ea, eb, run⟩ := step r small (by omega)
+  have next (h : (r.text ++ x).utf8ByteSize ≤ RenderText.capacity r) := by
+    have first := item state {r with pending := a, text := r.text ++ x} b eb h (by
+      simp only [ea, List.length_append, List.length_cons, List.length_nil]
+      omega)
+    have last := follow state {r with pending := a, text := r.text ++ x} r.pending y z rest
+      (fun h' => tail state {r with text := (r.text ++ x) ++ y} a ea h' (by
+        change r.pending.val.length + tf ≤ Usize.max
+        omega))
+    exact first.trans last
+  have later := follow state {r with pending := b} r.pending x (y ++ z) (thenCalls y children rest) next
+  exact (popped lib state r s b stack top x run).trans later
+
+theorem push (r : StringRendering) (t : RenderStep) (room : r.pending.val.length < Usize.max) :
     ∃ v : alloc.vec.Vec RenderStep, alloc.vec.Vec.push r.pending t = .ok v ∧ v.val = r.pending.val ++ [t] := by
-  have room := h.2.trans h.1
-  obtain ⟨v, run, eq⟩ := DivisionProof.checked (alloc.vec.Vec.push_spec r.pending t (by scalar_tac))
+  obtain ⟨v, run, eq⟩ := DivisionProof.checked (alloc.vec.Vec.push_spec r.pending t room)
   exact ⟨v, run, by simpa using eq⟩
 
-theorem pushPair (r : StringRendering) (next : RenderStep) (child : Value) (h : Valid r) :
+theorem pushPair (r : StringRendering) (next : RenderStep) (child : Value)
+    (room : r.pending.val.length + 2 ≤ Usize.max) :
     ∃ a b : alloc.vec.Vec RenderStep, a.val = r.pending.val ++ [next] ∧ b.val = a.val ++ [.Value child] ∧
       alloc.vec.Vec.push r.pending next = .ok a ∧ alloc.vec.Vec.push a (.Value child) = .ok b := by
-  obtain ⟨a, first, eq⟩ := push r next h
-  have room := h.2.trans h.1
+  obtain ⟨a, first, eq⟩ := push r next (by omega)
   have fits : a.val.length < Usize.max := by
     rw [eq, List.length_append]
     change r.pending.val.length + 1 < Usize.max
-    scalar_tac
+    omega
   obtain ⟨b, second, entries⟩ := DivisionProof.checked (alloc.vec.Vec.push_spec a (.Value child) fits)
   exact ⟨a, b, eq, by simpa using entries, first, second⟩
 

@@ -7,7 +7,7 @@ use feelite::{
 use std::sync::{Arc, Weak};
 
 fn json(value: &Value) -> String {
-    String::from_utf8(value.to_json().unwrap()).unwrap()
+    String::from_utf8(value.to_json(usize::MAX).unwrap()).unwrap()
 }
 
 fn list(values: &[i64]) -> Value {
@@ -81,24 +81,37 @@ fn a_refused_set_leaves_the_input_unchanged() {
             Shape::context([("a", Shape::boolean())], []).unwrap(),
         ),
         Declaration::new("absent", Shape::number()),
+        Declaration::new(
+            "nested",
+            Shape::list(Shape::list(Shape::number()).unwrap()).unwrap(),
+        ),
     ])
-    .unwrap();
+    .unwrap()
+    .with_evaluation_limits(feelite::EvaluationLimits {
+        data_units: 1024,
+        ..Default::default()
+    });
     let mut input = environment
-        .prepare_input([("amount", Value::from(1_i64)), ("free", text("kept"))])
+        .prepare_input([
+            ("amount", Value::from(1_i64)),
+            ("free", text("kept")),
+            ("nested", list(&[])),
+        ])
         .unwrap();
-    let oversized = Value::String("a".repeat(64 * 1024 + 1).into());
+    let row = Value::new_list(vec![Value::from(2_i64); 1024]).unwrap();
+    let shared = Value::new_list(vec![row; 1024]).unwrap();
     for (name, value, expected) in [
         ("other", Value::from(2_i64), BindingError::UndeclaredInput),
         (" amount", Value::from(2_i64), BindingError::UndeclaredInput),
         ("amount", text("2"), BindingError::InvalidValue),
         ("absent", text("2"), BindingError::InvalidValue),
         ("record", list(&[1]), BindingError::InvalidValue),
-        ("free", oversized, BindingError::ResourceLimit),
+        ("nested", shared, BindingError::ResourceLimit),
     ] {
         assert_eq!(input.set(name, value), Err(expected), "{name}");
         assert_eq!(
-            evaluated(&environment, &input, "[amount, free]"),
-            r#"[1,"kept"]"#
+            evaluated(&environment, &input, "[amount, free, nested]"),
+            r#"[1,"kept",[]]"#
         );
         assert_eq!(
             evaluated(&environment, &input, "absent"),
@@ -152,6 +165,10 @@ fn an_evaluator_starts_each_program_afresh() {
         2,
     )
     .unwrap()
+    .with_evaluation_limits(feelite::EvaluationLimits {
+        memory_bytes: 32 << 10,
+        ..Default::default()
+    })
     .with_host_functions(vec![
         HostFunction::new("notice", &["value"], |_, args: &[Value]| {
             Ok(HostCallReport::Success {

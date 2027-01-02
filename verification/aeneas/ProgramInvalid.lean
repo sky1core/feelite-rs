@@ -6,7 +6,7 @@ open Aeneas Aeneas.Std
 open ProgramExtract
 open program (Program)
 open evaluation_context (EvaluationContext)
-open PowerBudgetExtract.eval.state (MAX_OPERATION_UNITS)
+open environment (EvaluationLimits)
 open PowerBudgetExtract (Polls)
 open feelite.diagnostic (Diagnostic)
 
@@ -46,16 +46,16 @@ theorem collect_empty {p : Program} (h : EmptyMap p) :
 
 theorem returned_invalid :
   ProgramTake → ∀ (polls : Polls) (p : Program)
-    (i : Inputs p) (ctx : EvaluationContext) (n : Usize),
-    MAX_OPERATION_UNITS = .ok n → EmptyMap p → ∀ d : Diagnostic,
-    OutcomeCall.eval.evaluate_host_aware_from_state.observed polls (start i ctx n) p.program =
+    (i : Inputs p) (ctx : EvaluationContext) (limits : EvaluationLimits),
+    limitsOf p.environment = .ok limits → EmptyMap p → ∀ d : Diagnostic,
+    OutcomeCall.eval.evaluate_host_aware_from_state.observed polls (start i ctx limits) p.program limits.steps =
       .ok (.Ok (.Invalid noWarnings d)) →
     Program.evaluate_with_context.observed polls p none ctx =
       .ok (.Ok (.Invalid noWarnings (mark i.source.source_id d))) := by
-  intro take polls p i ctx n cost empty d bad
+  intro take polls p i ctx limits configured empty d bad
   have opt := i.borrowed
   unfold Viewed at opt
-  obtain ⟨_, run⟩ := host_result take polls p i ctx n cost _ bad
+  obtain ⟨_, run⟩ := host_result take polls p i ctx limits configured _ bad
   obtain ⟨it, create, collected⟩ := collect_empty empty
   have stamp := stamped p i d
   unfold applySource at stamp

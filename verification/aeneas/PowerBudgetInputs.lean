@@ -3,7 +3,7 @@ import OperationBudgetProbe
 namespace Feelite.PowerBudgetInputs
 
 open Aeneas Aeneas.Std PowerBudgetExtract
-open eval.state (Evaluation MAX_OPERATION_UNITS)
+open eval.state (Evaluation)
 
 private theorem bind_result {α β : Type} {x : Result α} {k : α → Result β} {y : β}
     (h : Std.bind x k = .ok y) : ∃ v, x = .ok v ∧ k v = .ok y := by
@@ -12,29 +12,15 @@ private theorem bind_result {α β : Type} {x : Result α} {k : α → Result β
   | vis _ _ => simp only [Std.bind_vis, vis_not_ok] at h
   | div => simp only [Std.bind_div, div_not_ok] at h
 
-theorem operation_bound {n : Usize}
-    (shift : MAX_OPERATION_UNITS = .ok n) : n.val ≤ 2 ^ 20 := by
-  unfold MAX_OPERATION_UNITS at shift
-  have bits : (20 : ℤ) < (System.Platform.numBits : ℤ) := by
-    rcases System.Platform.numBits_eq with h | h <;> rw [h] <;> decide
-  have valid : 0 ≤ (20#i32).val := by decide
-  have spec := UScalar.ShiftLeft_IScalar_spec 1#usize 20#i32 (UScalar.size .Usize)
-    valid bits rfl
-  rw [shift] at spec
-  have value := ((WP.spec_ok n).1 spec).1
-  change n.val = ((2 : ℕ)^20) % UScalar.size .Usize at value
-  exact value.trans_le (Nat.mod_le _ _)
-
-theorem initialized {state : Evaluation} {input scale ctx}
-    (run : Evaluation.with_context input scale ctx state.wide_slots = .ok state) :
-    state.operations.val ≤ 2 ^ 20 ∧ state.automatic_scale = scale := by
+theorem initialized {state : Evaluation} {input scale ctx slots limits}
+    (run : Evaluation.with_context input scale ctx slots limits = .ok state) :
+    state.operations = limits.data_units ∧ state.memory_remaining = limits.memory_bytes ∧
+      state.automatic_scale = scale ∧ state.wide_slots = slots := by
   unfold Evaluation.with_context at run
   obtain ⟨_, _, rest⟩ := bind_result run
   obtain ⟨_, _, rest⟩ := bind_result rest
-  obtain ⟨_, units, ret⟩ := bind_result rest
-  have same := Result.ok_injective ret
-  exact ⟨(congrArg Evaluation.operations same).symm ▸ operation_bound units,
-    (congrArg Evaluation.automatic_scale same).symm⟩
+  cases Result.ok_injective rest
+  exact ⟨rfl, rfl, rfl, rfl⟩
 
 private noncomputable abbrev failure :=
   Evaluation.spend_data.closure.Insts.CoreOpsFunctionFnOnceTupleDiagnostic
@@ -43,19 +29,19 @@ def CheckedOption : Prop :=
   ∀ value args n, PowerBudgetExtract.core.option.Option.ok_or_else failure value args = .ok (.Ok n) →
     value = some (n : Usize)
 
-theorem consumed (option : CheckedOption) {context span op amount}
-    {initial left : Usize} {status}
-    (call : Evaluation.spend_data_debit context initial span op amount = .ok (status, left)) :
-    match status with
-    | .Ok _ => Usize.checked_sub initial amount = some left
-    | .Err _ => left = initial := by
-  unfold Evaluation.spend_data_debit at call
+private theorem spend_result (option : CheckedOption) {s t : Evaluation} {span op amount status}
+    (call : Evaluation.spend_data s span op amount = .ok (status, t)) :
+    t.automatic_scale = s.automatic_scale ∧
+    (match status with
+    | .Ok _ => Usize.checked_sub s.operations amount = some t.operations
+    | .Err _ => t.operations = s.operations) := by
+  unfold Evaluation.spend_data at call
   obtain ⟨cancelled, _, rest⟩ := bind_result call
   cases cancelled with
   | true =>
     simp only [ite_true] at rest
     cases Result.ok_injective rest
-    rfl
+    exact ⟨rfl, rfl⟩
   | false =>
     simp only [Bool.false_eq_true, ite_false, lift, Std.bind_ok] at rest
     obtain ⟨r, run, rest⟩ := bind_result rest
@@ -67,28 +53,18 @@ theorem consumed (option : CheckedOption) {context span op amount}
       obtain ⟨_, _, err⟩ := bind_result convert
       cases Result.ok_injective err
       cases Result.ok_injective ret
-      rfl
+      exact ⟨rfl, rfl⟩
     | Ok n =>
       simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok] at rest
       cases Result.ok_injective rest
-      exact option _ _ _ run
+      exact ⟨rfl, option _ _ _ run⟩
 
-private theorem debit_writeback (s : Evaluation) (span : diagnostic.Span) (op : Str) (units : Usize) :
-    Evaluation.spend_data s span op units =
-      Std.bind (Evaluation.spend_data_debit s.context s.operations span op units)
-        (Std.uncurry fun status left => .ok (status, { s with operations := left })) := by
-  simp only [Evaluation.spend_data, Evaluation.spend_data_debit, Std.bind_assoc]
-  congr 1
-  funext cancelled
-  cases cancelled
-  · simp only [Bool.false_eq_true, ↓reduceIte, Std.bind_assoc]
-    congr 1
-    funext option
-    congr 1
-    funext r
-    cases r <;> simp [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_assoc, Std.bind_ok,
-      Std.uncurry_apply_pair]
-  · simp [Std.bind_ok, Std.uncurry_apply_pair]
+theorem consumed (option : CheckedOption) {s t : Evaluation} {span op amount status}
+    (call : Evaluation.spend_data s span op amount = .ok (status, t)) :
+    match status with
+    | .Ok _ => Usize.checked_sub s.operations amount = some t.operations
+    | .Err _ => t.operations = s.operations :=
+  (spend_result option call).2
 
 theorem spent (option : CheckedOption) {s t : Evaluation} {units : Usize} {span op status}
     (call : Evaluation.spend_data s span op units = .ok (status, t)) :
@@ -96,12 +72,7 @@ theorem spent (option : CheckedOption) {s t : Evaluation} {units : Usize} {span 
     (match status with
     | .Ok _ => Usize.checked_sub s.operations units = some t.operations
     | .Err _ => t.operations = s.operations) := by
-  rw [debit_writeback] at call
-  obtain ⟨⟨r, left⟩, step, ret⟩ := bind_result call
-  cases Result.ok_injective ret
-  refine ⟨rfl, ?_⟩
-  have h := consumed option step
-  cases status <;> exact h
+  cases status <;> exact spend_result option call
 
 inductive Charges : Usize → List Usize → Usize → Prop where
   | nil (units : Usize) : Charges units [] units
@@ -142,15 +113,14 @@ theorem after_checked_debits {initial left : Usize} {charges : List Usize}
       exact (ih (by simpa only [h, Option.bind_some] using steps)).trans (by omega)
 
 theorem power_remaining_bound
-    {state : Evaluation} {input scale ctx} {remaining : Usize} {charges : List Usize}
-    (run : Evaluation.with_context input scale ctx state.wide_slots = .ok state)
+    {state : Evaluation} {input scale ctx slots limits} {remaining : Usize} {charges : List Usize}
+    (run : Evaluation.with_context input scale ctx slots limits = .ok state)
     (debits : charges.foldlM Usize.checked_sub state.operations = some remaining) :
-    remaining.val ≤ 2 ^ 20 :=
-  (after_checked_debits debits).trans (initialized run).1
+    remaining.val ≤ limits.data_units.val :=
+  ((initialized run).1 ▸ after_checked_debits debits)
 
 end Feelite.PowerBudgetInputs
 
-#print axioms Feelite.PowerBudgetInputs.operation_bound
 #print axioms Feelite.PowerBudgetInputs.initialized
 #print axioms Feelite.PowerBudgetInputs.consumed
 #print axioms Feelite.PowerBudgetInputs.spent

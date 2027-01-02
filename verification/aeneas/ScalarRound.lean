@@ -108,8 +108,7 @@ def Checks.dispatch : Prop :=
           match x, y with
           | some a, none => applyRound slots m span op a false scale
           | some a, some (some _) => applyRound slots m span op a true scale
-          | _, _ => failedWithSlots slots (issue span op (toStr "INVALID_ARGUMENT")
-              (toStr "this numeric argument does not accept null")))
+          | _, _ => .ok (.Ok .Null, slots))
 
 theorem dispatch : Checks.dispatch := by
   intro slots m s op x y span
@@ -133,7 +132,7 @@ theorem dispatch : Checks.dispatch := by
         simp only [inputs, readScale, core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, inject,
           ScalarArguments.size, ScalarArguments.first, ScalarPair.size, ScalarPair.left,
           ScalarPair.right, show 2#usize ≠ 1#usize by decide, show 1#usize ≠ 2#usize by decide,
-          ↓reduceIte, applyRound] <;> try rfl
+          ↓reduceIte, applyRound]
     all_goals
       congr 1
       funext projected
@@ -141,7 +140,6 @@ theorem dispatch : Checks.dispatch := by
         simp only [Std.bind_ok, ScalarPair.mapped, wrap,
           core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
           core.convert.FromSame.from, bind_tc_ok]
-    all_goals try rfl
     all_goals
       congr 1
       funext target
@@ -168,7 +166,7 @@ theorem refused : Checks.refused := by
   simp only [readScale, inject, read, Std.bind_ok]
 
 def Checks.null_argument : Prop :=
-  Text → ∀ (slots : WideSlots) (m : RoundingMode) (s : DecimalScale) (op : Str) (x : Option Number)
+  ∀ (slots : WideSlots) (m : RoundingMode) (s : DecimalScale) (op : Str) (x : Option Number)
       (y : Option (Option Number)) (span : Span),
     check_numeric_arguments span op (arity m) (inputs x y) = .ok (.Ok ()) →
     x = none ∨ y = some none →
@@ -176,15 +174,14 @@ def Checks.null_argument : Prop :=
       let projected ← readScale span op y
       match projected with
       | .Err failure => .ok (.Err failure, slots)
-      | .Ok _ => .ok (.Err (numeric span op (toStr "INVALID_ARGUMENT")
-          (toStr "this numeric argument does not accept null")), slots))
+      | .Ok _ => .ok (.Ok .Null, slots))
 
 theorem null_argument : Checks.null_argument := by
-  intro text slots m s op x y span h absent
+  intro slots m s op x y span h absent
   rw [dispatch slots m s op x y span, h, Std.bind_ok]
   rcases absent with rfl | rfl
-  · simp only [failedWithSlots, ScalarPair.issue text, Std.bind_ok]
-  · cases x <;> simp only [failedWithSlots, ScalarPair.issue text, Std.bind_ok]
+  · rfl
+  · cases x <;> rfl
 
 def target (explicit : Bool) (scale : Option I64) (e : ℤ) : Prop :=
   if explicit then ∃ k : I64, scale = some k ∧ -6111 ≤ k.val ∧ k.val ≤ 6176 ∧ e = -k.val

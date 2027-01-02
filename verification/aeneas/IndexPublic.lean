@@ -9,18 +9,18 @@ import RangeDiagnostic
 namespace Feelite.IndexPublic
 
 open Aeneas Aeneas.Std RestatementView
-open OutcomeCall.syntax.ast (Expr)
+open OutcomeCall.syntax.ast (Expr ParsedTree)
 open PowerBudgetExtract (Polls)
-open PowerBudgetExtract.eval.state (MAX_OPERATION_UNITS)
+open PowerBudgetExtract.eval.state (Evaluation)
 open PowerBudgetExtract.evaluation_context (EvaluationContext)
 open LinearIndexExtract.eval.linear (LinearProgram Operation)
 open LinearIndexExtract.eval.source_eval (evaluate run_next)
 open ProgramExtract.program (Program)
-open ProgramExtract.environment (PreparedInput PreparedInputData)
-open ProgramProof (Inputs read start mark Reports ReportsUnder reportsUnder_mark RangeReport OutsideRange Explains explains)
+open ProgramExtract.environment (PreparedInput PreparedInputData EvaluationLimits)
+open ProgramProof (Inputs read start mark limitsOf Reports ReportsUnder reportsUnder_mark RangeReport OutsideRange Explains explains)
 open OrderingEvaluation (Key OperandShape SharedCopy matchesEnv readName Reads missing)
-open IndexLowering (SelectorScopePop)
-open IndexPreparedRun (SelectionContent ExecutionReturns OperandReturns CopyOutcome ReadOutcome selectedReturns)
+open IndexLowering (IndexShape SelectorScopePop)
+open IndexPreparedRun (SelectionContent ExecutionReturns OperandReturns CopyOutcome ReadOutcome selectedReturns afterSteps rejectedStep)
 open DecimalStorage (Fits)
 open OutcomeCall.Index.eval (evaluate_host_aware_from_state)
 
@@ -28,7 +28,7 @@ noncomputable section
 
 
 open BoundarySpec (Number Span Outcome Classified)
-open OperandCall.value (Value Collection Entry)
+open OperandCall.value (Value Collection CollectionBacking Entry)
 open IndexDelivery (Returned)
 open feelite.diagnostic (Diagnostic)
 open feelite.number.render_segments (DigitDomain)
@@ -112,18 +112,19 @@ theorem flagged {v : Value} {xs : List Number} {why : DigitDomain} (holds : Hold
 
 def Allowed : Outcome Value → Prop
   | .Ok _ | .Err (.SemanticStop _) | .Err (.SubsetStop _) => True
+  | .Err (.Failure d) => d.code = .Borrowed (toStr "RESOURCE_LIMIT")
   | _ => False
 
 variable {p : Program} {input : PreparedInput} {data : PreparedInputData}
 
 theorem prepared_invalid (take : ProgramProof.SlotsTake) (i : Inputs p) (empty : EmptyMap p) (ctx : EvaluationContext)
-    (n : Usize) (cost : MAX_OPERATION_UNITS = .ok n) (ready : Prepared p input data)
+    (limits : EvaluationLimits) (configured : limitsOf p.environment = .ok limits) (ready : Prepared p input data)
     (d : Diagnostic) (bad : evaluate_host_aware_from_state.observed Polls.fixed
-      { start i ctx n with input := some data.slots } p.program = .ok (.Ok (.Invalid noWarnings d))) :
+      { start i ctx limits with input := some data.slots } p.program limits.steps = .ok (.Ok (.Invalid noWarnings d))) :
     Program.evaluate_with_context.observed Polls.fixed p (some input) ctx =
       .ok (.Ok (.Invalid noWarnings (mark i.source.source_id d))) := by
   obtain ⟨loaded, env, bound, same⟩ := ready
-  have link := OrderingEvaluation.host_with (polls := Polls.fixed) i ctx n take cost loaded
+  have link := OrderingEvaluation.host_with (polls := Polls.fixed) i ctx limits take configured loaded
   have opt := i.borrowed
   obtain ⟨it, create, collected⟩ := collect_empty empty
   have stamp := stamped p i d
@@ -156,12 +157,12 @@ theorem invalid (d : Diagnostic) (bad : Program.evaluate_prepared p input =
     ProgramExtract.Tuple.Insts.CoreOpsFunctionFnOnceTupleDiagnosticValueEvaluationError.call_once,
     ProgramExtract.outcome.ValueEvaluationError.Diagnostic.constructor, bind_tc_ok]
 
-def InputsAt (data : PreparedInputData) {root : Expr}
+def InputsAt (data : PreparedInputData) {root : ParsedTree}
     (f : IndexPreparedRun.Form root) (arg sel : Outcome Value) : Prop :=
   OrderingEvaluation.Leaf (some data.slots) f.receiver arg ∧
   ∀ items, arg = .Ok (.List items) → OrderingEvaluation.Leaf (some data.slots) f.query sel
 
-def Report (span : Span) (id : Label) (accept : Value → Prop) (invalid semantic : Diagnostic → Prop) :
+def Report (span : Span) (id : Label) (accept : Value → Prop) (invalid semantic failure : Diagnostic → Prop) :
     Outcome Value → Prop
   | .Ok v =>
     match flag v with
@@ -172,6 +173,8 @@ def Report (span : Span) (id : Label) (accept : Value → Prop) (invalid semanti
     ∃ d, ReportsUnder raw id d ∧ invalid d
   | .Err (.SemanticStop raw) =>
     ∃ d, ReportsUnder raw id d ∧ semantic d
+  | .Err (.Failure raw) =>
+    ∃ d, ReportsUnder raw id d ∧ failure d
   | _ => False
 
 def FullReturn (returns : Prop) (span : Span) (id : Label) (out : ProgramProof.Returned) : Outcome Value → Prop :=
@@ -179,6 +182,7 @@ def FullReturn (returns : Prop) (span : Span) (id : Label) (out : ProgramProof.R
     (fun v => Run returns out (· = .Ok (.Value v)))
     (fun d => Run returns out (· = (.Ok (.Invalid noWarnings d))))
     (fun d => Run returns out (· = (.Ok (.NullWithError d))))
+    (fun d => Run returns out (· = .Err (.Diagnostic d)))
 
 def BothReturns (returns : Prop) (p : Program) (input : PreparedInput) (id : Label) : Outcome Value → Prop :=
   Report p.program.origin.span id
@@ -188,6 +192,8 @@ def BothReturns (returns : Prop) (p : Program) (input : PreparedInput) (id : Lab
       Run returns (Program.evaluate_prepared_value p input) (· = (.Err (.Diagnostic d))))
     (fun d => Run returns (Program.evaluate_prepared p input) (· = (.Ok (.NullWithError d))) ∧
       Run returns (Program.evaluate_prepared_value p input) (· = (.Err (.Diagnostic d))))
+    (fun d => Run returns (Program.evaluate_prepared p input) (· = .Err (.Diagnostic d)) ∧
+      Run returns (Program.evaluate_prepared_value p input) (· = .Err (.Runtime (.Diagnostic d))))
 
 def NumericReturn (returns : Prop) (p : Program) (input : PreparedInput) (id : Label) (r : Outcome Value) : Prop :=
   ∀ n v, r = .Ok (.Number n) → stored n = v → Classified v →
@@ -201,15 +207,15 @@ def NumericReturn (returns : Prop) (p : Program) (input : PreparedInput) (id : L
         Run returns (Program.evaluate_prepared_value p input) (· = (.Err (.Diagnostic d))))
 
 private theorem prepared_returns (take : ProgramProof.SlotsTake)
-    (i : Inputs p) (ctx : EvaluationContext) (n : Usize) (cost : MAX_OPERATION_UNITS = .ok n)
+    (i : Inputs p) (ctx : EvaluationContext) (limits : EvaluationLimits) (configured : limitsOf p.environment = .ok limits)
     (ready : Prepared p input data) {reply}
     (done : Program.evaluate_with_context.observed Polls.fixed p (some input) ctx = .ok reply) :
-    ∃ raw, evaluate.answer.observed Polls.fixed {start i ctx n with input := some data.slots}
-      p.program = .ok raw := by
+    ∃ raw, evaluate.answer.observed Polls.fixed {start i ctx limits with input := some data.slots}
+      p.program limits.steps = .ok raw := by
   obtain ⟨loaded, env, bound, same⟩ := ready
   have view := i.borrowed
   unfold Viewed at view
-  have link := OrderingEvaluation.host_with (polls := Polls.fixed) i ctx n take cost loaded
+  have link := OrderingEvaluation.host_with (polls := Polls.fixed) i ctx limits take configured loaded
   unfold ProgramProof.read at loaded
   unfold matchesEnv at same
   rw [bound] at view link
@@ -229,26 +235,26 @@ private theorem prepared_returns (take : ProgramProof.SlotsTake)
 
 theorem delivered (take : ProgramProof.SlotsTake) (lib : PublicationLibrary) (text : PowerDiagnostics.Text)
     (i : Inputs p) (empty : EmptyMap p) (ctx : EvaluationContext)
-    (n : Usize) (cost : MAX_OPERATION_UNITS = .ok n) (ready : Prepared p input data)
+    (limits : EvaluationLimits) (configured : limitsOf p.environment = .ok limits) (ready : Prepared p input data)
     (origin : p.program.origin.operation.text p.program = .ok (toStr "["))
     (r : Outcome Value) (h : Allowed r) (reads : ReadOutcome r)
     {returns : Prop}
     (run : Run returns
-      (evaluate.answer.observed Polls.fixed {start i ctx n with input := some data.slots} p.program)
-      (· = (r, {start i ctx n with input := some data.slots}))) :
+      (evaluate.answer.observed Polls.fixed {start i ctx limits with input := some data.slots} p.program limits.steps)
+      (· = (r, {start i ctx limits with input := some data.slots}))) :
     FullReturn returns p.program.origin.span i.source.source_id
       (Program.evaluate_with_context p (some input) ctx) r := by
   obtain ⟨env, bound, same⟩ := ready.same
-  have transfer := OrderingEvaluation.prepared (polls := Polls.fixed) i ctx n take cost bound ready.loaded same
+  have transfer := OrderingEvaluation.prepared (polls := Polls.fixed) i ctx limits take configured bound ready.loaded same
   rw [← ProgramProof.fixed_program]
-  let s := {start i ctx n with input := some data.slots}
+  let s := {start i ctx limits with input := some data.slots}
   have publication {expected}
-      (deliver : evaluate.answer.observed Polls.fixed s p.program = .ok (r, s) →
+      (deliver : evaluate.answer.observed Polls.fixed s p.program limits.steps = .ok (r, s) →
         Program.evaluate_with_context.observed Polls.fixed p (some input) ctx = .ok expected) :
       Run returns (Program.evaluate_with_context.observed Polls.fixed p (some input) ctx) (· = expected) := by
     constructor
     · intro reply done
-      obtain ⟨raw, ran⟩ := prepared_returns take i ctx n cost ready done
+      obtain ⟨raw, ran⟩ := prepared_returns take i ctx limits configured ready done
       have result := deliver (run.1 raw ran ▸ ran)
       exact Result.ok_injective (done.symm.trans result)
     · intro returned
@@ -264,8 +270,12 @@ theorem delivered (take : ProgramProof.SlotsTake) (lib : PublicationLibrary) (te
     | SubsetStop d =>
       refine ⟨mark i.source.source_id d, reportsUnder_mark i.source.source_id d, publication ?_⟩
       intro executed
-      exact prepared_invalid take i empty ctx n cost ready d (IndexDelivery.failed executed).1
-    | Runtime | Failure => contradiction
+      exact prepared_invalid take i empty ctx limits configured ready d (IndexDelivery.failed executed).1
+    | Failure d =>
+      refine ⟨mark i.source.source_id d, reportsUnder_mark i.source.source_id d, publication ?_⟩
+      intro executed
+      exact transfer.2.2.1 d (IndexDelivery.diagnostic executed)
+    | Runtime => contradiction
   | Ok v =>
     simp only [FullReturn, Report]
     cases check : flag v with
@@ -318,7 +328,10 @@ theorem both {id : Label} {r : Outcome Value} {returns : Prop}
     | SubsetStop =>
       obtain ⟨d, fields, bad⟩ := full
       exact ⟨d, fields, bad, projectRun bad (invalid d)⟩
-    | _ => exact False.elim full
+    | Failure =>
+      obtain ⟨d, fields, bad⟩ := full
+      exact ⟨d, fields, bad, projectRun bad (project.2.2 (.Diagnostic d))⟩
+    | Runtime => exact False.elim full
 
 theorem numeric {id : Label} {r : Outcome Value} {returns : Prop}
     (h : BothReturns returns p input id r) : NumericReturn returns p input id r := by
@@ -355,7 +368,7 @@ private theorem leaf_allowed {inputs : Option OrderingEvaluation.Slots} {e : Exp
   | host _ _ _ value _ _ _ => cases value <;> trivial
   | _ => trivial
 
-private theorem result_allowed {root : Expr} (f : IndexPreparedRun.Form root)
+private theorem result_allowed {root : ParsedTree} (f : IndexPreparedRun.Form root)
     (arg sel : Outcome Value) (inputs : InputsAt data f arg sel) : Allowed (f.result sel arg) := by
   cases arg with
   | Err e => exact leaf_allowed inputs.1
@@ -375,6 +388,27 @@ private theorem leaf_shape {inputs : Option OrderingEvaluation.Slots} {e : Expr}
   | number n kind => exact ⟨.number n, kind⟩
   | host slot key _ _ kind _ _ => exact ⟨.input slot key, kind⟩
 
+def preparedState (i : Inputs p) (data : PreparedInputData) (ctx : EvaluationContext) (limits : EvaluationLimits) :
+    Evaluation :=
+  {start i ctx limits with input := some data.slots}
+
+def selectedOutcome (i : Inputs p) (data : PreparedInputData) (ctx : EvaluationContext)
+    (limits : EvaluationLimits) {root : ParsedTree} (f : IndexPreparedRun.Form root) (arg sel : Outcome Value) :
+    Outcome Value :=
+  (afterSteps (preparedState i data ctx limits) limits.steps (f.steps arg sel) (f.result sel arg)).1
+
+private theorem afterSteps_contract (s : Evaluation) (steps : Usize) (sites : List (Span × Str)) (r : Outcome Value)
+    (allowed : Allowed r) (reads : ReadOutcome r) :
+    let final := afterSteps s steps sites r
+    Allowed final.1 ∧ ReadOutcome final.1 ∧ final.2 = s := by
+  induction sites generalizing steps with
+  | nil => exact ⟨allowed, reads, rfl⟩
+  | cons site tail ih =>
+    obtain ⟨span, operation⟩ := site
+    cases checked : steps.checked_sub 1#usize with
+    | none => simp [afterSteps, checked, rejectedStep, IndexLiteralRun.stepLimit, Allowed, ReadOutcome]
+    | some left => simpa only [afterSteps, checked] using ih left
+
 def Checks.context_selected : Prop :=
   ProgramProof.SlotsTake →
   ∀ {p : Program} {input : PreparedInput} {data : PreparedInputData}
@@ -382,50 +416,58 @@ def Checks.context_selected : Prop :=
     (_text : PowerDiagnostics.Text) (_calls : IntegerBoundary.Calls)
     (_pop : SelectorScopePop) (_itemsPop : IndexPreparedRun.ReceiverPop)
     (i : Inputs p) (_ready : Prepared p input data) (_empty : EmptyMap p)
-    (root : Expr) (f : IndexPreparedRun.Form root) (arg sel : Outcome Value) (_inputs : InputsAt data f arg sel)
+    (root : ParsedTree) (f : IndexPreparedRun.Form root) (arg sel : Outcome Value) (_inputs : InputsAt data f arg sel)
     (right : OperandShape) (_rightKind : f.query.kind = right.kind)
     (_receiverFits : IndexPreparedRun.FitsHostSlot f.receiver) (_selectorFits : IndexPreparedRun.FitsHostSlot f.query)
     (_built : LinearProgram.lower root = .ok p.program)
     (ctx : EvaluationContext) (reply : Bool) (_polled : EvaluationContext.is_cancelled ctx = .ok reply),
     let out := Program.evaluate_with_context p (some input) ctx
-    match reply with
-    | false => SelectionContent f arg sel → ReadOutcome (f.result sel arg) →
-      FullReturn (ExecutionReturns p.program f arg sel)
-        p.program.origin.span i.source.source_id out (f.result sel arg)
-    | true => out = .ok (.Err .Cancelled)
+    ∃ limits, limitsOf p.environment = .ok limits ∧
+      match reply with
+      | false => SelectionContent f arg sel → ReadOutcome (f.result sel arg) →
+        FullReturn (ExecutionReturns p.program f arg sel)
+          p.program.origin.span i.source.source_id out (selectedOutcome i data ctx limits f arg sel)
+      | true => out = .ok (.Err .Cancelled)
 
 theorem context_selected : Checks.context_selected := by
   intro take p input data lib pub text calls pop itemsPop i ready empty root f arg sel inputs right rightKind
     receiverFits selectorFits built ctx reply polled
   obtain ⟨left, leftKind⟩ := leaf_shape inputs.1
-  obtain ⟨n, cost⟩ := ProgramProof.units
-  let s := { start i ctx n with input := some data.slots }
+  obtain ⟨limits, configured⟩ := ProgramProof.limits_available p.environment
+  refine ⟨limits, configured, ?_⟩
+  let s := preparedState i data ctx limits
   have compiled := built
-  rw [IndexLowering.lowering_effect lib.shared pop root f.receiver f.query left right f.kind leftKind rightKind] at compiled
+  rw [IndexLowering.lowering_effect lib.shared pop root f.receiver f.selector left right f.kind leftKind rightKind] at compiled
   obtain ⟨usedLeft, leftCopy, remaining⟩ := NumberStorageProof.bind_returned compiled
   obtain ⟨usedRight, rightCopy, assembled⟩ := NumberStorageProof.bind_returned remaining
-  have code : p.program = IndexLowering.program root f.receiver f.query usedLeft usedRight :=
+  have code : p.program = IndexLowering.program root.root f.receiver f.query usedLeft usedRight :=
     (Result.ok_injective assembled).symm
   cases reply with
   | true =>
     obtain ⟨env, bound, same⟩ := ready.same
-    have stopped := IndexPreparedRun.cancelled s root f.receiver f.query usedLeft usedRight polled
+    have stopped := IndexPreparedRun.cancelled s limits.steps root.root f.receiver f.query usedLeft usedRight polled
     rw [← code] at stopped
-    have observed : evaluate.answer.observed Polls.fixed s p.program = .ok (.Err (.Runtime .Cancelled), s) := by
+    have observed : evaluate.answer.observed Polls.fixed s p.program limits.steps = .ok (.Err (.Runtime .Cancelled), s) := by
       simpa only [evaluate.answer.observed_fixed] using stopped
     rw [← ProgramProof.fixed_program]
-    exact (OrderingEvaluation.prepared i ctx n take cost bound ready.loaded same).2.2.2
+    exact (OrderingEvaluation.prepared i ctx limits take configured bound ready.loaded same).2.2.2
       (IndexDelivery.stopped observed)
   | false =>
     dsimp only
     intro content reads
-    have run := IndexPreparedRun.selected_program lib text calls pop itemsPop s root f right rightKind
+    have run := IndexPreparedRun.selected_program lib text calls pop itemsPop s limits.steps root f right rightKind
       arg sel inputs.1 inputs.2 receiverFits selectorFits polled content
     rw [built] at run
-    change Run _ (Std.bind (.ok p.program) (evaluate.answer s)) _ at run
+    change Run _ (Std.bind (.ok p.program) (fun p => evaluate.answer s p limits.steps)) _ at run
     rw [Std.bind_ok] at run
+    have result := afterSteps_contract s limits.steps (f.steps arg sel) (f.result sel arg)
+      (result_allowed f arg sel inputs) reads
+    let expected := selectedOutcome i data ctx limits f arg sel
+    have state : afterSteps s limits.steps (f.steps arg sel) (f.result sel arg) = (expected, s) :=
+      Prod.ext rfl result.2.2
+    rw [state] at run
     have observed : Run (ExecutionReturns p.program f arg sel)
-        (evaluate.answer.observed Polls.fixed s p.program) (· = (f.result sel arg, s)) := by
+        (evaluate.answer.observed Polls.fixed s p.program limits.steps) (· = (expected, s)) := by
       apply OrderingEvaluation.run_returns (by simpa only [evaluate.answer.observed_fixed] using run)
       intro h
       refine ⟨?_, ?_, ?_⟩
@@ -438,8 +480,8 @@ theorem context_selected : Checks.context_selected := by
         subst q
         exact h
     have origin : p.program.origin.operation.text p.program = .ok (toStr "[") := by rw [code]; rfl
-    exact delivered take pub text i empty ctx n cost ready origin (f.result sel arg)
-      (result_allowed f arg sel inputs) reads observed
+    exact delivered take pub text i empty ctx limits configured ready origin expected
+      result.1 result.2.1 observed
 
 def Checks.basic_selected : Prop :=
   ProgramProof.SlotsTake →
@@ -449,21 +491,24 @@ def Checks.basic_selected : Prop :=
     (_pop : SelectorScopePop) (_itemsPop : IndexPreparedRun.ReceiverPop)
     (i : Inputs p) (_ready : Prepared p input data) (_empty : EmptyMap p)
     (_unset : Unset) (_view : Viewed (none : Option CancellationSignal)) (_heap : ∃ a, DefaultStorage = .ok a)
-    (root : Expr) (f : IndexPreparedRun.Form root) (arg sel : Outcome Value) (_inputs : InputsAt data f arg sel)
+    (root : ParsedTree) (f : IndexPreparedRun.Form root) (arg sel : Outcome Value) (_inputs : InputsAt data f arg sel)
     (right : OperandShape) (_rightKind : f.query.kind = right.kind)
     (_receiverFits : IndexPreparedRun.FitsHostSlot f.receiver) (_selectorFits : IndexPreparedRun.FitsHostSlot f.query)
     (_built : LinearProgram.lower root = .ok p.program),
     SelectionContent f arg sel → ReadOutcome (f.result sel arg) →
-      BothReturns (ExecutionReturns p.program f arg sel) p input i.source.source_id (f.result sel arg)
+      ∃ ctx limits, ProgramExtract.evaluation_context.EvaluationContext.new = .ok ctx ∧ limitsOf p.environment = .ok limits ∧
+        BothReturns (ExecutionReturns p.program f arg sel) p input i.source.source_id
+          (selectedOutcome i data ctx limits f arg sel)
 
 theorem basic_selected : Checks.basic_selected := by
   intro take p input data lib pub text calls pop itemsPop i ready empty unset view heap root f arg sel inputs right
     rightKind receiverFits selectorFits built content reads
   obtain ⟨ctx, made, _, active⟩ := ProgramProof.fresh unset view heap
-  apply both
-  simp only [Program.evaluate_prepared, made, Std.bind_ok]
-  exact context_selected take lib pub text calls pop itemsPop i ready empty root f arg sel inputs right rightKind
-    receiverFits selectorFits built ctx false active content reads
+  obtain ⟨limits, configured, full⟩ :=
+    context_selected take lib pub text calls pop itemsPop i ready empty root f arg sel inputs right rightKind
+      receiverFits selectorFits built ctx false active
+  refine ⟨ctx, limits, made, configured, both ?_⟩
+  simpa only [Program.evaluate_prepared, made, Std.bind_ok] using full content reads
 
 def Checks.host_selected : Prop :=
   ProgramProof.SlotsTake →
@@ -473,7 +518,7 @@ def Checks.host_selected : Prop :=
     (_pop : SelectorScopePop) (_itemsPop : IndexPreparedRun.ReceiverPop)
     (i : Inputs p) (_ready : Prepared p input data) (_empty : EmptyMap p)
     (_unset : Unset) (_view : Viewed (none : Option CancellationSignal)) (_heap : ∃ a, DefaultStorage = .ok a)
-    (root : Expr) (f : IndexPreparedRun.Form root)
+    (root : ParsedTree) (f : IndexPreparedRun.Form root)
     (right : OperandShape) (_rightKind : f.query.kind = right.kind)
     (k j : Usize) (x y : Key) (a b : Str) (lhs rhs : Option Value)
     (_kind : f.receiver.kind = .Host k x) (_named : readName x = .ok a) (_leftRead : OrderingEvaluation.Reads (some data.slots) k lhs)
@@ -486,7 +531,9 @@ def Checks.host_selected : Prop :=
     let out := f.result sel arg
     let returns := ExecutionReturns p.program f arg sel
     SelectionContent f arg sel → ReadOutcome out →
-      BothReturns returns p input i.source.source_id out ∧ NumericReturn returns p input i.source.source_id out
+      ∃ ctx limits, ProgramExtract.evaluation_context.EvaluationContext.new = .ok ctx ∧ limitsOf p.environment = .ok limits ∧
+        let result := selectedOutcome i data ctx limits f arg sel
+        BothReturns returns p input i.source.source_id result ∧ NumericReturn returns p input i.source.source_id result
 
 theorem host_selected : Checks.host_selected := by
   intro take p input data lib pub text calls pop itemsPop i ready empty unset view heap root f right rightKind k j x y
@@ -504,9 +551,10 @@ theorem host_selected : Checks.host_selected := by
       | some v => exact congrArg some (core.result.Result.Ok.inj found)
     obtain ⟨query, spelling, read⟩ := whenList xs isList
     exact .host j y b rhs query spelling read
-  have full := basic_selected take lib pub text calls pop itemsPop i ready empty unset view heap root f arg sel pair
-    right rightKind receiverFits selectorFits built content reads
-  exact ⟨full, numeric full⟩
+  obtain ⟨ctx, limits, made, configured, full⟩ :=
+    basic_selected take lib pub text calls pop itemsPop i ready empty unset view heap root f arg sel pair
+      right rightKind receiverFits selectorFits built content reads
+  exact ⟨ctx, limits, made, configured, full, numeric full⟩
 
 
 def Checks.index : Prop :=
@@ -517,15 +565,17 @@ def Checks.index : Prop :=
     (_itemsPop : IndexPreparedRun.ReceiverPop)
     (i : Inputs p) (_ready : Prepared p input data) (_empty : EmptyMap p)
     (_unset : Unset) (_view : Viewed (none : Option CancellationSignal)) (_heap : ∃ a, DefaultStorage = .ok a)
-    (root l r : Expr) (slot : Usize) (key : Key) (spelling : Str) (items : Collection Value) (n : Number)
-    (_form : root.kind = .Filter l r .Index) (_lhs : l.kind = .Host slot key) (_rhs : r.kind = .Number n)
+    (root : ParsedTree) (l r : Expr) (slot : Usize) (key : Key) (spelling : Str) (items : Collection Value) (n : Number)
+    (_form : IndexShape root l r) (_lhs : l.kind = .Host slot key) (_rhs : r.kind = .Number n)
     (_built : LinearProgram.lower root = .ok p.program) (_fit : slot.val ≤ U32.max)
     (_named : readName key = .ok spelling) (_found : OrderingEvaluation.Reads (some data.slots) slot (some (.List items))),
     let selected := IndexOperand.answer r (toStr "[") (IndexOperand.rows items).val (.Number n)
     (IsNarrow n ∨ WideCopyValue) → (IsNarrow n ∨ WideReads) →
     CopyOutcome selected → ReadOutcome selected →
-      BothReturns (ExactStack.constantReturns p.program.constants.val 0 ∧ selectedReturns selected)
-        p input i.source.source_id selected
+      ∃ ctx limits, ProgramExtract.evaluation_context.EvaluationContext.new = .ok ctx ∧ limitsOf p.environment = .ok limits ∧
+        BothReturns (ExactStack.constantReturns p.program.constants.val 0 ∧ selectedReturns selected)
+          p input i.source.source_id
+          (selectedOutcome i data ctx limits ⟨l, r, _form⟩ (.Ok (.List items)) (.Ok (.Number n)))
 
 theorem index : Checks.index := by
   intro take p input data lib pub text calls pop itemsPop i ready empty unset view heap
@@ -533,26 +583,32 @@ theorem index : Checks.index := by
   dsimp only
   intro copy reads selectedCopy selectedRead
   let f : IndexPreparedRun.Form root := ⟨l, r, form⟩
+  have query : f.query.kind = .Number n := form.query_number n rhs
   let arg : Outcome Value := .Ok (.List items)
   let sel : Outcome Value := .Ok (.Number n)
   have inputs : InputsAt data f arg sel :=
-    ⟨.host slot key spelling (some (.List items)) lhs named found, fun _ _ => .number n rhs⟩
+    ⟨.host slot key spelling (some (.List items)) lhs named found, fun _ _ => .number n query⟩
   have leftFit : IndexPreparedRun.FitsHostSlot l := by
     intro j k kind
     rw [lhs] at kind
     cases kind
     exact fit
-  have rightFit : IndexPreparedRun.FitsHostSlot r := by intro j k kind; rw [rhs] at kind; cases kind
+  have rightFit : IndexPreparedRun.FitsHostSlot f.query := by
+    intro j k kind
+    rw [query] at kind
+    cases kind
   have content : SelectionContent f arg sel := by
     refine ⟨trivial, ?_⟩
     intro xs same
     exact ⟨copy, reads, selectedCopy⟩
-  have full := basic_selected take lib pub text calls pop itemsPop i ready empty unset view heap root f
-    arg sel inputs (.number n) rhs leftFit rightFit built content selectedRead
+  obtain ⟨ctx, limits, made, configured, full⟩ :=
+    basic_selected take lib pub text calls pop itemsPop i ready empty unset view heap root f
+      arg sel inputs (.number n) query leftFit rightFit built content selectedRead
   have equation : ExecutionReturns p.program f arg sel =
       (ExactStack.constantReturns p.program.constants.val 0 ∧ selectedReturns (f.result sel arg)) := by
-    unfold ExecutionReturns OperandReturns f arg sel
-    simp only [lhs, rhs, selectedReturns, true_and, core.result.Result.Ok.injEq, Value.List.injEq]
+    unfold ExecutionReturns OperandReturns
+    simp only [show f.receiver.kind = .Host slot key from lhs, query, arg, selectedReturns,
+      true_and, core.result.Result.Ok.injEq, Value.List.injEq]
     apply propext
     constructor
     · intro h
@@ -560,7 +616,27 @@ theorem index : Checks.index := by
     · intro h xs same
       exact h
   rw [equation] at full
-  exact full
+  exact ⟨ctx, limits, made, configured, full⟩
+
+private theorem literal_outcome (s : Evaluation) (steps : Usize) (root receiver child : Expr)
+    (b : Bool) (header width : Usize) :
+    let result := IndexLiteralRun.result s steps root receiver child b header width
+    (∃ final, result = .ok (.Ok (.Boolean b), final) ∧ final.warnings = s.warnings) ∨
+    (∃ d final, result = .ok (.Err (.Failure d), final) ∧ d.code = .Borrowed (toStr "RESOURCE_LIMIT")) := by
+  dsimp only
+  generalize observed : IndexLiteralRun.result s steps root receiver child b header width = result
+  cases hasHeader : s.memory_remaining.checked_sub header with
+  | none =>
+    simp only [IndexLiteralRun.result, IndexLiteralRun.visit, IndexCollection.listResult, IndexCollection.charge,
+      hasHeader] at observed
+    repeat' split at observed
+    all_goals exact .inr ⟨_, _, observed.symm, rfl⟩
+  | some left =>
+    cases hasRows : left.checked_sub width <;>
+      simp only [IndexLiteralRun.result, IndexLiteralRun.visit, IndexCollection.listResult, IndexCollection.charge,
+        hasHeader, hasRows] at observed
+    all_goals repeat' split at observed
+    all_goals first | exact .inl ⟨_, observed.symm, rfl⟩ | exact .inr ⟨_, _, observed.symm, rfl⟩
 
 theorem literal_singleton (take : ProgramProof.SlotsTake)
     (lib : IndexOperand.Library) (collections : IndexLiteralRun.CollectionLibrary)
@@ -568,19 +644,30 @@ theorem literal_singleton (take : ProgramProof.SlotsTake)
     (scopePop : SelectorScopePop) (itemsPop : IndexPreparedRun.ReceiverPop)
     (i : Inputs p) (unset : Unset) (view : Viewed (none : Option CancellationSignal))
     (heap : ∃ a, DefaultStorage = .ok a)
-    (root receiver child query : Expr) (b : Bool) (n : Number)
-    (form : root.kind = .Filter receiver query .Index)
+    (root : ParsedTree) (receiver child query : Expr) (b : Bool) (n : Number)
+    (form : IndexShape root receiver query)
     (list : receiver.kind = .List (alloc.vec.Vec.from [child] (by simp; scalar_tac)))
     (boolean : child.kind = .Boolean b) (number : query.kind = .Number n)
     (one : RestatementView.value (stored n).1 = 1)
     (lowered : LinearProgram.lower root = .ok p.program)
     (reads : IsNarrow n ∨ WideReads) (copies : IsNarrow n ∨ WideCopyValue) :
     let returns := match n with | .Narrow _ => True | .Wide ptr => CloneReturns ptr
-    Run returns (Program.evaluate p) (· = .Ok (.Value (.Boolean b))) ∧
-      Run returns (Program.evaluate_value p) (· = .Ok (.Boolean b)) := by
+    ∃ ctx limits header width,
+      ProgramExtract.evaluation_context.EvaluationContext.new = .ok ctx ∧
+      limitsOf p.environment = .ok limits ∧
+      LinearIndexExtract.core.mem.size_of (CollectionBacking Value) = .ok header ∧
+      LinearIndexExtract.core.mem.size_of Value = .ok width ∧
+      let result := IndexLiteralRun.result (start i ctx limits) limits.steps root.root receiver child b header width
+      ((∃ final, result = .ok (.Ok (.Boolean b), final)) ∧
+        Run returns (Program.evaluate p) (· = .Ok (.Value (.Boolean b))) ∧
+        Run returns (Program.evaluate_value p) (· = .Ok (.Boolean b))) ∨
+      (∃ raw final, result = .ok (.Err (.Failure raw), final) ∧ raw.code = .Borrowed (toStr "RESOURCE_LIMIT") ∧
+        let d := mark i.source.source_id raw
+        Run returns (Program.evaluate p) (· = .Err (.Diagnostic d)) ∧
+        Run returns (Program.evaluate_value p) (· = .Err (.Runtime (.Diagnostic d)))) := by
   obtain ⟨ctx, made, _, active⟩ := ProgramProof.fresh unset view heap
-  obtain ⟨units, cost⟩ := ProgramProof.units
-  let s := start i ctx units
+  obtain ⟨limits, configured⟩ := ProgramProof.limits_available p.environment
+  let s := start i ctx limits
   rw [IndexLowering.singletonEffect scopePop root receiver child query b n form list boolean number] at lowered
   obtain ⟨used, copied, lowered⟩ := NumberStorageProof.bind_returned lowered
   have copyResult : IndexLowering.copyShape (.number n) = .ok (.number used) := by
@@ -593,23 +680,37 @@ theorem literal_singleton (take : ProgramProof.SlotsTake)
     exact copies.resolve_left id
   have same := OperandShape.number.inj ((IndexLowering.shapeRun (.number n) content).1 _ copyResult)
   subst used
-  have shape : p.program = IndexLowering.singletonProgram root receiver child query b n :=
+  have shape : p.program = IndexLowering.singletonProgram root.root receiver child query b n :=
     (Result.ok_injective lowered).symm
   have origin : p.program.origin.operation.text p.program = .ok (toStr "[") := by rw [shape]; rfl
-  have observed : evaluate.answer.observed Polls.fixed s p.program = .ok (.Ok (.Boolean b), s) := by
+  obtain ⟨header, width, backing, element, ran⟩ := IndexLiteralRun.singleton lib collections ints text itemsPop s
+    limits.steps root.root receiver child query b n one copied reads active
+  refine ⟨ctx, limits, header, width, made, configured, backing, element, ?_⟩
+  have observed : evaluate.answer.observed Polls.fixed s p.program limits.steps =
+      IndexLiteralRun.result s limits.steps root.root receiver child b header width := by
     rw [evaluate.answer.observed_fixed, shape]
-    exact IndexLiteralRun.singleton lib collections ints text itemsPop s
-      root receiver child query b n one copied reads active
-  have valid : validate (.Boolean b) p.program.origin.span (toStr "[") = .ok (.Ok ()) := by
-    simp only [validate, IndexPublicationExtract.value.Value.numeric_domain, Std.bind_ok]
-  have result := (IndexDelivery.accepted origin observed valid).1
-  have full := (ProgramProof.returned (take ProgramProof.emptyWideSlots) Polls.fixed p i ctx units cost).1
-    (.Boolean b) result
-  rw [ProgramProof.fixed_program] at full
-  have evaluated : Program.evaluate p = .ok (.Ok (.Value (.Boolean b))) := by
-    simp only [Program.evaluate, made, Std.bind_ok, full]
-  exact ⟨OrderingEvaluation.run_of_eq evaluated,
-    OrderingEvaluation.run_of_eq ((ProgramProof.value_only p).1 _ evaluated)⟩
+    exact ran
+  have link := ProgramProof.returned (take ProgramProof.emptyWideSlots) Polls.fixed p i ctx limits configured
+  rw [ProgramProof.fixed_program] at link
+  rcases literal_outcome s limits.steps root.root receiver child b header width with good | bad
+  · obtain ⟨final, value, warnings⟩ := good
+    rw [value] at observed
+    have valid : validate (.Boolean b) p.program.origin.span (toStr "[") = .ok (.Ok ()) := by
+      simp only [validate, IndexPublicationExtract.value.Value.numeric_domain, Std.bind_ok]
+    have published := (IndexDelivery.accepted origin observed valid).1
+    have noWarnings : final.warnings.val = [] := by rw [warnings]; rfl
+    have full := link.1 (.Boolean b) (by simpa only [IndexDelivery.success, noWarnings, List.length_nil, ↓reduceIte] using published)
+    have evaluated : Program.evaluate p = .ok (.Ok (.Value (.Boolean b))) := by
+      simp only [Program.evaluate, made, Std.bind_ok, full]
+    exact .inl ⟨⟨final, value⟩, OrderingEvaluation.run_of_eq evaluated,
+      OrderingEvaluation.run_of_eq ((ProgramProof.value_only p).1 _ evaluated)⟩
+  · obtain ⟨raw, final, failed, code⟩ := bad
+    rw [failed] at observed
+    have full := link.2.2.1 raw (IndexDelivery.diagnostic observed)
+    have evaluated : Program.evaluate p = .ok (.Err (.Diagnostic (mark i.source.source_id raw))) := by
+      simp only [Program.evaluate, made, Std.bind_ok, full]
+    exact .inr ⟨raw, final, failed, code, OrderingEvaluation.run_of_eq evaluated,
+      OrderingEvaluation.run_of_eq ((ProgramProof.value_only p).2.2 _ evaluated)⟩
 
 end
 end Feelite.IndexPublic

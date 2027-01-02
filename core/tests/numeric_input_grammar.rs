@@ -22,20 +22,24 @@ fn ordinary_json_tokens_obey_rfc_but_numeric_strings_share_feel_grammar() {
             format!(r#"number("{feel}",null,null)"#),
         ] {
             let value = compile(&source).unwrap().evaluate_value().unwrap();
-            assert_eq!(value.to_json().unwrap(), canonical.as_bytes(), "{source}");
+            assert_eq!(
+                value.to_json(usize::MAX).unwrap(),
+                canonical.as_bytes(),
+                "{source}"
+            );
         }
         for value in [
             Value::new_number(feel).unwrap(),
             Value::from_tagged_json(tagged(feel).as_bytes()).unwrap(),
             Value::from_tagged_json(tagged(escaped).as_bytes()).unwrap(),
         ] {
-            assert_eq!(value.to_json().unwrap(), canonical.as_bytes());
+            assert_eq!(value.to_json(usize::MAX).unwrap(), canonical.as_bytes());
         }
         let tagged_list = format!(r#"["feelite/v1",["list",[["number","{escaped}"]]]]"#);
         assert_eq!(
             Value::from_tagged_json(tagged_list.as_bytes())
                 .unwrap()
-                .to_json()
+                .to_json(usize::MAX)
                 .unwrap(),
             format!("[{canonical}]").as_bytes(),
         );
@@ -62,7 +66,7 @@ fn ordinary_json_tokens_obey_rfc_but_numeric_strings_share_feel_grammar() {
             assert_eq!(
                 Value::from_json(valid.as_bytes())
                     .unwrap()
-                    .to_json()
+                    .to_json(usize::MAX)
                     .unwrap(),
                 valid.as_bytes(),
             );
@@ -93,7 +97,10 @@ fn numeric_payloads_reject_exponents_without_misclassifying_value_range() {
     assert_eq!(Value::from_json(b"1e+").unwrap_err(), JsonError::Malformed);
     // RFC 8259 §2 treats whitespace outside a token as document syntax.
     assert_eq!(
-        Value::from_json(b" \t1\r\n").unwrap().to_json().unwrap(),
+        Value::from_json(b" \t1\r\n")
+            .unwrap()
+            .to_json(usize::MAX)
+            .unwrap(),
         b"1"
     );
 }
@@ -107,7 +114,7 @@ fn raw_written_width_cannot_be_hidden_by_normalizing_padding() {
         Value::new_number(&integer).unwrap(),
         Value::from_tagged_json(tagged(&integer).as_bytes()).unwrap(),
     ] {
-        assert_eq!(accepted.to_json().unwrap(), b"1");
+        assert_eq!(accepted.to_json(usize::MAX).unwrap(), b"1");
     }
     let raw = format!("0{integer}");
     assert!(raw.len() <= 41);

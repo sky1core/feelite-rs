@@ -43,7 +43,7 @@ def Rows : Nat → Int → Iteration → Prop
 
 private theorem empty_output :
     ∃ lb, ListBuilder.new = .ok lb ∧ lb.values.val = [] := by
-  simp only [ListBuilder.new, ListBuilder.with_capacity,
+  simp only [ListBuilder.new,
     iteration.iteration_output.Size.new, value.ValueLayout.empty, value.ValueLayout.scalar,
     value.LayoutUse.scalar, Std.bind_ok]
   exact ⟨_, rfl, rfl⟩
@@ -65,9 +65,12 @@ theorem open_numbers (site : IterationSite) (last : Span) (operation : Str)
             .ok (.Err failure)
           else
             let lb ← ListBuilder.new
-            .ok (.Ok ⟨.Inclusive lo hi, .List lb⟩)) := by
+            .ok (.Ok (some ⟨.Inclusive lo hi, .List lb⟩))) := by
   simp only [open_iteration, endpoint_number, Std.uncurry_apply_pair, Std.bind_ok, kind, Cursor.inclusive,
-    core.result.Result.Insts.CoreOpsTry.branch]
+    core.result.Result.Insts.CoreOpsTry.branch, core.option.Option.map,
+    open_iteration.closure.Insts.CoreOpsFunctionFnOnceTupleNumberResultI64EvaluationFailure.call_once,
+    open_iteration.closure_1.Insts.CoreOpsFunctionFnOnceTupleNumberResultI64EvaluationFailure.call_once,
+    IterationExtract.core.option.OptionResult.transpose, bind_tc_eq, Std.bind_assoc]
   congr 1
   funext left
   cases left with
@@ -85,11 +88,46 @@ theorem open_numbers (site : IterationSite) (last : Span) (operation : Str)
     | Ok hi => simp only [Std.bind_ok]
 
 
+theorem open_null (site : IterationSite) (operation : Str) :
+    open_iteration site operation .Null none = .ok (.Ok none) := rfl
+
+theorem open_null_left (site : IterationSite) (last : Span) (operation : Str) (b : Number) :
+    open_iteration site operation .Null (some (last, .Number b)) = (do
+      let checked ← eval.iteration_endpoint last operation b
+      match checked with
+      | .Err e => .ok (.Err e)
+      | .Ok _ => .ok (.Ok none)) := by
+  simp only [open_iteration, endpoint_number, Std.uncurry_apply_pair, Std.bind_ok,
+    core.result.Result.Insts.CoreOpsTry.branch, core.option.Option.map,
+    open_iteration.closure_1.Insts.CoreOpsFunctionFnOnceTupleNumberResultI64EvaluationFailure.call_once,
+    IterationExtract.core.option.OptionResult.transpose, bind_tc_eq, Std.bind_assoc]
+  congr 1
+  funext checked
+  cases checked <;>
+    simp only [Std.bind_ok, core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+      core.convert.FromSame.from, bind_tc_ok]
+
+theorem open_null_right (site : IterationSite) (last : Span) (operation : Str) (a : Number) :
+    open_iteration site operation (.Number a) (some (last, .Null)) = (do
+      let checked ← eval.iteration_endpoint site.source operation a
+      match checked with
+      | .Err e => .ok (.Err e)
+      | .Ok _ => .ok (.Ok none)) := by
+  simp only [open_iteration, endpoint_number, Std.uncurry_apply_pair, Std.bind_ok,
+    core.result.Result.Insts.CoreOpsTry.branch, core.option.Option.map,
+    open_iteration.closure.Insts.CoreOpsFunctionFnOnceTupleNumberResultI64EvaluationFailure.call_once,
+    IterationExtract.core.option.OptionResult.transpose, bind_tc_eq, Std.bind_assoc]
+  congr 1
+  funext checked
+  cases checked <;>
+    simp only [Std.bind_ok, core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+      core.convert.FromSame.from, bind_tc_ok]
+
 theorem open_range (kind : site.kind = .For)
     (left : eval.iteration_endpoint site.source operation a = .ok (.Ok lo))
     (right : eval.iteration_endpoint last operation b = .ok (.Ok hi))
     (ascending : lo.val ≤ hi.val) :
-    ∃ row, open_iteration site operation (.Number a) (some (last, .Number b)) = .ok (.Ok row) ∧
+    ∃ row, open_iteration site operation (.Number a) (some (last, .Number b)) = .ok (.Ok (some row)) ∧
       AtRow lo hi 0 row ∧ (∃ lb, row.result = .List lb ∧ lb.values.val = []) := by
   obtain ⟨lb, init, empty⟩ := empty_output
   have order : ¬ lo > hi := not_lt.mpr ascending
@@ -180,7 +218,7 @@ theorem inclusive
     (range : Range lo hi) :
   UnsignedAbs →
     0 < count lo hi ∧ lo.val + (count lo hi : Int) = hi.val + 1 ∧
-      ∃ row, open_iteration site operation (.Number a) (some (last, .Number b)) = .ok (.Ok row) ∧
+      ∃ row, open_iteration site operation (.Number a) (some (last, .Number b)) = .ok (.Ok (some row)) ∧
         (∃ lb, row.result = .List lb ∧ lb.values.val = []) ∧ Rows (count lo hi) lo.val row := by
   intro abs
   obtain ⟨row, start, pos, empty⟩ := open_range kind left right range.ascending
@@ -384,7 +422,7 @@ theorem all_rows
     (lower : -(10 ^ 18 : Int) < first) (order : first ≤ final) (upper : final < (10 : Int) ^ 18) :
     UnsignedAbs →
     (IsNarrow a ∧ IsNarrow b ∨ WideReads) →
-    ∃ row, open_iteration site operation (.Number a) (some (last, .Number b)) = .ok (.Ok row) ∧
+    ∃ row, open_iteration site operation (.Number a) (some (last, .Number b)) = .ok (.Ok (some row)) ∧
       (∃ lb, row.result = .List lb ∧ lb.values.val = []) ∧
       Rows (final - first + 1).toNat first row := by
   intro abs read
@@ -430,7 +468,7 @@ theorem opens_iff (std : IntegerProjectionStandardDischarged.RemainingPremises)
     (a b : Number) (last : Span) (operation : Str) :
     (IsNarrow a ∨ WideReads) →
     (IsInteger (endpointValue a) ∧ |endpointValue a| < (10 : ℚ) ^ 18 → IsNarrow b ∨ WideReads) →
-    ((∃ row, open_iteration site operation (.Number a) (some (last, .Number b)) = .ok (.Ok row)) ↔
+    ((∃ row, open_iteration site operation (.Number a) (some (last, .Number b)) = .ok (.Ok (some row))) ↔
     (∃ first final : Int, endpointValue a = (first : ℚ) ∧ endpointValue b = (final : ℚ) ∧
       -(10 ^ 18 : Int) < first ∧ first ≤ final ∧ final < (10 : Int) ^ 18)) := by
   intro readA readB
@@ -438,7 +476,7 @@ theorem opens_iff (std : IntegerProjectionStandardDischarged.RemainingPremises)
   · rintro ⟨row, started⟩
     rw [open_numbers site last operation a b kind] at started
     change Std.bind (eval.iteration_endpoint site.source operation a) _ =
-      ok (core.result.Result.Ok row : core.result.Result Iteration eval.failure.EvaluationFailure) at started
+      ok (core.result.Result.Ok (some row) : core.result.Result (Option Iteration) eval.failure.EvaluationFailure) at started
     obtain ⟨left, lhs, rest⟩ := unbind started
     cases left with
     | Err _ =>
@@ -483,3 +521,6 @@ end Feelite.IterationCursor
 #print axioms Feelite.IterationCursor.unsupported
 #print axioms Feelite.IterationCursor.all_rows
 #print axioms Feelite.IterationCursor.opens_iff
+#print axioms Feelite.IterationCursor.open_null
+#print axioms Feelite.IterationCursor.open_null_left
+#print axioms Feelite.IterationCursor.open_null_right

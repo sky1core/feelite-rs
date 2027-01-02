@@ -85,6 +85,9 @@ impl Flags {
 }
 
 pub(super) fn parse(source: &str, flags: Flags) -> Result<Pattern, RegexError> {
+    if source.len() > 64 << 10 {
+        return Err(RegexError::PatternLimit("regular expression pattern bytes"));
+    }
     let mut chars = Vec::with_capacity(source.len());
     let mut class_depth = 0usize;
     let mut escaped = false;

@@ -12,6 +12,7 @@ open LinearExactExtract.eval.source_eval (evaluate run_next)
 open PowerBudgetExtract (Polls)
 open ProgramExtract
 open program (Program)
+open environment (EvaluationLimits)
 open evaluation_context (EvaluationContext CancellationSignal)
 open OutcomeCall.«syntax».ast (Expr)
 open OperandCall.value (Value)
@@ -27,48 +28,65 @@ structure Contracts : Prop where
   tags : Tags
   empty : EmptyPending
   comparison : feelite.Feelite.NumberMagnitude.Contracts
+  text : PowerDiagnostics.Text
 
 def comparison (t : Test) (a b : Number) (v : Value) : Prop :=
   ∃ x y, toStored (stored a).1 x ∧ toStored (stored b).1 y ∧
     v = .Boolean (compareExact (operator t) x y)
 
+def Full (limits : EvaluationLimits) (id : Label) (span : BoundarySpec.Span)
+    (t : Test) (a b : Number) (reply : core.result.Result OutcomeCall.outcome.EvaluationOutcome feelite.outcome.RuntimeFailure) : Prop :=
+  match limits.steps.checked_sub 1#usize with
+  | none => reply = .Err (.Diagnostic (mark id (ExactStack.limit span (label t))))
+  | some _ => ∃ v, comparison t a b v ∧ reply = .Ok (.Value v)
+
+def Short (limits : EvaluationLimits) (id : Label) (span : BoundarySpec.Span)
+    (t : Test) (a b : Number)
+    (reply : core.result.Result Value ProgramExtract.outcome.ValueEvaluationError) : Prop :=
+  match limits.steps.checked_sub 1#usize with
+  | none => reply = .Err (.Runtime (.Diagnostic (mark id (ExactStack.limit span (label t)))))
+  | some _ => ∃ v, comparison t a b v ∧ reply = .Ok v
+
 def Checks.observed : Prop :=
-  ProgramTake → Contracts → ∀ (p : Program) (_ : Inputs p) (ctx : EvaluationContext)
+  ProgramTake → Contracts → ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext)
     (t : Test) (e l r : Expr) (a b : Number) (polls : Polls) (reply : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Binary (token t) l r → l.kind = .Number a → r.kind = .Number b →
     polls ctx = .ok reply →
     let out := Program.evaluate_with_context.observed polls p none ctx
     if reply then out = .ok (.Err .Cancelled)
     else
+      ∀ (limits : EvaluationLimits), limitsOf p.environment = .ok limits →
       (IsNarrow a ∧ IsNarrow b ∨ WideCopyValue ∧ WideReads) →
       Run (ConstantReturns p 0 ∧ ConstantReturns p 1) out
-        (fun reply => ∃ v, comparison t a b v ∧ reply = .Ok (.Value v))
+        (Full limits i.source.source_id e.span t a b)
 
 def Checks.context : Prop :=
-  ProgramTake → Contracts → ∀ (p : Program) (_ : Inputs p) (ctx : EvaluationContext) (reply : Bool)
+  ProgramTake → Contracts → ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (reply : Bool)
     (t : Test) (e l r : Expr) (a b : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Binary (token t) l r → l.kind = .Number a → r.kind = .Number b →
     EvaluationContext.is_cancelled ctx = .ok reply →
     let out := Program.evaluate_with_context p none ctx
     if reply then out = .ok (.Err .Cancelled)
     else
+      ∀ (limits : EvaluationLimits), limitsOf p.environment = .ok limits →
       (IsNarrow a ∧ IsNarrow b ∨ WideCopyValue ∧ WideReads) →
       Run (ConstantReturns p 0 ∧ ConstantReturns p 1) out
-        (fun reply => ∃ v, comparison t a b v ∧ reply = .Ok (.Value v))
+        (Full limits i.source.source_id e.span t a b)
 
 def Checks.basic : Prop :=
   ProgramTake → Contracts → Unset → Viewed (none : Option CancellationSignal) → (∃ heap, DefaultStorage = .ok heap) →
-  ∀ (p : Program) (_ : Inputs p) (t : Test) (e l r : Expr) (a b : Number),
-    LinearProgram.lower e = .ok p.program →
+  ∀ (p : Program) (i : Inputs p) (t : Test) (e l r : Expr) (a b : Number),
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Binary (token t) l r → l.kind = .Number a → r.kind = .Number b →
+    ∀ (limits : EvaluationLimits), limitsOf p.environment = .ok limits →
     (IsNarrow a ∧ IsNarrow b ∨ WideCopyValue ∧ WideReads) →
     let returns := ConstantReturns p 0 ∧ ConstantReturns p 1
     Run returns (Program.evaluate p)
-      (fun reply => ∃ v, comparison t a b v ∧ reply = .Ok (.Value v)) ∧
+      (Full limits i.source.source_id e.span t a b) ∧
     Run returns (Program.evaluate_value p)
-      (fun reply => ∃ v, comparison t a b v ∧ reply = .Ok v)
+      (Short limits i.source.source_id e.span t a b)
 
 
 open private Feelite.ExactStack.start_machine Feelite.ExactStack.start_budget
@@ -124,12 +142,12 @@ theorem observed : Checks.observed := by
   obtain ⟨a', left, lower⟩ := NumberStorageProof.bind_returned lower
   obtain ⟨b', right, equal⟩ := NumberStorageProof.bind_returned lower
   have code := (Result.ok_injective equal).symm
-  obtain ⟨n, cost⟩ := units
-  let s := start i ctx n
-  have expose := returned take polls p i ctx n cost
   cases reply with
   | true =>
-    have raw : evaluate.answer.observed polls s p.program =
+    obtain ⟨limits, configured⟩ := limits_available p.environment
+    let s := start i ctx limits
+    have expose := returned take polls p i ctx limits configured
+    have raw : evaluate.answer.observed polls s p.program limits.steps =
         .ok (.Err (.Runtime .Cancelled), s) := by
       rw [code, evaluate.answer.observed_start, Feelite.ExactStack.start_machine, Feelite.ExactStack.start_budget]
       simp only [Std.bind_ok]
@@ -144,7 +162,9 @@ theorem observed : Checks.observed := by
     exact expose.2.2.2 (StackDelivery.stopped raw)
   | false =>
     simp only [Bool.false_eq_true, ↓reduceIte]
-    intro readable
+    intro limits configured readable
+    let s := start i ctx limits
+    have expose := returned take polls p i ctx limits configured
     have reads : WideReads ∨ IsNarrow a ∧ IsNarrow b :=
       readable.elim .inr (fun wide => .inl wide.2)
     have copyA : IsNarrow a ∨ WideCopyValue :=
@@ -155,21 +175,33 @@ theorem observed : Checks.observed := by
     have sameB := cloned_literal copyB right
     subst a'
     subst b'
-    let v := Value.Boolean (EqualityDispatch.answer t (EqualityBoundary.exactEqual a b))
-    have run : evaluate.answer.observed polls s p.program = .ok (.Ok v, s) := by
-      rw [code, ExactStack.compute_copied polls s e.span (token t) (label t) a b check left right]
-      exact EqualityBoundary.numbers c.tags c.empty c.comparison s e.span t a b reads
-    have origin : p.program.origin.operation.text p.program = .ok (label t) := by rw [code]; rfl
-    have ok : PublicationExtract.eval.publication.validate v p.program.origin.span (label t) =
-        .ok (.Ok ()) := by
-      simp only [v, PublicationExtract.eval.publication.validate,
-        PublicationExtract.value.Value.numeric_domain, Std.bind_ok]
-    have published := StackDelivery.accepted origin run ok
-    have clean : s.warnings.val = [] := rfl
-    have answer : Program.evaluate_with_context.observed polls p none ctx = .ok (.Ok (.Value v)) :=
-      expose.1 _ (by simpa only [StackDelivery.success, clean, List.length_nil, ↓reduceIte] using published.1)
-    exact ⟨fun _ returned => ⟨v, answer_comparison t a b,
-      Result.ok_injective (returned.symm.trans answer)⟩, fun _ => ⟨_, answer⟩⟩
+    cases paid : limits.steps.checked_sub 1#usize with
+    | none =>
+      let d := ExactStack.limit e.span (label t)
+      have raw : evaluate.answer.observed polls s p.program limits.steps = .ok (.Err (.Failure d), s) := by
+        rw [code]
+        exact ExactStack.binary_refused polls s limits.steps e.span (token t) (label t) a b _
+          (ExactStack.initial_limited c.text polls ctx _ _ limits.steps (label t) rfl check paid) left right
+      have out := expose.2.2.1 _ (StackDelivery.diagnostic raw)
+      exact ⟨fun _ h => by simpa only [Full, paid] using Result.ok_injective (h.symm.trans out),
+        fun _ => ⟨_, out⟩⟩
+    | some next =>
+      let v := Value.Boolean (EqualityDispatch.answer t (EqualityBoundary.exactEqual a b))
+      have run : evaluate.answer.observed polls s p.program limits.steps = .ok (.Ok v, s) := by
+        rw [code, ExactStack.compute_copied polls s limits.steps next e.span (token t) (label t) a b check paid left right]
+        exact EqualityBoundary.numbers c.tags c.empty c.comparison s e.span t a b reads
+      have origin : p.program.origin.operation.text p.program = .ok (label t) := by rw [code]; rfl
+      have ok : PublicationExtract.eval.publication.validate v p.program.origin.span (label t) =
+          .ok (.Ok ()) := by
+        simp only [v, PublicationExtract.eval.publication.validate,
+          PublicationExtract.value.Value.numeric_domain, Std.bind_ok]
+      have published := StackDelivery.accepted origin run ok
+      have clean : s.warnings.val = [] := rfl
+      have answer : Program.evaluate_with_context.observed polls p none ctx = .ok (.Ok (.Value v)) :=
+        expose.1 _ (by simpa only [StackDelivery.success, clean, List.length_nil, ↓reduceIte] using published.1)
+      refine ⟨fun _ returned => ?_, fun _ => ⟨_, answer⟩⟩
+      simp only [Full, paid]
+      exact ⟨v, answer_comparison t a b, Result.ok_injective (returned.symm.trans answer)⟩
 
 theorem context : Checks.context := by
   intro take c p i ctx reply t e l r a b compiled root lhs rhs checked
@@ -178,24 +210,36 @@ theorem context : Checks.context := by
   exact run
 
 theorem basic : Checks.basic := by
-  intro take c unset signal heap p i t e l r a b compiled root lhs rhs readable
+  intro take c unset signal heap p i t e l r a b compiled root lhs rhs limits configured readable
   obtain ⟨ctx, made, _, check⟩ := fresh unset signal heap
-  have full := context take c p i ctx false t e l r a b compiled root lhs rhs check readable
+  have full := context take c p i ctx false t e l r a b compiled root lhs rhs check limits configured readable
   have answer : Run (ConstantReturns p 0 ∧ ConstantReturns p 1) (Program.evaluate p)
-      (fun reply => ∃ v, comparison t a b v ∧ reply = .Ok (.Value v)) := by
+      (Full limits i.source.source_id e.span t a b) := by
     simpa only [Program.evaluate, made, Std.bind_ok] using full
+  have value {raw} (ran : Program.evaluate p = .ok raw) :
+      ∃ result, Program.evaluate_value p = .ok result ∧
+        Short limits i.source.source_id e.span t a b result := by
+    have facts := answer.1 raw ran
+    cases paid : limits.steps.checked_sub 1#usize with
+    | none =>
+      simp only [Full, paid] at facts
+      subst raw
+      exact ⟨_, (value_only p).2.2 _ ran, by simp only [Short, paid]⟩
+    | some _ =>
+      simp only [Full, paid] at facts
+      obtain ⟨v, exactValue, rfl⟩ := facts
+      exact ⟨_, (value_only p).1 v ran, by simpa only [Short, paid] using Exists.intro v ⟨exactValue, rfl⟩⟩
   refine ⟨answer, ?_, ?_⟩
   · intro reply evaluated
     unfold Program.evaluate_value at evaluated
     obtain ⟨raw, ran, _⟩ := NumberStorageProof.bind_returned evaluated
-    obtain ⟨v, related, eq⟩ := answer.1 raw ran
-    subst raw
-    exact ⟨v, related, Result.ok_injective (evaluated.symm.trans ((value_only p).1 v ran))⟩
+    obtain ⟨result, same, resultSpec⟩ := value ran
+    rw [← Result.ok_injective (same.symm.trans evaluated)]
+    exact resultSpec
   · intro ready
     obtain ⟨raw, ran⟩ := answer.2 ready
-    obtain ⟨v, _, eq⟩ := answer.1 raw ran
-    subst raw
-    exact ⟨_, (value_only p).1 v ran⟩
+    obtain ⟨result, done, _⟩ := value ran
+    exact ⟨result, done⟩
 
 end
 end Feelite.ProgramEquality

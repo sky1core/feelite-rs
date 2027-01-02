@@ -148,7 +148,9 @@ fn outcome(value: &str, literal: &str, use_: &str) -> String {
         Err(error) => return format!("refused {}", error.code),
     };
     match program.evaluate().unwrap() {
-        EvaluationOutcome::Value(value) => String::from_utf8(value.to_json().unwrap()).unwrap(),
+        EvaluationOutcome::Value(value) => {
+            String::from_utf8(value.to_json(usize::MAX).unwrap()).unwrap()
+        }
         EvaluationOutcome::NullWithError(error) => {
             format!("{} {} {}", error.code, error.operation, error.message)
         }

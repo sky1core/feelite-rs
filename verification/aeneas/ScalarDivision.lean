@@ -181,8 +181,7 @@ def Checks.dispatch : Prop :=
       | .Ok _ =>
         match x, y with
         | some a, some b => wrap (applyCall slots f s span op a b)
-        | _, _ => failedWithSlots slots (feelite.eval.builtin_scalar.issue span op (toStr "INVALID_ARGUMENT")
-            (toStr "this numeric argument does not accept null")))
+        | _, _ => .ok (.Ok .Null, slots))
 
 theorem dispatch : Checks.dispatch := by
   intro slots f s op x y span
@@ -203,28 +202,27 @@ theorem dispatch : Checks.dispatch := by
       cases x <;> cases y <;>
         simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, inject, mapped,
           applyCall, mode, wrap, Bool.false_eq_true, ↓reduceIte]
-      all_goals first | rfl | (
+      case some.some =>
         congr 1
         funext raw
         obtain ⟨out, next⟩ := raw
-        cases out <;> simp only [Std.bind_ok, Std.uncurry_apply_pair])
+        cases out <;> simp only [Std.bind_ok, Std.uncurry_apply_pair]
 
 def Checks.null_argument : Prop :=
-  Text → ∀ (slots : WideSlots) (f : Call) (s : DecimalScale) (op : Str) (x y : Option Number)
+  ∀ (slots : WideSlots) (f : Call) (s : DecimalScale) (op : Str) (x y : Option Number)
       (span : Span),
     arguments span op (pair (inject x) (inject y)) = .ok (.Ok ()) →
     x = none ∨ y = none →
     evaluate slots s (builtin f) op (pair (inject x) (inject y)) span =
-      .ok (.Err (numeric span op (toStr "INVALID_ARGUMENT")
-        (toStr "this numeric argument does not accept null")), slots)
+      .ok (.Ok .Null, slots)
 
 theorem null_argument : Checks.null_argument := by
-  intro text slots f s op x y span h nil
+  intro slots f s op x y span h nil
   unfold arguments at h
   rw [dispatch slots f s op x y span, h, Std.bind_ok]
   rcases nil with rfl | rfl
-  · simp only [failedWithSlots, ScalarPair.issue text, Std.bind_ok]
-  · cases x <;> simp only [failedWithSlots, ScalarPair.issue text, Std.bind_ok]
+  · rfl
+  · cases x <;> rfl
 
 end ScalarPair
 
@@ -249,25 +247,23 @@ def Checks.dispatch : Prop :=
       | .Ok _ =>
         match x, y with
         | some a, some b => wrap (fixed_division slots span op (Array.make 2#usize [a, b]) (mode f s))
-        | _, _ => failedWithSlots slots (issue span op (toStr "INVALID_ARGUMENT")
-            (toStr "this numeric argument does not accept null")))
+        | _, _ => .ok (.Ok .Null, slots))
 
 theorem dispatch : Checks.dispatch := by
   intro slots f
   exact ScalarPair.dispatch slots (.divide f)
 
 def Checks.null_argument : Prop :=
-  Text → ∀ (slots : WideSlots) (f : Function) (s : DecimalScale) (op : Str) (x y : Option Number)
+  ∀ (slots : WideSlots) (f : Function) (s : DecimalScale) (op : Str) (x y : Option Number)
       (span : Span),
     arguments span op (pair (inject x) (inject y)) = .ok (.Ok ()) →
     x = none ∨ y = none →
     evaluate slots s (builtin f) op (pair (inject x) (inject y)) span =
-      .ok (.Err (numeric span op (toStr "INVALID_ARGUMENT")
-        (toStr "this numeric argument does not accept null")), slots)
+      .ok (.Ok .Null, slots)
 
 theorem null_argument : Checks.null_argument := by
-  intro text slots f
-  exact ScalarPair.null_argument text slots (.divide f)
+  intro slots f
+  exact ScalarPair.null_argument slots (.divide f)
 
 def Checks.division : Prop :=
   Text → feelite.Feelite.DivisionCorePremises.Contracts → BoundaryFinalStatementTypes.OperandSearch →

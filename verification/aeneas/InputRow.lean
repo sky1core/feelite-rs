@@ -102,7 +102,7 @@ structure Vacant (row : Row it) (ctx : Lookup env) (i : Usize) where
 theorem shape_failure {row : Row it} {ctx : Lookup env} {i : Usize}
     (vacant : Vacant row ctx i) (table : ShapeTable ctx) {shape reason}
     (atIdx : table.values.val[i.val]? = some shape)
-    (reject : host_shapes.Shape.check_prepared_value shape row.item =
+    (reject : host_shapes.Shape.check_prepared_value shape row.item env.evaluation_limits.data_units =
       .ok (.Err reason)) :
     row.body env = .ok (.done (.Err reason)) := by
   obtain ⟨s, pos, fetch⟩ := shape_at table vacant.matchAt
@@ -118,7 +118,7 @@ theorem shape_failure {row : Row it} {ctx : Lookup env} {i : Usize}
 theorem insert_step {row : Row it} {ctx : Lookup env} {i : Usize}
     (vacant : Vacant row ctx i) (table : ShapeTable ctx) {shape stored write}
     (atIdx : table.values.val[i.val]? = some shape)
-    (accept : host_shapes.Shape.check_prepared_value shape row.item =
+    (accept : host_shapes.Shape.check_prepared_value shape row.item env.evaluation_limits.data_units =
       .ok (.Ok ()))
     (insert : std.collections.hash.map.VacantEntry.insert vacant.free row.item =
       .ok (stored, write)) :

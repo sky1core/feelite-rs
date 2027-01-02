@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 from pathlib import Path
+from importlib import import_module
 import re
 import sys
 
@@ -94,9 +95,13 @@ def parser_body(raw, cursor, domain):
     if get(raw, parser) != "axiom " + parser + " : Type":
         raise ValueError("Expected the opaque parser in the atom probe")
     matches(raw, cursor, parser + ".bump")
+    bracket = "syntax.ast.Bracket"
+    if get(cursor, bracket) != "axiom " + bracket + " : Type":
+        raise ValueError("Expected the opaque bracket in the cursor probe")
     types = ("host_callbacks.ValidHostFunction", "host_shapes.Shape", "syntax.parser.LocalScope",
-             "syntax.parser.ExpressionStop", "syntax.parser.FilterItems")
-    out = [copied(cursor, name, get(cursor, name)) for name in types]
+             "syntax.parser.ExpressionStop", "syntax.parser.ParseExtent", "syntax.parser.OpenBracket")
+    out = [copied(cursor, name, get(cursor, name).replace("diagnostic.", "feelite.diagnostic."))
+           for name in types]
     for name in ("syntax.token.TokenKind", "syntax.token.Token", "syntax.token.CompileTokens",
                  parser, "syntax.token.CompileTokens.read", parser + ".peek", parser + ".current",
                  parser + ".after_current", parser + ".bump"):
@@ -313,24 +318,51 @@ def lexer(raw, numbers, atom, exp, names, literal, skip, tokens, cursor, referen
     return out + ["end LexerExtract\nend\n"]
 
 
-def plain_body(probe):
+def plain_body(probe, binary):
     raw = probe("PlainProbe")
-    shared(raw, probe("CursorProbe"), "syntax.parser.Parser", "syntax.parser.FilterItems",
-           "syntax.parser.LocalScope", "syntax.parser.ExpressionStop",
+    shared(raw, probe("CursorProbe"), "syntax.parser.Parser",
+           "syntax.parser.LocalScope", "syntax.parser.ExpressionStop", "syntax.parser.OpenBracket",
            "host_callbacks.ValidHostFunction", "host_shapes.Shape")
     shared(raw, probe("PrepareInputProbe"), "core.alloc.AllocatorClone",
            "alloc.alloc.Global.Insts.CoreAllocAllocatorClone", "Str.Insts.CoreCmpOrd.cmp", "alloc.rcs.arc.Arc",
            "alloc.rcs.arc.Arc.Insts.CoreCloneClone.clone", "alloc.rcs.arc.Arc.Insts.CoreConvertAsRef.as_ref")
-    shared(raw, probe("OutcomeProbe"), "syntax.ast.ExprKind", "syntax.ast.Expr", "syntax.ast.CalleeKind", "alloc.rcs.arc.Arc")
-    shared(raw, probe("AtomProbe"), "syntax.parser.Parser.leaf",
-           "diagnostic.Diagnostic.new", "diagnostic.Span", "alloc.string.String.Insts.CoreConvertFromShared0Str")
+    shared(raw, probe("OutcomeProbe"), "syntax.ast.ExprKind", "syntax.ast.Expr", "syntax.ast.CalleeKind",
+           "syntax.ast.Bracket", "syntax.ast.FilterMode", "syntax.ast.RowName", "syntax.ast.NameFallback",
+           "alloc.rcs.arc.Arc")
+    shared(raw, probe("AtomProbe"), "syntax.parser.Parser.leaf", "diagnostic.Span")
     shared(raw, probe("FindProbe"), "syntax.parser.find_ordered_name",
            "syntax.parser.find_ordered_name_loop", "syntax.parser.find_ordered_name_loop.body")
     if get(raw, "diagnostic.Diagnostic") != "axiom diagnostic.Diagnostic : Type":
         raise ValueError("Unexpected plain-reference diagnostic")
     parser = "syntax.parser.Parser."
     main = parser + "resolve_plain_reference"
-    out = [header("InputLookup\nimport AtomCalls\nimport FindProbe", "AtomExtract")]
+    eq = "Str.Insts.CoreCmpPartialEqStr.eq"
+    shared(raw, probe("ValidNameProbe"), eq)
+    from_str = "alloc.rcs.arc.ArcStr.Insts.CoreConvertFromShared0Str.from"
+    shared(raw, binary.replace("OperandCall.alloc.rcs.arc.Arc", "alloc.rcs.arc.Arc"), from_str)
+    last = "core.slice.Slice.last"
+    shared(raw, probe("ReadProbe"), last)
+    insert = "core.option.Option.get_or_insert"
+    if " ".join(get(raw, insert).split()) != (
+            f"axiom {insert} {{T : Type _}} : Option T → T → Result (T × (T → Option T))"):
+        raise ValueError("Unexpected get_or_insert signature")
+    if raw.count('core.option.Option.expect o (toStr "open bracket")') != 1:
+        raise ValueError("Unexpected mutable bracket option")
+    last_mut = "core.slice.Slice.last_mut"
+    last_mut_model = get(import_module("link-linear-model").last_mut_definition(raw), last_mut)
+    out = [header("InputLookup\nimport AtomCalls\nimport FindProbe\nimport DirectCalls", "AtomExtract"),
+           copied(raw, eq, get(raw, eq)),
+           "def lastBracket {T : Type _} (s : Slice T) : Result (Option T) := ok s.val.getLast?",
+           last_mut_model,
+           """def bracketOrInsert {T : Type _} (current : Option T) (value : T) :
+  Result (T × (T → Option T)) :=
+  match current with
+  | some present => ok (present, some)
+  | none => ok (value, some)""",
+           """def expectBracket {T : Type _} (value : Option T) (message : Str) :
+  Result (T × (T → Option T)) := do
+  let present ← Aeneas.Std.core.option.Option.expect value message
+  ok (present, some)"""]
     callee = get(raw, "syntax.ast.Callee")
     out.append(copied(raw, "syntax.ast.Callee", callee.replace("diagnostic.Span", "feelite.diagnostic.Span")
                       .replace("syntax.ast.CalleeKind", "OutcomeCall.syntax.ast.CalleeKind")))
@@ -338,8 +370,8 @@ def plain_body(probe):
         if not (name.startswith(main) or name in (
                 "syntax.names.BareReferenceRestriction", "syntax.names.BareReferenceRestriction.diagnostic",
                 "syntax.parser.ReferenceAction", "syntax.parser.LocalBinding", "syntax.parser.LocalScope.get",
-                parser + "bare_name_call_suffix", "syntax.token.unsupported", "diagnostic.Span.join",
-                "core.option.Option.map_or")):
+                parser + "bare_name_call_suffix", parser + "mark_row_brackets", parser + "value_reference",
+                parser + "bracket_reference", "syntax.token.unsupported", "diagnostic.Span.join")):
             continue
         part = get(raw, name)
         callback = main + ".closure_1.Insts.CoreOpsFunctionFnTupleUsizeOrdering.call"
@@ -352,6 +384,10 @@ def plain_body(probe):
                                ("Str.Insts.CoreCmpOrd.cmp", "PrepareInputExtract.")):
             part = part.replace(prefix, target + prefix)
         part = re.sub(r"OutcomeCall\.syntax\.ast\.Callee\b", "syntax.ast.Callee", part)
+        part = re.sub(r"(?<![.\w])core\.slice\.Slice\.last\b(?!\.)", "lastBracket", part)
+        part = part.replace(insert, "bracketOrInsert")
+        part = part.replace("core.option.Option.expect", "expectBracket")
+        part = part.replace("PrepareInputExtract." + from_str, "BinaryExtract." + from_str)
         out.append(copied(raw, name, part.replace("feelite.diagnostic.Span.join", "joinReferenceSpan")))
     return out + ["end AtomExtract\nend\n"]
 
@@ -392,7 +428,7 @@ def reference_body(probe):
             part = part.replace("OutcomeCall.syntax.ast.Op.", "OperandCall.syntax.ast.Op.")
             out.append(part if name == "syntax.names.identifier" else copied(src, name, part))
 
-    emit(valid, ("Str.Insts.CoreCmpPartialEqStr.eq", "syntax.names.identifier", "syntax.names.keyword",
+    emit(valid, ("syntax.names.identifier", "syntax.names.keyword",
                  "syntax.names.ReferenceName", "syntax.names.reference_name",
                  "syntax.names.reserved_definition", "syntax.names.valid_declaration_name"))
     emit(ref, ("core.option.Option.and_then", parser + ".owner_stop"))
@@ -420,7 +456,7 @@ def parse_body(probe):
         shared(cursor, src, *token)
         matches(src, cursor, actor + ".current")
     shared(declared, cursor, actor, "syntax.token.CompileTokens")
-    shared(declared, tail, actor, "syntax.parser.FilterItems", "syntax.token.CompileTokens")
+    shared(declared, tail, actor, "syntax.token.CompileTokens")
     shared(loop, head, prefix + "Head")
     if (get(loop, prefix + "CallHead") != "axiom syntax.parser.entry.CallHead : Type" or
             not get(head, prefix + "CallHead").startswith("inductive ")):
@@ -429,7 +465,7 @@ def parse_body(probe):
     shared(action, probe("OutcomeProbe"), "syntax.ast.Op")
     shared(loop, tail, prefix + "TailProgress")
     shared(loop, action, "syntax.parser.Infix")
-    shared(loop, declared, actor, "syntax.parser.FilterItems", "syntax.token.CompileTokens")
+    shared(loop, declared, actor, "syntax.token.CompileTokens")
     shared(loop, probe("OutcomeProbe"), "syntax.ast.Expr", "syntax.ast.ExprKind", "syntax.ast.Op")
     matches(loop, cursor, actor + ".current")
     shared(action, tail, "syntax.parser.TailAction")
@@ -506,7 +542,7 @@ def public_body(probe):
     shared(options, probe("AtomProbe"), diagnostic + ".new")
     lower = "eval.linear.LinearProgram.lower"
     if " ".join(get(public, lower).split()) != (
-            f"axiom {lower} : syntax.ast.Expr → Result eval.linear.LinearProgram"):
+            f"axiom {lower} : syntax.ast.ParsedTree → Result eval.linear.LinearProgram"):
         raise ValueError("Unexpected compiler lowering signature")
     def signature(name, bodies):
         def normalized(src):
@@ -568,6 +604,7 @@ def public_body(probe):
         clone + ".clone": "PrepareInputExtract.environment.Environment.Insts.CoreCloneClone.clone",
         arc + ".Insts.CoreConvertAsRef.as_ref": "PrepareInputExtract." + arc + ".Insts.CoreConvertAsRef.as_ref",
         "syntax.ast.Expr": "OutcomeCall.syntax.ast.Expr",
+        "syntax.ast.ParsedTree": "OutcomeCall.syntax.ast.ParsedTree",
         "environment.Environment.parse": "program.parse",
         "environment.Environment.compile": "program.compile",
         "environment.Environment.compile_with_options": "program.compile_with_options",
@@ -639,10 +676,13 @@ def link(root, path):
             return copied(src, name, get(src, name))
         pos = parts.index(copy(cursor, "syntax.token.CompileTokens.read"))
         parts[pos:pos + 1] = read_body(cursor, probe("ReadProbe"))
-        filter_items = "syntax.parser.FilterItems"
-        if get(cursor, filter_items) != "axiom " + filter_items + " : Type":
-            raise ValueError("Expected opaque filter state")
-        parts[parts.index(copy(cursor, filter_items))] = copy(probe("DeclaredProbe"), filter_items)
+        declared = probe("DeclaredProbe")
+        extent = "syntax.parser.ParseExtent"
+        if get(cursor, extent) != "axiom " + extent + " : Type":
+            raise ValueError("Expected opaque parse extent")
+        if not get(declared, extent).startswith("inductive "):
+            raise ValueError("Missing parse extent definition")
+        parts[parts.index(copy(cursor, extent))] = copy(declared, extent)
         parts[0] = header("LiteralCalls\nimport OutcomeCalls\nimport PrepareInputProbe", "AtomExtract")
         parts.insert(1, copy(probe("OptionsProbe"), "compile_options.MAX_SOURCE_BYTES"))
         for key in ("host_callbacks.ValidHostFunction", "host_shapes.Shape"):
@@ -651,7 +691,7 @@ def link(root, path):
                 raise ValueError("Expected opaque type " + key)
             parts[parts.index(copy(cursor, key))] = f"abbrev {key} := PrepareInputExtract.{key}"
     elif path.name == "PlainCalls.lean":
-        parts = plain_body(probe)
+        parts = plain_body(probe, (root / "BinaryProbe" / "BinaryCalls.lean").read_text())
     elif path.name == "ReferenceCalls.lean":
         parts = reference_body(probe)
     elif path.name == "ParserCalls.lean":

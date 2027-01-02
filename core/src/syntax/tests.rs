@@ -36,8 +36,8 @@ fn literal_leaves_have_unit_height() {
         let program =
             crate::compile(source).unwrap_or_else(|diagnostic| panic!("{source}: {diagnostic:?}"));
         let tokens = CompileTokens::scan(source).unwrap();
-        let root = super::parse_declared(source, tokens, &[], &[], &[]).unwrap();
-        assert_eq!(root.height, 1, "{source}");
+        let tree = super::parse_declared(source, tokens, &[], &[], &[]).unwrap();
+        assert_eq!(tree.root.height, 1, "{source}");
         assert!(program.evaluate_value().is_ok(), "{source}");
     }
 }
@@ -54,20 +54,20 @@ fn each_builtin_family_returns_its_value_and_names_itself_in_a_diagnostic() {
         ("odd(5)", b"true"),
         ("sqrt(9)", b"3"),
         ("mean([2,4])", b"3"),
+        ("string  length(null)", b"null"),
     ] {
         let value = crate::compile(source).unwrap().evaluate_value().unwrap();
-        assert_eq!(value.to_json().unwrap(), expected, "{source}");
+        assert_eq!(value.to_json(usize::MAX).unwrap(), expected, "{source}");
     }
 
-    // String length requires a nonnull string (DMN 1.6 Table 75).
-    let crate::ValueEvaluationError::Diagnostic(error) = crate::compile("string  length(null)")
+    let crate::ValueEvaluationError::Diagnostic(error) = crate::compile("string  length(1)")
         .unwrap()
         .evaluate_value()
         .unwrap_err()
     else {
         panic!("expected a semantic error")
     };
-    assert_eq!(error.code, "INVALID_ARGUMENT");
+    assert_eq!(error.code, "TYPE_MISMATCH");
     assert_eq!(error.operation.as_ref(), "string length");
 }
 
@@ -87,7 +87,14 @@ fn compiled_program_owns_its_source_after_the_input_is_dropped() {
     drop(temporary);
     assert_eq!(program.source_ref().source_id(), "rules/main");
     assert_eq!(program.source(), source);
-    assert_eq!(program.evaluate_value().unwrap().to_json().unwrap(), b"17");
+    assert_eq!(
+        program
+            .evaluate_value()
+            .unwrap()
+            .to_json(usize::MAX)
+            .unwrap(),
+        b"17"
+    );
 }
 
 #[test]
@@ -103,7 +110,14 @@ fn compiled_local_list_can_feed_a_builtin() {
     let program = empty()
         .compile("{items:[1,2,3],result:sum(items)}.result")
         .unwrap();
-    assert_eq!(program.evaluate_value().unwrap().to_json().unwrap(), b"6");
+    assert_eq!(
+        program
+            .evaluate_value()
+            .unwrap()
+            .to_json(usize::MAX)
+            .unwrap(),
+        b"6"
+    );
 }
 
 #[test]

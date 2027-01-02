@@ -343,7 +343,8 @@ def index_dependencies(source, here):
              "(self : Option T) (default : U) (f : F) : Result U", ": Option T → U → F → Result U")):
         old = declaration(ref, key)
         actual = declaration(source, key)
-        if compact(actual) != once(compact(old.partition(":=")[0]), args, arrow).replace("def ", "axiom ", 1):
+        expected = once(compact(old.partition(":=")[0]), args, arrow).replace("def ", "axiom ", 1)
+        if compact(actual) not in (expected, compact(old)):
             raise ValueError("Different index option operation " + key)
         source = once(source, definition(source, key) + "\n\n", "")
         names[key] = target + "." + key
@@ -368,7 +369,7 @@ def index_dependencies(source, here):
         raise ValueError("Missing shared backing dereference")
 
     size = "iteration.iteration_output.Size"
-    limit = "value.SizeLimit"
+    limit = "value.DepthLimit"
     if compact(declaration(source, size)) != compact(declaration(stack, size)):
         raise ValueError("Different index size state representation")
     imports.append(copied(stack, size, declaration(stack, size)))
@@ -387,8 +388,7 @@ def index_dependencies(source, here):
         imports.append(copied(stack, key, declaration(stack, key)))
     imports.append(collection_layout(stack))
 
-    for key in ("value.ValueLayout.empty", size + ".check_value", "eval.collection_size_limit",
-                "value.Collection.with_layout"):
+    for key in ("value.ValueLayout.empty", size + ".check_value", "eval.collection_depth_limit"):
         stub = declaration(source, key)
         if not stub.startswith("axiom " + key + "\n") and not stub.startswith("axiom " + key + " "):
             raise ValueError("Expected opaque index collection function " + key)
@@ -398,9 +398,22 @@ def index_dependencies(source, here):
         target = "StackExtract." + key
         source = once(source, definition(source, key), f"abbrev {key}{signature} := @{target}" +
                       "".join(" " + arg for arg in arguments))
-        if key in ("eval.collection_size_limit", "value.Collection.with_layout"):
+        if key == "eval.collection_depth_limit":
             imports.append(copied(stack, key, declaration(stack, key)))
     source = last_mut_definition(source)
+    residual = "core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual"
+    body = declaration(source, residual)
+    assume = "core.intrinsics.assume"
+    replaced = once(body, f"""  let i := read_discriminant o
+  {assume} (i = 0#isize)
+  ok none""", """  match o with
+  | none => ok none
+  | some impossible => nomatch impossible""")
+    record = definition(source, residual)
+    source = once(source, record, rewritten(record, body, replaced))
+    source = once(source, definition(source, assume) + "\n\n", "")
+    if re.search(r"(?<![.\w])" + re.escape(assume) + r"(?![.\w])", source):
+        raise ValueError("Unexpected use of the Option<Never> discriminant assumption")
     pattern = r"(?<![.\w])(" + "|".join(re.escape(key) for key in sorted(names, key=len, reverse=True)) + r")(?![.\w])"
     source = re.sub(pattern, lambda match: names[match[0]], source)
     source = once(source, "import OutcomeCalls\n", "import LinearOrdering\nimport NumberPublication\n")
@@ -411,7 +424,7 @@ def index_dependencies(source, here):
 def interval_dependencies(source, here):
     legacy = source_path(here, "CollectionIndexCalls.lean").read_text()
     size = "iteration.iteration_output.Size"
-    limit = "value.SizeLimit"
+    limit = "value.DepthLimit"
     layout = "value.ValueLayout.empty"
     blocks = [copied(legacy, size, declaration(legacy, size)), "abbrev value.Kinds := OperandCall.value.Kinds",
               "local instance : HOr value.Kinds value.Kinds value.Kinds := inferInstanceAs (HOr U8 U8 U8)"]
@@ -428,7 +441,7 @@ def interval_dependencies(source, here):
                 blocks.append(copied(reference, candidate, declaration(reference, candidate)))
     blocks.append(collection_layout(legacy))
     blocks.extend(copied(legacy, key, declaration(legacy, key)) for key in (
-        "eval.collection_size_limit", "value.Collection.with_layout", "value.Collection.as_slice"))
+        "eval.collection_depth_limit", "value.Collection.with_layout", "value.Collection.as_slice"))
 
     def alias(key, target):
         nonlocal source
@@ -452,9 +465,8 @@ def interval_dependencies(source, here):
 
     alias(size, "StackExtract." + size)
     alias(limit, "StackExtract." + limit)
-    source = re.sub(r"(?<![.\w])value\.SizeLimit\.(Items|Bytes|Depth|Strings)\b",
-                    r"StackExtract.value.SizeLimit.\1", source)
-    for key in (layout, size + ".check_value", "value.Collection.with_layout", "eval.collection_size_limit",
+    for key in (layout, size + ".check_value", "eval.collection_depth_limit",
+                "value.ValueLayout.check_depth", "value.Collection.with_layout",
                 "value.Collection.as_slice", "alloc.vec.Vec.pop",
                 "core.option.Option.Insts.CoreOpsTry_traitTry.branch",
                 "core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual",
@@ -540,8 +552,9 @@ def linked(source, here, *, exact=False, family=None, ordering=None):
                 "eval.state.Evaluation"):
         share(key, budget, "PowerBudgetExtract")
 
-    for key in ("ContextEntry", "IterationBinding", "Arguments", "ExprKind", "Expr",
-                "ScalarConversion", "Conversion", "NamedArguments", "FilterMode", "CalleeKind", "IterationKind"):
+    for key in ("ContextEntry", "IterationBinding", "Arguments", "RowName", "NameFallback", "ExprKind",
+                "Expr", "Bracket", "ParsedTree", "ScalarConversion", "Conversion", "NamedArguments",
+                "FilterMode", "CalleeKind", "IterationKind"):
         share("syntax.ast." + key, outcome, "OutcomeCall")
     source_type = "syntax.ast.SourceType"
     if exact or ordering is not None:
@@ -617,6 +630,13 @@ def linked(source, here, *, exact=False, family=None, ordering=None):
         key = "number.Number.from_i64"
         callee(key, numbers, "feelite", qualify(arrow_type(key, declaration(numbers, key))))
     if family == "LinearInterval":
+        memory = "eval.state.Evaluation.spend_memory"
+        callee(memory, binary, "BinaryExtract",
+               "PowerBudgetExtract.eval.state.Evaluation → feelite.diagnostic.Span → Str → Std.Usize → "
+               "Result ((core.result.Result Unit feelite.eval.failure.EvaluationFailure) × "
+               "PowerBudgetExtract.eval.state.Evaluation)")
+        multiply = "core.num.Usize.saturating_mul"
+        callee(multiply, binary, "feelite", "Std.Usize → Std.Usize → Result Std.Usize")
         endpoint = "eval.iteration_endpoint"
         stub = declaration(original, endpoint)
         if compact(stub) != "axiom " + endpoint + " : " + compact(arrow_type(endpoint, declaration(numbers, endpoint))):

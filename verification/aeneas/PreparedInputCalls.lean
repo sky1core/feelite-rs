@@ -63,7 +63,8 @@ theorem environment_clone (owner : Environment) (share : ArcClone) :
     Environment.Insts.CoreCloneClone.clone owner = .ok owner := by
   unfold ArcClone at share
   simp [Environment.Insts.CoreCloneClone.clone, share, Std.bind_ok,
-    feelite_decnum.DecimalScale.Insts.CoreCloneClone.clone, DivisionMode.Insts.CoreCloneClone.clone]
+    feelite_decnum.DecimalScale.Insts.CoreCloneClone.clone, DivisionMode.Insts.CoreCloneClone.clone,
+    EvaluationLimits.Insts.CoreCloneClone.clone]
 
 theorem complete (ready : Reached maps it env input cur seen) {last : I}
     (stop : it.iteratorInst.next cur = .ok (none, last)) (share : ArcClone)
@@ -89,10 +90,10 @@ theorem serve (ready : Reached maps it env input cur seen)
         (Present seen i → Environment.prepare_input it env input = .ok (.Err .DuplicateInput)) ∧
         (¬ Present seen i →
           ∃ shape, table.values.val[i.val]? = some shape ∧
-            (∀ reason, host_shapes.Shape.check_prepared_value shape item =
+            (∀ reason, host_shapes.Shape.check_prepared_value shape item env.evaluation_limits.data_units =
               .ok (.Err reason) →
               Environment.prepare_input it env input = .ok (.Err reason)) ∧
-            (host_shapes.Shape.check_prepared_value shape item =
+            (host_shapes.Shape.check_prepared_value shape item env.evaluation_limits.data_units =
               .ok (.Ok ()) →
               Reached maps it env input next ((i, item) :: seen)))) := by
   obtain ⟨slots, holds, run⟩ := ready
@@ -132,7 +133,7 @@ inductive Prefix (iter : InputIt T I) (values : T) (ctx : Lookup env) (table : S
       (step : iter.iteratorInst.next pos = .ok (some (key, val), rest))
       (found : ctx.Slot key i) (newSlot : ¬ Present stored i)
       (atIdx : table.values.val[i.val]? = some shape)
-      (valid : host_shapes.Shape.check_prepared_value shape val = .ok (.Ok ())) :
+      (valid : host_shapes.Shape.check_prepared_value shape val env.evaluation_limits.data_units = .ok (.Ok ())) :
       Prefix iter values ctx table rest ((i, val) :: stored)
 
 variable {ctx : Lookup env} {table : ShapeTable ctx}

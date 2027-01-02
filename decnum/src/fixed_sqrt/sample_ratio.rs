@@ -4,10 +4,16 @@ use super::{FixedSqrtError, compare, restoring_root_into, store_scaled_root};
 use crate::{
     DecimalScale,
     decimal_discard::discard,
-    fixed_division::mean_quotient::{append_stream_digit, decimal_digit_words, divide_and_trim},
+    fixed_division::{
+        mean_quotient::{append_stream_digit, decimal_digit_words, divide_and_trim},
+        restoring_limb_div_rem,
+    },
     fixed_exact::FixedExactDecimal,
 };
-use core::{cmp::Ordering, num::NonZeroU64};
+use core::{
+    cmp::Ordering,
+    num::{NonZeroU64, NonZeroU128},
+};
 
 #[cfg(verus_keep_ghost)]
 use vstd::prelude::*;
@@ -43,14 +49,53 @@ fn ratio_scaling(words: &[u64], exponent: i128, scale: DecimalScale) -> RatioSca
 
 struct PreparedRadicand {
     input: Vec<u64>,
-    remainder: u64,
+    remainder: u128,
     discarded: u64,
     sticky: bool,
 }
 
+fn ratio_words(value: u128) -> [u64; 2] {
+    [value as u64, (value >> 64) as u64]
+}
+
+fn divide_ratio(words: &mut Vec<u64>, divisor: NonZeroU128) -> u128 {
+    let [low, high] = ratio_words(divisor.get());
+    if high == 0 {
+        return u128::from(divide_and_trim(
+            words,
+            NonZeroU64::new(low).expect("positive divisor"),
+        ));
+    }
+    let mut remainder = [0, 0];
+    for word in words.iter_mut().rev() {
+        let ([digit, _, _], rest) =
+            restoring_limb_div_rem([*word, remainder[0], remainder[1]], [low, high]);
+        *word = digit;
+        remainder = rest;
+    }
+    words.truncate(crate::payload::integer_words(words));
+    u128::from(remainder[0]) | (u128::from(remainder[1]) << 64)
+}
+
+fn scale_fraction(value: u128, multiplier: u64, offset: u64) -> [u64; 3] {
+    let mut words = ratio_words(value);
+    let carry = crate::radix_carry::multiply_add(&mut words, multiplier, offset);
+    [words[0], words[1], carry]
+}
+
+fn ratio_digit(remainder: u128, divisor: u128) -> (u64, u128) {
+    if divisor <= u128::from(u64::MAX) {
+        let (digit, rest) = decimal_digit_words(remainder as u64, divisor);
+        return (digit, u128::from(rest));
+    }
+    let ([digit, _, _], [low, high]) =
+        restoring_limb_div_rem(scale_fraction(remainder, 10, 0), ratio_words(divisor));
+    (digit, u128::from(low) | (u128::from(high) << 64))
+}
+
 fn prepare_radicand(
     words: &[u64],
-    denominator: NonZeroU64,
+    denominator: NonZeroU128,
     grid: ScaleDirection,
 ) -> PreparedRadicand {
     let (mut input, discarded, sticky, places) = match grid {
@@ -70,10 +115,10 @@ fn prepare_radicand(
             )
         }
     };
-    let mut remainder = divide_and_trim(&mut input, denominator);
-    let divisor = u128::from(denominator.get());
+    let mut remainder = divide_ratio(&mut input, denominator);
+    let divisor = denominator.get();
     for _ in 0..places {
-        let (digit, rest) = decimal_digit_words(remainder, divisor);
+        let (digit, rest) = ratio_digit(remainder, divisor);
         append_stream_digit(&mut input, digit);
         remainder = rest;
     }
@@ -90,7 +135,7 @@ fn prepare_radicand(
 /// `exponent` is at most 152, twice the 76 digits of a stored value.
 pub fn sample_ratio(
     words: &[u64],
-    denominator: NonZeroU64,
+    denominator: NonZeroU128,
     exponent: i128,
     scale: DecimalScale,
 ) -> Result<FixedExactDecimal, FixedSqrtError> {
@@ -132,8 +177,10 @@ pub fn sample_ratio(
     trial[root_len] = 0;
     let midpoint = match compare(integer_remainder, trial) {
         Ordering::Equal => {
-            let compare = (400 * u128::from(remainder) + 4 * u128::from(discarded))
-                .cmp(&(100 * u128::from(denominator.get())));
+            let compare = compare(
+                &scale_fraction(remainder, 400, 4 * discarded),
+                &scale_fraction(denominator.get(), 100, 0),
+            );
             if compare == Ordering::Equal && sticky {
                 Ordering::Greater
             } else {
@@ -160,7 +207,7 @@ mod tests {
 
     fn run_ratio(
         words: &[u64],
-        denominator: NonZeroU64,
+        denominator: NonZeroU128,
         exponent: i128,
         scale: DecimalScale,
     ) -> Result<FixedExactDecimal, FixedSqrtError> {
@@ -175,7 +222,7 @@ mod tests {
         assert_eq!(
             run_ratio(
                 &[0, 0, 0, 0, 0, 0, 0, 0, 1],
-                NonZeroU64::MIN,
+                NonZeroU128::MIN,
                 0,
                 DecimalScale::new(0).unwrap(),
             )
@@ -195,7 +242,7 @@ mod tests {
         words[0] = 1;
         words[7] -= 1;
         assert!(matches!(
-            run_ratio(&words, NonZeroU64::MIN, 0, DecimalScale::new(0).unwrap()),
+            run_ratio(&words, NonZeroU128::MIN, 0, DecimalScale::new(0).unwrap()),
             Err(FixedSqrtError::CoefficientOverflow)
         ));
     }
@@ -204,17 +251,17 @@ mod tests {
     fn decimal_upshift_matches_independent_wide_rational_quotients() {
         // Compute the exact quotient independently in radix 256:
         // expand N to N*10^j first, then divide it by d.
-        fn quotient(mut bytes: Vec<u8>, denominator: u64) -> (Vec<u8>, u64) {
+        fn quotient(mut bytes: Vec<u8>, denominator: u128) -> (Vec<u8>, u128) {
             let mut remainder = 0u128;
             for byte in bytes.iter_mut().rev() {
                 let current = remainder * 256 + u128::from(*byte);
-                *byte = (current / u128::from(denominator)) as u8;
-                remainder = current % u128::from(denominator);
+                *byte = (current / denominator) as u8;
+                remainder = current % denominator;
             }
             while bytes.last() == Some(&0) {
                 bytes.pop();
             }
-            (bytes, remainder as u64)
+            (bytes, remainder)
         }
         fn scale_ten(bytes: &mut Vec<u8>) {
             let mut carry = 0u16;
@@ -229,7 +276,10 @@ mod tests {
         }
         for (width, places) in [(31, 19), (32, 20), (33, 76), (65, 400)] {
             let words = vec![u64::MAX; width];
-            for divisor in [NonZeroU64::MIN, NonZeroU64::new(u64::MAX).unwrap()] {
+            for divisor in [
+                NonZeroU128::MIN,
+                NonZeroU128::new(u128::from(u64::MAX)).unwrap(),
+            ] {
                 let mut numerator = vec![u8::MAX; width * 8];
                 for _ in 0..places {
                     scale_ten(&mut numerator);
@@ -258,7 +308,7 @@ mod tests {
         let words = [u64::MAX; 64];
         let scaled = prepare_radicand(
             &words,
-            NonZeroU64::new(7).unwrap(),
+            NonZeroU128::new(7).unwrap(),
             ScaleDirection::Down(1340),
         );
         assert!(scaled.input.is_empty());
@@ -268,7 +318,7 @@ mod tests {
 
     #[test]
     fn supplied_padded_root_tick_and_exact_ratio_store_one() {
-        let exact = run_ratio(&[1], NonZeroU64::MIN, 0, DecimalScale::new(1).unwrap()).unwrap();
+        let exact = run_ratio(&[1], NonZeroU128::MIN, 0, DecimalScale::new(1).unwrap()).unwrap();
         let stored = store_scaled_root(vec![10, 0, 0, 0], 2, -1).unwrap();
         assert_eq!(
             crate::test_support::decimal_parts(&exact),
@@ -286,7 +336,7 @@ mod tests {
         for (scale, expected) in [(38, ([75, 0, 0, 0], -2)), (1, ([8, 0, 0, 0], -1))] {
             let root = run_ratio(
                 &[9],
-                NonZeroU64::new(16).unwrap(),
+                NonZeroU128::new(16).unwrap(),
                 0,
                 DecimalScale::new(scale).unwrap(),
             )
@@ -319,7 +369,7 @@ mod tests {
         ];
         let value = run_ratio(
             &input,
-            NonZeroU64::new(4).unwrap(),
+            NonZeroU128::new(4).unwrap(),
             0,
             DecimalScale::new(38).unwrap(),
         );
@@ -331,7 +381,7 @@ mod tests {
         let run = |num, den, exponent, scale| {
             run_ratio(
                 &[num],
-                NonZeroU64::new(den).unwrap(),
+                NonZeroU128::new(den).unwrap(),
                 exponent,
                 DecimalScale::new(scale).unwrap(),
             )
@@ -384,4 +434,22 @@ mod tests {
             ([1, 0, 0, 0], 37, false)
         );
     }
+}
+
+#[cfg(test)]
+#[test]
+fn sample_ratio_rounds_with_a_two_word_denominator() {
+    // sqrt((9 * 2^125) / 2^127) = 1.5 exactly. A unit below
+    // this numerator is below the half-even boundary.
+    let divisor = NonZeroU128::new(1 << 127).unwrap();
+    let scale = DecimalScale::new(0).unwrap();
+    for (words, expected) in [([0, 1 << 61, 1], 2), ([u64::MAX, (1 << 61) - 1, 1], 1)] {
+        let result = sample_ratio(&words, divisor, 0, scale).unwrap();
+        assert_eq!(result.coefficient.0, [expected, 0, 0, 0]);
+        assert_eq!(result.exponent, 0);
+        assert!(!result.negative);
+    }
+    let result = sample_ratio(&[0, 1 << 61, 1], divisor, 0, DecimalScale::new(1).unwrap()).unwrap();
+    assert_eq!(result.coefficient.0, [15, 0, 0, 0]);
+    assert_eq!(result.exponent, -1);
 }

@@ -49,7 +49,7 @@ def Delivered (raw : Evaluated) (output : StackDelivery.Returned)
   let q := combined o (value (RestatementView.stored a)) (value (RestatementView.stored b))
   let op := operatorName o
   let literals := RestatementView.NumberCloneReturns a ∧ RestatementView.NumberCloneReturns b ∧
-    (∀ program, LinearProgram.lower e = .ok program →
+    (∀ program, LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok program →
       constantReturns program.constants.val 0 ∧ constantReturns program.constants.val 1)
   let returns := literals ∧ DecimalArithmetic.ArithmeticReturns v.wide_slots o a b
   let accepted :=
@@ -72,17 +72,17 @@ def Delivered (raw : Evaluated) (output : StackDelivery.Returned)
 
 private theorem published_number
     (projection : Projection) (text : PowerDiagnostics.Text)
-    (poll : Poll) (s t : Evaluation) (e : Expr) (o : Operation) (a b n : Number) (q : ℚ)
+    (poll : Poll) (s t : Evaluation) (steps : Usize) (e : Expr) (o : Operation) (a b n : Number) (q : ℚ)
     (valid : ValidSlots t.wide_slots) (preserved : {t with wide_slots := s.wide_slots} = s)
-    (run : evaluate.answer.observed poll s (binaryProgram e.span (symbol o) (operatorName o) a b) =
+    (run : evaluate.answer.observed poll s (binaryProgram e.span (symbol o) (operatorName o) a b) steps =
       .ok (.Ok (.Number n), t))
     (held : Holds (stored n) q) (canonical : Canonical (stored n).1)
     (classified : (stored n).2 = .Ok () ↔ Fits 38 q) (reads : WideReads ∨ IsNarrow n)
     (publicCheck : Fits 38 q → PublicationExtract.eval.publication.validate
       (.Number n) e.span (operatorName o) = .ok (.Ok ())) :
-    let raw := evaluate.answer.observed poll s (binaryProgram e.span (symbol o) (operatorName o) a b)
+    let raw := evaluate.answer.observed poll s (binaryProgram e.span (symbol o) (operatorName o) a b) steps
     let out := evaluate_host_aware_from_state.observed poll s
-      (binaryProgram e.span (symbol o) (operatorName o) a b)
+      (binaryProgram e.span (symbol o) (operatorName o) a b) steps
     Published raw out s e o q ∧ ∃ result, out = .ok result := by
   have origin : (binaryProgram e.span (symbol o) (operatorName o) a b).origin.operation.text
       (binaryProgram e.span (symbol o) (operatorName o) a b) = .ok (operatorName o) := rfl
@@ -157,13 +157,14 @@ private theorem reads_stored_output (library : NumberStorageSpec.ExactStoreContr
       · exact .inl (reads d computed narrow)
 
 theorem delivered {poll : Poll} (calls : Calls) (text : PowerDiagnostics.Text)
-    (projection : Projection) (s : Evaluation) (o : Operation) (a b : Number)
+    (projection : Projection) (s : Evaluation) (steps leftSteps : Usize) (o : Operation) (a b : Number)
     (e l r : Expr) (root : e.kind = .Binary (symbol o) l r)
     (lhs : l.kind = .Number a) (rhs : r.kind = .Number b)
-    (admitted : poll s.context = .ok false) :
+    (admitted : poll s.context = .ok false)
+    (charged : Usize.checked_sub steps 1#usize = some leftSteps) :
     NumberStorageSpec.ExactStoreContracts PublicClassificationPremises.Contracts →
-    Delivered (do let program ← LinearProgram.lower e; evaluate.answer.observed poll s program)
-      (do let program ← LinearProgram.lower e; evaluate_host_aware_from_state.observed poll s program)
+    Delivered (do let program ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; evaluate.answer.observed poll s program steps)
+      (do let program ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; evaluate_host_aware_from_state.observed poll s program steps)
       s e o a b := by
   intro library reads copies
   have content : ∀ n ∈ [a, b], IsNarrow n ∨ WideCopyValue := by
@@ -175,29 +176,29 @@ theorem delivered {poll : Poll} (calls : Calls) (text : PowerDiagnostics.Text)
       · exact .inl left
       · exact .inl right
   have spelling : (symbol o).text = .ok (operatorName o) := by cases o <;> rfl
-  let advance := evaluate.answer.observed poll s
-  let publish := evaluate_host_aware_from_state.observed poll s
+  let advance program := evaluate.answer.observed poll s program steps
+  let publish program := evaluate_host_aware_from_state.observed poll s program steps
   let program := binaryProgram e.span (symbol o) (operatorName o) a b
   let q := combined o (value (stored a)) (value (stored b))
   let arithmeticReturns := DecimalArithmetic.ArithmeticReturns s.wide_slots o a b
-  let constants := ∀ p, LinearProgram.lower e = .ok p →
+  let constants := ∀ p, LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p →
     constantReturns p.constants.val 0 ∧ constantReturns p.constants.val 1
   let literals := RestatementView.NumberCloneReturns a ∧ RestatementView.NumberCloneReturns b ∧ constants
   have spec := ExactOperators.binary calls projection text library s e.span o a b reads.symm
   have accepted (fit : Fits 76 q) (values : DecimalArithmetic.ArithmeticContent o a b)
       (valid : ValidSlots s.wide_slots) :
-      Run (literals ∧ arithmeticReturns) (do let p ← LinearProgram.lower e; advance p)
+      Run (literals ∧ arithmeticReturns) (do let p ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; advance p)
         (fun (out, next) => ValidSlots next.wide_slots ∧ {next with wide_slots := s.wide_slots} = s ∧
           ∃ n, out = .Ok (.Number n) ∧ Holds (stored n) q ∧ Canonical (stored n).1 ∧
             ((stored n).2 = .Ok () ↔ Fits 38 q)) ∧
       (DecimalArithmetic.ArithmeticReadsOutput o a b →
-        (∀ r out, (do let p ← LinearProgram.lower e; advance p) = .ok r →
-          (do let p ← LinearProgram.lower e; publish p) = .ok out → Published (.ok r) (.ok out) s e o q) ∧
-        (literals ∧ arithmeticReturns → ∃ out, (do let p ← LinearProgram.lower e; publish p) = .ok out)) := by
+        (∀ r out, (do let p ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; advance p) = .ok r →
+          (do let p ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; publish p) = .ok out → Published (.ok r) (.ok out) s e o q) ∧
+        (literals ∧ arithmeticReturns → ∃ out, (do let p ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; publish p) = .ok out)) := by
     have checked := spec.1 fit valid values
     have lifted := run_with_literals e l r (symbol o) (operatorName o) a b root lhs rhs spelling
       content advance (returns := arithmeticReturns)
-      (fun left right => (compute_copied poll s e.span (symbol o) (operatorName o) a b admitted left right).symm ▸ checked)
+      (fun left right => (compute_copied poll s steps leftSteps e.span (symbol o) (operatorName o) a b admitted charged left right).symm ▸ checked)
     refine ⟨⟨?_, ?_⟩, fun outputReads => ?_⟩
     · intro out returned
       obtain ⟨n, raw, ⟨nextValid, preserved⟩, held, canonical, classified⟩ :=
@@ -207,9 +208,9 @@ theorem delivered {poll : Poll} (calls : Calls) (text : PowerDiagnostics.Text)
       exact lifted.2 ⟨aReturns, bReturns, arithmetic⟩
     · have published := run_with_literals e l r (symbol o) (operatorName o) a b root lhs rhs spelling
         content publish (returns := arithmeticReturns)
-        (post := fun out => ∀ r, (do let p ← LinearProgram.lower e; advance p) = .ok r →
+        (post := fun out => ∀ r, (do let p ← LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩; advance p) = .ok r →
           Published (.ok r) (.ok out) s e o q) (fun left right => by
-          have finished := compute_copied poll s e.span (symbol o) (operatorName o) a b admitted left right
+          have finished := compute_copied poll s steps leftSteps e.span (symbol o) (operatorName o) a b admitted charged left right
           have lowered := run_lowered e l r (symbol o) (operatorName o) a b root lhs rhs spelling advance left right
           have observe (r : Outcome Value × Evaluation) (ran : advance program = .ok r) :
               Published (advance program) (publish program) s e o q ∧
@@ -224,7 +225,7 @@ theorem delivered {poll : Poll} (calls : Calls) (text : PowerDiagnostics.Text)
             subst published
             have canRead := reads_stored_output library s next e.span o a b n valid outputReads
               (finished.symm.trans ran)
-            exact published_number projection text poll s next e o a b n q validNext preserved
+            exact published_number projection text poll s next steps e o a b n q validNext preserved
               ran held canonical classified canRead (check canRead.symm e.span (operatorName o)).1
           constructor
           · intro out delivered r raw
@@ -248,7 +249,7 @@ theorem delivered {poll : Poll} (calls : Calls) (text : PowerDiagnostics.Text)
   · intro outside
     have ran (left : LinearExactExtract.number.Number.Insts.CoreCloneClone.clone a = .ok a)
         (right : LinearExactExtract.number.Number.Insts.CoreCloneClone.clone b = .ok b) :=
-      (compute_copied poll s e.span (symbol o) (operatorName o) a b admitted left right).trans (spec.2 outside)
+      (compute_copied poll s steps leftSteps e.span (symbol o) (operatorName o) a b admitted charged left right).trans (spec.2 outside)
     constructor
     · apply run_with_literals e l r (symbol o) (operatorName o) a b root lhs rhs spelling content
       intro left right

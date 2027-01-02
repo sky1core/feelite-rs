@@ -135,7 +135,7 @@ theorem sample (a : SampleRatioLeaves.Arithmetic)
     (domain : PublicClassificationPremises.StorageContracts PublicClassificationPremises.Contracts True) (mac : MulCarryContract)
     (combine : Combine combine_ordered) (iter : Iteration each) (span : Span)
     (scale : DecimalScale) (hs : scale.val ≤ 38) {digits : ℕ} (space : digits + scale.val ≤ 76)
-    (xs : List FixedExactDecimal) (two : 2 ≤ xs.length) (size : xs.length ≤ 2 ^ 20)
+    (xs : List FixedExactDecimal) (two : 2 ≤ xs.length) (size : xs.length ≤ Usize.max)
     (valid : ∀ x ∈ xs, Fits digits (exactValue x))
     (slots : WideSlots) (slotsValid : ValidSlots slots) :
     (∃ p d, Prepared xs p d) ∧
@@ -294,9 +294,9 @@ private theorem overflow_for_slots (a : SampleRatioLeaves.Arithmetic)
   have len : xs.length = 2 := by simpa using List.Perm.length_eq pair
   have fit : ∀ x ∈ xs, Fits 76 (exactValue x) :=
     fun x hx => (fits_pair hs pair x hx).widen (Nat.sub_le ..)
-  refine ⟨VarianceCaller.possible a xs len.ge (by omega) fit, ?_⟩
+  refine ⟨VarianceCaller.possible a xs len.ge (by have := Usize.cMax_bound_concrete.1; omega) fit, ?_⟩
   intro p d ready
-  obtain ⟨v, run, encoded⟩ := VarianceCaller.encoded a mac combine iter (by omega) fit ready
+  obtain ⟨v, run, encoded⟩ := VarianceCaller.encoded a mac combine iter fit ready
   obtain ⟨pos, ratio, out, call, correct⟩ := DecimalVariance.sample a encoded scale hs
   let lo := numerator (wordsValue v.words.slice.val) (shift v.exponent scale)
   let hi := denominator d.val (shift v.exponent scale)
@@ -347,7 +347,7 @@ theorem calls_iff (a : SampleRatioLeaves.Arithmetic)
     (scale : DecimalScale) (hs : scale.val ≤ 38) (digits : ℕ)
     (content : StoreValue) (returns : StoreReturns) :
     (∀ slots : WideSlots, ValidSlots slots →
-      ∀ xs : List FixedExactDecimal, 2 ≤ xs.length → xs.length ≤ 2 ^ 20 →
+      ∀ xs : List FixedExactDecimal, 2 ≤ xs.length → xs.length ≤ Usize.max →
       (∀ x ∈ xs, Fits digits (exactValue x)) →
       (∃ p d, Prepared xs p d) ∧
       ∀ p d, Prepared xs p d →
@@ -367,7 +367,8 @@ theorem calls_iff (a : SampleRatioLeaves.Arithmetic)
       decide
     obtain ⟨⟨p, d, ready⟩, large⟩ := overflow_for_slots a mac combine iter span scale hs pair slots
     obtain ⟨v, run, call⟩ := large p d ready
-    obtain ⟨w, n, out, other, value, _, _⟩ := (all slots slotsValid [x, y] (by simp) (by simp)
+    obtain ⟨w, n, out, other, value, _, _⟩ := (all slots slotsValid [x, y] (by simp)
+      (by have := Usize.cMax_bound_concrete.1; simp; omega)
       (fun z hz => (fits_pair hs pair z hz).widen (by omega))).2 p d ready
     have same := Result.ok_injective (run.symm.trans other)
     obtain ⟨rfl, _⟩ := Prod.mk.inj same

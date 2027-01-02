@@ -101,6 +101,7 @@ inductive Prefix (schedule : Schedule) (program : LinearProgram) :
   | advance {count : Nat} {first next last : Cursor}
       (ran : scheduleStep schedule program first = .ok (.Ok .Continue, next.state, next.machine, next.budget))
       (debited : next.budget.remaining.val + 1 = first.budget.remaining.val)
+      (advanced : next.machine.pc.val = first.machine.pc.val + 1)
       (rest : Prefix schedule program count next last) :
       Prefix schedule program (count + 1) first last
 
@@ -109,7 +110,14 @@ theorem Prefix.remaining {schedule program count first last}
     count + last.budget.remaining.val = first.budget.remaining.val := by
   induction visited with
   | empty => simp
-  | advance _ debited _ ih => omega
+  | advance _ debited _ _ ih => omega
+
+theorem Prefix.position {schedule program count first last}
+    (visited : Prefix schedule program count first last) :
+    last.machine.pc.val = first.machine.pc.val + count := by
+  induction visited with
+  | empty => simp
+  | advance _ _ advanced _ ih => omega
 
 theorem Prefix.then {schedule program a b first middle last}
     (left : Prefix schedule program a first middle)
@@ -117,8 +125,8 @@ theorem Prefix.then {schedule program a b first middle last}
     Prefix schedule program (a + b) first last := by
   induction left with
   | empty => simpa using right
-  | advance ran debited _ ih =>
-    simpa only [Nat.add_right_comm] using Prefix.advance ran debited (ih right)
+  | advance ran debited advanced _ ih =>
+    simpa only [Nat.add_right_comm] using Prefix.advance ran debited advanced (ih right)
 
 theorem Prefix.count_available {schedule program count first last}
     (visited : Prefix schedule program count first last)
@@ -136,7 +144,7 @@ theorem follow_prefix {schedule program count first last}
     atLoop schedule program first = atLoop schedule program last := by
   induction visited with
   | empty => rfl
-  | advance ran _ _ ih =>
+  | advance ran _ _ _ ih =>
     unfold atLoop at ih ⊢
     rw [run_next.answer.scheduled_next]
     unfold scheduleStep at ran
@@ -199,19 +207,20 @@ theorem finished_after {schedule program count first last}
     Std.bind_ok, Std.uncurry_apply_pair, core.result.Result.Insts.CoreOpsTry.branch, returned]
 
 theorem start_scheduled (schedule : Schedule) (program : LinearProgram)
-    (s : Evaluation) (m : Machine) (budget : StepBudget)
-    (machine : Machine.new program (.new _) = .ok m) (initial : StepBudget.new = .ok budget) :
-    evaluate.answer.scheduled schedule s program = atLoop schedule program ⟨s, m, budget⟩ := by
+    (s : Evaluation) (m : Machine) (steps : Usize) (budget : StepBudget)
+    (machine : Machine.new program (.new _) = .ok m) (initial : StepBudget.new steps = .ok budget) :
+    evaluate.answer.scheduled schedule s program steps = atLoop schedule program ⟨s, m, budget⟩ := by
   simp only [evaluate.answer.scheduled_start, machine, initial, Std.bind_ok, atLoop]
 
-theorem scheduled_fixed (state : Evaluation) (program : LinearProgram) :
-    evaluate.answer.scheduled (fun _ => PowerBudgetExtract.Polls.fixed) state program = evaluate.answer state program := by
+theorem scheduled_fixed (state : Evaluation) (program : LinearProgram) (steps : Usize) :
+    evaluate.answer.scheduled (fun _ => PowerBudgetExtract.Polls.fixed) state program steps =
+      evaluate.answer state program steps := by
   rw [evaluate.answer.scheduled_fixed]
 
 theorem fixed_evaluate_host_aware_from_state :
     OutcomeCall.eval.evaluate_host_aware_from_state.observed PowerBudgetExtract.Polls.fixed =
       OutcomeCall.eval.evaluate_host_aware_from_state := by
-  funext state program
+  funext state program steps
   simp only [OutcomeCall.eval.evaluate_host_aware_from_state.observed, OutcomeCall.eval.evaluate_host_aware_from_state,
     OutcomeCall.eval.source_eval.evaluate.answer, evaluate.answer.observed_fixed]
 

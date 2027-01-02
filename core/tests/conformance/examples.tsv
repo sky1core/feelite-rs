@@ -425,6 +425,7 @@
 	"[[], 2,]"	=[[],2]
 {"inputvalue":"a"}	"inputvalue < \"a\\u0000\""	=true
 	"if false then (min(null)) else []"	=[]
+	"if false then (min(1 + \"\")) else []"	=[]
 	"is([], 2.00)"	=false
 	"for z in [[1]] return z"	=[[1]]
 	"every z in [null] satisfies z = 1"	=false
@@ -506,6 +507,7 @@
 {"inputvalue":1}	"[inputvalue, 2,]"	=[1,2]
 	"{inputvalue:\"a\",inputresult:inputvalue < \"a\\u0000\"}.inputresult"	=true
 	"if false then (sum(null)) else []"	=[]
+	"if false then (sum(1 + \"\")) else []"	=[]
 {"inputvalue":2}	"is(inputvalue, 2.00)"	=true
 	"for z in [1,\"a\"] return z"	=[1,"a"]
 	"some z in [1] satisfies z = 1"	=true
@@ -581,6 +583,7 @@
 	"\"\\U01F40E\""	="🐎"
 	"{inputvalue:1,inputresult:[inputvalue, 2,]}.inputresult"	=[1,2]
 	"if false then (all(null)) else []"	=[]
+	"if false then (all(1 + \"\")) else []"	=[]
 	"{inputvalue:2,inputresult:is(inputvalue, 2.00)}.inputresult"	=true
 	"every z in [1] satisfies z = 1"	=true
 	"string join(list: [\"zz\",\"c\"])"	="zzc"
@@ -653,6 +656,7 @@
 	"{a: 1,}"	={"a":1}
 	"\"a\" <= \"a\\u0000\""	=true
 	"if false then (any(null)) else []"	=[]
+	"if false then (any(1 + \"\")) else []"	=[]
 	"is(2,2.00)"	=true
 	"some z in [1,\"a\"] satisfies z = 1"	=true
 	"string join(list: [null,\"c\"])"	="c"
@@ -720,6 +724,7 @@
 	"({a: 1,})"	={"a":1}
 	"(\"a\" <= \"a\\u0000\")"	=true
 	"if false then (count(null)) else []"	=[]
+	"if false then (count(1 + \"\")) else []"	=[]
 	"(is(2,2.00))"	=true
 {"inputvalue":"a"}	"string join(list: [inputvalue,\"c\"])"	="ac"
 	"(null) in ([null])"	=true
@@ -794,6 +799,7 @@
 	"{a: 7,}"	={"a":7}
 	"\"zz\" <= \"a\\u0000\""	=false
 	"if false then (context(null)) else []"	=[]
+	"if false then (context(1 + \"\")) else []"	=[]
 	"is(7,2.00)"	=false
 	"{inputvalue:\"a\",inputresult:string join(list: [inputvalue,\"c\"])}.inputresult"	="ac"
 	"if null then 1 else 0"	=0
@@ -860,6 +866,7 @@
 	"{a: null,}"	={"a":null}
 	"null <= \"a\\u0000\""	=null
 	"if false then (context merge(null)) else []"	=[]
+	"if false then (context merge(1 + \"\")) else []"	=[]
 	"is(null,2.00)"	=false
 	"replace(input:\"abc\",pattern:\"[a-z]\",replacement:\"#\")"	="###"
 	"(true) in ([])"	=false
@@ -1135,6 +1142,7 @@
 	"{f:function(a) a,r:f(1,)}.r"	=1
 	"(\"a\" >= \"a\\u0000\")"	=false
 	"if false then (min(list: null)) else []"	=[]
+	"if false then (min(list: 1 + \"\")) else []"	=[]
 	"is(1.25,1)"	=false
 	"{inputvalue:\"abc\",inputresult:replace(input:inputvalue,pattern:\"[a-z]\",replacement:\"#\")}.inputresult"	="###"
 	"(0) in ([])"	=false
@@ -1207,6 +1215,7 @@
 	"({f:function(a) a,r:f(1,)}.r)"	=1
 	"\"zz\" >= \"a\\u0000\""	=true
 	"if false then (abs(null)) else []"	=[]
+	"if false then (abs(1 + \"\")) else []"	=[]
 	"is(null,1)"	=false
 {"s":"ab"}	"substring(string: s, start position: 2)"	="b"
 	"(0) in ([null])"	=false
@@ -1279,6 +1288,7 @@
 	"{f:function(a) a,r:f(7,)}.r"	=7
 	"null >= \"a\\u0000\""	=null
 	"if false then (floor(null)) else []"	=[]
+	"if false then (floor(1 + \"\")) else []"	=[]
 	"is(true,1)"	=false
 {"s":"ab"}	"(substring(string: s, start position: 2))"	="b"
 	"{isPositive:function(x)x>0,isNotNegative:function(x)isPositive(x+1),result:isNotNegative(0)}.result"	=true

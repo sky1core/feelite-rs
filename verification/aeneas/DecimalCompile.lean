@@ -70,7 +70,7 @@ def Error (env : Environment) (span : Span) (s code cause : Str) : Prop :=
 
 def Compiled (env : Environment) (s : Str) (a b : List U8) (span : Span)
     (p : Program) (n : Number) : Prop :=
-  compile env s = .ok (.Ok p) ∧ LinearProgram.lower (leaf span n) = .ok p.program ∧ p.environment = some env ∧
+  compile env s = .ok (.Ok p) ∧ LinearProgram.lower ⟨leaf span n, alloc.vec.Vec.new _⟩ = .ok p.program ∧ p.environment = some env ∧
   read_source p = .ok s ∧ (∃ i : Inputs p, i.source.source_id = none ∧ i.text = s) ∧
   Holds (RestatementView.stored n) (meaning a b) ∧ (RestatementView.stored n).2 = .Ok () ∧
   RestatementView.IsNarrow n ∧
@@ -134,7 +134,7 @@ theorem literal : Checks.literal := by
       cases n with
       | Narrow n => exact DecimalProgram.copy (.Narrow n)
       | Wide _ => exact False.elim narrow
-    have lowered := DecimalProgram.lowering (leaf span n) n rfl
+    have lowered := DecimalProgram.lowering (leaf span n) n rfl (brackets := alloc.vec.Vec.new _)
     rw [copy, Std.bind_ok] at lowered
     obtain ⟨p, run, program, bound, content, i, id, text⟩ :=
       ComparisonCompile.source namesRead shapesRead lib.utf lib.lexer lib.storage lib.clone

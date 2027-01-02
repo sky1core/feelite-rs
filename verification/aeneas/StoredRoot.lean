@@ -34,9 +34,9 @@ private theorem within {v : FixedExactDecimal} (nonzero : Reduced v)
 theorem inputs (p : SampleRatio.Premises) (padding : SumGroupsSpec.Padding)
     (v : FixedExactDecimal) (scale : DecimalScale)
     (fits : Fits 76 (exactValue v)) :
-    ∃ (r : FixedExactDecimal) (s : Slice U64) (one : MeanQuotientRunSpec.Divisor) (u : Usize),
+    ∃ (r : FixedExactDecimal) (s : Slice U64) (one : SampleRatioCompose.Divisor) (u : Usize),
       fixed_sqrt.NonnegativeRadicand.without_padding v = .ok r ∧ exactValue r = exactValue v ∧
-      core.num.nonzero.NonZero.get MeanQuotientRunSpec.word one = .ok 1#u64 ∧
+      core.num.nonzero.NonZero.get SampleRatioCompose.divisorWord one = .ok 1#u128 ∧
       s.val.length ≤ 4 ∧ wordsValue s.val = wordsValue r.coefficient.val ∧
       fixed_sqrt.decimal_sqrt r scale =
         fixed_sqrt.sample_ratio.sample_ratio s one (core.convert.num.FromI128I64.from r.exponent) scale ∧
@@ -72,10 +72,10 @@ theorem paths (p : SampleRatio.Premises) (padding : SumGroupsSpec.Padding)
       exactValue r = exactValue v ∧
       ((∃ z, fixed_sqrt.decimal_sqrt r scale = .ok (.Ok z) ∧
         z.coefficient.val = List.replicate 4 0#u64 ∧ z.exponent = 0#i64 ∧ z.negative = false) ∨
-       ∃ (s : Slice U64) (one : MeanQuotientRunSpec.Divisor) (g : ScaleDirection),
+       ∃ (s : Slice U64) (one : SampleRatioCompose.Divisor) (g : ScaleDirection),
          let e := core.convert.num.FromI128I64.from r.exponent
          fixed_sqrt.decimal_sqrt r scale = sample_ratio s one e scale ∧
-         core.num.nonzero.NonZero.get MeanQuotientRunSpec.word one = .ok 1#u64 ∧
+         core.num.nonzero.NonZero.get SampleRatioCompose.divisorWord one = .ok 1#u128 ∧
          wordsValue s.val = wordsValue r.coefficient.val ∧ wordsValue s.val ≠ 0 ∧
          ratio_scaling s e scale = .ok (.Scaled g) ∧
          Chosen s (shift e scale) (.Scaled g)) := by

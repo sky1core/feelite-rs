@@ -58,19 +58,22 @@ theorem Calls.contracts (c : Calls) : Contracts :=
     c.digitsRPosition, c.digitsMapOr, c.writerRPosition, c.padding, c.gap, c.scale, c.first,
     c.stageCmp, c.stageOrd, c.divisionCmp, c.mul, c.carry, c.borrow, c.orderingCopyWithin, c.widen⟩
 
+open ProgramExtract.environment (EvaluationLimits)
+
 def Checks.observed : Prop :=
   SlotsTake →
   ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext)
     (e l r : Expr) (a b : Number) (polls : Polls) (reply : Bool),
     Selected (scaleOf p.environment) → EmptyMap p →
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Binary .Power l r → l.kind = .Number a → r.kind = .Number b →
     polls ctx = .ok reply →
     (reply = false → EvaluationContext.is_cancelled ctx = .ok false) →
     let out := Program.evaluate_with_context.observed polls p none ctx
     match reply with
-    | false => PowerProgramContent p a b →
-      Run (PowerProgramReturns p a b) out (fun r => Full p i a b (.ok r))
+    | false => ∀ (limits : EvaluationLimits), limitsOf p.environment = .ok limits →
+      PowerProgramContent p limits a b →
+      Run (PowerProgramReturns p limits a b) out (fun r => WithStep p i limits a b (.ok r))
     | true => out = .ok (.Err .Cancelled)
 
 def Checks.context : Prop :=
@@ -78,35 +81,39 @@ def Checks.context : Prop :=
   ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (reply : Bool)
     (e l r : Expr) (a b : Number),
     Selected (scaleOf p.environment) → EmptyMap p →
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Binary .Power l r → l.kind = .Number a → r.kind = .Number b →
     EvaluationContext.is_cancelled ctx = .ok reply →
     let out := Program.evaluate_with_context p none ctx
     match reply with
-    | false => PowerProgramContent p a b →
-      Run (PowerProgramReturns p a b) out (fun r => Full p i a b (.ok r))
+    | false => ∀ (limits : EvaluationLimits), limitsOf p.environment = .ok limits →
+      PowerProgramContent p limits a b →
+      Run (PowerProgramReturns p limits a b) out (fun r => WithStep p i limits a b (.ok r))
     | true => out = .ok (.Err .Cancelled)
 
 def Checks.basic : Prop :=
   SlotsTake → Unset → Viewed (none : Option CancellationSignal) → (∃ a, DefaultStorage = .ok a) →
   ∀ (p : Program) (i : Inputs p) (e l r : Expr) (a b : Number),
     Selected (scaleOf p.environment) → EmptyMap p →
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Binary .Power l r → l.kind = .Number a → r.kind = .Number b →
-    PowerProgramContent p a b →
-    Run (PowerProgramReturns p a b) (Program.evaluate p) (fun r => Full p i a b (.ok r)) ∧
+    ∀ (limits : EvaluationLimits), limitsOf p.environment = .ok limits →
+    PowerProgramContent p limits a b →
+    Run (PowerProgramReturns p limits a b) (Program.evaluate p) (fun r => WithStep p i limits a b (.ok r)) ∧
     Projects (Program.evaluate p) (Program.evaluate_value p) ∧
     (∀ d, Program.evaluate p = .ok (.Ok (.Invalid noWarnings d)) →
       Program.evaluate_value p = .ok (.Err (.Diagnostic d)))
 
 theorem observed : Contracts → Checks.observed := by
   intro c take p i ctx e l r a b polls reply scale empty compiled root lhs rhs check clear
-  obtain ⟨n, cost⟩ := units
   cases reply with
   | false =>
-    exact result c take p i ctx n cost e l r a b polls scale empty compiled root lhs rhs check (clear rfl)
+    dsimp only
+    intro limits configured
+    exact result c take p i ctx limits configured e l r a b polls scale empty compiled root lhs rhs check (clear rfl)
   | true =>
-    exact cancelled take p i ctx n cost e l r a b polls compiled root lhs rhs check
+    obtain ⟨limits, configured⟩ := limits_available p.environment
+    exact cancelled take p i ctx limits configured e l r a b polls compiled root lhs rhs check
 
 theorem context : Contracts → Checks.context := by
   intro c take p i ctx reply e l r a b scale empty compiled root lhs rhs checked
@@ -116,11 +123,11 @@ theorem context : Contracts → Checks.context := by
   exact run
 
 theorem basic : Contracts → Checks.basic := by
-  intro c take unset signal heap p i e l r a b scale empty compiled root lhs rhs content
+  intro c take unset signal heap p i e l r a b scale empty compiled root lhs rhs limits configured content
   obtain ⟨ctx, made, _, check⟩ := fresh unset signal heap
   refine ⟨?_, value_only p, invalid_value p⟩
   simp only [Program.evaluate, made, Std.bind_ok]
-  exact context c take p i ctx false e l r a b scale empty compiled root lhs rhs check content
+  exact context c take p i ctx false e l r a b scale empty compiled root lhs rhs check limits configured content
 
 def Checks.observedFromWords : Prop := Calls → Checks.observed
 

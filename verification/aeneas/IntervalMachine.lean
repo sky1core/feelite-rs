@@ -57,8 +57,8 @@ theorem initial_three {program : LinearProgram} (count : program.registers = 3#u
     rfl
   rw [initial, same]
 
-theorem initial_budget : StepBudget.new = .ok ⟨1000000#usize⟩ := by
-  simp [StepBudget.new, LinearIntervalExtract.eval.state.MAX_STEPS]
+theorem initial_budget (steps : Usize) : StepBudget.new steps = .ok ⟨steps⟩ := by
+  rfl
 
 theorem write_at {items : List Value} {bound : items.length ≤ Usize.max} (rows : alloc.vec.Vec Iteration) (pc reg : U32)
     (offset : Nat) (old new : Value)

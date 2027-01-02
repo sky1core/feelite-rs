@@ -22,7 +22,7 @@ fn utf8_codepoint_count_and_cancellation() {
             panic!("missing scalar count for {scalar:?}");
         };
         assert_eq!(
-            value.to_json().unwrap(),
+            value.to_json(usize::MAX).unwrap(),
             scalar_count.to_string().as_bytes()
         );
         assert!(matches!(run(&stopped), Err(RuntimeFailure::Cancelled)));
@@ -62,7 +62,12 @@ fn utf8_substring_counts_codepoints() {
 
 #[test]
 fn join_preserves_repeated_separators() {
-    let env = Environment::new(["xs", "sep"]).unwrap();
+    let env = Environment::new(["xs", "sep"])
+        .unwrap()
+        .with_evaluation_limits(feelite::EvaluationLimits {
+            memory_bytes: 16 << 10,
+            ..Default::default()
+        });
     let program = env.compile("string join(xs, sep)").unwrap();
     let words = ["a", "b", "c", "d"];
     for (count, fits) in [(300, true), (11_000, false)] {

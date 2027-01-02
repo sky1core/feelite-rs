@@ -2,9 +2,8 @@
 
 use crate::{
     Entry, JsonError, Value,
-    limits::{MAX_VALUE_BYTES, MAX_VALUE_ITEMS, MAX_VALUE_STRING_BYTES},
-    number::{LOGICAL_NUMBER_BYTES, decimal_text::fits_output, literal},
-    value::{Collection, LayoutUse, MAX_DEPTH, ValueLayout},
+    number::literal,
+    value::{Collection, MAX_DEPTH, ValueLayout},
 };
 use std::{borrow::Cow, collections::BTreeSet, sync::Arc};
 
@@ -20,6 +19,7 @@ pub(crate) enum Format {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum WireError {
     Limit,
+    UnsupportedType,
     NumberFormat(crate::number::DigitDomain),
     InvalidUnicode,
     Malformed,
@@ -31,12 +31,7 @@ fn decoder(input: &[u8]) -> Result<Cursor<'_>, WireError> {
         return Err(WireError::Limit);
     }
     let data = std::str::from_utf8(input).map_err(|_| WireError::InvalidUnicode)?;
-    Ok(Cursor {
-        data,
-        offset: 0,
-        items: 0,
-        bytes: 0,
-    })
+    Ok(Cursor { data, offset: 0 })
 }
 
 pub(crate) fn decode(input: &[u8]) -> Result<Value, JsonError> {
@@ -189,15 +184,13 @@ fn checked_nfc_class(
 }
 
 enum StringRoom {
-    Bytes(usize),
+    Text,
     Decimal,
 }
 
 struct Cursor<'a> {
     data: &'a str,
     offset: usize,
-    items: usize,
-    bytes: usize,
 }
 
 enum Tag {
@@ -279,8 +272,6 @@ impl ContextRows {
     }
 
     fn finish(self) -> Value {
-        // All child sizes, decoded key identities, and prefix limits were
-        // settled while reading; the cached layout needs no closing pass.
         Value::Context(Collection::with_layout(self.rows, self.layout))
     }
 }
@@ -307,17 +298,8 @@ impl<'a> Cursor<'a> {
         false
     }
 
-    fn begin_value(&mut self, depth: usize) -> Result<(), WireError> {
-        self.items += 1;
-        if depth > MAX_DEPTH || self.items > MAX_VALUE_ITEMS {
-            return Err(WireError::Limit);
-        }
-        Ok(())
-    }
-
-    fn decoded_bytes(&mut self, bytes: usize) -> Result<(), WireError> {
-        self.bytes += bytes;
-        if self.bytes > MAX_VALUE_BYTES {
+    fn check_depth(depth: usize) -> Result<(), WireError> {
+        if depth > MAX_DEPTH {
             return Err(WireError::Limit);
         }
         Ok(())
@@ -329,7 +311,6 @@ impl<'a> Cursor<'a> {
                 .bare_range_diagnostic(text)
                 .map_or(JsonError::InvalidValue, JsonError::InvalidNumber)
         })?;
-        self.decoded_bytes(LOGICAL_NUMBER_BYTES)?;
         Ok(Value::Number(number))
     }
 
@@ -337,7 +318,7 @@ impl<'a> Cursor<'a> {
         let tagged = format == Format::Tagged;
         let mut pending = Vec::new();
         'next_value: loop {
-            self.begin_value(pending.len() + 1)?;
+            Self::check_depth(pending.len() + 1)?;
             let tag = if tagged {
                 self.opening(b'[')?;
                 let tag = self
@@ -366,7 +347,6 @@ impl<'a> Cursor<'a> {
                     if !tagged {
                         self.consume_word("null")?;
                     }
-                    self.decoded_bytes(LayoutUse::ATOM_BYTES)?;
                     Value::Null
                 }
                 Tag::Boolean => {
@@ -381,7 +361,6 @@ impl<'a> Cursor<'a> {
                         }
                         _ => return Err(self.other_value()),
                     };
-                    self.decoded_bytes(LayoutUse::ATOM_BYTES)?;
                     Value::Boolean(value)
                 }
                 Tag::Number => {
@@ -562,12 +541,7 @@ impl<'a> Cursor<'a> {
         Ok(false)
     }
 
-    fn string_room(&self) -> usize {
-        MAX_VALUE_STRING_BYTES.min(MAX_VALUE_BYTES.saturating_sub(self.bytes))
-    }
-
     fn context_key(&mut self) -> Result<Arc<str>, JsonError> {
-        let room = self.string_room();
         let start = self.offset;
         let mut decoded = None;
         let mut len = 0;
@@ -591,9 +565,6 @@ impl<'a> Cursor<'a> {
                 checked_nfc_class(&mut starter, previous_class, &mut hidden_marks, ch)
                     .ok_or(JsonError::InvalidContextKey)?
             };
-            if !fits_output(len, ch.len_utf8(), room) {
-                return Err(JsonError::ResourceLimit);
-            }
             previous_class = class;
             if escaped && decoded.is_none() {
                 decoded = Some(String::from(&self.data[start..char_start]));
@@ -606,7 +577,6 @@ impl<'a> Cursor<'a> {
         if len == 0 {
             return Err(JsonError::InvalidContextKey);
         }
-        self.bytes += len;
         Ok(match decoded {
             Some(key) => key.into(),
             None => self.data[start..self.offset - 1].into(),
@@ -614,8 +584,7 @@ impl<'a> Cursor<'a> {
     }
 
     fn string(&mut self) -> Result<Arc<str>, JsonError> {
-        let text = self.read_string(StringRoom::Bytes(self.string_room()))?;
-        self.bytes += text.len();
+        let text = self.read_string(StringRoom::Text)?;
         Ok(Arc::from(text.as_ref()))
     }
 
@@ -674,22 +643,14 @@ impl<'a> Cursor<'a> {
 
     fn read_string(&mut self, room: StringRoom) -> Result<Cow<'a, str>, JsonError> {
         let numeric_prefix = matches!(room, StringRoom::Decimal);
-        let limit = match room {
-            StringRoom::Bytes(bytes) => Some(bytes),
-            StringRoom::Decimal => None,
-        };
         self.opening(b'"')?;
         let mut result = String::new();
         loop {
             let start = self.offset;
-            let room = limit.map(|limit| limit - result.len());
             while self
                 .raw()
                 .is_some_and(|b| b >= 0x20 && !matches!(b, b'"' | b'\\'))
             {
-                if room == Some(self.offset - start) {
-                    return Err(JsonError::ResourceLimit);
-                }
                 self.offset += 1;
                 if numeric_prefix
                     && result.len() + self.offset - start > literal::MAX_DECIMAL_INPUT_BYTES
@@ -707,9 +668,6 @@ impl<'a> Cursor<'a> {
             let Some(ch) = self.string_char()? else {
                 return Ok(Cow::Owned(result));
             };
-            if limit.is_some_and(|limit| !fits_output(result.len(), ch.len_utf8(), limit)) {
-                return Err(JsonError::ResourceLimit);
-            }
             result.push(ch);
             if numeric_prefix && result.len() > literal::MAX_DECIMAL_INPUT_BYTES {
                 return Ok(Cow::Owned(result));
@@ -922,23 +880,6 @@ mod tests {
     }
 
     #[test]
-    fn json_rejects_excess_decoded_items() {
-        let standard = format!("[{}null]", "null,".repeat(120_000));
-        let tagged = format!(
-            r#"["feelite/v1",["list",[{}["null"]]]]"#,
-            r#"["null"],"#.repeat(120_000)
-        );
-        assert_eq!(
-            Value::from_json(standard.as_bytes()).err(),
-            Some(JsonError::ResourceLimit)
-        );
-        assert_eq!(
-            Value::from_tagged_json(tagged.as_bytes()).err(),
-            Some(JsonError::ResourceLimit)
-        );
-    }
-
-    #[test]
     fn json_rejects_excess_decoded_depth() {
         let standard = format!("{}null{}", "[".repeat(600), "]".repeat(600));
         let tagged = format!(
@@ -954,27 +895,6 @@ mod tests {
             Value::from_tagged_json(tagged.as_bytes()).err(),
             Some(JsonError::ResourceLimit)
         );
-    }
-
-    #[test]
-    fn json_rejects_overlong_decoded_strings_and_keys() {
-        let text = r"\u00e9".repeat(40_000);
-        let key = "a".repeat(80_000);
-        for standard in [format!(r#""{text}""#), format!(r#"{{"{key}":null}}"#)] {
-            assert_eq!(
-                Value::from_json(standard.as_bytes()).err(),
-                Some(JsonError::ResourceLimit)
-            );
-        }
-        for tagged in [
-            format!(r#"["feelite/v1",["string","{text}"]]"#),
-            format!(r#"["feelite/v1",["context",[["{key}",["null"]]]]]"#),
-        ] {
-            assert_eq!(
-                Value::from_tagged_json(tagged.as_bytes()).err(),
-                Some(JsonError::ResourceLimit)
-            );
-        }
     }
 
     #[test]
@@ -1007,7 +927,7 @@ mod tests {
     #[test]
     fn tagged_wrappers_do_not_add_items_or_depth() {
         let list = Value::new_list(vec![Value::Null; 60_000]).unwrap();
-        let tagged = list.to_tagged_json().unwrap();
+        let tagged = list.to_tagged_json(usize::MAX).unwrap();
         assert_eq!(
             Value::from_tagged_json(&tagged)
                 .unwrap()
@@ -1025,9 +945,12 @@ mod tests {
             }])
             .unwrap();
         }
-        let tagged = inner.to_tagged_json().unwrap();
+        let tagged = inner.to_tagged_json(usize::MAX).unwrap();
         let decoded = Value::from_tagged_json(&tagged).unwrap();
-        assert_eq!(decoded.to_json().unwrap(), inner.to_json().unwrap());
+        assert_eq!(
+            decoded.to_json(usize::MAX).unwrap(),
+            inner.to_json(usize::MAX).unwrap()
+        );
     }
 
     // Reject decoded duplicate keys and exponent-form numbers.
@@ -1082,12 +1005,14 @@ mod tests {
         let text =
             r#" {"a" : [-10.25, true, false, null, "x\n\uD83D\uDE00\u0041é", []], "b": {}} "#;
         let value = decode(text.as_bytes()).unwrap();
-        let tagged = String::from_utf8(value.to_tagged_json().unwrap())
+        let tagged = String::from_utf8(value.to_tagged_json(usize::MAX).unwrap())
             .unwrap()
             .replace('\u{1F600}', r"\uD83D\uDE00");
         assert_eq!(
-            decode_tagged(tagged.as_bytes()).unwrap().to_tagged_json(),
-            value.to_tagged_json()
+            decode_tagged(tagged.as_bytes())
+                .unwrap()
+                .to_tagged_json(usize::MAX),
+            value.to_tagged_json(usize::MAX)
         );
         for (text, parse) in [
             (text, decode as fn(&[u8]) -> Result<Value, JsonError>),
@@ -1159,29 +1084,47 @@ mod tests {
 }
 pub(crate) struct Writer {
     output: Vec<u8>,
+    max_bytes: usize,
 }
 
 impl Writer {
-    pub(crate) fn new() -> Self {
-        Self { output: Vec::new() }
+    pub(crate) fn new(max_output_bytes: usize) -> Self {
+        Self {
+            output: Vec::new(),
+            max_bytes: max_output_bytes.min(isize::MAX as usize),
+        }
     }
 
     pub(crate) fn finish(self) -> Vec<u8> {
         self.output
     }
 
-    pub(crate) fn put(&mut self, text: &[u8]) {
+    pub(crate) fn put(&mut self, text: &[u8]) -> Result<(), WireError> {
+        let len = self.output.len();
+        if !crate::number::decimal_text::fits_output(len, text.len(), self.max_bytes) {
+            return Err(WireError::Limit);
+        }
+        let required = len + text.len();
+        let capacity = self.output.capacity();
+        if required > capacity {
+            let next = required.max((capacity * 2).min(self.max_bytes));
+            self.output.reserve_exact(next - len);
+        }
         self.output.extend_from_slice(text);
+        Ok(())
     }
 
-    pub(crate) fn quoted_decimal(&mut self, decimal: &crate::number::decimal_text::PlainDecimal) {
-        self.put(b"\"");
-        self.put(decimal.as_bytes());
-        self.put(b"\"");
+    pub(crate) fn quoted_decimal(
+        &mut self,
+        decimal: &crate::number::decimal_text::PlainDecimal,
+    ) -> Result<(), WireError> {
+        self.put(b"\"")?;
+        self.put(decimal.as_bytes())?;
+        self.put(b"\"")
     }
 
-    pub(crate) fn quoted(&mut self, text: &str) {
-        self.put(b"\"");
+    pub(crate) fn quoted(&mut self, text: &str) -> Result<(), WireError> {
+        self.put(b"\"")?;
         let mut start = 0;
         for (i, c) in text.char_indices() {
             let escaped: &[u8] = match c {
@@ -1207,19 +1150,19 @@ impl Writer {
                         HEX[(c as usize) >> 4],
                         HEX[(c as usize) & 15],
                     ];
-                    self.put(&text.as_bytes()[start..i]);
-                    self.put(&escape);
+                    self.put(&text.as_bytes()[start..i])?;
+                    self.put(&escape)?;
                     start = i + c.len_utf8();
                     continue;
                 }
                 _ => continue,
             };
-            self.put(&text.as_bytes()[start..i]);
-            self.put(escaped);
+            self.put(&text.as_bytes()[start..i])?;
+            self.put(escaped)?;
             start = i + c.len_utf8();
         }
-        self.put(&text.as_bytes()[start..]);
-        self.put(b"\"");
+        self.put(&text.as_bytes()[start..])?;
+        self.put(b"\"")
     }
 }
 
@@ -1230,8 +1173,8 @@ fn quoted_wire_escapes_preserve_multibyte_boundaries() {
     let suffix = "😀".repeat(4097);
     let input = format!("{prefix}😀<∫&{suffix}");
     let encoded = format!(r#""{prefix}😀\u003c∫\u0026{suffix}""#);
-    let mut writer = Writer::new();
-    writer.quoted(&input);
+    let mut writer = Writer::new(usize::MAX);
+    writer.quoted(&input).unwrap();
     assert_eq!(writer.finish(), encoded.as_bytes());
     assert_eq!(
         decode(encoded.as_bytes()).unwrap().as_str(),

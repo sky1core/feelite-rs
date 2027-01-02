@@ -62,7 +62,7 @@ theorem returned_number_with_finish {finish : Finish} (target : OperationTargets
     {slots : WideSlots}
     {stops : ℕ → Bool} {span : Span} {base exponent : Option Number}
     {scale : DecimalScale} {remaining left : Usize} {n : Number}
-    (hs : scale.val ≤ 38) (hr : remaining.val ≤ 2 ^ 20)
+    (hs : scale.val ≤ 38)
     {out : WideSlots}
     (validSlots : ValidSlots slots)
     (ret : operateWith finish slots stops span base exponent scale remaining = .ok ((.value (some n), left), out)) :
@@ -71,7 +71,7 @@ theorem returned_number_with_finish {finish : Finish} (target : OperationTargets
       |k| ≤ 999999999 ∧ (value bv ≠ 0 ∨ 0 < k) ∧
       Rounded scale.val (value bv ^ k) (value nv) ∧
       ¬ Overflows scale.val (value bv ^ k) ∧ Classified nv) := by
-  obtain ⟨null, casesExponent⟩ := target slots stops span base exponent scale remaining hs hr
+  obtain ⟨null, casesExponent⟩ := target slots stops span base exponent scale remaining hs
   cases exponent with
   | none =>
     have same := Result.ok_injective ((null rfl).symm.trans ret)
@@ -144,7 +144,7 @@ theorem operate_returned_number (target : OperationTarget)
     {slots : WideSlots}
     {stops : ℕ → Bool} {span : Span} {base exponent : Option Number}
     {scale : DecimalScale} {remaining left : Usize} {n : Number}
-    (hs : scale.val ≤ 38) (hr : remaining.val ≤ 2 ^ 20)
+    (hs : scale.val ≤ 38)
     {out : WideSlots}
     (validSlots : ValidSlots slots)
     (ret : operate slots stops span base exponent scale remaining = .ok ((.value (some n), left), out)) :
@@ -155,7 +155,7 @@ theorem operate_returned_number (target : OperationTarget)
       ¬ Overflows scale.val (value bv ^ k) ∧ Classified nv) :=
   returned_number_with_finish target
     (fun {_ _ _ _ _ _ _} valid run => RoundedPowerDriver.drive_preserves_slots valid run)
-    hs hr validSlots ret
+    hs validSlots ret
 
 #print axioms lifted_number
 #print axioms rounded_exact_integer

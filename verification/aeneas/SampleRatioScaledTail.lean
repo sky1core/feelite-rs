@@ -1,4 +1,5 @@
 import SampleRatioCompose
+import SampleRatioDigits
 import DivisionLimbQuotientNarrow
 import DivisionProof
 import SquareRootStorageDecisionGeometry
@@ -15,12 +16,13 @@ open SquareRootMidpointSpec (Nearest Bracket Ready Decision refineSide isExact)
 open SquareRootStorageDecisionSpec (FiniteRoot Trace Conclusion Stored)
 open SquareRootScaleGridSpec (Within)
 open AggregateDecimalDownshiftSpec (rounded)
-open MeanQuotientRunSpec (Divisor word Premises)
+open MeanQuotientRunSpec (Premises)
 open SampleRatioSpec (Correct)
 open feelite_decnum
 open feelite_decnum.fixed_sqrt.sample_ratio
 
-open SampleRatioCompose (onGrid outsideRange WithNearest nearestAtScale)
+open SampleRatioCompose (Divisor divisorWord onGrid outsideRange WithNearest nearestAtScale)
+open private Feelite.SquareRootMidpoint.compare_words from SquareRootMidpointRestoreJoin
 
 theorem grid_iff {a b n d q : Nat} {exact : Bool}
     (scale : SquareRootStorageDecisionSpec.Scaled a b n d) (ready : Ready n d q exact) :
@@ -42,18 +44,12 @@ noncomputable def increment (denominator : Divisor) (val : PreparedRadicand)
     | Ordering.lt => ok Ordering.lt
     | Ordering.eq =>
       do
-      let i7 ← lift (core.convert.num.FromU128U64.from val.remainder)
-      let i8 ← 400#u128 * i7
-      let i9 ← lift (core.convert.num.FromU128U64.from val.discarded)
-      let i10 ← 4#u128 * i9
-      let i11 ← i8 + i10
-      let i12 ←
-        core.num.nonzero.NonZero.get
-          U64.Insts.CoreNumNonzeroZeroablePrimitiveNonZeroU64Inner
-          denominator
-      let i13 ← lift (core.convert.num.FromU128U64.from i12)
-      let i14 ← 100#u128 * i13
-      let compare ← lift (core.cmp.impls.OrdU128.cmp i11 i14)
+      let offset ← 4#u64 * val.discarded
+      let left ← scale_fraction val.remainder 400#u64 offset
+      let right ← core.num.nonzero.NonZero.get divisorWord denominator
+      let right ← scale_fraction right 100#u64 0#u64
+      let compare ← payload.compare_equal_width core.cmp.OrdU64
+        (Array.to_slice left) (Array.to_slice right)
       let b ←
         core.cmp.Ordering.Insts.CoreCmpPartialEqOrdering.eq compare
           Ordering.eq
@@ -92,7 +88,7 @@ noncomputable def tail (denominator : Divisor) (val : PreparedRadicand)
   let exact ←
     if i6 = 0#usize
     then
-      if val.remainder = 0#u64
+      if val.remainder = 0#u128
       then if val.discarded = 0#u64
            then ok (¬ val.sticky)
            else ok false
@@ -125,14 +121,14 @@ noncomputable def tail (denominator : Divisor) (val : PreparedRadicand)
       ok (core.result.Result.Err
         fixed_sqrt.FixedSqrtError.CoefficientOverflow)
 
-theorem exact_flag (used : Usize) (r b : U64) (sticky : Bool) :
+theorem exact_flag (used : Usize) (r : U128) (b : U64) (sticky : Bool) :
     (if used = 0#usize then
-      if r = 0#u64 then if b = 0#u64 then ok (decide (¬ sticky = true)) else ok false
+      if r = 0#u128 then if b = 0#u64 then ok (decide (¬ sticky = true)) else ok false
       else ok false
     else ok false : Result Bool) = ok (isExact used r b sticky) := by
   have e1 : used = 0#usize ↔ used.val = 0 :=
     ⟨fun h => by rw [h]; rfl, fun h => (UScalar.eq_equiv _ _).mpr h⟩
-  have e2 : r = 0#u64 ↔ r.val = 0 :=
+  have e2 : r = 0#u128 ↔ r.val = 0 :=
     ⟨fun h => by rw [h]; rfl, fun h => (UScalar.eq_equiv _ _).mpr h⟩
   have e3 : b = 0#u64 ↔ b.val = 0 :=
     ⟨fun h => by rw [h]; rfl, fun h => (UScalar.eq_equiv _ _).mpr h⟩
@@ -246,12 +242,14 @@ theorem stored_run {a b : ℕ} {v : Slice U64} {inc : Bool} {target : I64}
       fun nf => (impossible nf).elim⟩
 
 theorem rounded_tail (p : Premises) (contracts : ScaledRadicandSpec.Contracts)
-    {n : Divisor} {d : U64} (get : core.num.nonzero.NonZero.get word n = ok d)
+    {n : Divisor} {d : U128} (get : core.num.nonzero.NonZero.get divisorWord n = ok d)
     (val : PreparedRadicand) (target : I64)
-    (s : Slice U64) (i j : Nat) (k : U128) (h a : Nat)
+    (s : Slice U64) (i j k a : Nat)
     (tmin : -38 ≤ target.val) (tmax : target.val ≤ 0)
-    (prepared : ScaledRadicandSpec.Prepared s d i j k h (alloc.vec.Vec.deref val.input)
-      val.remainder val.discarded a val.sticky)
+    (parts : SquareRootMidpointSpec.Parts d val.remainder val.discarded k a val.sticky)
+    (scaled : SquareRootStorageDecisionSpec.Scaled (wordsValue s.val * 10 ^ i) (d.val * 10 ^ j)
+      (SquareRootMidpointSpec.num (wordsValue (alloc.vec.Vec.deref val.input).val)
+        d val.remainder k a) (SquareRootMidpointSpec.den d k))
     (index : val.input.val.length * 32 ≤ Usize.max) :
     ∃ out, tail n val (core.convert.num.FromI128I64.from target) = ok out ∧
       nearestAtScale (wordsValue s.val * 10 ^ i) (d.val * 10 ^ j) target.val out := by
@@ -318,15 +316,15 @@ theorem rounded_tail (p : Premises) (contracts : ScaledRadicandSpec.Contracts)
   obtain ⟨⟨root1, rem1, trial1⟩, used, inc, restoreRun, correct, countRun, ready, trace,
       conclusion⟩ :=
     SquareRootStorageDecision.statement contracts.1 _ root rem trial initial width spare d val.remainder
-      val.discarded k.val a val.sticky prepared.parts (wordsValue s.val) i j target
-      prepared.scale.value
+      val.discarded k a val.sticky parts (wordsValue s.val) i j target
+      scaled.value
       (ScaledRadicand.domain target)
   dsimp only at restoreRun correct countRun ready trace conclusion
   have flag := exact_flag used val.remainder val.discarded val.sticky
   obtain ⟨exact, hx⟩ : ∃ ex, isExact used val.remainder val.discarded val.sticky = ex := ⟨_, rfl⟩
   rw [hx] at ready trace flag
   have onGrid_iff : onGrid (wordsValue s.val * 10 ^ i) (d.val * 10 ^ j) ↔ exact = true :=
-    grid_iff prepared.scale ready
+    grid_iff scaled ready
   obtain ⟨_, nearest, _, storage⟩ := conclusion
   have rootLen1 : root1.val.length = rootLen.val := by
     have := correct.rootLength
@@ -400,46 +398,39 @@ theorem rounded_tail (p : Premises) (contracts : ScaledRadicandSpec.Contracts)
       unfold increment
       simp only [Std.bind_ok, copyRun, updRun, cmpRun]
       refine bind_eq (refineSide ord d val.remainder val.discarded val.sticky) ?_ ?_
-      · have rv := core.convert.num.FromU128U64.from_val_eq val.remainder
-        have bv := core.convert.num.FromU128U64.from_val_eq val.discarded
-        have dv := core.convert.num.FromU128U64.from_val_eq d
-        have rb : val.remainder.val < 18446744073709551616 := U64.lt_succ_max val.remainder
-        have bb : val.discarded.val < 18446744073709551616 := U64.lt_succ_max val.discarded
-        have db : d.val < 18446744073709551616 := U64.lt_succ_max d
-        have c400 : (400#u128).val = 400 := rfl
-        have c4 : (4#u128).val = 4 := rfl
-        have c100 : (100#u128).val = 100 := rfl
-        obtain ⟨i8, m1, i8v⟩ := checked (U128.mul_spec (x := 400#u128)
-          (y := core.convert.num.FromU128U64.from val.remainder)
-          (by rw [U128.max_eq, rv, c400]; omega))
-        obtain ⟨i10, m2, i10v⟩ := checked (U128.mul_spec (x := 4#u128)
-          (y := core.convert.num.FromU128U64.from val.discarded)
-          (by rw [U128.max_eq, bv, c4]; omega))
-        rw [rv, c400] at i8v
-        rw [bv, c4] at i10v
-        obtain ⟨i11, a1, i11v⟩ := checked (U128.add_spec (x := i8) (y := i10)
-          (by rw [U128.max_eq, i8v, i10v]; omega))
-        obtain ⟨i14, m3, i14v⟩ := checked (U128.mul_spec (x := 100#u128)
-          (y := core.convert.num.FromU128U64.from d)
-          (by rw [U128.max_eq, dv, c100]; omega))
-        rw [i8v, i10v] at i11v
-        rw [dv, c100] at i14v
-        have eqRun : core.cmp.Ordering.Insts.CoreCmpPartialEqOrdering.eq
-            (core.cmp.impls.OrdU128.cmp i11 i14) Ordering.eq =
-            ok (decide (core.cmp.impls.OrdU128.cmp i11 i14 = Ordering.eq)) :=
-          contracts.1.1.orderingEq _ _
-        have get' : core.num.nonzero.NonZero.get
-            U64.Insts.CoreNumNonzeroZeroablePrimitiveNonZeroU64Inner n = ok d := get
-        cases ord with
+      · cases ord with
         | lt => rfl
         | gt => rfl
         | eq =>
-          simp only [lift, m1, m2, a1, get', m3, eqRun, Std.bind_ok]
-          have cmpVal : core.cmp.impls.OrdU128.cmp i11 i14 =
-              compare (400 * val.remainder.val + 4 * val.discarded.val) (100 * d.val) := by
-            show compare i11.val i14.val = _
-            rw [i11v, i14v]
-          rw [cmpVal]
+          obtain ⟨leadingTail, leading, _, _⟩ := parts.leading
+          have discardedSmall : val.discarded.val < 100 := by
+            by_contra! large
+            have gap := Nat.mul_lt_mul_of_pos_left parts.tail (by decide : 0 < 100)
+            rw [leading] at gap
+            have bound := Nat.mul_le_mul_right (10 ^ k) large
+            omega
+          have four : (4#u64).val = 4 := rfl
+          obtain ⟨offset, offsetRun, offsetValue⟩ := checked (U64.mul_spec
+            (x := 4#u64) (y := val.discarded) (by rw [four, U64.max_eq]; omega))
+          obtain ⟨left, leftRun, leftValue⟩ :=
+            SampleRatioDigits.scale_fraction_value contracts.2.2 val.remainder 400#u64 offset
+          obtain ⟨right, rightRun, rightValue⟩ :=
+            SampleRatioDigits.scale_fraction_value contracts.2.2 d 100#u64 0#u64
+          rw [four] at offsetValue
+          have leftValue' : wordsValue left.val = 400 * val.remainder.val + 4 * val.discarded.val := by
+            rw [leftValue, offsetValue, show (400#u64).val = 400 from rfl, Nat.mul_comm val.remainder.val]
+          have rightValue' : wordsValue right.val = 100 * d.val := by
+            rw [rightValue, show (100#u64).val = 100 from rfl, show (0#u64).val = 0 from rfl,
+              Nat.add_zero, Nat.mul_comm]
+          rw [← DivisionProof.slice_array_val left] at leftValue'
+          rw [← DivisionProof.slice_array_val right] at rightValue'
+          have orderRun := Feelite.SquareRootMidpoint.compare_words contracts.1.1
+            (Array.to_slice left) (Array.to_slice right) (by
+              simp only [DivisionProof.slice_array_val, left.property, right.property])
+          rw [leftValue', rightValue'] at orderRun
+          have equal (ord : Ordering) : core.cmp.Ordering.Insts.CoreCmpPartialEqOrdering.eq
+              ord Ordering.eq = ok (decide (ord = Ordering.eq)) := contracts.1.1.orderingEq _ _
+          simp only [offsetRun, leftRun, get, rightRun, orderRun, equal, Std.bind_ok]
           unfold refineSide
           simp only [ite_true]
           by_cases inner : compare (400 * val.remainder.val + 4 * val.discarded.val)
@@ -455,7 +446,7 @@ theorem rounded_tail (p : Premises) (contracts : ScaledRadicandSpec.Contracts)
         ok (decide (rounded (wordsValue root1.val) inc < 10 ^ 76)) := by
       rw [DivisionProof.automatic_coefficient_correct _ _ usedRun trim (DivisionLimbQuotientNarrow.compare_four cmp)]
       cases inc <;> simp [rounded]
-    have outside := SampleRatioCompose.range_iff prepared.scale.base nearest
+    have outside := SampleRatioCompose.range_iff scaled.base nearest
     have nongrid : ¬ onGrid (wordsValue s.val * 10 ^ i) (d.val * 10 ^ j) :=
       fun h => Bool.false_ne_true (onGrid_iff.mp h)
     simp only [Bool.false_eq_true, ite_false, imRun', incrementRun, fits, Std.bind_ok,
@@ -463,7 +454,7 @@ theorem rounded_tail (p : Premises) (contracts : ScaledRadicandSpec.Contracts)
     by_cases small : rounded (wordsValue root1.val) inc < 10 ^ 76
     · obtain ⟨w, applied, stores⟩ := stored_run storage nearest
         (fun _ k nk => fits_small (lt_of_not_ge (fun large =>
-          small.not_ge ((outside.mp ((SampleRatioCompose.range_iff prepared.scale.base nk).mpr
+          small.not_ge ((outside.mp ((SampleRatioCompose.range_iff scaled.base nk).mpr
             ⟨nongrid, large⟩))).2)) tmin tmax)
       obtain ⟨w₀, wApplied, _⟩ := storage
       have eq : w₀ = w := by

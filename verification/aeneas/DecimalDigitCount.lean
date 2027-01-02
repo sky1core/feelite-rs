@@ -154,7 +154,7 @@ theorem sample :
   SampleRatioLeaves.Arithmetic → NumberStorageSpec.StoreContracts PublicClassificationPremises.Contracts →
   ∀ (_ : MulCarryContract) (_ : Combine combine_ordered) (_ : Iteration each) (span : Span)
     (slots : WideSlots) (scale : DecimalScale) (input : Slice Number),
-    scale.val ≤ 38 → 2 ≤ input.val.length → input.val.length ≤ 2 ^ 20 →
+    scale.val ≤ 38 → 2 ≤ input.val.length →
     (∀ x ∈ raw input, Fits 76 (exactValue x)) →
     (WideReads ∨ ∀ x ∈ input.val, IsNarrow x) →
     ∃ x y : ℕ, 0 < y ∧
@@ -171,11 +171,11 @@ theorem sample :
             evaluateAt slots input scale span = DecimalRootCaller.overflow slots span (toStr "stddev"))
         | .Err .CoefficientOverflow =>
           evaluateAt slots input scale span = DecimalRootCaller.overflow slots span (toStr "stddev")) := by
-  intro a library mac combine iter span slots scale input hs two size valid reads
-  obtain ⟨p, d, build, ready⟩ := VariancePreparation.prepared a two size valid
+  intro a library mac combine iter span slots scale input hs two valid reads
+  obtain ⟨p, d, build, ready⟩ := VariancePreparation.prepared a two valid
     (reads.elim Or.inr Or.inl)
   obtain ⟨v, calculate, encoded⟩ := VarianceCaller.encoded a mac combine iter
-    (by simpa [raw] using size) valid ready
+    valid ready
   obtain ⟨pos, value, out, run, correct⟩ := DecimalVariance.sample a encoded scale hs
   have evaluation : evaluateAt slots input scale span =
       RootCall.eval.builtin_aggregate.stddev slots v p.denominator scale (toStr "stddev") span := by
@@ -216,7 +216,7 @@ theorem calls_iff :
     (slots : WideSlots) (scale : DecimalScale) (digits : ℕ),
     scale.val ≤ 38 →
     let eligible := fun input : Slice Number =>
-      2 ≤ input.val.length ∧ input.val.length ≤ 2 ^ 20 ∧
+      2 ≤ input.val.length ∧
       (∀ x ∈ input.val, BoundarySpec.Classified (stored x)) ∧
       (∀ x ∈ raw input, Fits digits (exactValue x))
     let post := fun out =>
@@ -246,16 +246,16 @@ theorem calls_iff :
     have reject := reject_pair a mac combine iter span scale hs pair slots
       (Or.inl (by simpa [input] using And.intro xn yn))
     obtain ⟨reply, next, run, n, rfl, _, _⟩ := all input
-      ⟨by simp [input], by simp [input], by
+      ⟨by simp [input], by
         have left : BoundarySpec.Classified (stored x) := xc.1
         have right : BoundarySpec.Classified (stored y) := yc.1
         simpa [input] using And.intro left right,
         fun z hz => (DeviationPrecision.fits_pair hs pair z hz).widen (by omega)⟩
     exact DecimalRootCaller.overflow_ne slots span _ n next (reject.symm.trans run)
   · intro space slotsValid input eligible reads content
-    obtain ⟨two, size, _, valid⟩ := eligible
+    obtain ⟨two, _, valid⟩ := eligible
     obtain ⟨x, y, pos, value, out, run, correct, mapped⟩ :=
-      sample a library mac combine iter span slots scale input hs two size
+      sample a library mac combine iter span slots scale input hs two
         (fun d hd => (valid d hd).widen (by omega))
         (by
           by_cases h : WideReads

@@ -19,11 +19,11 @@ if text.count(arc) != 1:
 text = unrecorded(text, arc).replace(arc, "structure alloc.rcs.arc.Arc (T : Type) : Type where\n  val : T")
 names = {"value.Entry.mk «name» value": 2}
 if namespace == "PrepareInputExtract":
-    names.update({"value.Value.layout value": 1, "value.ValueLayout.check_size layout": 1})
+    names.update({"value.Value.layout value": 1})
     if "read_discriminant" in text:
         sys.exit("Unexpected discriminant read in prepared input")
     for name in ("environment.BindingError", "environment.DivisionMode",
-                 "number.render_segments.DigitDomain", "value.Value", "value.SizeLimit"):
+                 "number.render_segments.DigitDomain", "value.Value"):
         tag = "@[discriminant isize]\ninductive " + name + " where"
         if text.count(tag) != 1:
             sys.exit(f"Unexpected prepared input discriminant for {name}")

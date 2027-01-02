@@ -7,6 +7,7 @@ namespace Feelite.ExpLogEvaluation
 open Aeneas Aeneas.Std BoundarySpec
 open ProgramExtract
 open program (Program)
+open environment (EvaluationLimits)
 open evaluation_context (CancellationSignal EvaluationContext)
 open ProgramProof
 open ProgramProof (SlotsTake)
@@ -14,13 +15,13 @@ open CProgramEntry (ConstantReturns)
 open PowerBudgetExtract (Polls)
 open PowerDiagnostics (Text)
 open CallLowering (Library unaryArgs)
-open ScalarEvaluation (firstReply)
+open ScalarEvaluation (firstReply oneLimit)
 open LinearScalarExtract.eval.linear (LinearProgram)
 open ExactOperators (Projection)
 open OutcomeCall.«syntax».ast (Expr)
 open OutcomeCall.«syntax».names (TranscendentalBuiltin)
 open DecimalStorage (Fits)
-open ProgramTranscendental (FullAt BothRun Refusal InvalidArgument CallReturns CallContent)
+open ProgramTranscendental (FullAt BothRun BasicAfterLimit Refusal InvalidArgument CallReturns CallContent)
 open DivisionSpec (FixedExactDecimal)
 open feelite.feelite_decnum (DecimalScale)
 open ExpLogBoundary (ExpContracts LogContracts High Exponential Logarithm)
@@ -39,7 +40,7 @@ def Evaluated (f : TranscendentalBuiltin)
     (refused : Refusal) (valid : DecimalScale → FixedExactDecimal → FixedExactDecimal → Prop) : Prop :=
   SlotsTake → Library → ScalarFrames.Positional → Projection →
   ∀ (p : Program) (i : Inputs p) (op : Str) (e l : Expr) (a : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (.Regular (.Transcendental f)) (unaryArgs l) →
     CallLowering.builtinName (.Regular (.Transcendental f)) = op → l.kind = .Number a →
     let view := stored a
@@ -50,21 +51,31 @@ def Evaluated (f : TranscendentalBuiltin)
     let content := CallContent a (bad s view) (valid s view.1)
     (∀ (ctx : EvaluationContext) (polls : Polls) (x y : Bool),
       polls 0#u32 ctx = .ok x → (x = false → polls 1#u32 ctx = .ok y) →
+      ∀ (limits : EvaluationLimits), limitsOf p.environment = .ok limits →
       let out := Program.evaluate_with_context.observed polls p none ctx
-      match firstReply x y false with
-      | false => content → Run returns out (fun r => result (.ok r))
-      | true =>
-        (x = true → out = .ok (.Err .Cancelled)) ∧
-        (x = false →
-          Run (ConstantReturns p.program.constants.val 0) out
-            (· = .Err .Cancelled))) ∧
+      match oneLimit e l (.Regular (.Transcendental f)) limits.steps x y with
+      | some d => out = .ok (.Err (.Diagnostic (mark i.source.source_id d)))
+      | none =>
+        match firstReply x y false with
+        | false => content → Run returns out (fun r => result (.ok r))
+        | true =>
+          (x = true → out = .ok (.Err .Cancelled)) ∧
+          (x = false →
+            Run (ConstantReturns p.program.constants.val 0) out
+              (· = .Err .Cancelled))) ∧
     (∀ (ctx : EvaluationContext) (reply : Bool), EvaluationContext.is_cancelled ctx = .ok reply →
+      ∀ (limits : EvaluationLimits), limitsOf p.environment = .ok limits →
       let out := Program.evaluate_with_context p none ctx
       match reply with
-      | false => content → Run returns out (fun r => result (.ok r))
+      | false =>
+        match oneLimit e l (.Regular (.Transcendental f)) limits.steps false false with
+        | some d => out = .ok (.Err (.Diagnostic (mark i.source.source_id d)))
+        | none => content → Run returns out (fun r => result (.ok r))
       | true => out = .ok (.Err .Cancelled)) ∧
     (Unset → Viewed (none : Option CancellationSignal) → (∃ n, DefaultStorage = .ok n) →
-      content → BothRun op p i (bad s view) refused (valid s view.1) returns)
+      ∀ (limits : EvaluationLimits), limitsOf p.environment = .ok limits →
+      content → BasicAfterLimit i.source.source_id p (oneLimit e l (.Regular (.Transcendental f)) limits.steps false false)
+        (BothRun op p i (bad s view) refused (valid s view.1) returns))
 
 def Checks.logarithm : Prop :=
   Evaluated .Log (fun _ v => value v ≤ 0) InvalidArgument Logarithm
@@ -90,7 +101,7 @@ theorem evaluated_of_observed {f : TranscendentalBuiltin}
     {valid : DecimalScale → FixedExactDecimal → FixedExactDecimal → Prop}
     (observe : SlotsTake → Library → ScalarFrames.Positional → Projection →
       ∀ (p : Program) (i : Inputs p) (op : Str) (e l : Expr) (a : Number),
-        LinearProgram.lower e = .ok p.program →
+        LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
         e.kind = .Builtin (.Regular (.Transcendental f)) (unaryArgs l) →
         CallLowering.builtinName (.Regular (.Transcendental f)) = op → l.kind = .Number a →
         let view := stored a
@@ -98,34 +109,46 @@ theorem evaluated_of_observed {f : TranscendentalBuiltin}
         s.val ≤ 38 → Fits 38 (value view) →
         ∀ (ctx : EvaluationContext) (polls : Polls) (x y : Bool),
           polls 0#u32 ctx = .ok x → (x = false → polls 1#u32 ctx = .ok y) →
+          ∀ (limits : EvaluationLimits), limitsOf p.environment = .ok limits →
           let out := Program.evaluate_with_context.observed polls p none ctx
-          match firstReply x y false with
-          | false => CallContent a (bad s view) (valid s view.1) →
-            Run (CallReturns p (bad s view) (valid s view.1)) out
-              (fun r => FullAt op p i (bad s view) refused (valid s view.1) (.ok r))
-          | true =>
-            (x = true → out = .ok (.Err .Cancelled)) ∧
-            (x = false →
-              Run (ConstantReturns p.program.constants.val 0) out (· = .Err .Cancelled))) :
+          match oneLimit e l (.Regular (.Transcendental f)) limits.steps x y with
+          | some d => out = .ok (.Err (.Diagnostic (mark i.source.source_id d)))
+          | none =>
+            match firstReply x y false with
+            | false => CallContent a (bad s view) (valid s view.1) →
+              Run (CallReturns p (bad s view) (valid s view.1)) out
+                (fun r => FullAt op p i (bad s view) refused (valid s view.1) (.ok r))
+            | true =>
+              (x = true → out = .ok (.Err .Cancelled)) ∧
+              (x = false →
+                Run (ConstantReturns p.program.constants.val 0) out (· = .Err .Cancelled))) :
     Evaluated f bad refused valid := by
   intro take library pos projection p i op e l a compiled shape operationName lhs
   dsimp only
   intro scale fits
   have observed ctx := observe take library pos projection p i op e l a compiled shape operationName lhs scale fits ctx
-  have contextual ctx := ProgramTranscendental.contextFromObserved p ctx
+  have contextual (ctx : EvaluationContext) (limits : EvaluationLimits) (configured : limitsOf p.environment = .ok limits) := ProgramTranscendental.contextFromObserved p ctx i.source.source_id
     (fun out => CallContent a (bad (scaleOf p.environment) (stored a))
         (valid (scaleOf p.environment) (stored a).1) →
       Run (CallReturns p (bad (scaleOf p.environment) (stored a))
           (valid (scaleOf p.environment) (stored a).1)) out
         (fun r => FullAt op p i (bad (scaleOf p.environment) (stored a)) refused
           (valid (scaleOf p.environment) (stored a).1) (.ok r)))
-    (ConstantReturns p.program.constants.val 0) (observed ctx)
+    (ConstantReturns p.program.constants.val 0)
+    (oneLimit e l (.Regular (.Transcendental f)) limits.steps) rfl
+    (fun polls x y first second => observed ctx polls x y first second limits configured)
   refine ⟨observed, ?_, ?_⟩
-  · intro ctx reply checked
-    cases reply <;> exact contextual ctx _ checked
-  · intro unset signal heap content
-    exact ProgramTranscendental.basicFromContext p i op _ refused _ _
-      (fun ctx checked => contextual ctx false checked content) unset signal heap
+  · intro ctx reply checked limits configured
+    cases reply <;> exact contextual ctx limits configured _ checked
+  · intro unset signal heap limits configured content
+    refine ProgramTranscendental.basicFromContext p i op _ refused _ _
+      (oneLimit e l (.Regular (.Transcendental f)) limits.steps false false) ?_ unset signal heap
+    intro ctx checked
+    have out := contextual ctx limits configured false checked
+    cases admission : oneLimit e l (.Regular (.Transcendental f)) limits.steps false false
+    · rw [admission] at out
+      exact out content
+    · simpa only [admission] using out
 
 theorem logarithm :
   Text → LogContracts →
@@ -135,13 +158,13 @@ theorem logarithm :
   apply evaluated_of_observed
   intro take library pos projection p i op e l a compiled shape operationName lhs
   dsimp only
-  intro scale fits ctx polls x y first second
+  intro scale fits ctx polls x y first second limits configured
   refine ProgramTranscendental.observed borrowed cloned rangeClone asRef library take pos projection
     text lib.digits p i e l .Log a op compiled shape operationName lhs (value (stored a) ≤ 0)
     InvalidArgument (Logarithm (scaleOf p.environment) (stored a).1)
     (Logarithm (scaleOf p.environment) (stored a).1)
     (toStr "INVALID_ARGUMENT") (toStr "log is defined only for values greater than zero")
-    (fun _ report _ => report) ?_ ctx polls x y first second
+    (fun _ report _ => report) ?_ ctx polls x y first second limits configured
   intro read
   let s := scaleOf p.environment
   let span := p.program.origin.span
@@ -168,13 +191,13 @@ theorem exponential :
   apply evaluated_of_observed
   intro take library pos projection p i op e l a compiled shape operationName lhs
   dsimp only
-  intro scale fits ctx polls x y first second
+  intro scale fits ctx polls x y first second limits configured
   refine ProgramTranscendental.observed borrowed cloned rangeClone asRef library take pos projection
     text lib.digits p i e l .Exp a op compiled shape operationName lhs (High (scaleOf p.environment) (stored a).1)
     TooLarge (Exponential (scaleOf p.environment) (stored a).1)
     (Exponential (scaleOf p.environment) (stored a).1)
     (toStr "NUMBER_OVERFLOW") (toStr "the numeric value is outside the supported range")
-    (fun _ report message => report.range message) ?_ ctx polls x y first second
+    (fun _ report message => report.range message) ?_ ctx polls x y first second limits configured
   intro read
   let s := scaleOf p.environment
   let span := p.program.origin.span

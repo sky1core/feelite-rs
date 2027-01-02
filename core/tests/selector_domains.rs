@@ -59,7 +59,7 @@ fn range_keeps_exact_integers_within_the_magnitude_domain() {
             ])
             .unwrap();
         let values = program.evaluate_prepared_value(&input).unwrap();
-        let json = values.to_json().unwrap();
+        let json = values.to_json(usize::MAX).unwrap();
         assert_eq!(json, format!("[{lo},{},{hi}]", lo + 1).as_bytes());
     }
 }

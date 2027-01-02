@@ -25,6 +25,9 @@ open feelite.number (WideSlots)
 open feelite.feelite_decnum (DecimalScale)
 open SumCost (builtin pair)
 open PowerDiagnostics (numeric)
+open AggregateRun (RefusesTwo)
+open AggregateSum (Guarded WithSteps)
+open AggregateRun (TwoSteps)
 
 noncomputable section
 
@@ -114,89 +117,100 @@ def BothRun (returns : Prop) (compute : SlotCalculation) (p : Program) (i : Inpu
 def Observed (kind : NumericAggregate) (compute : SlotCalculation) : Prop :=
   ProgramTake → Contracts → ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext)
     (e l r : Expr) (a b : Number) (polls : Polls) (x y z : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin kind) (binaryArgs l r) →
     l.kind = .Number a → r.kind = .Number b →
     polls 0#u32 ctx = .ok x → (x = false → polls 1#u32 ctx = .ok y) →
     (x = false → y = false → polls 2#u32 ctx = .ok z) →
+    (x = false → y = false → z = false → WithSteps p TwoSteps (
+      (IsNarrow a ∨ WideCopyValue ∧ WideReads) ∧ (IsNarrow b ∨ WideCopyValue ∧ WideReads) ∧
+        CalculationReads compute p (builtinName (builtin kind)) a b)) →
     let out := Program.evaluate_with_context.observed polls p none ctx
-    if x then out = .ok (.Err .Cancelled)
-    else if y then Run (ConstantReturns p 0) out (· = .Err .Cancelled)
-    else if z then Run (ConstantReturns p 0 ∧ ConstantReturns p 1) out (· = .Err .Cancelled)
-    else
-      (IsNarrow a ∨ WideCopyValue ∧ WideReads) →
-      (IsNarrow b ∨ WideCopyValue ∧ WideReads) →
-      CalculationReads compute p (builtinName (builtin kind)) a b →
-      FullRun (ConstantReturns p 0 ∧ ConstantReturns p 1)
-        compute p i (builtinName (builtin kind)) a b out
+    ∃ limits, limitsOf p.environment = .ok limits ∧
+      Guarded (RefusesTwo polls (start i ctx limits) limits.steps e l r (builtin kind) a b)
+        (AggregateRun.EntersTwo polls (start i ctx limits) limits.steps) i.source.source_id out
+        (x = false ∧ y = false ∧ z = false ∧ FullRun (ConstantReturns p 0 ∧ ConstantReturns p 1) compute p i (builtinName (builtin kind)) a b out)
 
 def ContextResult (kind : NumericAggregate) (compute : SlotCalculation) : Prop :=
   ProgramTake → Contracts → ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (reply : Bool)
     (e l r : Expr) (a b : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin kind) (binaryArgs l r) →
     l.kind = .Number a → r.kind = .Number b → EvaluationContext.is_cancelled ctx = .ok reply →
+    (reply = false → WithSteps p TwoSteps (
+      (IsNarrow a ∨ WideCopyValue ∧ WideReads) ∧ (IsNarrow b ∨ WideCopyValue ∧ WideReads) ∧
+        CalculationReads compute p (builtinName (builtin kind)) a b)) →
     let out := Program.evaluate_with_context p none ctx
-    match reply with
-    | false =>
-      (IsNarrow a ∨ WideCopyValue ∧ WideReads) →
-      (IsNarrow b ∨ WideCopyValue ∧ WideReads) →
-      CalculationReads compute p (builtinName (builtin kind)) a b →
-      FullRun (ConstantReturns p 0 ∧ ConstantReturns p 1)
-        compute p i (builtinName (builtin kind)) a b out
-    | true => out = .ok (.Err .Cancelled)
+    ∃ limits, limitsOf p.environment = .ok limits ∧
+      Guarded (RefusesTwo Polls.fixed (start i ctx limits) limits.steps e l r (builtin kind) a b)
+        (AggregateRun.EntersTwo Polls.fixed (start i ctx limits) limits.steps) i.source.source_id out
+        (reply = false ∧ FullRun (ConstantReturns p 0 ∧ ConstantReturns p 1) compute p i (builtinName (builtin kind)) a b out)
 
 def Basic (kind : NumericAggregate) (compute : SlotCalculation) : Prop :=
   ProgramTake → Contracts → Unset → Viewed (none : Option CancellationSignal) → (∃ a, DefaultStorage = .ok a) →
   ∀ (p : Program) (i : Inputs p) (e l r : Expr) (a b : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin kind) (binaryArgs l r) →
     l.kind = .Number a → r.kind = .Number b →
-    (IsNarrow a ∨ WideCopyValue ∧ WideReads) →
-    (IsNarrow b ∨ WideCopyValue ∧ WideReads) →
-    CalculationReads compute p (builtinName (builtin kind)) a b →
-    BothRun (ConstantReturns p 0 ∧ ConstantReturns p 1)
-      compute p i (builtinName (builtin kind)) a b
+    WithSteps p TwoSteps ((IsNarrow a ∨ WideCopyValue ∧ WideReads) ∧
+      (IsNarrow b ∨ WideCopyValue ∧ WideReads) ∧ CalculationReads compute p (builtinName (builtin kind)) a b) →
+    ∃ ctx limits, EvaluationContext.new = .ok ctx ∧ limitsOf p.environment = .ok limits ∧
+      Projects (Program.evaluate p) (Program.evaluate_value p) ∧
+      Guarded (RefusesTwo Polls.fixed (start i ctx limits) limits.steps e l r (builtin kind) a b)
+        (AggregateRun.EntersTwo Polls.fixed (start i ctx limits) limits.steps)
+        i.source.source_id (Program.evaluate p)
+        (BothRun (ConstantReturns p 0 ∧ ConstantReturns p 1) compute p i (builtinName (builtin kind)) a b)
 
 def ObservedRun : Prop :=
   ProgramTake → Contracts → ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext)
     (e l r : Expr) (a b : Number) (polls : Polls) (x y z : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin .Sum) (binaryArgs l r) →
     l.kind = .Number a → r.kind = .Number b →
     polls 0#u32 ctx = .ok x → (x = false → polls 1#u32 ctx = .ok y) →
     (x = false → y = false → polls 2#u32 ctx = .ok z) →
+    let kernel := SumDispatch.kernel (pair a b) .Exact (scaleOf p.environment)
+    (x = false → y = false → z = false → WithSteps p TwoSteps (
+      (IsNarrow a ∧ IsNarrow b ∨ WideCopyValue ∧ WideReads) ∧ EmptyKernelContent kernel ∧ KernelPublicationReads kernel)) →
     let out := Program.evaluate_with_context.observed polls p none ctx
-    if x then out = .ok (.Err .Cancelled)
-    else if y then Run (ConstantReturns p 0) out (· = .Err .Cancelled)
-    else if z then Run (ConstantReturns p 0 ∧ ConstantReturns p 1) out (· = .Err .Cancelled)
-    else
-      let kernel := SumDispatch.kernel (pair a b) .Exact (scaleOf p.environment)
-      (IsNarrow a ∧ IsNarrow b ∨ WideCopyValue ∧ WideReads) → EmptyKernelContent kernel → KernelPublicationReads kernel →
-      FullRun (ConstantReturns p 0 ∧ ConstantReturns p 1 ∧ KernelReturnsAt emptyWideSlots kernel) SumDispatch.sum p i (builtinName (builtin .Sum)) a b out
+    ∃ limits, limitsOf p.environment = .ok limits ∧
+      Guarded (RefusesTwo polls (start i ctx limits) limits.steps e l r (builtin .Sum) a b)
+        (AggregateRun.EntersTwo polls (start i ctx limits) limits.steps) i.source.source_id out
+        (x = false ∧ y = false ∧ z = false ∧
+          FullRun (ConstantReturns p 0 ∧ ConstantReturns p 1 ∧ KernelReturnsAt emptyWideSlots kernel)
+          SumDispatch.sum p i (builtinName (builtin .Sum)) a b out)
 
 def ContextResultRun : Prop :=
   ProgramTake → Contracts → ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (reply : Bool)
     (e l r : Expr) (a b : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin .Sum) (binaryArgs l r) →
     l.kind = .Number a → r.kind = .Number b → EvaluationContext.is_cancelled ctx = .ok reply →
+    let kernel := SumDispatch.kernel (pair a b) .Exact (scaleOf p.environment)
+    (reply = false → WithSteps p TwoSteps (
+      (IsNarrow a ∧ IsNarrow b ∨ WideCopyValue ∧ WideReads) ∧ EmptyKernelContent kernel ∧ KernelPublicationReads kernel)) →
     let out := Program.evaluate_with_context p none ctx
-    if reply then out = .ok (.Err .Cancelled)
-    else
-      let kernel := SumDispatch.kernel (pair a b) .Exact (scaleOf p.environment)
-      (IsNarrow a ∧ IsNarrow b ∨ WideCopyValue ∧ WideReads) → EmptyKernelContent kernel → KernelPublicationReads kernel →
-      FullRun (ConstantReturns p 0 ∧ ConstantReturns p 1 ∧ KernelReturnsAt emptyWideSlots kernel) SumDispatch.sum p i (builtinName (builtin .Sum)) a b out
+    ∃ limits, limitsOf p.environment = .ok limits ∧
+      Guarded (RefusesTwo Polls.fixed (start i ctx limits) limits.steps e l r (builtin .Sum) a b)
+        (AggregateRun.EntersTwo Polls.fixed (start i ctx limits) limits.steps) i.source.source_id out
+        (reply = false ∧ FullRun (ConstantReturns p 0 ∧ ConstantReturns p 1 ∧ KernelReturnsAt emptyWideSlots kernel)
+          SumDispatch.sum p i (builtinName (builtin .Sum)) a b out)
 
 def BasicRun : Prop :=
   ProgramTake → Contracts → Unset → Viewed (none : Option CancellationSignal) → (∃ a, DefaultStorage = .ok a) →
   ∀ (p : Program) (i : Inputs p) (e l r : Expr) (a b : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (builtin .Sum) (binaryArgs l r) →
     l.kind = .Number a → r.kind = .Number b →
     let kernel := SumDispatch.kernel (pair a b) .Exact (scaleOf p.environment)
-    (IsNarrow a ∧ IsNarrow b ∨ WideCopyValue ∧ WideReads) → EmptyKernelContent kernel → KernelPublicationReads kernel →
-    BothRun (ConstantReturns p 0 ∧ ConstantReturns p 1 ∧ KernelReturnsAt emptyWideSlots kernel) SumDispatch.sum p i (builtinName (builtin .Sum)) a b
+    WithSteps p TwoSteps ((IsNarrow a ∧ IsNarrow b ∨ WideCopyValue ∧ WideReads) ∧ EmptyKernelContent kernel ∧ KernelPublicationReads kernel) →
+    ∃ ctx limits, EvaluationContext.new = .ok ctx ∧ limitsOf p.environment = .ok limits ∧
+      Projects (Program.evaluate p) (Program.evaluate_value p) ∧
+      Guarded (RefusesTwo Polls.fixed (start i ctx limits) limits.steps e l r (builtin .Sum) a b)
+        (AggregateRun.EntersTwo Polls.fixed (start i ctx limits) limits.steps)
+        i.source.source_id (Program.evaluate p)
+        (BothRun (ConstantReturns p 0 ∧ ConstantReturns p 1 ∧ KernelReturnsAt emptyWideSlots kernel)
+          SumDispatch.sum p i (builtinName (builtin .Sum)) a b)
 
 private theorem valueEq (d : RestatementView.StoredValue) : BoundarySpec.value d = toRational d := by
   unfold BoundarySpec.value toRational
@@ -266,50 +280,36 @@ theorem observedFor (borrowed : BorrowedNone) (cloned : ClonedNone)
     (rangeClone : CallInstructions.RangeCloned) (asRef : CallInstructions.AsRefNone)
     {kind : NumericAggregate} {compute : SlotCalculation}
     (dispatch : Dispatch kind compute) : Observed kind compute := by
-  intro take c p i ctx e l r a b polls x y z compiled shape lhs rhs first second third
-  dsimp only
-  let run := AggregateSum.numeric_pair_observed borrowed cloned rangeClone asRef
-    c.library take dispatch c.dispatch c.fold
-    p i ctx e l r a b polls x y z compiled shape lhs rhs first second third
-  cases x
-  case true =>
-    exact run (fun impossible _ _ => Bool.noConfusion impossible)
-  case false =>
-    cases y
-    case true =>
-      exact run_of_eq (run (fun _ impossible _ => Bool.noConfusion impossible))
-    case false =>
-      cases z
-      case true =>
-        exact run_of_eq (run (fun _ _ impossible => Bool.noConfusion impossible))
-      case false =>
-        intro ha hb reads
-        exact fullRun reads (run (fun _ _ _ => ⟨inputReads ha, inputReads hb⟩))
+  intro take c p i ctx e l r a b polls x y z compiled shape lhs rhs first second third reads
+  have valid hx hy hz limits configured paid := reads hx hy hz limits configured paid
+  obtain ⟨limits, config, run⟩ := AggregateSum.numeric_pair_observed borrowed cloned rangeClone asRef
+    c.library take dispatch c.dispatch c.fold p i ctx e l r a b polls x y z compiled shape lhs rhs first second third
+    (fun hx hy hz limits configured paid =>
+      ⟨inputReads (valid hx hy hz limits configured paid).1, inputReads (valid hx hy hz limits configured paid).2.1⟩)
+  exact ⟨limits, config, run.map (fun entered ⟨hx, hy, hz, full⟩ => ⟨hx, hy, hz, fullRun (valid hx hy hz limits config entered.2.2.2).2.2 full⟩)⟩
 
 theorem contextFor (borrowed : BorrowedNone) (cloned : ClonedNone)
     (rangeClone : CallInstructions.RangeCloned) (asRef : CallInstructions.AsRefNone)
     {kind : NumericAggregate} {compute : SlotCalculation}
     (dispatch : Dispatch kind compute) : ContextResult kind compute := by
-  intro take c p i ctx reply e l r a b compiled shape lhs rhs poll
-  dsimp only
-  let run := AggregateSum.numeric_pair_context borrowed cloned rangeClone asRef
-    c.library take dispatch c.dispatch c.fold
-    p i ctx e l r a b reply compiled shape lhs rhs poll
-  cases reply
-  case true =>
-    exact run (fun impossible => Bool.noConfusion impossible)
-  case false =>
-    intro ha hb reads
-    exact fullRun reads (run (fun _ => ⟨inputReads ha, inputReads hb⟩))
+  intro take c p i ctx reply e l r a b compiled shape lhs rhs poll reads
+  obtain ⟨limits, config, run⟩ := AggregateSum.numeric_pair_context borrowed cloned rangeClone asRef
+    c.library take dispatch c.dispatch c.fold p i ctx e l r a b reply compiled shape lhs rhs poll
+    (fun h limits configured paid =>
+      ⟨inputReads (reads h limits configured paid).1, inputReads (reads h limits configured paid).2.1⟩)
+  exact ⟨limits, config, run.map (fun entered ⟨h, full⟩ => ⟨h, fullRun (reads h limits config entered.2.2.2).2.2 full⟩)⟩
 
 theorem basicFor (borrowed : BorrowedNone) (cloned : ClonedNone)
     (rangeClone : CallInstructions.RangeCloned) (asRef : CallInstructions.AsRefNone)
     {kind : NumericAggregate} {compute : SlotCalculation}
     (dispatch : Dispatch kind compute) : Basic kind compute := by
-  intro take c unset view heap p i e l r a b compiled shape lhs rhs ha hb reads
-  exact bothRun reads (AggregateSum.numeric_pair_basic borrowed cloned rangeClone asRef
+  intro take c unset view heap p i e l r a b compiled shape lhs rhs reads
+  obtain ⟨ctx, limits, made, config, projects, run⟩ := AggregateSum.numeric_pair_basic borrowed cloned rangeClone asRef
     c.library take dispatch c.dispatch c.fold
-    p i e l r a b compiled shape lhs rhs ⟨inputReads ha, inputReads hb⟩ unset view heap)
+    p i e l r a b compiled shape lhs rhs
+    (fun limits configured paid =>
+      ⟨inputReads (reads limits configured paid).1, inputReads (reads limits configured paid).2.1⟩) unset view heap
+  exact ⟨ctx, limits, made, config, projects, run.map (fun entered => bothRun (reads limits config entered.2.2.2).2.2)⟩
 
 private theorem sumReads (p : Program) (op : Str) (a b : Number)
     (content : EmptyKernelContent (SumDispatch.kernel (pair a b) .Exact (scaleOf p.environment)))
@@ -404,43 +404,33 @@ private theorem sumInputReads {a b : Number}
 theorem observed :
     BorrowedNone → ClonedNone → CallInstructions.RangeCloned → CallInstructions.AsRefNone → ObservedRun := by
   intro borrowed cloned rangeClone asRef take c p i ctx e l r a b polls x y z compiled shape lhs rhs first second third
-  dsimp only
-  have evaluated := observedFor borrowed cloned rangeClone asRef SumDispatch.dispatch take c p i ctx e l r a b
-    polls x y z compiled shape lhs rhs first second third
-  cases x
-  case true => exact evaluated
-  case false =>
-    cases y
-    case true => exact evaluated
-    case false =>
-      cases z
-      case true => exact evaluated
-      case false =>
-        intro inputs content reads
-        obtain ⟨ha, hb⟩ := sumInputReads inputs
-        exact sumFull (evaluated ha hb (sumReads p _ a b content reads))
+    kernel inputs
+  obtain ⟨limits, config, run⟩ := observedFor borrowed cloned rangeClone asRef SumDispatch.dispatch take c p i ctx e l r a b
+    polls x y z compiled shape lhs rhs first second third (fun hx hy hz limits configured paid => by
+      obtain ⟨reads, content, read⟩ := inputs hx hy hz limits configured paid
+      obtain ⟨ha, hb⟩ := sumInputReads reads
+      exact ⟨ha, hb, sumReads p _ a b content read⟩)
+  exact ⟨limits, config, run.map (fun _ ⟨hx, hy, hz, full⟩ => ⟨hx, hy, hz, sumFull full⟩)⟩
 
 theorem context :
     BorrowedNone → ClonedNone → CallInstructions.RangeCloned → CallInstructions.AsRefNone → ContextResultRun := by
-  intro borrowed cloned rangeClone asRef take c p i ctx reply e l r a b compiled shape lhs rhs poll
-  dsimp only
-  have evaluated := contextFor borrowed cloned rangeClone asRef SumDispatch.dispatch take c p i ctx reply
-    e l r a b compiled shape lhs rhs poll
-  cases reply
-  case true => exact evaluated
-  case false =>
-    intro inputs content reads
-    obtain ⟨ha, hb⟩ := sumInputReads inputs
-    exact sumFull (evaluated ha hb (sumReads p _ a b content reads))
+  intro borrowed cloned rangeClone asRef take c p i ctx reply e l r a b compiled shape lhs rhs poll kernel inputs
+  obtain ⟨limits, config, run⟩ := contextFor borrowed cloned rangeClone asRef SumDispatch.dispatch take c p i ctx reply
+    e l r a b compiled shape lhs rhs poll (fun h limits configured paid => by
+      obtain ⟨reads, content, read⟩ := inputs h limits configured paid
+      obtain ⟨ha, hb⟩ := sumInputReads reads
+      exact ⟨ha, hb, sumReads p _ a b content read⟩)
+  exact ⟨limits, config, run.map (fun _ ⟨h, full⟩ => ⟨h, sumFull full⟩)⟩
 
 theorem basic :
     BorrowedNone → ClonedNone → CallInstructions.RangeCloned → CallInstructions.AsRefNone → BasicRun := by
-  intro borrowed cloned rangeClone asRef take c unset view heap p i e l r a b compiled shape lhs rhs
-  dsimp only
-  intro inputs content reads
-  obtain ⟨ha, hb⟩ := sumInputReads inputs
-  exact sumBoth (basicFor borrowed cloned rangeClone asRef SumDispatch.dispatch take c unset view heap
-    p i e l r a b compiled shape lhs rhs ha hb (sumReads p _ a b content reads))
+  intro borrowed cloned rangeClone asRef take c unset view heap p i e l r a b compiled shape lhs rhs kernel inputs
+  obtain ⟨ctx, limits, made, config, projects, run⟩ := basicFor borrowed cloned rangeClone asRef SumDispatch.dispatch take c unset view heap
+    p i e l r a b compiled shape lhs rhs (fun limits configured paid => by
+      obtain ⟨reads, content, publication⟩ := inputs limits configured paid
+      obtain ⟨ha, hb⟩ := sumInputReads reads
+      exact ⟨ha, hb, sumReads p _ a b content publication⟩)
+  exact ⟨ctx, limits, made, config, projects, run.map (fun _ => sumBoth)⟩
 
 end
 end Feelite.ProgramSum

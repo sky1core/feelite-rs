@@ -246,17 +246,41 @@ private theorem account_preserves (s : Evaluation) (span : PowerBudgetExtract.di
       exact returned_ok (P := fun r => r.2.wide_slots = s.wide_slots) finished same
   · exact returned_ok (P := fun r => r.2.wide_slots = s.wide_slots) run rfl
 
+private theorem memory_preserves (s : Evaluation) (span : Span) (op : Str) (bytes : Usize)
+    {out : _} (run : BinaryExtract.eval.state.Evaluation.spend_memory s span op bytes = .ok out) :
+    out.2.wide_slots = s.wide_slots := by
+  unfold BinaryExtract.eval.state.Evaluation.spend_memory at run
+  simp only [lift, Std.bind_ok] at run
+  obtain ⟨charge, _, run⟩ := bind_returned run
+  cases charge <;> simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok] at run
+  · exact returned_ok (P := fun x => x.2.wide_slots = s.wide_slots) run rfl
+  · obtain ⟨_, _, run⟩ := bind_returned run
+    exact returned_ok (P := fun x => x.2.wide_slots = s.wide_slots) run rfl
+
+private theorem string_preserves (s : Evaluation) (span : Span) (op text : Str)
+    {out : _} (run : BinaryExtract.eval.state.Evaluation.string s span op text = .ok out) :
+    out.2.wide_slots = s.wide_slots := by
+  unfold BinaryExtract.eval.state.Evaluation.string at run
+  obtain ⟨bytes, _, run⟩ := bind_returned run
+  obtain ⟨⟨charge, _⟩, debit, run⟩ := bind_returned run
+  simp only [Std.uncurry_apply_pair] at run
+  have same := memory_preserves s span op bytes debit
+  cases charge <;> simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok] at run <;>
+    obtain ⟨_, _, run⟩ := bind_returned run <;>
+    exact returned_ok (P := fun x => x.2.wide_slots = s.wide_slots) run same
+
 
 private theorem power_loop_slots (s : Evaluation) (slots : WideSlots) (span : Span) (text : Str)
     (operands : feelite.eval.numeric.PowerOperands) (precision : feelite.feelite_decnum.rounded_power.PowerPrecision)
     (valid : ValidSlots slots) {out : _}
     (run : BinaryExtract.eval.operate_binary_loop s.input slots s.context s.callbacks
-      s.automatic_scale s.division_mode s.operations s.warnings span text operands precision = .ok out) :
+      s.automatic_scale s.division_mode s.operations s.memory_remaining s.warnings
+      span text operands precision = .ok out) :
     ValidSlots out.2.wide_slots := by
   unfold BinaryExtract.eval.operate_binary_loop at run
   refine loop_preserves _ (fun state => ValidSlots state.2.1)
     (fun r => ValidSlots r.2.wide_slots) ?_ _ valid run
-  intro ⟨input, slots, context, callbacks, scale, mode, operations, warnings, precision⟩
+  intro ⟨input, slots, context, callbacks, scale, mode, operations, memory, warnings, precision⟩
     ready flow step
   simp only [BinaryExtract.eval.operate_binary_loop.body] at step
   obtain ⟨_, _, step⟩ := bind_returned step
@@ -311,6 +335,8 @@ elab "slot_step " run:ident " with " valid:ident : tactic => do
       exact returned_ok (P := fun r : BinaryResult => ValidSlots r.2.wide_slots) $run (by assumption)))
   else if function == some ``BinaryExtract.eval.operate_binary_loop then
     evalTactic (← `(tactic| exact power_loop_slots _ _ _ _ _ _ (by assumption) $run))
+  else if function == some ``BinaryExtract.eval.state.Evaluation.string then
+    evalTactic (← `(tactic| exact (string_preserves _ _ _ _ $run).symm ▸ (by assumption)))
   else if function == some ``BinaryExtract.eval.eval_ordering then
     evalTactic (← `(tactic| unfold BinaryExtract.eval.eval_ordering at $run:ident))
   else if function == some ``Std.bind || function == some ``Bind.bind then

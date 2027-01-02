@@ -59,7 +59,7 @@ theorem null_receiver (s : Evaluation) (p : LinearProgram)
   have started : step s p m b = .ok (.Ok .Continue, s, {written with pc := point.done}, left) := by
     rw [step_beginIndex s p m b site dest id operand atSite]
     simp only [afterOutlined, admitted, advance,
-      begin_null p {m with pc} read written site point dest id operand slot readReceiver label write,
+      begin_null s p {m with pc} read written site point dest id operand slot readReceiver label write,
       Std.bind_ok, Std.uncurry_apply_pair]
   rw [run_continue s p m _ b left started]
   exact run_finish s p _ left dest .Null finishes
@@ -81,7 +81,7 @@ theorem selected (s : Evaluation) (p : LinearProgram)
     (finishes : ∀ v, result = .Ok v →
       ∃ written, read.write dest v = .ok written ∧ Finishes p written dest v) :
     run_next.answer s p m b = .ok (result, s) := by
-  have operandStep := index_operand p {m with pc} read site point dest id operand
+  have operandStep := index_operand s p {m with pc} read site point dest id operand
     selector operation items remaining slot pop readSelector label
   have instruction := step_index s p m b site dest id operand atSite
   rw [afterOutlined] at instruction
@@ -178,7 +178,7 @@ theorem selected_answer_run (lib : IndexOperand.Library) (text : PowerDiagnostic
   constructor
   · intro out actual
     have returned := actual
-    have operandStep := index_operand p {m with pc} read site point dest id operand
+    have operandStep := index_operand s p {m with pc} read site point dest id operand
       value operation items remaining slot pop readSelector label
     have instruction := step_index s p m b site dest id operand atSite
     rw [afterOutlined] at instruction
@@ -353,7 +353,7 @@ theorem begin_list_then (s : Evaluation) (p : LinearProgram)
   apply run_continue s p m _ b left
   rw [step_beginIndex s p m b site dest id operand atSite]
   simp only [afterOutlined, admitted, advance,
-    begin_list p {m with pc} read site point dest id operand items stack slot readReceiver label push,
+    begin_list s p {m with pc} read site point dest id operand items stack slot readReceiver label push,
     Std.bind_ok, Std.uncurry_apply_pair]
 
 theorem begin_fails (s : Evaluation) (p : LinearProgram)
@@ -371,7 +371,7 @@ theorem begin_fails (s : Evaluation) (p : LinearProgram)
   apply run_stop s p m read b left
   rw [step_beginIndex s p m b site dest id operand atSite]
   simp only [afterOutlined, admitted, advance,
-    begin_rejected p {m with pc} read site point dest id operand receiver failure slot readReceiver label rejected,
+    begin_rejected s p {m with pc} read site point dest id operand receiver failure slot readReceiver label rejected,
     Std.bind_ok, Std.uncurry_apply_pair]
 
 theorem receiver_rejected (text : PowerDiagnostics.Text)
@@ -400,10 +400,9 @@ theorem initial_machine (p : LinearProgram) :
   simp only [Machine.new, lift, Std.bind_ok, made]
   exact ⟨_, rfl, rfl, rfl, contents, rfl, rfl⟩
 
-def initialBudget : StepBudget := ⟨LinearIndexExtract.eval.state.MAX_STEPS⟩
+def initialBudget (steps : Usize) : StepBudget := ⟨steps⟩
 
-theorem initial_budget : StepBudget.new = .ok initialBudget := by
-  simp [StepBudget.new, initialBudget]
+theorem initial_budget (steps : Usize) : StepBudget.new steps = .ok (initialBudget steps) := rfl
 
 theorem admitted (s : Evaluation) (b : StepBudget) (positive : 0 < b.remaining.val)
     (active : EvaluationContext.is_cancelled s.context = .ok false) :
@@ -419,47 +418,62 @@ theorem admitted (s : Evaluation) (b : StepBudget) (positive : 0 < b.remaining.v
     simp only [StepBudget.spend_step, LinearIndexExtract.evaluation_context.EvaluationContext.is_cancelled,
       active, Std.bind_ok, sub, lift, Bool.false_eq_true, ↓reduceIte]
 
-theorem initial_room : 6 ≤ initialBudget.remaining.val := by
-  unfold initialBudget LinearIndexExtract.eval.state.MAX_STEPS
-  scalar_tac
+theorem guard_empty (s : Evaluation) (b : StepBudget)
+    (active : EvaluationContext.is_cancelled s.context = .ok false)
+    (closed : Usize.checked_sub b.remaining 1#usize = none) :
+    b.spend_step s.context = .ok (.Err .Limit, b) := by
+  simp only [StepBudget.spend_step, LinearIndexExtract.evaluation_context.EvaluationContext.is_cancelled,
+    active, Std.bind_ok, Bool.false_eq_true, ↓reduceIte, closed, lift]
 
-theorem initial_guard (s : Evaluation) (active : EvaluationContext.is_cancelled s.context = .ok false) :
-    ∃ left, initialBudget.spend_step s.context = .ok (.Ok (), left) := by
-  obtain ⟨left, step, _⟩ := admitted s initialBudget (by have := initial_room; omega) active
-  exact ⟨left, step⟩
+theorem initial_guard (s : Evaluation) (steps left : Usize)
+    (active : EvaluationContext.is_cancelled s.context = .ok false)
+    (charged : Usize.checked_sub steps 1#usize = some left) :
+    (initialBudget steps).spend_step s.context = .ok (.Ok (), ⟨left⟩) := by
+  simp only [StepBudget.spend_step, LinearIndexExtract.evaluation_context.EvaluationContext.is_cancelled,
+    active, Std.bind_ok, Bool.false_eq_true, ↓reduceIte, initialBudget, charged, lift]
 
 theorem receiver_missing (text : PowerDiagnostics.Text) (s : Evaluation) (p : LinearProgram)
-    (site : Site) (dest slot nameId : U32) (label : Str)
+    (steps : Usize) (site : Site) (dest slot nameId : U32) (label : Str)
     (first : ∀ m : Machine, m.pc = 0#u32 → instructionAt p m (.Input dest slot nameId) site)
     (active : EvaluationContext.is_cancelled s.context = .ok false)
     (lookup : (alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (OperandCall.alloc.rcs.arc.Arc Str))
       p.names (UScalar.cast .Usize nameId) >>= OrderingEvaluation.readName) = .ok label)
     (absent : OrderingEvaluation.Reads s.input (UScalar.cast .Usize slot) none) :
-    evaluate.answer s p = .ok (.Err (.SemanticStop (OrderingEvaluation.missing site.span label)), s) := by
+    evaluate.answer s p steps = match Usize.checked_sub steps 1#usize with
+      | some _ => .ok (.Err (.SemanticStop (OrderingEvaluation.missing site.span label)), s)
+      | none => (do
+        let failure ← step_refusal .Limit site p
+        .ok (.Err failure, s)) := by
   obtain ⟨m, ready, pc, _, _, _, _⟩ := initial_machine p
-  obtain ⟨left, guard⟩ := initial_guard s active
-  have advance : (m.pc + 1#u32 : Result U32) = .ok 1#u32 := by rw [pc]; rfl
   simp only [evaluate.answer_start, ready, initial_budget, Std.bind_ok]
-  exact host_missing text s p m initialBudget left site dest slot nameId 1#u32 label
-    (first m pc) guard advance lookup absent
+  cases charged : Usize.checked_sub steps 1#usize with
+  | some left =>
+    have advance : (m.pc + 1#u32 : Result U32) = .ok 1#u32 := by rw [pc]; rfl
+    exact host_missing text s p m (initialBudget steps) ⟨left⟩ site dest slot nameId 1#u32 label
+      (first m pc) (initial_guard s steps left active charged) advance lookup absent
+  | none =>
+    have closed := guard_empty s (initialBudget steps) active charged
+    rw [run_next.answer_next, step_input_refused s p m _ _ site dest slot nameId .Limit (first m pc) closed]
+    simp [Std.bind_assoc, core.result.Result.Insts.CoreOpsTry.branch,
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, core.convert.FromSame.from]
 
-theorem entry_cancelled (s : Evaluation) (p : LinearProgram)
+theorem entry_cancelled (s : Evaluation) (p : LinearProgram) (steps : Usize)
     (first : ∀ m : Machine, m.pc = 0#u32 →
       (∃ site dest slot nameId, instructionAt p m (.Input dest slot nameId) site) ∨
       (∃ site dest operand id, instructionAt p m (.Outlined (.BeginIndex dest operand id)) site))
     (cancelled : EvaluationContext.is_cancelled s.context = .ok true) :
-    evaluate.answer s p = .ok (.Err (.Runtime .Cancelled), s) := by
+    evaluate.answer s p steps = .ok (.Err (.Runtime .Cancelled), s) := by
   obtain ⟨m, ready, pc, _, _, _, _⟩ := initial_machine p
-  have guard : initialBudget.spend_step s.context = .ok (.Err .Cancelled, initialBudget) := by
+  have guard : (initialBudget steps).spend_step s.context = .ok (.Err .Cancelled, initialBudget steps) := by
     simp only [StepBudget.spend_step, LinearIndexExtract.evaluation_context.EvaluationContext.is_cancelled,
       cancelled, Std.bind_ok, ite_true]
   have refusal (site : Site) : step_refusal .Cancelled site p = .ok (.Runtime .Cancelled) := rfl
   simp only [evaluate.answer_start, ready, initial_budget, Std.bind_ok]
   rcases first m pc with ⟨site, dest, slot, nameId, atSite⟩ | ⟨site, dest, operand, id, atSite⟩
-  · exact host_refused s p m initialBudget initialBudget site dest slot nameId .Cancelled
+  · exact host_refused s p m (initialBudget steps) (initialBudget steps) site dest slot nameId .Cancelled
       (.Runtime .Cancelled) atSite guard (refusal site)
-  · apply run_stop s p m m initialBudget initialBudget
-    rw [step_beginIndex s p m initialBudget site dest id operand atSite]
+  · apply run_stop s p m m (initialBudget steps) (initialBudget steps)
+    rw [step_beginIndex s p m (initialBudget steps) site dest id operand atSite]
     simp only [afterOutlined, guard, refusal, Std.bind_ok, Std.uncurry_apply_pair]
 
 theorem read_item {T : Type} (v : alloc.vec.Vec T) (i : U32) (x : T)

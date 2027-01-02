@@ -22,7 +22,7 @@ fn prepared_and_constructed_lists_publish_the_same_value() {
         let prepared = program.evaluate_prepared_value(&input).unwrap();
         let constructed = compile(source).unwrap().evaluate_value().unwrap();
         for value in [prepared, constructed] {
-            assert_eq!(value.to_json().unwrap(), expected);
+            assert_eq!(value.to_json(usize::MAX).unwrap(), expected);
         }
     }
 }
@@ -34,8 +34,8 @@ fn iteration_transforms_prepared_rows_without_changing_the_input() {
     let input = env.prepare_input([("xs", rows.clone())]).unwrap();
     let program = env.compile("for x in xs return x*2").unwrap();
     let value = program.evaluate_prepared_value(&input).unwrap();
-    assert_eq!(value.to_json().unwrap(), b"[2,4,6]");
-    assert_eq!(rows.to_json().unwrap(), b"[1,2,3]");
+    assert_eq!(value.to_json(usize::MAX).unwrap(), b"[2,4,6]");
+    assert_eq!(rows.to_json(usize::MAX).unwrap(), b"[1,2,3]");
 }
 
 // Ascending ranges allow integer endpoints and reject nonintegral ones.
@@ -43,7 +43,10 @@ fn iteration_transforms_prepared_rows_without_changing_the_input() {
 fn exact_integer_ranges_and_endpoint_domain_are_independent() {
     let program = compile("for x in 1..10 return x").unwrap();
     let value = program.evaluate_value().unwrap();
-    assert_eq!(value.to_json().unwrap(), b"[1,2,3,4,5,6,7,8,9,10]");
+    assert_eq!(
+        value.to_json(usize::MAX).unwrap(),
+        b"[1,2,3,4,5,6,7,8,9,10]"
+    );
     assert!(
         matches!(compile("for x in 1.5..2 return x").unwrap().evaluate(),
         Ok(EvaluationOutcome::Invalid { error, .. }) if error.code == "SUBSET_UNSUPPORTED")
@@ -101,7 +104,11 @@ fn numeric_output_preserves_all_digits() {
 fn filter_retains_every_matching_value() {
     let program = compile("(for i in 1..8 return i)[item > 2]").unwrap();
     assert_eq!(
-        program.evaluate_value().unwrap().to_json().unwrap(),
+        program
+            .evaluate_value()
+            .unwrap()
+            .to_json(usize::MAX)
+            .unwrap(),
         b"[3,4,5,6,7,8]"
     );
 }
@@ -154,15 +161,21 @@ fn transcendental_domains_have_semantic_failures() {
         ("sqrt(-1)", "INVALID_ARGUMENT", "sqrt"),
         ("log(0)", "INVALID_ARGUMENT", "log"),
         ("log(-1)", "INVALID_ARGUMENT", "log"),
-        ("sqrt(null)", "INVALID_ARGUMENT", "sqrt"),
-        ("log(null)", "INVALID_ARGUMENT", "log"),
-        ("exp(null)", "INVALID_ARGUMENT", "exp"),
         ("exp(100)", "NUMBER_OVERFLOW", "exp"),
     ] {
         assert!(
             matches!(compile(source).unwrap().evaluate(),
             Ok(EvaluationOutcome::NullWithError(d))
                 if d.code == code && d.operation.as_ref() == operation),
+            "{source}"
+        );
+    }
+    for source in ["sqrt(null)", "log(null)", "exp(null)"] {
+        assert!(
+            matches!(
+                compile(source).unwrap().evaluate(),
+                Ok(EvaluationOutcome::Value(Value::Null))
+            ),
             "{source}"
         );
     }
@@ -231,7 +244,11 @@ fn collection_producers_preserve_results_when_consumed() {
         ("get value(context put({a:1},\"b\",2),\"a\")", "1"),
     ] {
         let value = compile(source).unwrap().evaluate_value().unwrap();
-        assert_eq!(value.to_json().unwrap(), expected.as_bytes(), "{source}");
+        assert_eq!(
+            value.to_json(usize::MAX).unwrap(),
+            expected.as_bytes(),
+            "{source}"
+        );
     }
 }
 
@@ -241,7 +258,27 @@ fn get_entries_preserves_source_key_text() {
         .unwrap()
         .evaluate_value()
         .unwrap();
-    assert_eq!(value.to_json().unwrap(), br#"["abcdef","g"]"#);
+    assert_eq!(value.to_json(usize::MAX).unwrap(), br#"["abcdef","g"]"#);
+}
+
+#[test]
+fn builtin_null_arguments_follow_type_checks_and_skip_value_checks() {
+    for source in ["abs(n: null)", "substring(null, 0)"] {
+        let outcome = compile(source).unwrap().evaluate().unwrap();
+        assert!(
+            matches!(outcome, EvaluationOutcome::Value(Value::Null)),
+            "{source}: {outcome:?}"
+        );
+    }
+    let outcome = compile(r#"substring(null, "x")"#)
+        .unwrap()
+        .evaluate()
+        .unwrap();
+    assert!(
+        matches!(&outcome, EvaluationOutcome::NullWithError(error)
+        if error.code == "TYPE_MISMATCH" && error.operation.as_ref() == "substring"),
+        "{outcome:?}"
+    );
 }
 
 #[test]
@@ -253,27 +290,6 @@ fn builtin_failures_name_the_builtin_and_locate_the_call() {
             "insert before",
             "INVALID_ARGUMENT",
             "the requested position is zero or outside the input",
-            CAUSE,
-        ),
-        (
-            "string  length(null)",
-            "string length",
-            "INVALID_ARGUMENT",
-            "a string value is required",
-            CAUSE,
-        ),
-        (
-            "context  put({}, [null], 1)",
-            "context put",
-            "INVALID_ARGUMENT",
-            "every key path element must have string type",
-            CAUSE,
-        ),
-        (
-            "list  contains(null,1)",
-            "list contains",
-            "INVALID_ARGUMENT",
-            "a list value is required",
             CAUSE,
         ),
         (
@@ -326,6 +342,35 @@ fn builtin_failures_name_the_builtin_and_locate_the_call() {
             (d.span.start, d.span.end, d.span.line, d.span.column),
             (prefix.len(), prefix.len() + call.len(), 2, 10),
             "{source}"
+        );
+    }
+    for (call, sibling) in [
+        ("string  length(null)", r#"string  length(1 + "")"#),
+        (
+            "context  put({}, [null], 1)",
+            r#"context  put({}, [1 + ""], 1)"#,
+        ),
+        ("list  contains(null,1)", r#"list  contains(1 + "",1)"#),
+    ] {
+        let source = format!("{{a: 1,\n result: {call}}}.result");
+        let outcome = compile(&source).unwrap().evaluate().unwrap();
+        assert!(
+            matches!(outcome, EvaluationOutcome::Value(Value::Null)),
+            "{source}: {outcome:?}"
+        );
+
+        let source = format!("{{a: 1,\n result: {sibling}}}.result");
+        let expression = r#"1 + """#;
+        let start = source.find(expression).unwrap();
+        let outcome = compile(&source).unwrap().evaluate().unwrap();
+        let EvaluationOutcome::NullWithError(error) = outcome else {
+            panic!("{source}: {outcome:?}");
+        };
+        assert_eq!(error.code.as_ref(), "TYPE_MISMATCH");
+        assert_eq!(error.operation.as_ref(), "+");
+        assert_eq!(
+            error.span.start..error.span.end,
+            start..start + expression.len()
         );
     }
 }

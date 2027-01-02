@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 type Calls = Arc<Mutex<Vec<String>>>;
 
 fn json(value: &Value) -> String {
-    String::from_utf8(value.to_json().unwrap()).unwrap()
+    String::from_utf8(value.to_json(usize::MAX).unwrap()).unwrap()
 }
 
 // `t(x)` records and returns its argument; `h(a, b)` returns `[a, b]`.
@@ -183,7 +183,7 @@ fn arguments_are_evaluated_as_written_and_bound_by_name() {
         (
             r#"substring(length: t(1), string: t("abc"))"#,
             r#"1 "abc""#,
-            "null+INVALID_ARGUMENT",
+            "null",
         ),
         ("count(list: t(5))", "5", "invalid+SUBSET_UNSUPPORTED"),
         // Names are judged at compile, also where nothing would run.

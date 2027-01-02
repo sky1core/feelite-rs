@@ -2,7 +2,7 @@
 use super::builtin_collection::ListBuilder;
 use super::linear::{
     CallSite, FilterSite, Instr, IterationSite, Key, LinearProgram, Operand, Outlined, Pc, Reg,
-    Site, Target,
+    RowMiss, RowNameSite, Site, Target,
 };
 use super::state::{StepBudget, StepRefusal};
 use super::*;
@@ -112,7 +112,14 @@ impl Machine {
     }
 
     #[inline]
-    fn take_context(&mut self, keys: &[Key], first: Reg, range: Range<u32>) -> Value {
+    fn take_context(
+        &mut self,
+        state: &mut Evaluation<'_>,
+        span: Span,
+        keys: &[Key],
+        first: Reg,
+        range: Range<u32>,
+    ) -> EvaluationResult<Value> {
         let mut values = Vec::with_capacity(range.len());
         for (offset, key) in range.enumerate() {
             values.push(Entry {
@@ -125,11 +132,17 @@ impl Machine {
             .pop()
             .expect("open context")
             .collection_layout();
-        Value::Context(Collection::with_layout(values, layout))
+        state.context_value(span, "{", values, layout)
     }
 
     #[inline]
-    fn take_list(&mut self, first: Reg, count: Reg) -> Value {
+    fn take_list(
+        &mut self,
+        state: &mut Evaluation<'_>,
+        span: Span,
+        first: Reg,
+        count: Reg,
+    ) -> EvaluationResult<Value> {
         let mut values = Vec::with_capacity(count as usize);
         for reg in first..first + count {
             values.push(self.take_temp(reg));
@@ -139,7 +152,7 @@ impl Machine {
             .pop()
             .expect("open list")
             .collection_layout();
-        Value::List(Collection::with_layout(values, layout))
+        state.list_from(span, "[", values.len(), || (values, layout))
     }
 }
 
@@ -153,20 +166,22 @@ pub(super) fn evaluate(
     state: &mut Evaluation<'_>,
     program: &LinearProgram,
     registers: &mut Vec<Value>,
+    steps: usize,
 ) -> EvaluationResult<Value> {
     let mut machine = Machine::new(program, take(registers));
-    let result = run(state, program, &mut machine);
+    let result = run(state, program, &mut machine, StepBudget::new(steps));
     machine.registers.clear();
     *registers = machine.registers;
     result
 }
 
+#[inline(always)]
 fn run(
     state: &mut Evaluation<'_>,
     program: &LinearProgram,
     machine: &mut Machine,
+    mut budget: StepBudget,
 ) -> EvaluationResult<Value> {
-    let mut budget = StepBudget::new();
     loop {
         if let Progress::Finish(result) = step(state, program, machine, &mut budget)? {
             return Ok(machine.take_temp(result));
@@ -204,6 +219,16 @@ fn step(
                 site.span,
                 slot as usize,
                 &program.names[name as usize],
+            )?;
+            machine.write(dest, value);
+        }
+        Instr::ReadRowName(dest, id) => {
+            let value = read_row_name(
+                state,
+                program,
+                machine,
+                site.span,
+                &program.row_names[id as usize],
             )?;
             machine.write(dest, value);
         }
@@ -285,8 +310,11 @@ fn step(
             let Some(size) = machine.collections.last_mut() else {
                 panic!("open context");
             };
-            if let Err(limit) = size.push_entry(&program.keys[key as usize].name, entry) {
-                return Err(collection_size_limit(limit, site.span, "{"));
+            if size
+                .push_entry(&program.keys[key as usize].name, entry)
+                .is_err()
+            {
+                return Err(collection_depth_limit(site.span, "{"));
             }
         }
         Instr::CheckItem(reg) => {
@@ -294,21 +322,37 @@ fn step(
             let Some(size) = machine.collections.last_mut() else {
                 panic!("open list");
             };
-            if let Err(limit) = size.check_value(item) {
-                return Err(collection_size_limit(limit, site.span, "["));
+            if size.check_value(item).is_err() {
+                return Err(collection_depth_limit(site.span, "["));
             }
         }
         Instr::Context(dest, first, id) => {
-            let value =
-                machine.take_context(&program.keys, first, program.contexts[id as usize].clone());
+            let value = machine.take_context(
+                state,
+                site.span,
+                &program.keys,
+                first,
+                program.contexts[id as usize].clone(),
+            )?;
             machine.write(dest, value);
         }
         Instr::List(dest, first, count) => {
-            let value = machine.take_list(first, count);
+            let value = machine.take_list(state, site.span, first, count)?;
             machine.write(dest, value);
         }
+        Instr::FilterNext(dest, operand, id) => {
+            let filter = &program.filters[id as usize];
+            let operation = site.operation.text(program);
+            let kept = filter_item_kept(
+                machine.borrow_operand(program, operand),
+                filter.selection.selector,
+                operation,
+            )?;
+            machine.clear_temp(operand);
+            filter_next(state, machine, filter, operation, dest, kept)?;
+        }
         Instr::Outlined(instruction) => {
-            step_outlined(program, machine, site, instruction)?;
+            step_outlined(state, program, machine, site, instruction)?;
         }
     }
     Ok(Progress::Continue)
@@ -331,6 +375,7 @@ fn step_refusal(refusal: StepRefusal, site: &Site, program: &LinearProgram) -> E
 
 #[inline(never)]
 fn step_outlined(
+    state: &mut Evaluation<'_>,
     program: &LinearProgram,
     machine: &mut Machine,
     site: &Site,
@@ -375,6 +420,7 @@ fn step_outlined(
         Outlined::BeginFilter(dest, receiver, id) => {
             let receiver = machine.read(program, receiver);
             begin_filter(
+                state,
                 machine,
                 &program.filters[id as usize],
                 site.operation.text(program),
@@ -382,32 +428,28 @@ fn step_outlined(
                 receiver,
             )?;
         }
-        Outlined::FilterNext(dest, operand, id) => {
-            let predicate = machine.read(program, operand);
-            filter_next(
-                machine,
-                &program.filters[id as usize],
-                site.operation.text(program),
-                dest,
-                predicate,
-            )?;
-        }
         Outlined::BeginIteration(dest, operand, id) => {
             let operation = site.operation.text(program);
+            let span = site.span;
             let site = &program.iterations[id as usize];
             let source = machine.read(program, operand);
-            let mut iteration = match site.end {
+            let iteration = match site.end {
                 Some((span, end)) => {
                     let end = machine.read(program, end);
                     open_iteration(site, operation, source, Some((span, end)))?
                 }
                 None => open_iteration(site, operation, source, None)?,
             };
+            let Some(mut iteration) = iteration else {
+                machine.write(dest, Value::Null);
+                machine.pc = site.done;
+                return Ok(());
+            };
             if let Some(item) = iteration.next() {
                 machine.write(site.binding, item);
                 machine.iterations.push(iteration);
             } else {
-                machine.write(dest, iteration.finish());
+                machine.write(dest, iteration.finish(state, span)?);
                 machine.pc = site.done;
             }
         }
@@ -418,7 +460,7 @@ fn step_outlined(
             let Some(iteration) = machine.iterations.last_mut() else {
                 panic!("open iteration");
             };
-            if !iteration.record(span, body_result)?
+            if !iteration.record(state, span, body_result)?
                 && let Some(item) = iteration.next()
             {
                 machine.write(site.binding, item);
@@ -426,7 +468,7 @@ fn step_outlined(
             } else {
                 let iteration = machine.iterations.pop().expect("open iteration");
                 machine.write(site.binding, Value::Null);
-                machine.write(dest, iteration.finish());
+                machine.write(dest, iteration.finish(state, span)?);
             }
         }
     }
@@ -546,10 +588,6 @@ fn invoke_host(
     let (warnings, result) = match report {
         HostCallReport::Success { value, warnings } => {
             let layout = value.layout();
-            layout.check_size().map_err(|_| {
-                Diagnostic::new(span, "RESOURCE_LIMIT", "resulting value size")
-                    .at_operation(operation)
-            })?;
             if layout.contains_function {
                 return Err(EvaluationFailure::Runtime(
                     RuntimeFailure::HostInvalidValue(crate::BindingError::InvalidValue),
@@ -585,15 +623,14 @@ fn invoke_host(
             .saturating_add(warning.code.len())
             .saturating_add(warning.message.len())
             .saturating_add(warning.cause.len());
-        reads.visit(state, span, operation, 1, bytes)?;
-        if state.warnings.len() >= crate::limits::MAX_VALUE_ITEMS {
-            return Err(
-                Diagnostic::new(span, "RESOURCE_LIMIT", "retained warning count")
-                    .at_operation(operation)
-                    .into(),
-            );
-        }
-        state.warnings.push(diagnostic(warning)?);
+        reads.visit(state, span, operation, 1, bytes as u128)?;
+        let warning = diagnostic(warning)?;
+        state.spend_memory(
+            span,
+            operation,
+            size_of::<Diagnostic>().saturating_add(bytes),
+        )?;
+        state.warnings.push(warning);
     }
     match result {
         Ok(value) => Ok(value),
@@ -644,12 +681,83 @@ impl FilterRows {
         self.kept.push(item.clone());
     }
 
-    fn finish(self) -> Value {
-        Value::List(Collection::with_layout(self.kept, self.layout))
+    fn finish(self, state: &mut Evaluation<'_>, span: Span, name: &str) -> EvaluationResult<Value> {
+        state.list_from(span, name, self.kept.len(), || (self.kept, self.layout))
     }
 }
 
+#[inline]
+fn read_row_name(
+    state: &mut Evaluation<'_>,
+    program: &LinearProgram,
+    machine: &mut Machine,
+    span: Span,
+    site: &RowNameSite,
+) -> EvaluationResult<Value> {
+    let name = &site.name;
+    let mut nullable = false;
+    let mut reg = site.first;
+    let mut enclosing = site.enclosing.as_ref();
+    loop {
+        match &machine.registers[machine.base + reg as usize] {
+            Value::Context(context) => {
+                if let Some(value) =
+                    lookup_context(state, span, "evaluate", context.as_slice(), name)?
+                {
+                    return Ok(value.clone());
+                }
+                nullable = true;
+            }
+            Value::Null => nullable = true,
+            _ => {}
+        }
+        let Some((&next, rest)) = enclosing.split_first() else {
+            break;
+        };
+        reg = next;
+        enclosing = rest;
+    }
+    match site.miss {
+        RowMiss::Local(operand) => Ok(machine.read(program, operand)),
+        RowMiss::Input(slot) => eval_host(state, span, slot, name),
+        RowMiss::Function => Err(subset_stop(
+            span,
+            name,
+            "a function name cannot be used as a value, and no row has a field with this name",
+        )),
+        RowMiss::Missing if nullable => Ok(Value::Null),
+        RowMiss::Missing => Err(type_error(
+            span,
+            name,
+            "a row name requires a context or null row",
+        )),
+    }
+}
+
+#[inline]
+fn bind_filter_row(
+    state: &mut Evaluation<'_>,
+    registers: &mut [Value],
+    site: &FilterSite,
+    row: &Value,
+) -> EvaluationResult<()> {
+    if let Some((reg, span)) = site.item {
+        let item = match row {
+            Value::Context(context) => {
+                lookup_context(state, span, "evaluate", context.as_slice(), "item")?.unwrap_or(row)
+            }
+            _ => row,
+        };
+        registers[reg as usize] = item.clone();
+    }
+    if let Some(reg) = site.row {
+        registers[reg as usize] = row.clone();
+    }
+    Ok(())
+}
+
 fn begin_filter(
+    state: &mut Evaluation<'_>,
     machine: &mut Machine,
     site: &FilterSite,
     operation: &str,
@@ -662,49 +770,60 @@ fn begin_filter(
         return Ok(());
     };
     let rows = FilterRows::new(items);
-    if let Some(item) = rows.get(0) {
-        machine.write(site.binding, item.clone());
+    if let Some(row) = rows.get(0) {
+        bind_filter_row(state, &mut machine.registers[machine.base..], site, row)?;
         machine.filters.push(rows);
     } else {
-        machine.write(dest, rows.finish());
+        machine.write(
+            dest,
+            rows.finish(state, site.selection.receiver, operation)?,
+        );
         machine.pc = site.selection.done;
     }
     Ok(())
 }
 
 fn filter_next(
+    state: &mut Evaluation<'_>,
     machine: &mut Machine,
     site: &FilterSite,
     operation: &str,
     dest: Reg,
-    predicate: Value,
+    kept: bool,
 ) -> EvaluationResult<()> {
     let Some(rows) = machine.filters.last_mut() else {
         panic!("open predicate filter");
     };
-    if filter_item_kept(predicate, site.selection.selector, operation)? {
+    if kept {
         rows.retain(rows.index);
     }
     rows.index += 1;
-    if let Some(item) = rows.get(rows.index) {
-        let item = item.clone();
-        machine.write(site.binding, item);
+    if let Some(row) = rows.get(rows.index) {
+        bind_filter_row(state, &mut machine.registers[machine.base..], site, row)?;
         machine.pc = site.body;
     } else {
         let rows = machine.filters.pop().expect("open predicate filter");
-        machine.write(site.binding, Value::Null);
-        machine.write(dest, rows.finish());
+        if let Some((reg, _)) = site.item {
+            machine.write(reg, Value::Null);
+        }
+        if let Some(reg) = site.row {
+            machine.write(reg, Value::Null);
+        }
+        machine.write(
+            dest,
+            rows.finish(state, site.selection.receiver, operation)?,
+        );
     }
     Ok(())
 }
 
 pub(super) fn filter_item_kept(
-    value: Value,
+    value: &Value,
     span: Span,
     operation: &str,
 ) -> EvaluationResult<bool> {
     match value {
-        Value::Boolean(keep) => Ok(keep),
+        Value::Boolean(keep) => Ok(*keep),
         Value::Null => Ok(false),
         _ => Err(subset_stop(
             span,
@@ -748,9 +867,10 @@ enum IterationResult {
     Predicate((Quantifier, Truth)),
 }
 
-fn endpoint_number(span: Span, operation: &str, value: Value) -> EvaluationResult<Number> {
+fn endpoint_number(span: Span, operation: &str, value: Value) -> EvaluationResult<Option<Number>> {
     match value {
-        Value::Number(number) => Ok(number),
+        Value::Number(number) => Ok(Some(number)),
+        Value::Null => Ok(None),
         _ => Err(type_error(
             span,
             operation,
@@ -764,13 +884,20 @@ fn open_iteration(
     operation: &str,
     source: Value,
     end: Option<(Span, Value)>,
-) -> EvaluationResult<Iteration> {
+) -> EvaluationResult<Option<Iteration>> {
     let cursor = match end {
         Some((end_span, end)) => {
             let source = endpoint_number(site.source, operation, source)?;
             let end = endpoint_number(end_span, operation, end)?;
-            let source = iteration_endpoint(site.source, operation, source)?;
-            let end = iteration_endpoint(end_span, operation, end)?;
+            let source = source
+                .map(|number| iteration_endpoint(site.source, operation, number))
+                .transpose()?;
+            let end = end
+                .map(|number| iteration_endpoint(end_span, operation, number))
+                .transpose()?;
+            let (Some(source), Some(end)) = (source, end) else {
+                return Ok(None);
+            };
             if source > end {
                 return Err(subset_stop(
                     end_span,
@@ -782,13 +909,7 @@ fn open_iteration(
         }
         None => match source {
             Value::List(items) => Cursor::list(items),
-            Value::Null => {
-                return Err(type_error(
-                    site.source,
-                    operation,
-                    "null is not an iteration source",
-                ));
-            }
+            Value::Null => return Ok(None),
             _ => {
                 return Err(subset_stop(
                     site.source,
@@ -807,7 +928,7 @@ fn open_iteration(
         }
         IterationKind::For => IterationResult::List(ListBuilder::new()),
     };
-    Ok(Iteration { cursor, result })
+    Ok(Some(Iteration { cursor, result }))
 }
 
 fn record_predicate((quantifier, previous): &mut (Quantifier, Truth), value: &Value) -> bool {
@@ -829,20 +950,25 @@ impl Iteration {
         }
     }
 
-    fn record(&mut self, span: Span, value: Value) -> EvaluationResult<bool> {
+    fn record(
+        &mut self,
+        state: &mut Evaluation<'_>,
+        span: Span,
+        value: Value,
+    ) -> EvaluationResult<bool> {
         match &mut self.result {
             IterationResult::Predicate(predicate) => Ok(record_predicate(predicate, &value)),
             IterationResult::List(output) => {
-                output.push(span, "for", value)?;
+                output.push(state, span, "for", value)?;
                 Ok(false)
             }
         }
     }
 
-    fn finish(self) -> Value {
+    fn finish(self, state: &mut Evaluation<'_>, span: Span) -> EvaluationResult<Value> {
         match self.result {
-            IterationResult::List(output) => output.finish(),
-            IterationResult::Predicate((_, result)) => truth_value(result),
+            IterationResult::List(output) => output.finish(state, span, "for"),
+            IterationResult::Predicate((_, result)) => Ok(truth_value(result)),
         }
     }
 }
@@ -872,7 +998,7 @@ mod filter_rows_tests {
         ] {
             for source in [temporary, retained] {
                 let value = compile(source).unwrap().evaluate_value().unwrap();
-                assert_eq!(value.to_json().unwrap(), expected);
+                assert_eq!(value.to_json(usize::MAX).unwrap(), expected);
             }
         }
     }
@@ -891,7 +1017,7 @@ mod filter_rows_tests {
                 let EvaluationOutcome::Value(out) = outcome else {
                     panic!("{outcome:?}")
                 };
-                assert_eq!(out.to_json().unwrap(), expected);
+                assert_eq!(out.to_json(usize::MAX).unwrap(), expected);
             };
             check("");
             check(&format!(".{}", "0".repeat(37)));
@@ -904,7 +1030,7 @@ mod filter_rows_tests {
             .unwrap()
             .evaluate_value()
             .unwrap();
-        assert_eq!(value.to_json().unwrap(), b"17");
+        assert_eq!(value.to_json(usize::MAX).unwrap(), b"17");
     }
 }
 
@@ -931,7 +1057,7 @@ mod scalar_list_tests {
             let Ok(EvaluationOutcome::Value(value @ Value::Number(_))) = run(source) else {
                 panic!("{source}: expected numeric result");
             };
-            assert_eq!(value.to_json().unwrap(), expected, "{source}");
+            assert_eq!(value.to_json(usize::MAX).unwrap(), expected, "{source}");
         }
     }
 
@@ -965,7 +1091,7 @@ mod context_shape_tests {
 
     fn number(source: &str, expected: &[u8]) {
         let value = crate::compile(source).unwrap().evaluate_value().unwrap();
-        assert_eq!(value.to_json().unwrap(), expected);
+        assert_eq!(value.to_json(usize::MAX).unwrap(), expected);
     }
 
     #[test]
@@ -1022,6 +1148,7 @@ mod numeric_comparison_fixture {
             calls: Vec::new(),
             functions: Vec::new(),
             indexes: Vec::new(),
+            row_names: Vec::new(),
             filters: Vec::new(),
             iterations: Vec::new(),
         }
@@ -1036,8 +1163,8 @@ mod numeric_comparison_fixture {
         let shapes = [crate::Shape::any(), crate::Shape::any()];
         for (source, op) in COMPARISONS {
             let tokens = CompileTokens::scan(source).unwrap();
-            let root = parse_declared(source, tokens, &declarations, &shapes, &[]).unwrap();
-            let lowered = LinearProgram::lower(&root);
+            let tree = parse_declared(source, tokens, &declarations, &shapes, &[]).unwrap();
+            let lowered = LinearProgram::lower(&tree);
             let fixture = comparison_program(op, source);
             for program in [&lowered, &fixture] {
                 assert!(matches!(
@@ -1143,9 +1270,33 @@ mod numeric_comparison_step_kani {
     unreachable_operation!(member_unreachable(&mut Evaluation<'_>, Span, &Value, &str) -> Value);
     unreachable_operation!(host_unreachable(&Evaluation<'_>, Span, usize, &str) -> Value);
     unreachable_operation!(index_unreachable(Span, &str, &Collection<Value>, Value) -> Value);
-    unreachable_operation!(filter_unreachable(&mut Machine, &FilterSite, &str, Reg, Value) -> ());
     unreachable_operation!(
-        iteration_unreachable(&IterationSite, &str, Value, Option<(Span, Value)>) -> Iteration
+        filter_begin_unreachable(
+            &mut Evaluation<'_>,
+            &mut Machine,
+            &FilterSite,
+            &str,
+            Reg,
+            Value,
+        ) -> ()
+    );
+    unreachable_operation!(
+        filter_next_unreachable(
+            &mut Evaluation<'_>,
+            &mut Machine,
+            &FilterSite,
+            &str,
+            Reg,
+            bool,
+        ) -> ()
+    );
+    unreachable_operation!(
+        iteration_unreachable(
+            &IterationSite,
+            &str,
+            Value,
+            Option<(Span, Value)>,
+        ) -> Option<Iteration>
     );
 
     fn checked_order(left: Parts, right: Parts) -> i8 {
@@ -1193,13 +1344,14 @@ mod numeric_comparison_step_kani {
             DecimalScale::DEFAULT,
             &context,
             crate::number::WideSlots::default(),
+            crate::EvaluationLimits::default(),
         ));
 
         let result = ManuallyDrop::new(step(
             &mut state,
             &program,
             &mut machine,
-            &mut StepBudget::new(),
+            &mut StepBudget::new(crate::EvaluationLimits::default().steps),
         ));
         assert!(matches!(&*result, Ok(Progress::Continue)));
         assert!(ORDER_CALLED.load(Relaxed));
@@ -1219,8 +1371,8 @@ mod numeric_comparison_step_kani {
         stub(finish_membership, membership_unreachable),
         stub(project_member, member_unreachable),
         stub(finish_filter_index, index_unreachable),
-        stub(begin_filter, filter_unreachable),
-        stub(filter_next, filter_unreachable),
+        stub(begin_filter, filter_begin_unreachable),
+        stub(filter_next, filter_next_unreachable),
         stub(open_iteration, iteration_unreachable),
         stub(
             builtin_collection_equal::match_context_keys,
@@ -1324,6 +1476,7 @@ mod numeric_comparison_step_kani {
                 DecimalScale::DEFAULT,
                 &context,
                 crate::number::WideSlots::default(),
+                crate::EvaluationLimits::default(),
             ));
             let held = Number::arbitrary();
             let left = if right {
@@ -1337,7 +1490,7 @@ mod numeric_comparison_step_kani {
                 &mut state,
                 &program,
                 &mut machine,
-                &mut StepBudget::new(),
+                &mut StepBudget::new(crate::EvaluationLimits::default().steps),
             ));
             assert!(matches!(&*result, Ok(Progress::Continue)));
             assert_eq!(EXPECTED.load(Relaxed), 2);

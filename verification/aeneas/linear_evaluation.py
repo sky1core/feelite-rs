@@ -2,6 +2,7 @@
 from prepare_bindings import decl
 
 GUARD = "eval.state.StepBudget.spend_step"
+STEP_GUARD_CALLS = 24
 STEP = "eval.source_eval.step"
 RUN = "eval.source_eval.run_next"
 MACHINE_RUN = "eval.source_eval.run"
@@ -11,6 +12,7 @@ MACHINE = "(machine : eval.source_eval.Machine) (budget : eval.state.StepBudget)
 RESULT = """Result ((core.result.Result OperandCall.value.Value feelite.eval.failure.EvaluationFailure) ×
     PowerBudgetExtract.eval.state.Evaluation)"""
 FRESH = "(alloc.vec.Vec.new OperandCall.value.Value)"
+STEPS = "(steps : Usize)"
 
 
 def replace(text, old, new, count=1):
@@ -25,7 +27,7 @@ def observed_steps(model):
     guard = replace(decl(model, GUARD), f"def {GUARD}\n", f"def {GUARD}.observed{binder}\n")
     step = replace(decl(model, STEP), f"def {STEP}\n", f"def {STEP}.observed{binder}\n")
     return [replace(guard, "evaluation_context.EvaluationContext.is_cancelled ", "poll "),
-            replace(step, f"{GUARD} budget ", f"{GUARD}.observed poll budget ", 23)]
+            replace(step, f"{GUARD} budget ", f"{GUARD}.observed poll budget ", STEP_GUARD_CALLS)]
 
 
 def observed_evaluation(model, variant, poll_type, step_poll, fixed):
@@ -81,18 +83,18 @@ theorem {RUN}.answer{variant}_next{binder}
   simp only [Std.uncurry_apply_pair, Std.bind_ok]
 
 def {EVALUATE}.answer{variant}{binder}
-  {INPUTS} :
+  {INPUTS} {STEPS} :
   {RESULT}
   := do
   let (result, state1, _) ←
-    {EVALUATE}{variant}{poll} state program {FRESH}
+    {EVALUATE}{variant}{poll} state program {FRESH} steps
   ok (result, state1)
 
 theorem {EVALUATE}.answer{variant}_start{binder}
-  {INPUTS} :
-  {whole} state program = (do
+  {INPUTS} {STEPS} :
+  {whole} state program steps = (do
   let machine ← eval.source_eval.Machine.new program {FRESH}
-  let budget ← eval.state.StepBudget.new
+  let budget ← eval.state.StepBudget.new steps
   {answer} state program machine budget) := by
   simp only [{EVALUATE}.answer{variant}, {EVALUATE}{variant}, eval.source_eval.run{variant},
     core.mem.take, alloc.vec.Vec.Insts.CoreDefaultDefault.default, alloc.vec.Vec.clear, Std.bind_ok,
@@ -101,13 +103,13 @@ theorem {EVALUATE}.answer{variant}_start{binder}
   simp only [Std.uncurry_apply_pair, Std.bind_ok]
 
 theorem {EVALUATE}.emptied{variant}{binder}
-  {INPUTS} :
-  {EVALUATE}{variant}{poll} state program {FRESH} = (do
-  let (result, state1) ← {whole} state program
+  {INPUTS} {STEPS} :
+  {EVALUATE}{variant}{poll} state program {FRESH} steps = (do
+  let (result, state1) ← {whole} state program steps
   ok (result, state1, {FRESH})) := by
   simp only [{EVALUATE}.answer{variant}, {EVALUATE}{variant}, core.mem.take,
     alloc.vec.Vec.Insts.CoreDefaultDefault.default, alloc.vec.Vec.clear, Std.bind_ok,
-    Std.bind_assoc, Std.uncurry_apply_pair]
+    Std.bind_assoc, Std.uncurry_apply_pair, eval.state.StepBudget.new]
   congr 1; funext _; congr 1; funext ⟨_, _, _⟩
   simp only [Std.uncurry_apply_pair, Std.bind_ok]"""
     if fixed is None:
@@ -118,9 +120,9 @@ theorem {EVALUATE}{variant}_fixed : {EVALUATE}{variant} {fixed} = {EVALUATE} := 
   have loop : {RUN}{variant} {fixed} = {RUN} := by
     delta {RUN}{variant} {RUN}
     rfl'
-  funext _ _ _
+  funext _ _ _ _
   simp only [{EVALUATE}{variant}, {EVALUATE}, eval.source_eval.run{variant}, eval.source_eval.run, loop]
 
 theorem {EVALUATE}.answer{variant}_fixed : {EVALUATE}.answer{variant} {fixed} = {EVALUATE}.answer := by
-  funext _ _
+  funext _ _ _
   simp only [{EVALUATE}.answer{variant}, {EVALUATE}.answer, {EVALUATE}{variant}_fixed]"""

@@ -37,12 +37,14 @@ inductive Verdict where
   | null
   | problem (d : Diagnostic)
   | stopped
+  | exhausted (d : Diagnostic)
 
 def Verdict.inside : Verdict → Outcome Value
   | .truth b => .Ok (.Boolean b)
   | .null => .Ok .Null
   | .problem d => .Err (.SemanticStop d)
   | .stopped => .Err (.Runtime .Cancelled)
+  | .exhausted d => .Err (.Failure d)
 
 def bothNull : OrderedComparison → Verdict
   | .Less | .Greater => .null

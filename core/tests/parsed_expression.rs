@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 use feelite::{
     BinaryOperator, Call, CalledFunction, CompileOptions, Declaration, Diagnostic, Environment,
-    EvaluationOutcome, Expression, ExpressionKind, HostCallReport, HostFunction, Program, Shape,
-    Span, Value,
+    EvaluationOutcome, Expression, ExpressionKind, HostCallReport, HostFunction, IterationKind,
+    Program, Shape, Span, Value,
 };
 
 fn span(start: usize, end: usize, line: usize, column: usize) -> Span {
@@ -120,10 +120,10 @@ fn call(expression: Expression<'_>) -> Call<'_> {
     call
 }
 
-fn assert_arguments(call: Call<'_>, source: &str, expected: &[(Option<&str>, &str)]) {
+fn assert_arguments(call: Call<'_>, source: &str, expected: &[(Option<&str>, usize, &str)]) {
     let arguments: Vec<_> = call
         .arguments()
-        .map(|arg| (arg.name, text_at(source, arg.value)))
+        .map(|arg| (arg.name, arg.position, text_at(source, arg.value)))
         .collect();
     assert_eq!(arguments, expected, "{source}");
 }
@@ -146,7 +146,11 @@ fn builtin_calls_expose_canonical_names_and_written_arguments() {
         assert_eq!(root.span(), span(0, source.len(), 1, 1));
         let view = call(root);
         assert_eq!(view.function(), CalledFunction::Builtin(name));
-        let expected: Vec<_> = args.iter().map(|&arg| (None, arg)).collect();
+        let expected: Vec<_> = args
+            .iter()
+            .enumerate()
+            .map(|(position, &arg)| (None, position, arg))
+            .collect();
         assert_arguments(view, source, &expected);
     }
 
@@ -158,9 +162,9 @@ fn builtin_calls_expose_canonical_names_and_written_arguments() {
         call(parsed.expression()),
         source,
         &[
-            (Some("decimal separator"), r#"".""#),
-            (Some("from"), r#""2""#),
-            (Some("grouping separator"), r#"",""#),
+            (Some("decimal separator"), 2, r#"".""#),
+            (Some("from"), 0, r#""2""#),
+            (Some("grouping separator"), 1, r#"",""#),
         ],
     );
 
@@ -185,9 +189,9 @@ fn builtin_calls_expose_canonical_names_and_written_arguments() {
             view,
             source,
             &[
-                (Some("value"), "3"),
-                (Some(key_name), key_expression),
-                (Some("context"), "{}"),
+                (Some("value"), 2, "3"),
+                (Some(key_name), 1, key_expression),
+                (Some("context"), 0, "{}"),
             ],
         );
     }
@@ -217,7 +221,7 @@ fn host_calls_expose_arguments_in_written_order() {
     assert_eq!(root.span(), span(0, source.len(), 1, 1));
     let view = call(root);
     assert_eq!(view.function(), CalledFunction::Host("pick"));
-    assert_arguments(view, source, &[(None, "x"), (None, "2")]);
+    assert_arguments(view, source, &[(None, 0, "x"), (None, 1, "2")]);
     assert!(matches!(
         view.arguments().next().unwrap().value.kind(),
         ExpressionKind::Input("x")
@@ -231,37 +235,309 @@ fn host_calls_expose_arguments_in_written_order() {
     assert_eq!(nested.span(), span(7, source.len() - 1, 1, 8));
     let view = call(nested);
     assert_eq!(view.function(), CalledFunction::Host("pick"));
-    assert_arguments(view, source, &[(Some("alpha"), "2"), (Some("zeta"), "x")]);
+    assert_arguments(
+        view,
+        source,
+        &[(Some("alpha"), 1, "2"), (Some("zeta"), 0, "x")],
+    );
 
     let source = "pick(alpha: 2)";
     let parsed = env
         .parse(source.as_bytes(), CompileOptions::default())
         .unwrap();
-    assert_arguments(call(parsed.expression()), source, &[(Some("alpha"), "2")]);
+    assert_arguments(
+        call(parsed.expression()),
+        source,
+        &[(Some("alpha"), 1, "2")],
+    );
 }
 
 #[test]
-fn other_expressions_include_filters_and_scoped_constructs() {
+fn predicate_filter_exposes_target_and_local_item_in_condition() {
     let env = Environment::new(["x"]).unwrap();
-    for source in [
-        "x[item > 1]",
-        "if true then 1 else 2",
-        "for x in [1] return x",
-        "some x in [1] satisfies x = 1",
-        "every x in [1] satisfies x = 1",
-        "[1]",
-        "{x: 1, y: x}",
-        "{f: function(x) x}",
-        "{f: function(x) x, y: f(1)}",
-        "1 instance of number",
+    let source = "x[item > 1]";
+    let parsed = env
+        .parse(source.as_bytes(), CompileOptions::default())
+        .unwrap();
+    let root = parsed.expression();
+    assert_eq!(root.span(), span(0, source.len(), 1, 1));
+    let ExpressionKind::Filter { target, condition } = root.kind() else {
+        panic!("expected a predicate filter");
+    };
+    assert_eq!(text_at(source, target), "x");
+    assert_eq!(text_at(source, condition), "item > 1");
+    let ExpressionKind::Binary { left, .. } = condition.kind() else {
+        panic!("expected a comparison");
+    };
+    assert_eq!(text_at(source, left), "item");
+    assert!(matches!(left.kind(), ExpressionKind::Local));
+}
+
+#[test]
+fn if_exposes_condition_and_ordered_branches() {
+    let env = Environment::new([] as [&str; 0]).unwrap();
+    let source = "if true then 1 else 2";
+    let parsed = env
+        .parse(source.as_bytes(), CompileOptions::default())
+        .unwrap();
+    let root = parsed.expression();
+    assert_eq!(root.span(), span(0, source.len(), 1, 1));
+    let ExpressionKind::If {
+        condition,
+        then_branch,
+        else_branch,
+    } = root.kind()
+    else {
+        panic!("expected a conditional");
+    };
+    assert_eq!(text_at(source, condition), "true");
+    assert_eq!(text_at(source, then_branch), "1");
+    assert_eq!(text_at(source, else_branch), "2");
+}
+
+#[test]
+fn for_exposes_list_or_range_and_body() {
+    let env = Environment::new([] as [&str; 0]).unwrap();
+    for (source, expected_start, expected_end) in [
+        ("for x in [1, 2] return x", "[1, 2]", None),
+        ("for x in 1 + 2..4 * 5 return x", "1 + 2", Some("4 * 5")),
     ] {
         let parsed = env
             .parse(source.as_bytes(), CompileOptions::default())
             .unwrap();
         let root = parsed.expression();
-        assert_eq!(root.span(), span(0, source.len(), 1, 1), "{source}");
-        assert!(matches!(root.kind(), ExpressionKind::Other), "{source}");
+        assert_eq!(root.span(), span(0, source.len(), 1, 1));
+        let ExpressionKind::Iteration {
+            kind: IterationKind::For,
+            source: start,
+            range_end,
+            body,
+        } = root.kind()
+        else {
+            panic!("expected a for expression");
+        };
+        assert_eq!(text_at(source, start), expected_start);
+        assert_eq!(range_end.map(|end| text_at(source, end)), expected_end);
+        assert_eq!(text_at(source, body), "x");
+        assert!(matches!(body.kind(), ExpressionKind::Local));
     }
+}
+
+#[test]
+fn quantified_iterations_expose_kind_source_and_body() {
+    let env = Environment::new([] as [&str; 0]).unwrap();
+    for (source, expected_kind, expected_body) in [
+        (
+            "some x in [1] satisfies x = 1",
+            IterationKind::Some,
+            "x = 1",
+        ),
+        (
+            "every x in [1] satisfies x > 0",
+            IterationKind::Every,
+            "x > 0",
+        ),
+    ] {
+        let parsed = env
+            .parse(source.as_bytes(), CompileOptions::default())
+            .unwrap();
+        let root = parsed.expression();
+        assert_eq!(root.span(), span(0, source.len(), 1, 1));
+        let ExpressionKind::Iteration {
+            kind,
+            source: input,
+            range_end: None,
+            body,
+        } = root.kind()
+        else {
+            panic!("expected an iteration over a list");
+        };
+        assert_eq!(kind, expected_kind);
+        assert_eq!(text_at(source, input), "[1]");
+        assert_eq!(text_at(source, body), expected_body);
+    }
+}
+
+#[test]
+fn nested_iterations_expose_each_binding_as_a_separate_node() {
+    let env = Environment::new([] as [&str; 0]).unwrap();
+    let source = "for x in [1] return for y in [2] return x + y";
+    let parsed = env
+        .parse(source.as_bytes(), CompileOptions::default())
+        .unwrap();
+    let root = parsed.expression();
+    assert_eq!(root.span(), span(0, source.len(), 1, 1));
+    let ExpressionKind::Iteration {
+        kind: IterationKind::For,
+        source: outer_input,
+        range_end: None,
+        body: inner,
+    } = root.kind()
+    else {
+        panic!("expected an outer for expression");
+    };
+    assert_eq!(text_at(source, outer_input), "[1]");
+    assert_eq!(text_at(source, inner), "for y in [2] return x + y");
+    let ExpressionKind::Iteration {
+        kind: IterationKind::For,
+        source: inner_input,
+        range_end: None,
+        body,
+    } = inner.kind()
+    else {
+        panic!("expected an inner for expression");
+    };
+    assert_eq!(text_at(source, inner_input), "[2]");
+    assert_eq!(text_at(source, body), "x + y");
+    let ExpressionKind::Binary { left, right, .. } = body.kind() else {
+        panic!("expected a sum of the iteration variables");
+    };
+    for (variable, name) in [(left, "x"), (right, "y")] {
+        assert_eq!(text_at(source, variable), name);
+        assert!(matches!(variable.kind(), ExpressionKind::Local));
+    }
+}
+
+#[test]
+fn list_literals_expose_items_in_written_order() {
+    let env = Environment::new([] as [&str; 0]).unwrap();
+    for (source, expected) in [("[]", &[][..]), ("[3, 1 + 2, [],]", &["3", "1 + 2", "[]"])] {
+        let parsed = env
+            .parse(source.as_bytes(), CompileOptions::default())
+            .unwrap();
+        let root = parsed.expression();
+        assert_eq!(root.span(), span(0, source.len(), 1, 1));
+        let ExpressionKind::List(list) = root.kind() else {
+            panic!("expected a list");
+        };
+        let items: Vec<_> = list.items().map(|item| text_at(source, item)).collect();
+        assert_eq!(items, expected);
+    }
+}
+
+#[test]
+fn context_literals_expose_written_entries_and_local_references() {
+    let env = Environment::new([] as [&str; 0]).unwrap();
+    let source = "{z: 1 + 2, a: z}";
+    let parsed = env
+        .parse(source.as_bytes(), CompileOptions::default())
+        .unwrap();
+    let root = parsed.expression();
+    assert_eq!(root.span(), span(0, source.len(), 1, 1));
+    let ExpressionKind::Context(context) = root.kind() else {
+        panic!("expected a context");
+    };
+    let entries: Vec<_> = context.entries().collect();
+    assert_eq!(
+        entries
+            .iter()
+            .map(|entry| (entry.name, text_at(source, entry.value)))
+            .collect::<Vec<_>>(),
+        [("z", "1 + 2"), ("a", "z")]
+    );
+    assert!(matches!(entries[1].value.kind(), ExpressionKind::Local));
+}
+
+#[test]
+fn defined_functions_expose_bodies_and_calls_with_written_argument_values() {
+    let env = Environment::new([] as [&str; 0]).unwrap();
+    let source = "{f: function(p, r) p, pos: f(1, 2), named: f(r: 1, p: 2)}";
+    let parsed = env
+        .parse(source.as_bytes(), CompileOptions::default())
+        .unwrap();
+    let root = parsed.expression();
+    assert_eq!(root.span(), span(0, source.len(), 1, 1));
+    let ExpressionKind::Context(context) = root.kind() else {
+        panic!("expected a context");
+    };
+    let entries: Vec<_> = context.entries().collect();
+    let definition = entries[0].value;
+    assert_eq!(definition.span(), span(4, 20, 1, 5));
+    assert_eq!(text_at(source, definition), "function(p, r) p");
+    let ExpressionKind::Function { body } = definition.kind() else {
+        panic!("expected a function definition");
+    };
+    assert_eq!(text_at(source, body), "p");
+    assert!(matches!(body.kind(), ExpressionKind::Local));
+
+    for (entry, written_call, arguments) in [
+        (&entries[1], "f(1, 2)", [(None, 0, "1"), (None, 1, "2")]),
+        (
+            &entries[2],
+            "f(r: 1, p: 2)",
+            [(None, 1, "1"), (None, 0, "2")],
+        ),
+    ] {
+        assert_eq!(text_at(source, entry.value), written_call);
+        let view = call(entry.value);
+        assert_eq!(view.function(), CalledFunction::Defined("f"));
+        assert_arguments(view, source, &arguments);
+    }
+}
+
+#[test]
+fn instance_of_exposes_value_and_source_type_name() {
+    let env = Environment::new([] as [&str; 0]).unwrap();
+    for expected in ["number", "string", "boolean", "Any", "Null"] {
+        let source = format!("(1 + 2) instance of {expected}");
+        let parsed = env
+            .parse(source.as_bytes(), CompileOptions::default())
+            .unwrap();
+        let root = parsed.expression();
+        assert_eq!(root.span(), span(0, source.len(), 1, 1));
+        let ExpressionKind::InstanceOf { value, type_name } = root.kind() else {
+            panic!("expected an instance of expression");
+        };
+        assert_eq!(text_at(&source, value), "(1 + 2)");
+        assert_eq!(type_name, expected);
+    }
+}
+
+#[test]
+fn multiline_host_argument_list_exposes_nested_host_calls_in_order() {
+    let env = Environment::new([] as [&str; 0])
+        .unwrap()
+        .with_host_functions(vec![
+            HostFunction::new("명령", &["주문갱신"], |_, _| {
+                panic!("inspection must not evaluate")
+            }),
+            HostFunction::new("주문추가", &["주문ID", "수량"], |_, _| {
+                panic!("inspection must not evaluate")
+            }),
+            HostFunction::new("주문삭제", &["주문ID"], |_, _| {
+                panic!("inspection must not evaluate")
+            }),
+        ])
+        .unwrap();
+    let list_source = "[\n  주문추가(수량: 3, 주문ID: 10001),\n  주문삭제(주문ID: 10002),\n]";
+    let source = format!("명령(주문갱신: {list_source})");
+    let parsed = env
+        .parse(source.as_bytes(), CompileOptions::default())
+        .unwrap();
+    let command = call(parsed.expression());
+    assert_eq!(command.function(), CalledFunction::Host("명령"));
+    assert_arguments(command, &source, &[(Some("주문갱신"), 0, list_source)]);
+    let argument = command.arguments().next().unwrap();
+    let ExpressionKind::List(list) = argument.value.kind() else {
+        panic!("expected the order-update list");
+    };
+    let items: Vec<_> = list.items().collect();
+    assert_eq!(items.len(), 2);
+    assert_eq!(
+        text_at(&source, items[0]),
+        "주문추가(수량: 3, 주문ID: 10001)"
+    );
+    assert_eq!(text_at(&source, items[1]), "주문삭제(주문ID: 10002)");
+    let add = call(items[0]);
+    let delete = call(items[1]);
+    assert_eq!(add.function(), CalledFunction::Host("주문추가"));
+    assert_eq!(delete.function(), CalledFunction::Host("주문삭제"));
+    assert_arguments(
+        add,
+        &source,
+        &[(Some("수량"), 1, "3"), (Some("주문ID"), 0, "10001")],
+    );
+    assert_arguments(delete, &source, &[(Some("주문ID"), 0, "10002")]);
 }
 
 #[test]
@@ -323,8 +599,11 @@ fn parsed_program_retains_source_and_environment_and_matches_direct_evaluation()
             direct.evaluate_prepared(&input).unwrap(),
         ) {
             ("x + 2", EvaluationOutcome::Value(value), EvaluationOutcome::Value(expected)) => {
-                assert_eq!(value.to_json().unwrap(), b"7");
-                assert_eq!(value.to_json().unwrap(), expected.to_json().unwrap());
+                assert_eq!(value.to_json(usize::MAX).unwrap(), b"7");
+                assert_eq!(
+                    value.to_json(usize::MAX).unwrap(),
+                    expected.to_json(usize::MAX).unwrap()
+                );
             }
             (
                 "x / 0",

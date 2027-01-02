@@ -8,6 +8,8 @@ import ScalarSingle
 
 namespace Feelite.ProgramSingle
 
+open ProgramExtract.environment (EvaluationLimits)
+
 open Aeneas Aeneas.Std
 open BoundarySpec
 open ProgramExtract
@@ -15,10 +17,10 @@ open program (Program)
 open evaluation_context (CancellationSignal EvaluationContext)
 open ProgramProof
 open PowerBudgetExtract (Polls)
-open PowerBudgetExtract.eval.state (Evaluation MAX_OPERATION_UNITS)
+open PowerBudgetExtract.eval.state (Evaluation)
 open PowerDiagnostics (Text)
 open CallLowering (Library unaryArgs)
-open ScalarEvaluation (firstReply)
+open ScalarEvaluation (firstReply oneLimit)
 open LinearScalarExtract.eval.linear (LinearProgram Operation)
 open ExactOperators (Projection)
 open OutcomeCall.«syntax».ast (Expr)
@@ -59,22 +61,22 @@ theorem publish (text : Text)
     (p : Program) (i : Inputs p) (ctx : EvaluationContext) (polls : Polls)
     (op : Str) (site : p.program.origin.operation.text p.program = .ok op)
     (f : ScalarSingle.Function) (a : Number) (publication : f = .absolute → Projection)
-    (n : Usize) (take : ProgramTake) (cost : MAX_OPERATION_UNITS = .ok n)
+    (limits : EvaluationLimits) (take : ProgramTake) (cost : limitsOf p.environment = .ok limits)
     (calculated : Calculated f (value (stored a)) p.program.origin.span op
-      (Prepared (start i ctx n).wide_slots (scaleOf p.environment) p.program.origin.span
+      (Prepared (start i ctx limits).wide_slots (scaleOf p.environment) p.program.origin.span
         (builtin f) op (single (.Number a))))
-    (reads : ∀ x, Prepared (start i ctx n).wide_slots (scaleOf p.environment) p.program.origin.span
+    (reads : ∀ x, Prepared (start i ctx limits).wide_slots (scaleOf p.environment) p.program.origin.span
       (builtin f) op (single (.Number a)) (.Ok (.Number x)) → WideReads ∨ IsNarrow x)
-    (deliver : ∀ result, Prepared (start i ctx n).wide_slots (scaleOf p.environment)
+    (deliver : ∀ result, Prepared (start i ctx limits).wide_slots (scaleOf p.environment)
       p.program.origin.span (builtin f) op (single (.Number a)) result →
-      ∃ next, evaluate.answer.observed polls (start i ctx n) p.program =
-        .ok (result, { start i ctx n with wide_slots := next })) :
+      ∃ next, evaluate.answer.observed polls (start i ctx limits) p.program limits.steps =
+        .ok (result, { start i ctx limits with wide_slots := next })) :
     FullAt op p i f a (Program.evaluate_with_context.observed polls p none ctx) := by
   cases f with
   | parity test =>
     simp only [FullAt, ResultFor]
     simp only [Calculated] at calculated
-    have link := returned take polls p i ctx n cost
+    have link := returned take polls p i ctx limits cost
     refine calculated.map ?_ ?_
     · intro b ok
       obtain ⟨next, evaluated⟩ := deliver _ ok
@@ -91,7 +93,7 @@ theorem publish (text : Text)
         List.length_nil, ↓reduceIte, d, fault] using (StackDelivery.failed evaluated).1
   | absolute =>
     obtain ⟨b, run, held⟩ := calculated
-    exact (ScalarEvaluation.deliverNumeric text (publication rfl) p i ctx n take cost polls op site _ deliver).2
+    exact (ScalarEvaluation.deliverNumeric text (publication rfl) p i ctx limits take cost polls op site _ deliver).2
       run held (reads b run)
 
 noncomputable def absoluteFields (a : Number) := do
@@ -404,11 +406,13 @@ private theorem completed (take : ProgramTake)
     (text : Text) (binding : NumericBinding.Library) (lib : Library) (pos : ScalarFrames.Positional)
     (p : Program) (i : Inputs p) (ctx : EvaluationContext) (f : ScalarSingle.Function) (op : Str)
     (e l : Expr) (a : Number) (polls : Polls) (x y : Bool)
-    (compiled : LinearProgram.lower e = .ok p.program)
+    (compiled : LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program)
     (shape : e.kind = .Builtin (.Regular (.Scalar (builtin f))) (unaryArgs l))
     (word : CallLowering.builtinName (.Regular (.Scalar (builtin f))) = op) (lhs : l.kind = .Number a)
     (kernel : Kernel f) (input : Input f a) (projection : f = .absolute → Projection)
     (c₁ : polls 0#u32 ctx = .ok x) (c₂ : x = false → polls 1#u32 ctx = .ok y)
+    (limits : EvaluationLimits) (cost : limitsOf p.environment = .ok limits)
+    (admitted : oneLimit e l (.Regular (.Scalar (builtin f))) limits.steps x y = none)
     (running : firstReply x y false = false) (reads : WideReads ∨ IsNarrow a)
     (storage : f = .absolute → Feelite.PublicClassificationPremises.StorageContracts DecimalClassificationProved.Calls True)
     (content : StoreContent f a) :
@@ -420,20 +424,21 @@ private theorem completed (take : ProgramTake)
   let raw := ScalarExtract.eval.builtin_scalar.evaluate emptyWideSlots (scaleOf p.environment)
     (builtin f) op (single (.Number a)) p.program.origin.span
   have delivery := ScalarEvaluation.deliverOne take borrowed cloned rangeClone asRef lib p i ctx
-    (builtin f) e l a polls x y compiled shape lhs c₁ c₂
-  rw [running, word] at delivery
-  obtain ⟨n, cost, span, origin, ready⟩ := delivery
+    (builtin f) e l a polls x y compiled shape lhs c₁ c₂ limits cost text
+  dsimp only at delivery
+  rw [admitted, running, word] at delivery
+  obtain ⟨span, origin, ready⟩ := delivery
   rw [← span] at ready
   have deliver (v next) (h : raw = .ok (v, next)) :
-      ∃ final, evaluate.answer.observed polls (start i ctx n) p.program =
-        .ok (v, { start i ctx n with wide_slots := final }) :=
+      ∃ final, evaluate.answer.observed polls (start i ctx limits) p.program limits.steps =
+        .ok (v, { start i ctx limits with wide_slots := final }) :=
     ready v ⟨_, ScalarFrames.slots pos p.program.origin.span (builtin f) op (single (.Number a)), next, h⟩
   have reflect := ScalarEvaluation.scalarOneReturned take borrowed cloned rangeClone asRef lib pos p i ctx
-    (builtin f) e l op a polls x y compiled shape word lhs c₁ c₂ running
+    (builtin f) e l op a polls x y compiled shape word lhs c₁ c₂ limits cost admitted running
   have check := NumericBinding.single binding p.program.origin.span op (some a)
   change ScalarExtract.eval.builtin_binding.check_numeric_arguments p.program.origin.span op .One
     (single (.Number a)) = .ok (.Ok ()) at check
-  have link := returned take polls p i ctx n cost
+  have link := returned take polls p i ctx limits cost
   have resultRun {v} (h : out = .ok v) : Run (Stores f a) out (· = v) :=
     ⟨fun _ eq => Result.ok_injective (eq.symm.trans h), fun _ => ⟨v, h⟩⟩
   cases f with
@@ -453,7 +458,7 @@ private theorem completed (take : ProgramTake)
       obtain ⟨next, evaluated⟩ := deliver _ emptyWideSlots bad
       let d := fault op none p.program.origin.span (toStr "INVALID_ARGUMENT")
         (toStr "parity is defined only for exact integers")
-      have diagnosed : OutcomeCall.eval.evaluate_host_aware_from_state.observed polls (start i ctx n) p.program =
+      have diagnosed : OutcomeCall.eval.evaluate_host_aware_from_state.observed polls (start i ctx limits) p.program limits.steps =
           .ok (.Ok (.NullWithError d)) := by
         simpa only [OutcomeDelivery.withError, start, initial, alloc.vec.Vec.new, alloc.vec.Vec.from_val,
           List.length_nil, ↓reduceIte, d, fault] using (StackDelivery.failed evaluated).1
@@ -482,10 +487,10 @@ private theorem completed (take : ProgramTake)
       rintro ⟨n, next⟩ equal
       change n = number at equal
       rw [equal]
-    have outcome := ScalarEvaluation.publishKnownNumber text (projection rfl) p i ctx n take cost polls
+    have outcome := ScalarEvaluation.publishKnownNumber text (projection rfl) p i ctx limits take cost polls
       op origin number held readNumber
-    have send {response} (finish : (∃ final, evaluate.answer.observed polls (start i ctx n) p.program =
-        .ok (.Ok (.Number number), { start i ctx n with wide_slots := final })) → out = .ok response) :
+    have send {response} (finish : (∃ final, evaluate.answer.observed polls (start i ctx limits) p.program limits.steps =
+        .ok (.Ok (.Number number), { start i ctx limits with wide_slots := final })) → out = .ok response) :
         Run (Stores .absolute a) out (· = response) := by
       apply ScalarEvaluation.runThroughPublication forward reflect
       rintro ⟨v, next⟩ called eq
@@ -505,80 +510,90 @@ def Checks.observedFromWords : Prop :=
   Text → NumericBinding.Library → Library → ScalarFrames.Positional →
   ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (f : ScalarSingle.Function)
     (op : Str) (e l : Expr) (a : Number) (polls : Polls) (x y : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (.Regular (.Scalar (builtin f))) (unaryArgs l) →
     CallLowering.builtinName (.Regular (.Scalar (builtin f))) = op → l.kind = .Number a → KernelCalls f → Input f a →
     (f = .absolute → Projection) →
     polls 0#u32 ctx = .ok x → (x = false → polls 1#u32 ctx = .ok y) →
+    ∀ limits, limitsOf p.environment = .ok limits →
     let out := Program.evaluate_with_context.observed polls p none ctx
-    if x then out = .ok (.Err .Cancelled)
-    else if y then Run (ConstantReturns p 0) out (· = .Err .Cancelled)
-    else (WideReads ∨ IsNarrow a) → (¬ (IsNarrow a) → WideCopyValue) →
-      (f = .absolute → Feelite.PublicClassificationPremises.StorageContracts DecimalClassificationProved.Calls True) →
-      StoreContent f a →
-      Run (ConstantReturns p 0 ∧ Stores f a) out (fun result => FullAt op p i f a (.ok result))
+    match oneLimit e l (.Regular (.Scalar (builtin f))) limits.steps x y with
+    | some d => out = .ok (.Err (.Diagnostic (mark i.source.source_id d)))
+    | none =>
+      if x then out = .ok (.Err .Cancelled)
+      else if y then Run (ConstantReturns p 0) out (· = .Err .Cancelled)
+      else (WideReads ∨ IsNarrow a) → (¬ (IsNarrow a) → WideCopyValue) →
+        (f = .absolute → Feelite.PublicClassificationPremises.StorageContracts DecimalClassificationProved.Calls True) →
+        StoreContent f a →
+        Run (ConstantReturns p 0 ∧ Stores f a) out (fun result => FullAt op p i f a (.ok result))
 
 def Checks.observed : Prop :=
   ProgramProof.SlotsTake →
   Text → NumericBinding.Library → Library → ScalarFrames.Positional →
   ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (f : ScalarSingle.Function)
     (op : Str) (e l : Expr) (a : Number) (polls : Polls) (x y : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (.Regular (.Scalar (builtin f))) (unaryArgs l) →
     CallLowering.builtinName (.Regular (.Scalar (builtin f))) = op → l.kind = .Number a → Kernel f → Input f a →
     (f = .absolute → Projection) →
     polls 0#u32 ctx = .ok x → (x = false → polls 1#u32 ctx = .ok y) →
+    ∀ limits, limitsOf p.environment = .ok limits →
     let out := Program.evaluate_with_context.observed polls p none ctx
-    if x then out = .ok (.Err .Cancelled)
-    else if y then Run (ConstantReturns p 0) out (· = .Err .Cancelled)
-    else (WideReads ∨ IsNarrow a) → (¬ (IsNarrow a) → WideCopyValue) →
-      (f = .absolute → Feelite.PublicClassificationPremises.StorageContracts DecimalClassificationProved.Calls True) →
-      StoreContent f a →
-      Run (ConstantReturns p 0 ∧ Stores f a) out (fun result => FullAt op p i f a (.ok result))
+    match oneLimit e l (.Regular (.Scalar (builtin f))) limits.steps x y with
+    | some d => out = .ok (.Err (.Diagnostic (mark i.source.source_id d)))
+    | none =>
+      if x then out = .ok (.Err .Cancelled)
+      else if y then Run (ConstantReturns p 0) out (· = .Err .Cancelled)
+      else (WideReads ∨ IsNarrow a) → (¬ (IsNarrow a) → WideCopyValue) →
+        (f = .absolute → Feelite.PublicClassificationPremises.StorageContracts DecimalClassificationProved.Calls True) →
+        StoreContent f a →
+        Run (ConstantReturns p 0 ∧ Stores f a) out (fun result => FullAt op p i f a (.ok result))
 
 theorem observed (borrowed : CallLowering.BorrowedNone) (cloned : CallLowering.ClonedNone)
     (rangeClone : ScheduledCallInstructions.RangeCloned) (asRef : ScheduledCallInstructions.AsRefNone) :
     Checks.observed := by
   intro take text binding lib pos p i ctx f op e l a polls x y
-    compiled shape word lhs kernel input projection c₁ c₂
+    compiled shape word lhs kernel input projection c₁ c₂ limits cost
   have take' : ProgramTake := ProgramProof.program_take_of_slots take
-  have cancelled (stopped : firstReply x y false = true) :
-      Program.evaluate_with_context.observed polls p none ctx = .ok (.Err .Cancelled) := by
-    have run := ScalarEvaluation.deliverOne take' borrowed cloned rangeClone asRef lib p i ctx (builtin f)
-      e l a polls x y compiled shape lhs c₁ c₂
-    rw [stopped] at run
-    exact run
-  cases x
-  case true => exact cancelled rfl
-  case false =>
-    cases y
-    case true =>
-      have run := cancelled rfl
-      exact ⟨fun _ got => Result.ok_injective (got.symm.trans run), fun _ => ⟨_, run⟩⟩
+  have delivery := ScalarEvaluation.deliverOne take' borrowed cloned rangeClone asRef lib p i ctx (builtin f)
+    e l a polls x y compiled shape lhs c₁ c₂ limits cost text
+  cases admitted : oneLimit e l (.Regular (.Scalar (builtin f))) limits.steps x y with
+  | some d => simpa only [admitted] using delivery
+  | none =>
+    have cancelled (stopped : firstReply x y false = true) :
+        Program.evaluate_with_context.observed polls p none ctx = .ok (.Err .Cancelled) := by
+      simpa only [admitted, stopped] using delivery
+    cases x
+    case true => exact cancelled rfl
     case false =>
-      dsimp only
-      intro reads _ storage content
-      have result := completed take' borrowed cloned rangeClone asRef text binding lib pos
-        p i ctx f op e l a polls false false compiled shape word lhs kernel
-        input projection c₁ c₂ rfl reads storage content
-      refine ⟨fun r h => result.map (fun _ v => congrArg Result.ok (v.1 r h))
-        (fun _ d => congrArg Result.ok (d.1 r h)), ?_⟩
-      intro returns
-      cases f with
-      | parity test =>
-        by_cases integral : ∃ k : ℤ, value (stored a) = k
-        · obtain ⟨k, isInt⟩ := integral
-          rcases Int.even_or_odd k with even | odd
-          · exact (result.1 k isInt even).2 returns.2
-          · exact (result.2.1 k isInt odd).2 returns.2
-        · obtain ⟨_, _, failure⟩ := result.2.2 (fun k equal => integral ⟨k, equal⟩)
-          exact failure.2 returns.2
-      | absolute =>
-        by_cases small : DecimalStorage.Fits 38 |value (stored a)|
-        · obtain ⟨n, _, _, accepted⟩ := result.1 small
-          exact accepted.2 returns.2
-        · obtain ⟨_, _, failure⟩ := result.2 small
-          exact failure.2 returns.2
+      cases y
+      case true =>
+        have run := cancelled rfl
+        exact ⟨fun _ got => Result.ok_injective (got.symm.trans run), fun _ => ⟨_, run⟩⟩
+      case false =>
+        dsimp only
+        intro reads _ storage content
+        have result := completed take' borrowed cloned rangeClone asRef text binding lib pos
+          p i ctx f op e l a polls false false compiled shape word lhs kernel
+          input projection c₁ c₂ limits cost admitted rfl reads storage content
+        refine ⟨fun r h => result.map (fun _ v => congrArg Result.ok (v.1 r h))
+          (fun _ d => congrArg Result.ok (d.1 r h)), ?_⟩
+        intro returns
+        cases f with
+        | parity test =>
+          by_cases integral : ∃ k : ℤ, value (stored a) = k
+          · obtain ⟨k, isInt⟩ := integral
+            rcases Int.even_or_odd k with even | odd
+            · exact (result.1 k isInt even).2 returns.2
+            · exact (result.2.1 k isInt odd).2 returns.2
+          · obtain ⟨_, _, failure⟩ := result.2.2 (fun k equal => integral ⟨k, equal⟩)
+            exact failure.2 returns.2
+        | absolute =>
+          by_cases small : DecimalStorage.Fits 38 |value (stored a)|
+          · obtain ⟨n, _, _, accepted⟩ := result.1 small
+            exact accepted.2 returns.2
+          · obtain ⟨_, _, failure⟩ := result.2 small
+            exact failure.2 returns.2
 
 theorem observedFromWords (borrowed : CallLowering.BorrowedNone) (cloned : CallLowering.ClonedNone)
     (rangeClone : ScheduledCallInstructions.RangeCloned) (asRef : ScheduledCallInstructions.AsRefNone) :
@@ -592,41 +607,49 @@ def Checks.contextFromWords : Prop :=
   Text → NumericBinding.Library → Library → ScalarFrames.Positional →
   ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (f : ScalarSingle.Function)
     (op : Str) (e l : Expr) (a : Number) (reply : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (.Regular (.Scalar (builtin f))) (unaryArgs l) →
     CallLowering.builtinName (.Regular (.Scalar (builtin f))) = op → l.kind = .Number a → KernelCalls f → Input f a →
     (f = .absolute → Projection) →
     EvaluationContext.is_cancelled ctx = .ok reply →
+    ∀ limits, limitsOf p.environment = .ok limits →
     let out := Program.evaluate_with_context p none ctx
-    if reply then out = .ok (.Err .Cancelled)
-    else (WideReads ∨ IsNarrow a) → (¬ (IsNarrow a) → WideCopyValue) →
-      (f = .absolute → Feelite.PublicClassificationPremises.StorageContracts DecimalClassificationProved.Calls True) →
-      StoreContent f a →
-      Run (ConstantReturns p 0 ∧ Stores f a) out (fun result => FullAt op p i f a (.ok result))
+    match oneLimit e l (.Regular (.Scalar (builtin f))) limits.steps reply reply with
+    | some d => out = .ok (.Err (.Diagnostic (mark i.source.source_id d)))
+    | none =>
+      if reply then out = .ok (.Err .Cancelled)
+      else (WideReads ∨ IsNarrow a) → (¬ (IsNarrow a) → WideCopyValue) →
+        (f = .absolute → Feelite.PublicClassificationPremises.StorageContracts DecimalClassificationProved.Calls True) →
+        StoreContent f a →
+        Run (ConstantReturns p 0 ∧ Stores f a) out (fun result => FullAt op p i f a (.ok result))
 
 def Checks.context : Prop :=
   ProgramProof.SlotsTake →
   Text → NumericBinding.Library → Library → ScalarFrames.Positional →
   ∀ (p : Program) (i : Inputs p) (ctx : EvaluationContext) (f : ScalarSingle.Function)
     (op : Str) (e l : Expr) (a : Number) (reply : Bool),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (.Regular (.Scalar (builtin f))) (unaryArgs l) →
     CallLowering.builtinName (.Regular (.Scalar (builtin f))) = op → l.kind = .Number a → Kernel f → Input f a →
     (f = .absolute → Projection) →
     EvaluationContext.is_cancelled ctx = .ok reply →
+    ∀ limits, limitsOf p.environment = .ok limits →
     let out := Program.evaluate_with_context p none ctx
-    if reply then out = .ok (.Err .Cancelled)
-    else (WideReads ∨ IsNarrow a) → (¬ (IsNarrow a) → WideCopyValue) →
-      (f = .absolute → Feelite.PublicClassificationPremises.StorageContracts DecimalClassificationProved.Calls True) →
-      StoreContent f a →
-      Run (ConstantReturns p 0 ∧ Stores f a) out (fun result => FullAt op p i f a (.ok result))
+    match oneLimit e l (.Regular (.Scalar (builtin f))) limits.steps reply reply with
+    | some d => out = .ok (.Err (.Diagnostic (mark i.source.source_id d)))
+    | none =>
+      if reply then out = .ok (.Err .Cancelled)
+      else (WideReads ∨ IsNarrow a) → (¬ (IsNarrow a) → WideCopyValue) →
+        (f = .absolute → Feelite.PublicClassificationPremises.StorageContracts DecimalClassificationProved.Calls True) →
+        StoreContent f a →
+        Run (ConstantReturns p 0 ∧ Stores f a) out (fun result => FullAt op p i f a (.ok result))
 
 private theorem contextFromObservation (observed : Checks.observed) :
     Checks.context := by
   intro take text binding lib pos p i ctx f op e l a reply
-    compiled shape word lhs kernel input projection poll
+    compiled shape word lhs kernel input projection poll limits cost
   have run := observed take text binding lib pos p i ctx f op e l a Polls.fixed reply reply
-    compiled shape word lhs kernel input projection poll (fun _ => poll)
+    compiled shape word lhs kernel input projection poll (fun _ => poll) limits cost
   cases reply <;> simpa only [fixed_program, Bool.false_eq_true, ↓reduceIte] using run
 
 theorem context (borrowed : CallLowering.BorrowedNone) (cloned : CallLowering.ClonedNone)
@@ -647,14 +670,20 @@ def Checks.basicFromWords : Prop :=
   Unset → Viewed (none : Option CancellationSignal) → (∃ storage, DefaultStorage = .ok storage) →
   ∀ (p : Program) (i : Inputs p) (f : ScalarSingle.Function)
     (op : Str) (e l : Expr) (a : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (.Regular (.Scalar (builtin f))) (unaryArgs l) →
     CallLowering.builtinName (.Regular (.Scalar (builtin f))) = op → l.kind = .Number a → KernelCalls f → Input f a →
     (f = .absolute → Projection) →
-    (WideReads ∨ IsNarrow a) →
-      (f = .absolute → Feelite.PublicClassificationPremises.StorageContracts DecimalClassificationProved.Calls True) →
-      StoreContent f a →
-      BothReturning (ConstantReturns p 0 ∧ Stores f a) op p i f a
+    ∀ limits, limitsOf p.environment = .ok limits →
+    match oneLimit e l (.Regular (.Scalar (builtin f))) limits.steps false false with
+    | some d =>
+      Program.evaluate p = .ok (.Err (.Diagnostic (mark i.source.source_id d))) ∧
+        Program.evaluate_value p = .ok (.Err (.Runtime (.Diagnostic (mark i.source.source_id d))))
+    | none =>
+      (WideReads ∨ IsNarrow a) →
+        (f = .absolute → Feelite.PublicClassificationPremises.StorageContracts DecimalClassificationProved.Calls True) →
+        StoreContent f a →
+        BothReturning (ConstantReturns p 0 ∧ Stores f a) op p i f a
 
 def Checks.basic : Prop :=
   ProgramProof.SlotsTake →
@@ -662,32 +691,48 @@ def Checks.basic : Prop :=
   Unset → Viewed (none : Option CancellationSignal) → (∃ storage, DefaultStorage = .ok storage) →
   ∀ (p : Program) (i : Inputs p) (f : ScalarSingle.Function)
     (op : Str) (e l : Expr) (a : Number),
-    LinearProgram.lower e = .ok p.program →
+    LinearProgram.lower ⟨e, alloc.vec.Vec.new _⟩ = .ok p.program →
     e.kind = .Builtin (.Regular (.Scalar (builtin f))) (unaryArgs l) →
     CallLowering.builtinName (.Regular (.Scalar (builtin f))) = op → l.kind = .Number a → Kernel f → Input f a →
     (f = .absolute → Projection) →
-    (WideReads ∨ IsNarrow a) →
-      (f = .absolute → Feelite.PublicClassificationPremises.StorageContracts DecimalClassificationProved.Calls True) →
-      StoreContent f a →
-      BothReturning (ConstantReturns p 0 ∧ Stores f a) op p i f a
+    ∀ limits, limitsOf p.environment = .ok limits →
+    match oneLimit e l (.Regular (.Scalar (builtin f))) limits.steps false false with
+    | some d =>
+      Program.evaluate p = .ok (.Err (.Diagnostic (mark i.source.source_id d))) ∧
+        Program.evaluate_value p = .ok (.Err (.Runtime (.Diagnostic (mark i.source.source_id d))))
+    | none =>
+      (WideReads ∨ IsNarrow a) →
+        (f = .absolute → Feelite.PublicClassificationPremises.StorageContracts DecimalClassificationProved.Calls True) →
+        StoreContent f a →
+        BothReturning (ConstantReturns p 0 ∧ Stores f a) op p i f a
 
 theorem basic (borrowed : CallLowering.BorrowedNone) (cloned : CallLowering.ClonedNone)
     (rangeClone : ScheduledCallInstructions.RangeCloned) (asRef : ScheduledCallInstructions.AsRefNone) :
     Checks.basic := by
   intro take text binding lib pos unset view heap p i f op e l a
-    compiled shape word lhs kernel input projection reads storage content
+    compiled shape word lhs kernel input projection limits cost
   have take' : ProgramTake := ProgramProof.program_take_of_slots take
   obtain ⟨ctx, created, _, poll⟩ := fresh unset view heap
-  have result := completed take' borrowed cloned rangeClone asRef text binding lib pos
-    p i ctx f op e l a Polls.fixed false false compiled shape word lhs kernel
-    input projection poll (fun _ => poll) rfl reads storage content
-  dsimp only at result
-  rw [fixed_program] at result
   have eq : Program.evaluate p = Program.evaluate_with_context p none ctx := by
     simp only [Program.evaluate, created, Std.bind_ok]
-  rw [← eq] at result
-  exact result.map (fun v => ScalarEvaluation.projectPublishedRun And.right ((value_only p).1 v))
-    (fun d => ScalarEvaluation.projectPublishedRun And.right ((value_only p).2.1 d))
+  cases admitted : oneLimit e l (.Regular (.Scalar (builtin f))) limits.steps false false with
+  | some d =>
+    have run := context borrowed cloned rangeClone asRef take text binding lib pos p i ctx f op e l a false
+      compiled shape word lhs kernel input projection poll limits cost
+    have full : Program.evaluate p = .ok (.Err (.Diagnostic (mark i.source.source_id d))) := by
+      rw [eq]
+      simpa only [admitted] using run
+    exact ⟨full, (value_only p).2.2 _ full⟩
+  | none =>
+    intro reads storage content
+    have result := completed take' borrowed cloned rangeClone asRef text binding lib pos
+      p i ctx f op e l a Polls.fixed false false compiled shape word lhs kernel
+      input projection poll (fun _ => poll) limits cost admitted rfl reads storage content
+    dsimp only at result
+    rw [fixed_program] at result
+    rw [← eq] at result
+    exact result.map (fun v => ScalarEvaluation.projectPublishedRun And.right ((value_only p).1 v))
+      (fun d => ScalarEvaluation.projectPublishedRun And.right ((value_only p).2.1 d))
 
 theorem basicFromWords (borrowed : CallLowering.BorrowedNone) (cloned : CallLowering.ClonedNone)
     (rangeClone : ScheduledCallInstructions.RangeCloned) (asRef : ScheduledCallInstructions.AsRefNone) :

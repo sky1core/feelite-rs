@@ -8,7 +8,7 @@ pub struct CompileOptions<'a> {
     pub source_id: &'a [u8],
 }
 
-const MAX_SOURCE_BYTES: usize = 64 << 10;
+pub(crate) const MAX_SOURCE_BYTES: usize = 64 << 10;
 const MAX_SOURCE_ID_BYTES: usize = 4096;
 
 fn initial_span(end: usize) -> Span {

@@ -1,6 +1,7 @@
 import StringCallLiteralLowering
 import ObservedCallRegisters
 import PowerAccountSpend
+import BinaryText
 
 open Aeneas Aeneas.Std
 
@@ -183,14 +184,13 @@ theorem namedPlacement (a : feelite.number.Number) : NamedPlacement a := by
 end
 
 theorem named_units : BinaryExtract.eval.data_units namedInfo.parameters 0#usize = .ok 0#usize := by
-  obtain ⟨i, hi, iv⟩ := DivisionProof.checked
-    (Usize.div_spec namedInfo.parameters (y := 64#usize) (by decide))
-  obtain ⟨j, hj, jv⟩ := DivisionProof.checked (Usize.div_spec 0#usize (y := 256#usize) (by decide))
-  change i.val = (1#usize).val / (64#usize).val at iv
-  obtain ⟨v, hv, vv⟩ := DivisionProof.checked (Usize.add_spec (x := i) (y := j) (by scalar_tac))
-  rw [BinaryExtract.eval.data_units, hi, Std.bind_ok, hj, Std.bind_ok, hv]
-  congr 1
-  scalar_tac
+  obtain ⟨u, run, measured⟩ := BinaryText.data_units namedInfo.parameters 0#usize
+  have unsaturated : ¬ (namedInfo.parameters.val = Usize.max ∨ (0#usize).val = Usize.max) := by
+    change ¬ ((1#usize).val = Usize.max ∨ (0#usize).val = Usize.max)
+    scalar_tac
+  rw [BinaryText.unitCount, ite_eq_right unsaturated] at measured
+  rw [run]
+  exact congrArg Result.ok (UScalar.eq_of_val_eq measured)
 
 theorem named_admission (s : Evaluation) (span : feelite.diagnostic.Span) :
     PowerBudgetExtract.eval.account_data s span (toStr "string") 0#usize = .ok (.Ok (), s) :=
@@ -200,8 +200,10 @@ theorem lower_conversion_named (lib : Library)
     (borrowed : Borrowed) (cloned : Cloned) (positions : PositionsClone)
     (root child : Expr) (a : Number)
     (kind : root.kind = .Conversion .String (namedArgs child)) (arg : child.kind = .Number a) :
-    LinearProgram.lower root = .ok (conversionOne root child (.Number a)) := by
-  simp only [LinearProgram.lower, Lower.operation, kind, LinearStringNamedExtract.syntax.ast.Conversion.text,
+    LinearProgram.lower ⟨root, alloc.vec.Vec.new _⟩ = .ok (conversionOne root child (.Number a)) := by
+  have original : Expr.mk root.span root.kind root.height = root := by cases root; rfl
+  simp only [LinearProgram.lower, original]
+  simp only [Lower.operation, kind, LinearStringNamedExtract.syntax.ast.Conversion.text,
     Std.bind_ok, Std.uncurry_apply_pair, lift,
     Lower.allocate, show (0#u32 + 1#u32 : Result U32) = .ok 1#u32 by rfl]
   rw [Lower.lower_into, Lower.lower_expr]

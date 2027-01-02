@@ -7,12 +7,13 @@ open Aeneas Aeneas.Std
 open ProgramExtract
 open program (Program SourceRecord)
 open evaluation_context (EvaluationContext ContextValue)
-open environment (Environment)
+open environment (Environment EvaluationLimits)
 open LinearExactExtract.eval.linear (LinearProgram)
 open LinearExactExtract.eval.source_eval (evaluate run_next)
+open LinearExactExtract.eval.state (StepBudget)
 open OperandCall.value (Value)
 open feelite.diagnostic (Diagnostic)
-open PowerBudgetExtract.eval.state (Evaluation MAX_OPERATION_UNITS)
+open PowerBudgetExtract.eval.state (Evaluation)
 
 open PowerBudgetExtract (Polls)
 
@@ -29,6 +30,17 @@ theorem fixed_program : Program.evaluate_with_context.observed Polls.fixed =
   funext p input ctx
   simp only [Program.evaluate_with_context.observed, Program.evaluate_with_context, Program.run.observed,
     Program.run, fixed_host]
+
+theorem step_guard (budget : StepBudget) (ctx : EvaluationContext)
+    (cancelled : Bool) (run : EvaluationContext.is_cancelled ctx = .ok cancelled) :
+    StepBudget.spend_step budget ctx = .ok
+      (if cancelled then (.Err .Cancelled, budget)
+       else match Usize.checked_sub budget.remaining 1#usize with
+       | none => (.Err .Limit, budget)
+       | some remaining => (.Ok (), ⟨remaining⟩)) := by
+  cases cancelled <;> cases h : Usize.checked_sub budget.remaining 1#usize <;>
+    simp only [StepBudget.spend_step, run, Std.bind_ok, lift, h,
+      Bool.false_eq_true, ↓reduceIte]
 
 def Viewed {T : Type} (x : Option T) : Prop :=
   ProgramExtract.core.option.Option.as_ref x = .ok x
@@ -53,19 +65,6 @@ theorem fresh (unset : Unset) (view : Viewed (none : Option evaluation_context.C
   · unfold Viewed at view
     simp only [EvaluationContext.is_cancelled, view, Std.bind_ok,
       core.option.Option.is_some_and]
-
-theorem units : ∃ n, MAX_OPERATION_UNITS = .ok n := by
-  have bits : (20 : ℤ) < (System.Platform.numBits : ℤ) := by
-    rcases System.Platform.numBits_eq with h | h <;> rw [h] <;> decide
-  have valid : 0 ≤ (20#i32).val := by decide
-  have spec := UScalar.ShiftLeft_IScalar_spec 1#usize 20#i32 (UScalar.size .Usize)
-    valid bits rfl
-  cases run : MAX_OPERATION_UNITS with
-  | ret v => exact ⟨v, rfl⟩
-  | vis _ _ | div =>
-    unfold MAX_OPERATION_UNITS at run
-    rw [run] at spec
-    simp only [WP.spec_vis, WP.spec_div] at spec
 
 def emptyWideSlots : feelite.number.WideSlots :=
   ⟨Array.make 8#usize (List.replicate 8 none), 0#usize⟩
@@ -111,9 +110,10 @@ abbrev Mode := feelite.environment.DivisionMode
 abbrev Scale := ProgramExtract.feelite_decnum.DecimalScale
 
 def initial (ctx : EvaluationContext) (scale : Scale) (mode : Mode)
-    (callbacks : Handlers) (n : Usize) : Evaluation :=
+    (callbacks : Handlers) (limits : EvaluationLimits) : Evaluation :=
   { input := none, context := ctx, callbacks := callbacks, automatic_scale := scale,
-    division_mode := mode, operations := n,
+    division_mode := mode, operations := limits.data_units,
+    memory_remaining := limits.memory_bytes,
     warnings := alloc.vec.Vec.new Diagnostic, wide_slots := emptyWideSlots }
 
 abbrev empty : Handlers := Std.Array.to_slice (Std.Array.empty host_callbacks.ValidHostFunction)
@@ -121,13 +121,35 @@ abbrev empty : Handlers := Std.Array.to_slice (Std.Array.empty host_callbacks.Va
 abbrev Slots := std.collections.hash.map.HashMap Std.Usize Value
   (core.hash.BuildHasherDefault slot_map.SlotHasher) alloc.alloc.Global
 
-theorem create (slots : Option Slots) (ctx : EvaluationContext) (scale : Scale) (n : Usize)
-    (cost : MAX_OPERATION_UNITS = .ok n) :
-    Evaluation.with_context slots scale ctx emptyWideSlots = .ok { initial ctx scale .Div empty n with input := slots } := by
+theorem create (slots : Option Slots) (ctx : EvaluationContext) (scale : Scale)
+    (limits : EvaluationLimits) :
+    Evaluation.with_context slots scale ctx emptyWideSlots limits =
+      .ok { initial ctx scale .Div empty limits with input := slots } := by
   unfold Evaluation.with_context
-  simp only [cost, lift, PowerBudgetExtract.environment.DivisionMode.Insts.CoreDefaultDefault.default,
+  simp only [lift, PowerBudgetExtract.environment.DivisionMode.Insts.CoreDefaultDefault.default,
     ProgramExtract.environment.DivisionMode.Insts.CoreDefaultDefault.default, Std.bind_ok]
   rfl
+
+def limitsOf : Option Environment → Result EvaluationLimits
+  | none => EvaluationLimits.Insts.CoreDefaultDefault.default
+  | some env => .ok env.evaluation_limits
+
+theorem limits_available (env : Option Environment) : ∃ limits, limitsOf env = .ok limits := by
+  cases env with
+  | some settings => exact ⟨settings.evaluation_limits, rfl⟩
+  | none =>
+    have bits : (20 : Int) < (System.Platform.numBits : Int) := by
+      rcases System.Platform.numBits_eq with h | h <;> rw [h] <;> decide
+    have shift (n : Usize) : ∃ result, n <<< 20#i32 = .ok result := by
+      have spec := UScalar.ShiftLeft_IScalar_spec n 20#i32 (UScalar.size .Usize)
+        (by decide) bits rfl
+      cases computed : n <<< 20#i32 with
+      | ret v => exact ⟨v, rfl⟩
+      | vis _ _ | div => simp only [computed, WP.spec_vis, WP.spec_div] at spec
+    obtain ⟨memory, hm⟩ := shift 256#usize
+    obtain ⟨data, hd⟩ := shift 100#usize
+    exact ⟨⟨memory, 100000000#usize, data⟩, by
+      simp only [limitsOf, EvaluationLimits.Insts.CoreDefaultDefault.default, hm, hd, Std.bind_ok]⟩
 
 abbrev read {T : Type} (arc : feelite.alloc.rcs.arc.Arc T) :=
   ProgramExtract.alloc.rcs.arc.Arc.Insts.CoreOpsDerefDeref.deref alloc.alloc.Global arc
@@ -145,49 +167,64 @@ def callbacksOf : Option Environment → Result Handlers
   | some env => read env.callbacks
 
 abbrev slotsOf (input : Option (feelite.alloc.rcs.arc.Arc environment.PreparedInputData)) : Result (Option Slots) :=
-  core.option.Option.map ProgramExtract.eval.evaluate_host_aware.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared6ArcPreparedInputDataShared7HashMapUsizeValueBuildHasherDefaultSlotHasherGlobal
+  core.option.Option.map ProgramExtract.eval.state.Evaluation.start.closure_2.Insts.CoreOpsFunctionFnOnceTupleShared0ArcPreparedInputDataShared1HashMapUsizeValueBuildHasherDefaultSlotHasherGlobal
     input ()
+
+theorem started (input : Option (feelite.alloc.rcs.arc.Arc environment.PreparedInputData))
+    (env : Option Environment) (ctx : EvaluationContext) (limits : EvaluationLimits)
+    (slots : Option Slots) (callbacks : Handlers)
+    (configured : limitsOf env = .ok limits) (given : slotsOf input = .ok slots)
+    (loaded : callbacksOf env = .ok callbacks) :
+    ProgramExtract.eval.state.Evaluation.start input env ctx emptyWideSlots =
+      .ok ({ initial ctx (scaleOf env) (modeOf env) callbacks limits with input := slots }, limits.steps) := by
+  have made := create slots ctx (scaleOf env) limits
+  cases env with
+  | none =>
+    cases Result.ok_injective loaded
+    simp only [limitsOf] at configured
+    simp only [scaleOf] at made
+    simp only [eval.state.Evaluation.start, ProgramExtract.core.option.Option.map_or_else,
+      ProgramExtract.Tuple.Insts.CoreOpsFunctionFnOnceTupleEvaluationLimits.call_once,
+      feelite.core.option.Option.map_or, configured, Std.bind_ok, given, made, modeOf, scaleOf]
+  | some env =>
+    cases Result.ok_injective configured
+    simp only [scaleOf] at made
+    change read env.callbacks = .ok callbacks at loaded
+    simp only [eval.state.Evaluation.start, ProgramExtract.core.option.Option.map_or_else,
+      eval.state.Evaluation.start.closure.Insts.CoreOpsFunctionFnOnceTupleShared0EnvironmentEvaluationLimits.call_once,
+      feelite.core.option.Option.map_or,
+      eval.state.Evaluation.start.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared0EnvironmentDecimalScale.call_once,
+      Std.bind_ok, given, made, loaded, scaleOf, modeOf, initial]
 
 theorem host :
   ProgramTake → ∀ (polls : Polls) (e : LinearProgram)
     (input : Option (feelite.alloc.rcs.arc.Arc environment.PreparedInputData)) (env : Option Environment)
-    (ctx : EvaluationContext) (n : Usize) (slots : Option Slots) (callbacks : Handlers),
-    MAX_OPERATION_UNITS = .ok n → slotsOf input = .ok slots → callbacksOf env = .ok callbacks →
+    (ctx : EvaluationContext) (limits : EvaluationLimits) (slots : Option Slots) (callbacks : Handlers),
+    limitsOf env = .ok limits → slotsOf input = .ok slots → callbacksOf env = .ok callbacks →
     (do
       let (r, registers, _) ← ProgramExtract.eval.evaluate_host_aware.observed polls e input env ctx (.new _) emptyWideSlots
       .ok (r, registers)) =
     (do
       let r ← OutcomeCall.eval.evaluate_host_aware_from_state.observed polls
-        { initial ctx (scaleOf env) (modeOf env) callbacks n with input := slots } e
+        { initial ctx (scaleOf env) (modeOf env) callbacks limits with input := slots } e limits.steps
       .ok (r, .new _)) := by
-  intro take polls e input env ctx n slots callbacks cost given loaded
+  intro take polls e input env ctx limits slots callbacks configured given loaded
   have taken : ProgramExtract.core.mem.take ProgramExtract.number.WideSlots.Insts.CoreDefaultDefault
       emptyWideSlots = .ok (emptyWideSlots, emptyWideSlots) := take.trans (by
     simp only [LinearExactExtract.core.mem.take,
       ProgramExtract.number.WideSlots.Insts.CoreDefaultDefault.default, Std.bind_ok, emptyWideSlots,
       List.replicate_succ, List.replicate_zero])
-  cases env
-  case' none => cases Result.ok_injective loaded
-  case' some known =>
-    have ready : ProgramExtract.alloc.rcs.arc.Arc.Insts.CoreOpsDerefDeref.deref alloc.alloc.Global known.callbacks =
-      .ok callbacks := loaded
-  all_goals
-    unfold ProgramExtract.eval.evaluate_host_aware.observed
-    simp only [*, ProgramExtract.core.option.Option.map_or, feelite.core.option.Option.map_or,
-      Std.bind_ok, ProgramExtract.eval.state.Evaluation.with_context,
-      create _ _ _ n cost, lift, scaleOf, modeOf, empty,
-      ProgramExtract.environment.DivisionMode.Insts.CoreDefaultDefault.default,
-      ProgramExtract.eval.evaluate_host_aware.closure.Insts.CoreOpsFunctionFnOnceTupleShared6EnvironmentDecimalScale.call_once,
-      ProgramExtract.eval.evaluate_host_aware.closure_2.Insts.CoreOpsFunctionFnOnceTupleShared6EnvironmentDivisionMode.call_once,
-      ProgramExtract.eval.evaluate_host_aware.closure_3.Insts.CoreOpsFunctionFnOnceTupleShared6EnvironmentShared7SliceValidHostFunction.call_once,
-      evaluate.emptied.observed, initial, OutcomeCall.eval.evaluate_host_aware_from_state.observed,
-      bind_tc_eq, Std.bind_assoc, Std.uncurry_apply_pair]
-    refine congrArg (Std.bind _) (funext fun ⟨value, state⟩ => ?_)
-    simp only [Std.uncurry_apply_pair, Std.bind_ok, Std.bind_assoc]
-    refine congrArg (Std.bind _) (funext fun result => ?_)
-    rcases result with _ | (_ | _ | _ | _) <;> simp only [Std.bind_ok, Std.bind_assoc] <;> try rfl
-    case Ok => exact congrArg (Std.bind _) (funext fun plain => by
-      cases plain <;> simp only [Bool.false_eq_true, ↓reduceIte, Std.bind_ok])
+  have start := started input env ctx limits slots callbacks configured given loaded
+  unfold ProgramExtract.eval.evaluate_host_aware.observed
+  simp only [taken, start, Std.bind_ok, Std.uncurry_apply_pair,
+    evaluate.emptied.observed, OutcomeCall.eval.evaluate_host_aware_from_state.observed,
+    bind_tc_eq, Std.bind_assoc]
+  refine congrArg (Std.bind _) (funext fun ⟨value, state⟩ => ?_)
+  simp only [Std.uncurry_apply_pair, Std.bind_ok, Std.bind_assoc]
+  refine congrArg (Std.bind _) (funext fun result => ?_)
+  rcases result with _ | (_ | _ | _ | _) <;> simp only [Std.bind_ok, Std.bind_assoc] <;> try rfl
+  case Ok => exact congrArg (Std.bind _) (funext fun plain => by
+    cases plain <;> simp only [Bool.false_eq_true, ↓reduceIte, Std.bind_ok])
 
 end
 end Feelite.ProgramProof

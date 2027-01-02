@@ -5,9 +5,7 @@
     "axiom": [],
     "def": [
       "Feelite.JsonEscape.escape",
-      "Feelite.JsonNested.Deliver",
       "Feelite.JsonNested.ResultFor",
-      "Feelite.JsonNested.Within",
       "Feelite.JsonRows.append",
       "Feelite.DecimalTextRenderingSpec.Plain",
       "JsonExtract.codepoint",
@@ -23,11 +21,15 @@
       "JsonExtract.json_wire.Writer.quoted",
       "JsonExtract.json_wire.Writer.quoted_decimal",
       "JsonExtract.json_wire.Writer.quoted_loop",
-      "JsonExtract.value.ValueLayout.check_size",
       "RenderExtract.value.Collection.as_slice",
       "RenderExtract.value.Value.layout",
       "feelite.number.Number.render_checked_digits",
-      "feelite.number.decimal_text.render_number"
+      "feelite.number.decimal_text.render_number",
+      "Feelite.JsonPublic.Deliver",
+      "Feelite.JsonPublic.frame",
+      "Feelite.JsonWire.effective",
+      "Feelite.JsonWire.Executes",
+      "JsonExtract.json_wire.Writer.new"
     ],
     "inductive": [
       "Feelite.JsonTree.Shape",
@@ -50,18 +52,18 @@
       "Feelite.JsonLeaves.number",
       "Feelite.JsonLeaves.rejected",
       "Feelite.JsonLeaves.string",
-      "Feelite.JsonNested.oversized",
-      "Feelite.JsonNested.standard",
-      "Feelite.JsonNested.tagged",
       "Feelite.JsonRows.item",
       "Feelite.JsonRows.join",
       "Feelite.JsonRows.next",
       "Feelite.JsonTree.traversal",
-      "Feelite.JsonUnicode.emit",
       "Feelite.JsonUnicode.encoding",
       "Feelite.JsonUnicode.pass",
       "Feelite.JsonUnicode.quote",
-      "Feelite.JsonUnicode.stringBound"
+      "Feelite.JsonUnicode.stringBound",
+      "Feelite.JsonPublic.delivered",
+      "Feelite.JsonWire.put",
+      "Feelite.JsonWire.new",
+      "Feelite.JsonWire.concatenate"
     ]
   },
   "premises": {},

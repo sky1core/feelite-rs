@@ -38,10 +38,10 @@ def afterOutlined (s : Evaluation) (m : Machine) (b : StepBudget)
     .ok (.Err failure, s, m, budget)
   | .Ok () => do
     let pc ← m.pc + 1#u32
-    let (r, updated) ← step_outlined p {m with pc} site instr
+    let (r, next, updated) ← step_outlined s p {m with pc} site instr
     match r with
-    | .Ok () => .ok (.Ok .Continue, s, updated, budget)
-    | .Err failure => .ok (.Err failure, s, updated, budget)
+    | .Ok () => .ok (.Ok .Continue, next, updated, budget)
+    | .Err failure => .ok (.Err failure, next, updated, budget)
 
 theorem step_beginIndex (s : Evaluation) (p : LinearProgram)
     (m : Machine) (b : StepBudget) (site : Site) (dest id : U32) (operand : Operand)
@@ -61,7 +61,7 @@ theorem step_beginIndex (s : Evaluation) (p : LinearProgram)
     funext pc
     congr 1
     funext output
-    rcases output with ⟨outcome, updated⟩
+    rcases output with ⟨outcome, next, updated⟩
     cases outcome with
     | Ok u =>
       cases u
@@ -89,7 +89,7 @@ theorem step_index (s : Evaluation) (p : LinearProgram)
     funext pc
     congr 1
     funext output
-    rcases output with ⟨outcome, updated⟩
+    rcases output with ⟨outcome, next, updated⟩
     cases outcome with
     | Ok u =>
       cases u
@@ -101,28 +101,28 @@ theorem step_index (s : Evaluation) (p : LinearProgram)
 
 open OperandCall.value (Collection)
 
-theorem begin_null (p : LinearProgram) (m read written : Machine)
+theorem begin_null (s : Evaluation) (p : LinearProgram) (m read written : Machine)
     (site : Site) (point : SelectionSite) (dest id : U32) (operand : Operand)
     (slot : selectionAt p id point)
     (readReceiver : m.read p operand = .ok (.Null, read))
     {operation : Str} (label : site.operation.text p = .ok operation)
     (write : read.write dest .Null = .ok written) :
-    step_outlined p m site (.BeginIndex dest operand id) =
-      .ok (.Ok (), {written with pc := point.done}) := by
+    step_outlined s p m site (.BeginIndex dest operand id) =
+      .ok (.Ok (), s, {written with pc := point.done}) := by
   unfold selectionAt at slot
   simp only [step_outlined, lift, slot, readReceiver, label,
     LinearIndexExtract.eval.source_eval.filter_receiver, write, Std.bind_ok,
     Std.uncurry_apply_pair, core.result.Result.Insts.CoreOpsTry.branch]
 
-theorem begin_list (p : LinearProgram) (m read : Machine)
+theorem begin_list (s : Evaluation) (p : LinearProgram) (m read : Machine)
     (site : Site) (point : SelectionSite) (dest id : U32) (operand : Operand)
     (items : Collection Value) (stack : alloc.vec.Vec (Collection Value))
     (slot : selectionAt p id point)
     (readReceiver : m.read p operand = .ok (.List items, read))
     {operation : Str} (label : site.operation.text p = .ok operation)
     (push : alloc.vec.Vec.push read.index_receivers items = .ok stack) :
-    step_outlined p m site (.BeginIndex dest operand id) =
-      .ok (.Ok (), {read with index_receivers := stack}) := by
+    step_outlined s p m site (.BeginIndex dest operand id) =
+      .ok (.Ok (), s, {read with index_receivers := stack}) := by
   unfold selectionAt at slot
   simp only [step_outlined, lift, slot, readReceiver, label,
     LinearIndexExtract.eval.source_eval.filter_receiver, push, Std.bind_ok,
@@ -146,32 +146,32 @@ theorem receiver_rejected (text : PowerDiagnostics.Text) (point : SelectionSite)
       feelite.diagnostic.Diagnostic.at_operation, core.convert.IntoFrom.into, text.2.1,
       Std.bind_ok, rejectedReceiver]
 
-theorem begin_rejected (p : LinearProgram) (m read : Machine)
+theorem begin_rejected (s : Evaluation) (p : LinearProgram) (m read : Machine)
     (site : Site) (point : SelectionSite) (dest id : U32) (operand : Operand)
     (receiver : Value) (failure : Failure) (slot : selectionAt p id point)
     (readReceiver : m.read p operand = .ok (receiver, read))
     {operation : Str} (label : site.operation.text p = .ok operation)
     (rejected : LinearIndexExtract.eval.source_eval.filter_receiver point.receiver operation receiver = .ok (.Err failure)) :
-    step_outlined p m site (.BeginIndex dest operand id) = .ok (.Err failure, read) := by
+    step_outlined s p m site (.BeginIndex dest operand id) = .ok (.Err failure, s, read) := by
   unfold selectionAt at slot
   simp only [step_outlined, lift, slot, readReceiver, label, rejected, Std.bind_ok, Std.uncurry_apply_pair,
     core.result.Result.Insts.CoreOpsTry.branch, core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
     core.convert.FromSame.from, bind_tc_ok]
 
-theorem index_operand (p : LinearProgram) (m read : Machine)
+theorem index_operand (s : Evaluation) (p : LinearProgram) (m read : Machine)
     (site : Site) (point : SelectionSite) (dest id : U32) (operand : Operand)
     (selector : Value) (operation : Str) (items : Collection Value) (stack : alloc.vec.Vec (Collection Value))
     (slot : selectionAt p id point)
     (pop : StackExtract.alloc.vec.Vec.pop alloc.alloc.Global m.index_receivers = .ok (some items, stack))
     (readSelector : Machine.read {m with index_receivers := stack} p operand = .ok (selector, read))
     (label : site.operation.text p = .ok operation) :
-    step_outlined p m site (.Index dest operand id) = (do
+    step_outlined s p m site (.Index dest operand id) = (do
       let result ← LinearIndexExtract.eval.source_eval.finish_filter_index point.selector operation items selector
       match result with
-      | .Err failure => .ok (.Err failure, read)
+      | .Err failure => .ok (.Err failure, s, read)
       | .Ok selected => do
         let updated ← read.write dest selected
-        .ok (.Ok (), updated)) := by
+        .ok (.Ok (), s, updated)) := by
   unfold selectionAt at slot
   simp only [step_outlined, lift, slot, pop, readSelector, label, Std.bind_ok, Std.uncurry_apply_pair,
     core.option.Option.expect, Result.ofOption]
@@ -249,7 +249,7 @@ theorem step_begin_collection (s : Evaluation) (p : LinearProgram) (m : Machine)
 theorem step_check_item (s : Evaluation) (p : LinearProgram) (m : Machine)
     (b left : StepBudget) (site : Site) (reg pc : U32) (ix : Usize) (v : Value)
     (size next : Size) (sizes : Slice Size) (put : Slice Size → alloc.vec.Vec Size)
-    (set : Option Size → Slice Size) (checked : core.result.Result Unit StackExtract.value.SizeLimit)
+    (set : Option Size → Slice Size) (checked : core.result.Result Unit StackExtract.value.DepthLimit)
     (atSite : instructionAt p m (.CheckItem reg) site)
     (admitted : b.spend_step s.context = .ok (.Ok (), left))
     (advance : (m.pc + 1#u32 : Result U32) = .ok pc)
@@ -262,27 +262,31 @@ theorem step_check_item (s : Evaluation) (p : LinearProgram) (m : Machine)
       let updated := {m with pc, collections := put (set (some next))}
       match checked with
       | .Ok () => .ok (.Ok .Continue, s, updated, left)
-      | .Err limit => do
-        let failure ← LinearIndexExtract.eval.collection_size_limit limit site.span (toStr "[")
+      | .Err _ => do
+        let failure ← LinearIndexExtract.eval.collection_depth_limit site.span (toStr "[")
         .ok (.Err failure, s, updated, left)) := by
   obtain ⟨instr, location⟩ := atSite
   simp only [step, lift, instr, location, admitted, advance, offset, item, borrowed, last, room,
     Std.bind_ok, Std.uncurry_apply_pair]
-  cases checked with
-  | Ok u => cases u; rfl
-  | Err _ => rfl
+  cases checked <;>
+    simp [LinearIndexExtract.core.result.Result.is_err, feelite.core.result.Result.is_err, read_discriminant]
 
-theorem step_list (s : Evaluation) (p : LinearProgram) (m taken written : Machine)
-    (b left : StepBudget) (site : Site) (dest first count pc : U32) (list : Value)
+theorem step_list (s next : Evaluation) (p : LinearProgram) (m taken : Machine)
+    (b left : StepBudget) (site : Site) (dest first count pc : U32) (result : Outcome Value)
     (atSite : instructionAt p m (.List dest first count) site)
     (admitted : b.spend_step s.context = .ok (.Ok (), left))
     (advance : (m.pc + 1#u32 : Result U32) = .ok pc)
-    (assembled : Machine.take_list {m with pc} first count = .ok (list, taken))
-    (write : taken.write dest list = .ok written) :
-    step s p m b = .ok (.Ok .Continue, s, written, left) := by
+    (assembled : Machine.take_list {m with pc} s site.span first count = .ok (result, taken, next)) :
+    step s p m b = (do
+      match result with
+      | .Ok list =>
+        let written ← taken.write dest list
+        .ok (.Ok .Continue, next, written, left)
+      | .Err failure => .ok (.Err failure, next, taken, left)) := by
   obtain ⟨instr, location⟩ := atSite
-  simp only [step, lift, instr, location, admitted, advance, assembled, write,
-    Std.bind_ok, Std.uncurry_apply_pair]
+  simp only [step, lift, instr, location, admitted, advance, assembled, Std.bind_ok, Std.uncurry_apply_pair]
+  cases result <;> simp [core.result.Result.Insts.CoreOpsTry.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, core.convert.FromSame.from]
 
 theorem write_temporary (m : Machine) (r : U32) (index : Usize) (v : Value)
     (offset : (m.base + UScalar.cast .Usize r : Result Usize) = .ok index)

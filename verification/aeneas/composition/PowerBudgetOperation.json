@@ -10,6 +10,6 @@
   "premises": {},
   "statements": {},
   "targets": [
-    "Feelite.PowerBudgetInputs.returned_number_with_bounded_input"
+    "Feelite.PowerBudgetInputs.returned_number_with_configured_scale"
   ]
 }

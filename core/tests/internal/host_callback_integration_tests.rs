@@ -438,7 +438,7 @@ fn public_numeric_host_argument_is_checked_before_the_callback() {
         .unwrap()
         .evaluate_value()
         .unwrap();
-    assert_eq!(good.to_json().unwrap(), b"1");
+    assert_eq!(good.to_json(usize::MAX).unwrap(), b"1");
     assert_eq!(calls.load(Ordering::Relaxed), 1);
 }
 
@@ -458,9 +458,9 @@ fn public_numeric_host_ingress_excludes_overprecision_before_binding() {
         .unwrap()
         .evaluate_prepared_value(&input)
         .unwrap();
-    assert_eq!(observed.to_json().unwrap(), b"1");
+    assert_eq!(observed.to_json(usize::MAX).unwrap(), b"1");
     let Ok(EvaluationOutcome::Value(value)) = evaluate_host_return(nested, "count(fetch())") else {
         panic!("a public nested number must be usable");
     };
-    assert_eq!(value.to_json().unwrap(), b"1");
+    assert_eq!(value.to_json(usize::MAX).unwrap(), b"1");
 }

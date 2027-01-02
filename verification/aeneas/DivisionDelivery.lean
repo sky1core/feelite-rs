@@ -10,7 +10,8 @@ open RestatementView (stored WideReads IsNarrow)
 open BoundaryDivisionProof (fitsQuotient)
 open ExactOperators (Projection)
 open PowerBudgetExtract (Polls)
-open PowerBudgetExtract.eval.state (Evaluation MAX_OPERATION_UNITS)
+open PowerBudgetExtract.eval.state (Evaluation)
+open ProgramExtract.environment (EvaluationLimits)
 open PowerDiagnostics (Text numeric overflow)
 open OperandCall.value (Value)
 open ProgramExtract
@@ -64,13 +65,13 @@ def Published (op : Str) (id : Label) (span : Span) (q : ℚ)
   (¬ Fits 38 q → ∃ d, OutsideRange q d op id span ∧ reject d)
 
 theorem deliver_numeric (text : Text) (projection : Projection)
-    (p : Program) (i : Inputs p) (ctx : EvaluationContext) (n : Usize)
-    (take : ProgramTake) (cost : MAX_OPERATION_UNITS = .ok n) (polls : Polls)
+    (p : Program) (i : Inputs p) (ctx : EvaluationContext) (limits : EvaluationLimits)
+    (take : ProgramTake) (configured : limitsOf p.environment = .ok limits) (polls : Polls)
     (v : Evaluation) (clean : v.warnings.val = [])
     (op : Str) (site : p.program.origin.operation.text p.program = .ok op)
     (run : Outcome Value → Prop)
     (deliver : ∀ reply, run reply →
-      evaluate.answer.observed polls (start i ctx n) p.program = .ok (reply, v)) :
+      evaluate.answer.observed polls (start i ctx limits) p.program limits.steps = .ok (reply, v)) :
     let out := Program.evaluate_with_context.observed polls p none ctx
     (∀ {code msg}, run (.Err (numeric p.program.origin.span op code msg)) →
       ∃ d, Reports d op i.source.source_id p.program.origin.span code ∧ d.message = msg ∧
@@ -80,14 +81,14 @@ theorem deliver_numeric (text : Text) (projection : Projection)
       Published op i.source.source_id p.program.origin.span q
         (fun y => out = .ok (.Ok (.Value (.Number y))))
         (fun d => out = .ok (.Ok (.NullWithError d)))) := by
-  let s := start i ctx n
-  have link := returned take polls p i ctx n cost
+  let s := start i ctx limits
+  have link := returned take polls p i ctx limits configured
   have report {code msg : Str}
-      (bad : StackDelivery.reports v.warnings (evaluate_host_aware_from_state.observed polls s p.program)
+      (bad : StackDelivery.reports v.warnings (evaluate_host_aware_from_state.observed polls s p.program limits.steps)
         (numeric p.program.origin.span op code msg)) :
       ∃ d, Reports d op i.source.source_id p.program.origin.span code ∧ d.message = msg ∧
         Program.evaluate_with_context.observed polls p none ctx = .ok (.Ok (.NullWithError d)) := by
-    have error : evaluate_host_aware_from_state.observed polls s p.program =
+    have error : evaluate_host_aware_from_state.observed polls s p.program limits.steps =
         .ok (.Ok (.NullWithError (fault op none p.program.origin.span code msg))) := by
       simpa only [OutcomeDelivery.withError, clean, List.length_nil, ↓reduceIte, fault] using bad.1
     exact ⟨fault op i.source.source_id p.program.origin.span code msg, ⟨rfl, rfl, rfl, rfl⟩, rfl, link.2.1 _ error⟩
@@ -126,17 +127,17 @@ theorem project_numeric {p : Program} {op : Str} {id : Label} {span : Span} {q :
     exact ⟨d, fields, out, project.2.1 _ out⟩
 
 theorem publish (text : Text) (projection : Projection)
-    (p : Program) (i : Inputs p) (ctx : EvaluationContext) (n : Usize)
-    (take : ProgramTake) (cost : MAX_OPERATION_UNITS = .ok n) (polls : Polls)
+    (p : Program) (i : Inputs p) (ctx : EvaluationContext) (limits : EvaluationLimits)
+    (take : ProgramTake) (configured : limitsOf p.environment = .ok limits) (polls : Polls)
     (v : Evaluation) (clean : v.warnings.val = [])
     (op : Str) (site : p.program.origin.operation.text p.program = .ok op)
     (k : DivisionKind) (a b : Number) (run : Outcome Value → Prop)
     (deliver : ∀ reply, run reply →
-      evaluate.answer.observed polls (start i ctx n) p.program = .ok (reply, v))
+      evaluate.answer.observed polls (start i ctx limits) p.program limits.steps = .ok (reply, v))
     (result : Calculated op p.program.origin.span k a b run)
     (reads : ∀ x, run (.Ok (.Number x)) → WideReads ∨ IsNarrow x) :
     FullAt op k p i a b (Program.evaluate_with_context.observed polls p none ctx) := by
-  obtain ⟨report, emit⟩ := deliver_numeric text projection p i ctx n take cost polls v clean op site run deliver
+  obtain ⟨report, emit⟩ := deliver_numeric text projection p i ctx limits take configured polls v clean op site run deliver
   refine ⟨fun zero => ?_, ?_, ?_⟩
   · obtain ⟨d, fields, _, out⟩ := report (result.1 zero)
     exact ⟨d, fields, out⟩

@@ -7,7 +7,7 @@ import sys
 from aeneas_declarations import regenerated_models
 from aeneas_declarations import (arrow_type, copied, declarations, opaque_product, recorded, rewritten,
                                  statement, unrecorded_changes)
-from linear_evaluation import GUARD, observed_evaluation, observed_steps, replace
+from linear_evaluation import GUARD, STEP_GUARD_CALLS, observed_evaluation, observed_steps, replace
 from prepare_bindings import typed_none, qualify_collection_arc
 
 
@@ -45,7 +45,7 @@ def observed_slot_writeback(evaluation, host_source, state):
     start = "  let result ←\n"
     projected = evaluation[evaluation.index(start):]
     writeback = host[host.index(start):]
-    unqualified, count = re.subn(r",\s+registers1, state1\.wide_slots\)", ")", writeback)
+    unqualified, count = re.subn(r",\s+registers1, state\.wide_slots\)", ")", writeback)
     if count != 6 or compact(unqualified) != compact(projected):
         raise ValueError("Host outcome projection differs from the extracted writeback")
     header = evaluation[:evaluation.index(start)]
@@ -54,7 +54,7 @@ def observed_slot_writeback(evaluation, host_source, state):
                      "Result (core.result.Result outcome.EvaluationOutcome outcome.RuntimeFailure) := do",
                      "Result ((core.result.Result outcome.EvaluationOutcome outcome.RuntimeFailure) ×\n"
                      "    feelite.number.WideSlots) := do")
-    return header + replace(writeback, "registers1, state1.wide_slots", "state1.wide_slots", 6)
+    return header + replace(writeback, "registers1, state.wide_slots", "state.wide_slots", 6)
 
 
 def observe_linear(model, budget, execution):
@@ -66,6 +66,7 @@ def observe_linear(model, budget, execution):
     if compact(get(budget, cancel)) != f"axiom {cancel} : evaluation_context.EvaluationContext → Result Bool":
         raise ValueError("Unexpected context check")
     sections = ["""import LinearExact
+import OutcomeCalls
 import NumberPublication
 
 open Aeneas Aeneas.Std Result ControlFlow Error
@@ -98,12 +99,14 @@ abbrev eval.source_eval.evaluate.answer := LinearExactExtract.eval.source_eval.e
     declarations_by_name = declarations(execution)
     for key, body in declarations_by_name.items():
         if key == "core.result.Result.and_then" or key.startswith((
-                "eval.evaluate_host_aware.closure_4", "outcome.RuntimeFailure.Insts.CoreConvertFromDiagnostic")):
+                "eval.evaluate_host_aware.closure", "outcome.RuntimeFailure.Insts.CoreConvertFromDiagnostic")):
+            if ".closure.closure" in key:
+                body = "set_option linter.dupNamespace false in\n" + body
             sections.append(body)
     evaluation = get(execution, state)
     observed = replace(evaluation, f"def {state}\n", f"def {state}.observed (poll : {poll_type})\n")
-    observed = replace(observed, f"{evaluate}.answer state ",
-                       f"LinearExactExtract.{evaluate}.answer.observed poll state ")
+    observed = replace(observed, f"{evaluate}.answer initial ",
+                       f"LinearExactExtract.{evaluate}.answer.observed poll initial ")
     host = source_path(regenerated_models(__file__), "ProgramEvaluation.lean").read_text()
     sections.extend([evaluation, observed, observed_slot_writeback(observed, host, state),
                      "end OutcomeCall"])
@@ -118,7 +121,7 @@ def observe_instructions(observations):
     start = source.index("def eval.source_eval.step.observed")
     execution = source[start:].replace("(poll : PowerBudgetExtract.Poll)", "(poll : PowerBudgetExtract.Polls)")
     return source[:start] + replace(execution, f"{GUARD}.observed poll budget ",
-                                    f"{GUARD}.observed (poll machine.pc) budget ", 23)
+                                    f"{GUARD}.observed (poll machine.pc) budget ", STEP_GUARD_CALLS)
 
 
 def observed_calls(source, poll):
@@ -193,10 +196,13 @@ def program_renderer(here, *, operand, inputs, binary):
     for key in conversion_types:
         if compact(get(render, key)) != compact(get(inputs, key)):
             raise ValueError("Different conversion type or label: " + key)
-    share = "alloc.rcs.arc.ArcStr.Insts.CoreConvertFromString"
+    share = "alloc.rcs.arc.ArcStr.Insts.CoreConvertFromShared0Str"
     if compact(replace(get(render, share + ".from"), arc + " Str", "OperandCall." + arc + " Str")) != compact(
             get(binary, share + ".from")):
         raise ValueError("Different shared string constructor")
+    deref = "alloc.string.String.Insts.CoreOpsDerefDerefStr.deref"
+    if compact(get(render, deref)) != compact(get(binary, deref)):
+        raise ValueError("Different string dereference")
 
     def region(start, end, code):
         nonlocal render
@@ -207,6 +213,8 @@ def program_renderer(here, *, operand, inputs, binary):
            "abbrev " + arc + " := OperandCall." + arc)
     region("/-- [alloc::rcs::arc::{impl core::convert", "/-- Trait implementation:",
            f"namespace {share}\nexport BinaryExtract.{share} («from»)\nend {share}")
+    region("/-- [alloc::string::{impl core::ops::deref::Deref<str>", "/-- [alloc::vec::",
+           f"abbrev {deref} := BinaryExtract.{deref}")
     region("/-- [feelite::value::Kinds]", "def value.Entry.name ",
            "\n".join("abbrev " + key + " := OperandCall." + key for key in shared))
     render = re.sub(r"RenderExtract\.value\.Value\.(Null|String|Number|Boolean|List|Context|Function)\b",
@@ -423,12 +431,16 @@ def aggregate_path(raw, output):
     if instance != replace(compact(get(read("BinaryProbe"), iterator)), "def ", "impl_def "):
         raise ValueError("Different median array iterator")
     domain = read("NumberDomainProbe")
+    vector_iter = "SharedAVec.Insts.CoreIterTraitsCollectIntoIteratorSharedATIter.into_iter"
+    for key, name in ((vector_iter, "RootCallers"), ("core.num.Usize.saturating_mul", "RoundedPowerDriverCallees")):
+        provider = source_path(regenerated_models(__file__), name + ".lean").read_text()
+        if compact(get(caller, key)) != compact(get(provider, key)):
+            raise ValueError("Different aggregate list dependency: " + key)
     for key, stub, source in (
         ("number.Number.compare", caller, domain),
         ("number.Number.exact_operand_ref", caller, domain),
         ("feelite_decnum.fixed_compare.exact_decimal_order", caller, domain),
         ("eval.account_data", caller, read("OperationBudgetProbe")),
-        ("diagnostic.Diagnostic.with_cause", caller, domain),
         ("eval.failure.semantic_stop", caller, domain),
         ("eval.numeric.store", caller, (source_path(regenerated_models(__file__), "RootCallers.lean")).read_text()),
         ("eval.numeric.store_exact", caller, domain),
@@ -501,6 +513,7 @@ def aggregate_path(raw, output):
         if actual != compact(reference):
             raise ValueError("Different aggregate nonzero dependency: " + key)
     linked = bind_sum(caller, raw, aggregate_calls(caller))
+    linked = replace(linked, vector_iter, "RootCall." + vector_iter)
     for name, block in declarations(linked).items():
         if opaque_product(block):
             raise ValueError(f"Extracted aggregate declaration has no body: {name}")
@@ -564,7 +577,6 @@ def count_path(raw, output):
     count = "eval.builtin_list.count"
     matcher = "eval.builtin_binding.match_candidates"
     collection = "value.Collection.as_slice"
-    view = "Tuple.Insts.CoreOpsFunctionFnOnceTupleShared0CollectionShared0Slice"
     deref = "alloc.rcs.arc.Arc.Insts.CoreOpsDerefDeref.deref"
     binary = source_path(regenerated_models(__file__), "BinaryCalls.lean").read_text()
     pointer = get(binary, deref).replace("OperandCall.alloc.rcs.arc.Arc", "alloc.rcs.arc.Arc")
@@ -581,7 +593,6 @@ def count_path(raw, output):
                                     "eval.BuiltinArguments", "value.Kinds")),
         (listing, caller, common),
         (listing, operand, ("value.Collection", "value.CollectionBacking")),
-        (listing, binding, ("eval.builtin_collection.failure",)),
     ):
         for key in keys:
             if statement(part[key]) != statement(reference[key]):
@@ -640,8 +651,7 @@ def count_path(raw, output):
         "core.option.Option.is_none_or", "eval.builtin_binding.Element.kind",
         "eval.builtin_binding.conforms", "syntax.forms.Form", "eval.builtin_binding.CollectionContract",
         "syntax.forms.collection_forms", "eval.builtin_binding.collection_contract", check)
-    calls = (collection, view, "eval.builtin_collection.failure", "eval.builtin_collection.require_list_collection",
-             "eval.builtin_collection.require_list", evaluate + ".closure")
+    calls = (collection,)
     for part, keys in ((binding, (*required, matcher)), (listing, (*calls, evaluate)), (caller, (validate, entry))):
         if not set(keys) <= part.keys():
             raise ValueError("Incomplete count path")

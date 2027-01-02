@@ -91,10 +91,12 @@ fn write_warnings(out: &mut impl Write, warnings: &[Diagnostic]) -> io::Result<(
 
 fn write_value(out: &mut impl Write, value: &Value, output: Output) -> io::Result<()> {
     match output {
-        Output::Json => out.write_all(&value.to_json().expect("public JSON"))?,
-        Output::TaggedJson => {
-            out.write_all(&value.to_tagged_json().expect("public tagged JSON"))?
-        }
+        Output::Json => out.write_all(&value.to_json(usize::MAX).expect("public JSON"))?,
+        Output::TaggedJson => out.write_all(
+            &value
+                .to_tagged_json(usize::MAX)
+                .expect("public tagged JSON"),
+        )?,
         Output::HostDecimal => {
             // Sign, up to 38 digits on each side, and a decimal point.
             let text = value

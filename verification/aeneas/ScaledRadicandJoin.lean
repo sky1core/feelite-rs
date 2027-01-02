@@ -10,6 +10,7 @@ open ScaledRadicandSpec
 open DivisionCorePremises (encodeWords_length wordsValue wordsValue_encode wordsValue_lt)
 open private divWordModel from DivisionCorePremises
 open AggregateDecimalExpansionSpec (blocks)
+open core.convert.num.FromU128U64 (from_val_eq)
 
 private theorem dropDivision (words : AggregateDecimalDownshiftSpec.Words) (divisor : U64)
     (positive : 0 < divisor.val) :
@@ -51,9 +52,12 @@ theorem prepare (cut : CutStatement) (divide : DivisionStatement)
     rw [division.pair.value]
     exact steps.value
   refine ⟨v.slice, t, b, a, sticky, ⟨w, q, r, v, trimmed, division, steps, rfl⟩, ?_,
-    ⟨steps.bound, trimmed.bound, trimmed.leading⟩, ?_⟩
+    ⟨by simpa only [from_val_eq] using steps.bound, trimmed.bound, trimmed.leading⟩, ?_⟩
   · exact steps.length.trans (Nat.add_le_add_right length _)
-  · exact scale _ _ _ _ _ _ _ _ _ _ positive down up trimmed.value trimmed.bound expansion
+  · change SquareRootStorageDecisionSpec.Scaled _ _
+      (SquareRootMidpointSpec.num (wordsValue v.val) _ _ _ _) _
+    simpa only [SquareRootMidpointSpec.num, SquareRootMidpointSpec.den, from_val_eq] using
+      scale _ _ _ _ _ _ _ _ _ _ positive down up trimmed.value trimmed.bound expansion
 
 theorem composed (preparation : PreparationStatement) (layout : LayoutStatement)
     (domain : DomainStatement) : Statement := by
@@ -66,7 +70,9 @@ theorem composed (preparation : PreparationStatement) (layout : LayoutStatement)
   refine ⟨existsLayout, ?_⟩
   intro root rem trial shape
   obtain ⟨initial, width, spare⟩ := buffers root rem trial shape
-  exact SquareRootStorageDecision.statement contracts.1 input root rem trial initial width spare d t b k.val a sticky
-    prepared.parts (wordsValue s.val) i j e prepared.scale.value (domain e)
+  simpa only [from_val_eq] using
+    SquareRootStorageDecision.statement contracts.1 input root rem trial initial width spare
+      (core.convert.num.FromU128U64.from d) (core.convert.num.FromU128U64.from t) b k.val a sticky prepared.parts (wordsValue s.val) i j e
+      (by simpa only [from_val_eq] using prepared.scale.value) (domain e)
 
 end Feelite.ScaledRadicand

@@ -9,6 +9,7 @@ mod environment;
 mod eval;
 mod evaluation_context;
 mod expression;
+mod expression_parser;
 mod host_callbacks;
 mod host_shapes;
 mod iteration;
@@ -40,9 +41,13 @@ mod host_callback_integration_tests;
 
 pub use compile_options::CompileOptions;
 pub use diagnostic::{Diagnostic, Span};
-pub use environment::{BindingError, DivisionMode, Environment, PreparedInput};
+pub use environment::{BindingError, DivisionMode, Environment, EvaluationLimits, PreparedInput};
 pub use evaluation_context::{CancellationSignal, ContextKey, EvaluationContext};
-pub use expression::{Argument, BinaryOperator, Call, CalledFunction, Expression, ExpressionKind};
+pub use expression::{
+    Argument, BinaryOperator, Call, CalledFunction, ContextLiteral, ContextLiteralEntry,
+    Expression, ExpressionKind, IterationKind, ListLiteral,
+};
+pub use expression_parser::ExpressionParser;
 pub use host_callbacks::{
     HostCallReport, HostCallback, HostFunction, HostIssue, HostRegistrationError,
 };

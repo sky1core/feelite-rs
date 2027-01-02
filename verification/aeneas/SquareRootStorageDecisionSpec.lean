@@ -35,14 +35,14 @@ def GeometryStatement : Prop :=
     (e = true ↔ ∃ y : Nat, a = b * y ^ 2) ∧
     ∀ y : Nat, Nearest n d y → Nearest a b y ∧ (a = b * q ^ 2 → y = q)
 
-def Trace (root rem : Words) (e : Bool) (d r b : U64) (sticky : Bool) (inc : Bool) : Prop :=
+def Trace (root rem : Words) (e : Bool) (d r : U128) (b : U64) (sticky : Bool) (inc : Bool) : Prop :=
   if e then inc = false else
     ∃ (ext : Words) (ord : Ordering), ext.val = root.val ++ [0#u64] ∧
       payload.compare_equal_width core.cmp.OrdU64 rem ext = .ok ord ∧
       Decision (wordsValue root.val) (refineSide ord d r b sticky) inc
 
 def RoundingStatement : Prop :=
-  ∀ (n den : Nat) (root rem : Words) (e : Bool) (d r b : U64) (sticky : Bool),
+  ∀ (n den : Nat) (root rem : Words) (e : Bool) (d r : U128) (b : U64) (sticky : Bool),
     SquareRootMidpointSpec.Direct n den root rem e d r b sticky →
     ∃ inc, Trace root rem e d r b sticky inc ∧
       Nearest n den (rounded (wordsValue root.val) inc)
@@ -84,7 +84,7 @@ def Conclusion (a b : Nat) (v : Words) (inc : Bool) (e : I64) : Prop :=
 def Statement : Prop :=
   Contracts → ∀ input root rem trial : Words, Inputs input root rem trial →
     rem.val.length = root.val.length + 1 → input.val.length + 2 ≤ 2 * root.val.length →
-    ∀ (d r b : U64) (k t : Nat) (sticky : Bool), SquareRootMidpointSpec.Parts d r b k t sticky →
+    ∀ (d r : U128) (b : U64) (k t : Nat) (sticky : Bool), SquareRootMidpointSpec.Parts d r b k t sticky →
     ∀ (c i j : Nat) (e : I64),
     let a := c * 10 ^ i
     let den := d.val * 10 ^ j

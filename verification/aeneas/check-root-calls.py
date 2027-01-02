@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Bound direct root calls on each path of the structured Charon output."""
 from collections import Counter
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -39,6 +40,12 @@ def check(crate):
     decimal = prefix + "decimal_sqrt"
     sample = prefix + "sample_ratio::sample_ratio"
     if crate["crate_name"] == "feelite_decnum":
+        division, = (f for f in crate["fun_decls"] if f and
+                     f["item_meta"]["name"] == [{"Ident": [part, 0]} for part in
+                                               (prefix + "sample_ratio::divide_ratio").split("::")])
+        text = division["item_meta"]["source_text"]
+        if hashlib.sha256(text.encode()).hexdigest() != "1d2428ce2bb01cad0fe95371047e27cde6a5c2653cc9ad1f0896f39bf1f92115":
+            raise ValueError("Unexpected sample ratio division source")
         calls = {
             decimal: [sample],
             sample: [prefix + "sample_ratio::ratio_scaling",

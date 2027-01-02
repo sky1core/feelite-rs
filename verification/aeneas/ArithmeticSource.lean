@@ -7,6 +7,7 @@ import ArithmeticPublic
 #print axioms Feelite.NestedArithmetic.evaluated
 #print axioms Feelite.NestedArithmetic.deliver
 #print axioms Feelite.NestedArithmetic.checked
+#print axioms Feelite.NestedArithmetic.StepLimit.not_completed
 #print axioms Feelite.NestedArithmetic.context
 #print axioms Feelite.NestedArithmetic.basic
 #print axioms Feelite.NestedArithmetic.unique

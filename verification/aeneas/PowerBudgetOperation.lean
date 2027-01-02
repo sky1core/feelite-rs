@@ -12,18 +12,16 @@ open PowerBudgetExtract.eval.state (Evaluation)
 open RestatementView (StoredValue stored ValidSlots IsNarrow WideReads StoreValue)
 open feelite.number (WideSlots)
 
-theorem returned_number_with_bounded_input
+theorem returned_number_with_configured_scale
     (integers : feelite.Feelite.IntegerProjectionPremises.Contracts) (exponents : BoundaryCallerPremises.ExponentContracts)
     (lib : BoundaryFinalStatementTypes.PowerLibraryContracts)
     (kernel : RoundedPowerDriver.KernelStage)
     (bound : RoundedPowerDriver.StageBound) (std : RoundedPowerDriver.CoreUnits)
     (domain : (PublicClassificationPremises.Contracts ∧ PublicClassificationSpec.I64ToI32Contract))
-    (option : CheckedOption)
-    {state : Evaluation} {input configuredScale ctx} {charges : List Usize}
+    {state : Evaluation} {input configuredScale ctx limits}
     {stops : ℕ → Bool} {span : Span} {base exponent : Option Number}
     {remaining left : Usize} {n : Number}
-    (run : Evaluation.with_context input configuredScale ctx state.wide_slots = .ok state)
-    (debits : Charges state.operations charges remaining)
+    (run : Evaluation.with_context input configuredScale ctx state.wide_slots limits = .ok state)
     (selection : PowerScaleInputs.Selected configuredScale)
     {out : WideSlots}
     (validSlots : ValidSlots state.wide_slots)
@@ -39,10 +37,9 @@ theorem returned_number_with_bounded_input
   intro reads content
   obtain ⟨validOut, v, rv, b, e, x, y, k, rb, re, rx, ry, integer, range, valid, rounds, fits, classified⟩ :=
     operate_proved_returned_number integers exponents lib kernel bound std domain
-      (PowerScaleInputs.initialized selection run).1
-      (power_remaining_bound run (checked_charges option debits)) validSlots ret reads content
+      (PowerScaleInputs.initialized selection run).1 validSlots ret reads content
   exact ⟨validOut, b, e, x, y, v, k, rb, re, rx, ry, rv, integer, range, valid, rounds, fits, classified⟩
 
 end Feelite.PowerBudgetInputs
 
-#print axioms Feelite.PowerBudgetInputs.returned_number_with_bounded_input
+#print axioms Feelite.PowerBudgetInputs.returned_number_with_configured_scale

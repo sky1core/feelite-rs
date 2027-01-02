@@ -15,7 +15,7 @@ fn filter_ranges_and_quantifiers_publish_values() {
         ("every i in [null,-2,0] satisfies 1/i > 0", b"false"),
     ] {
         let value = compile(source).unwrap().evaluate_value().unwrap();
-        assert_eq!(value.to_json().unwrap(), expected, "{source}");
+        assert_eq!(value.to_json(usize::MAX).unwrap(), expected, "{source}");
     }
 }
 

@@ -8,6 +8,7 @@ from io import StringIO
 import re
 
 from prepare_bindings import decl, once
+from aeneas_declarations import copied, unrecorded
 
 
 def qualify_core_opens(out, selected):
@@ -25,6 +26,38 @@ def qualify_core_opens(out, selected):
         selected[module] = out
 
 
+def link_list_builder(model, interval):
+    with_layout = "value.Collection.with_layout"
+    model = once(model, "\nend StackExtract", "\n" +
+                 copied(interval, with_layout, decl(interval, with_layout)) + "\n\nend StackExtract")
+    builder = "eval.state.Evaluation.list_from"
+    opaque = decl(model, builder)
+    actual = decl(interval, builder)
+    signature = " ".join(actual.partition(":= do")[0].split())
+    expected = (" ".join(opaque.split()).replace("axiom ", "def ", 1)
+                .replace(": PowerBudgetExtract.eval.state.Evaluation → feelite.diagnostic.Span → Str → Std.Usize → T1 →",
+                         "(self : PowerBudgetExtract.eval.state.Evaluation) (span : feelite.diagnostic.Span) "
+                         "(«name» : Str) (new_rows : Std.Usize) (build : T1) :"))
+    if signature != expected:
+        raise ValueError("Different Evaluation::list_from signature")
+    declarations = []
+    for name in (
+            "core.mem.size_of",
+            builder + ".closure",
+            builder + ".closure.Insts.CoreOpsFunctionFnOnceTupleDepthLimitEvaluationFailure.call_once",
+            builder + ".closure.Insts.CoreOpsFunctionFnOnceTupleDepthLimitEvaluationFailure",
+            builder):
+        code = decl(interval, name)
+        for used in ("value.DepthLimit", "value.ValueLayout.check_depth", with_layout, "eval.collection_depth_limit"):
+            code = code.replace(used, "StackExtract." + used)
+        code = code.replace("eval.state.Evaluation.spend_memory", "BinaryExtract.eval.state.Evaluation.spend_memory")
+        code = code.replace("core.num.Usize.saturating_mul", "feelite.core.num.Usize.saturating_mul")
+        declarations.append(copied(interval, name, code))
+    start = model.index("/-- [feelite::eval::state::{feelite::eval::state::Evaluation<'a>}::list_from]:")
+    end = model.index(opaque, start) + len(opaque)
+    return model[:start] + "\n\n".join(declarations) + model[end:]
+
+
 def prepare(here, base, out):
     out.mkdir()
     expression = import_module("prepare-expression")
@@ -34,6 +67,17 @@ def prepare(here, base, out):
         (out / (name + ".lean")).write_text(code)
 
     model = source_path(here, "LinearIndex.lean").read_text()
+    result_test = "core.result.Result.is_err"
+    opaque_test = decl(model, result_test)
+    if " ".join(opaque_test.split()) != (
+            "axiom core.result.Result.is_err {T : Type _} {E : Type _} : "
+            "core.result.Result T E → Result Bool"):
+        raise ValueError("Different Result discriminant test")
+    tested = opaque_test.replace("axiom ", "abbrev ", 1) + " := @feelite.core.result.Result.is_err T E"
+    model = once(unrecorded(model, opaque_test), opaque_test, tested)
+    interval = source_path(here, "LinearInterval.lean").read_text()
+    model = link_list_builder(model, interval)
+    write("LinearIndex", model)
     budget = (base / "ExactProof/OperationBudgetProbe.lean").read_text()
     publication = (base / "ExactProof/NumberPublication.lean").read_text()
     collection = source_path(here, "CollectionIndexCalls.lean").read_text()
@@ -96,7 +140,7 @@ def prepare(here, base, out):
     boundary = (here / "IndexOperand.lean").read_text()
     write("IndexOperand", once(boundary, "import DivisionProof",
           "import CoreWorld.DivisionProof\nset_option linter.unusedSimpArgs false"))
-    modules = ("LinearOrdering", "OrderingKey", "OrderingHost", "OrderingLowering", "LinearIndex", "IntegerProjection",
+    modules = ("LinearOrdering", "OrderingKey", "OrderingHost", "OrderingLowering", "IntegerProjection",
                "IndexInstructions", "IndexCollection", "IndexLowering", "IndexSelection", "IndexRun", "IndexPreparedRun", "IndexLiteralRun", "IndexPublic")
     for module in modules:
         write(module, source_path(here, module + ".lean").read_text())

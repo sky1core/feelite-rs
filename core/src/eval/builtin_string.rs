@@ -7,8 +7,6 @@ use super::{
 };
 use crate::syntax::StringBuiltin as S;
 
-const CASE_BYTES: &str = "Unicode case string bytes";
-
 fn next_is_cased(mut chars: impl Iterator<Item = char>) -> bool {
     chars
         .find(|&c| !in_char_ranges(CASE_IGNORABLE, c))
@@ -21,30 +19,17 @@ struct Call<'a> {
 }
 
 impl Call<'_> {
-    fn resource(&self, detail: &str) -> EvaluationFailure {
-        Diagnostic::new(self.span, "RESOURCE_LIMIT", detail)
-            .at_operation(self.name)
-            .into()
-    }
-
     fn domain(&self, detail: &str) -> EvaluationFailure {
         failure(self.span, self.name, detail)
     }
 
-    fn bounded(&self, bytes: usize, detail: &str) -> EvaluationResult<()> {
-        (bytes <= crate::limits::MAX_VALUE_STRING_BYTES)
+    fn bounded(&self, bytes: usize, max_bytes: usize) -> EvaluationResult<()> {
+        (bytes <= max_bytes.min(isize::MAX as usize))
             .then_some(())
-            .ok_or_else(|| self.resource(detail))
+            .ok_or_else(|| state::memory_diagnostic(self.span, self.name).into())
     }
 
-    fn text<'a>(&self, value: &'a Value) -> EvaluationResult<&'a str> {
-        match value {
-            Value::String(text) => Ok(text),
-            _ => Err(self.domain("a string value is required")),
-        }
-    }
-
-    fn substring(&self, text: &str, integers: &IntegerSlots) -> EvaluationResult<Value> {
+    fn substring<'a>(&self, text: &'a str, integers: &IntegerSlots) -> EvaluationResult<&'a str> {
         let (from_end, offset) =
             builtin_list::position_from_edge(self.span, self.name, integers.first, text.len())?;
         let start = if from_end {
@@ -67,47 +52,45 @@ impl Call<'_> {
                     )
                 })?,
         };
-        Ok(Value::String(rest[..end].into()))
+        Ok(&rest[..end])
     }
 
-    fn push_mapped(&self, output: &mut String, c: char) -> EvaluationResult<()> {
-        self.bounded(output.len() + c.len_utf8(), CASE_BYTES)?;
+    fn push_mapped(&self, output: &mut String, c: char, max_bytes: usize) -> EvaluationResult<()> {
+        self.bounded(output.len() + c.len_utf8(), max_bytes)?;
+        super::reserve_string_append(output, c.len_utf8());
         output.push(c);
         Ok(())
     }
 
-    fn upper_case(&self, text: &str) -> EvaluationResult<Value> {
-        let mut output = String::with_capacity(text.len());
+    fn upper_case(&self, text: &str, max_bytes: usize) -> EvaluationResult<String> {
+        let mut output = String::new();
         for mapped in text.chars().flat_map(char::to_uppercase) {
-            self.push_mapped(&mut output, mapped)?;
+            self.push_mapped(&mut output, mapped, max_bytes)?;
         }
-        Ok(Value::String(output.into()))
+        Ok(output)
     }
 
-    fn lower_case(&self, text: &str) -> EvaluationResult<Value> {
-        let mut output = String::with_capacity(text.len());
+    fn lower_case(&self, text: &str, max_bytes: usize) -> EvaluationResult<String> {
+        let mut output = String::new();
         for (i, c) in text.char_indices() {
             if c == 'Σ' {
-                self.bounded(output.len() + 'σ'.len_utf8(), CASE_BYTES)?;
+                self.bounded(output.len() + 'σ'.len_utf8(), max_bytes)?;
                 let final_sigma = next_is_cased(text[..i].chars().rev())
                     && !next_is_cased(text[i + c.len_utf8()..].chars());
+                super::reserve_string_append(&mut output, 'σ'.len_utf8());
                 output.push(if final_sigma { 'ς' } else { 'σ' });
             } else {
                 for mapped in c.to_lowercase() {
-                    self.push_mapped(&mut output, mapped)?;
+                    self.push_mapped(&mut output, mapped, max_bytes)?;
                 }
             }
         }
-        Ok(Value::String(output.into()))
+        Ok(output)
     }
 
-    fn join(&self, args: &[Value]) -> EvaluationResult<Value> {
+    fn join(&self, args: &[Value], max_bytes: usize) -> EvaluationResult<Option<String>> {
         let Value::List(list) = &args[0] else {
-            return Err(builtin_collection::failure(
-                self.span,
-                self.name,
-                "a list value is required",
-            ));
+            return Ok(None);
         };
         let delimiter = match args.get(1) {
             Some(Value::String(text)) => text.as_ref(),
@@ -117,25 +100,23 @@ impl Call<'_> {
         let mut prefix = "";
         for text in list.as_slice().iter().filter_map(Value::as_str) {
             let extra = prefix.len().saturating_add(text.len());
-            self.bounded(output.len().saturating_add(extra), "joined string bytes")?;
+            self.bounded(output.len().saturating_add(extra), max_bytes)?;
+            super::reserve_string_append(&mut output, extra);
             output.push_str(prefix);
             output.push_str(text);
             prefix = delimiter;
         }
-        Ok(Value::String(output.into()))
+        Ok(Some(output))
     }
 }
 
-fn before(text: &str, pattern: &str) -> Value {
-    Value::String(text[..text.find(pattern).unwrap_or(0)].into())
+fn before<'a>(text: &'a str, pattern: &str) -> &'a str {
+    &text[..text.find(pattern).unwrap_or(0)]
 }
 
-fn after(text: &str, pattern: &str) -> Value {
-    Value::String(
-        text.find(pattern)
-            .map_or("", |at| &text[at + pattern.len()..])
-            .into(),
-    )
+fn after<'a>(text: &'a str, pattern: &str) -> &'a str {
+    text.find(pattern)
+        .map_or("", |at| &text[at + pattern.len()..])
 }
 
 fn codepoint_count(text: &str) -> usize {
@@ -146,6 +127,7 @@ fn codepoint_count(text: &str) -> usize {
 }
 
 pub(super) fn evaluate(
+    state: &mut Evaluation<'_>,
     operation: S,
     name: &str,
     span: Span,
@@ -153,25 +135,37 @@ pub(super) fn evaluate(
     integers: &IntegerSlots,
 ) -> EvaluationResult<Value> {
     let call = Call { name, span };
-    let text = || call.text(&args[0]);
-    let pattern = || call.text(&args[1]);
-    match operation {
-        S::Join => call.join(args),
-        S::Length => {
-            let text = text()?;
-
-            Ok(Value::Number(
-                Number::from_u64(codepoint_count(text) as u64),
-            ))
+    let max_bytes = state.memory_remaining();
+    use Value::{Number as Numeric, String as Text};
+    match (operation, args) {
+        (S::Join, _) => match call.join(args, max_bytes)? {
+            Some(joined) => state.string(span, name, &joined),
+            None => Ok(Value::Null),
+        },
+        (S::Length, [Text(text)]) => Ok(Value::Number(Number::from_u64(
+            codepoint_count(text) as u64
+        ))),
+        (S::Substring, [Text(text), Numeric(_)] | [Text(text), Numeric(_), Numeric(_)]) => {
+            state.string(span, name, call.substring(text, integers)?)
         }
-        S::Substring => call.substring(text()?, integers),
-        S::UpperCase => call.upper_case(text()?),
-        S::LowerCase => call.lower_case(text()?),
-        S::StartsWith => Ok(Value::Boolean(text()?.starts_with(pattern()?))),
-        S::EndsWith => Ok(Value::Boolean(text()?.ends_with(pattern()?))),
-        S::Contains => Ok(Value::Boolean(text()?.contains(pattern()?))),
-        S::Before => Ok(before(text()?, pattern()?)),
-        S::After => Ok(after(text()?, pattern()?)),
+        (S::UpperCase, [Text(text)]) => {
+            state.string(span, name, &call.upper_case(text, max_bytes)?)
+        }
+        (S::LowerCase, [Text(text)]) => {
+            state.string(span, name, &call.lower_case(text, max_bytes)?)
+        }
+        (S::StartsWith, [Text(text), Text(pattern)]) => {
+            Ok(Value::Boolean(text.starts_with(pattern.as_ref())))
+        }
+        (S::EndsWith, [Text(text), Text(pattern)]) => {
+            Ok(Value::Boolean(text.ends_with(pattern.as_ref())))
+        }
+        (S::Contains, [Text(text), Text(pattern)]) => {
+            Ok(Value::Boolean(text.contains(pattern.as_ref())))
+        }
+        (S::Before, [Text(text), Text(pattern)]) => state.string(span, name, before(text, pattern)),
+        (S::After, [Text(text), Text(pattern)]) => state.string(span, name, after(text, pattern)),
+        _ => Ok(Value::Null),
     }
 }
 
@@ -201,12 +195,12 @@ mod tests {
             };
             let input = args[0].as_str().unwrap();
             let rendered = if upper {
-                call.upper_case(input)
+                call.upper_case(input, usize::MAX)
             } else {
-                call.lower_case(input)
+                call.lower_case(input, usize::MAX)
             }
             .unwrap_or_else(|_| panic!("the mapped result fits the string limit"));
-            assert_eq!(rendered.as_str(), Some(expected.as_str()));
+            assert_eq!(rendered, expected);
         }
     }
 
@@ -230,9 +224,9 @@ mod tests {
             ("\u{0345}Σ", "\u{0345}σ"),
         ] {
             let value = call
-                .lower_case(input)
+                .lower_case(input, usize::MAX)
                 .unwrap_or_else(|_| panic!("small output fits"));
-            assert_eq!(value.as_str(), Some(expected), "{input}");
+            assert_eq!(value, expected, "{input}");
         }
     }
 
@@ -260,14 +254,14 @@ mod tests {
             span,
         };
         let fitted = call
-            .join(&args)
+            .join(&args, usize::MAX)
             .unwrap_or_else(|_| panic!("small output fits"));
         let words = Value::new_list(vec![Value::new_string(b"a").unwrap(); 4]).unwrap();
         let long_separator = Value::new_string("é".repeat(15_000).as_bytes()).unwrap();
         assert!(
-            matches!(call.join(&[words,long_separator]),Err(EvaluationFailure::Failure(d)) if d.code=="RESOURCE_LIMIT")
+            matches!(call.join(&[words,long_separator], 1024),Err(EvaluationFailure::Failure(d)) if d.code=="RESOURCE_LIMIT")
         );
-        assert_eq!(fitted.as_str(), Some(expected.as_str()));
+        assert_eq!(fitted, Some(expected));
     }
 
     #[test]
@@ -288,21 +282,37 @@ fn pure_string_operations_preserve_code_points_and_diagnostics() {
     let output = |result: EvaluationResult<Value>| {
         result.unwrap_or_else(|e| panic!("{}", e.into_diagnostic()))
     };
-    let text = |result: EvaluationResult<Value>| output(result).as_str().unwrap().to_owned();
+    let context = EvaluationContext::new();
+    let mut state = Evaluation::with_context(
+        None,
+        feelite_decnum::DecimalScale::DEFAULT,
+        &context,
+        WideSlots::default(),
+        crate::EvaluationLimits::default(),
+    );
     let source = "🦉é猫";
     assert_eq!(codepoint_count(source), 3);
     assert_eq!(
-        text(call.substring(
+        call.substring(
             source,
             &IntegerSlots {
                 first: Some(-2),
                 length: Some(Some(1))
             }
-        )),
+        )
+        .unwrap_or_else(|e| panic!("{}", e.into_diagnostic())),
         "é"
     );
-    assert_eq!(text(call.lower_case("ΟΣ")), "ος");
-    assert_eq!(text(call.upper_case("ß")), "SS");
+    assert_eq!(
+        call.lower_case("ΟΣ", usize::MAX)
+            .unwrap_or_else(|e| panic!("{}", e.into_diagnostic())),
+        "ος"
+    );
+    assert_eq!(
+        call.upper_case("ß", usize::MAX)
+            .unwrap_or_else(|e| panic!("{}", e.into_diagnostic())),
+        "SS"
+    );
     assert!(source.contains("é"));
     for (op, name, pattern) in [
         (S::StartsWith, "starts with", "🦉"),
@@ -314,12 +324,12 @@ fn pure_string_operations_preserve_code_points_and_diagnostics() {
             length: None,
         };
         assert!(matches!(
-            output(evaluate(op, name, span, &args, &integers)),
+            output(evaluate(&mut state, op, name, span, &args, &integers)),
             Value::Boolean(true)
         ));
     }
-    assert_eq!(before(source, "é").as_str().unwrap(), "🦉");
-    assert_eq!(after(source, "é").as_str().unwrap(), "猫");
+    assert_eq!(before(source, "é"), "🦉");
+    assert_eq!(after(source, "é"), "猫");
 
     let args = [
         Value::new_list(vec![
@@ -331,9 +341,9 @@ fn pure_string_operations_preserve_code_points_and_diagnostics() {
         Value::String("|".into()),
     ];
     let joined = call
-        .join(&args)
+        .join(&args, usize::MAX)
         .unwrap_or_else(|e| panic!("{}", e.into_diagnostic()));
-    assert_eq!(joined.as_str(), Some("🦉|猫"));
+    assert_eq!(joined.as_deref(), Some("🦉|猫"));
     assert_eq!(
         call.substring(
             source,
@@ -348,7 +358,7 @@ fn pure_string_operations_preserve_code_points_and_diagnostics() {
         "INVALID_ARGUMENT"
     );
     assert_eq!(
-        call.upper_case(&"ΐ".repeat(12_000))
+        call.upper_case(&"ΐ".repeat(120), 128)
             .unwrap_err()
             .into_diagnostic()
             .code,

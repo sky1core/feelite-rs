@@ -113,7 +113,7 @@ fn a_general_root_can_keep_a_storable_nonpublic_intermediate() {
                 .unwrap()
                 .evaluate_value()
                 .unwrap()
-                .to_json()
+                .to_json(usize::MAX)
                 .unwrap(),
             b"0"
         );

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-use std::num::NonZeroU64;
+use std::num::NonZeroU128;
 
 use crate::Number;
 use feelite_decnum::{
@@ -45,7 +45,7 @@ pub(super) struct Plan {
     aligned_words: u128,
     base: Basis,
     samples: u64,
-    denominator: NonZeroU64,
+    denominator: NonZeroU128,
 }
 
 pub(super) struct VarianceNumerator {
@@ -65,10 +65,9 @@ impl VarianceNumerator {
 
 impl Plan {
     pub(super) fn prepare<'a>(count: usize, input: impl IntoIterator<Item = &'a Number>) -> Self {
-        // stddev returns early below two samples; validated list and call
-        // sizes are at most 2^20, so n(n−1) is nonzero and fits in u64.
         let samples = count as u64;
-        let denominator = NonZeroU64::MIN.saturating_add(samples * (samples - 1) - 1);
+        let denominator = NonZeroU128::new(u128::from(samples) * u128::from(samples - 1))
+            .expect("sample deviation requires at least two samples");
         let values = super::nonzero_terms(count, input);
         let base = Basis(values.iter().map(|value| value.exponent).min().unwrap_or(0));
         let mut aligned_words = 0;
@@ -89,7 +88,7 @@ impl Plan {
     /// At a shared exponent e, let q_i = x_i / 10^e. Sample variance
     /// before its sole rounding (sqrt) is
     /// (n * sum(q_i²) - sum(q_i)²) * 10^(2e) / (n * (n-1)).
-    pub(super) fn calculate(self) -> (VarianceNumerator, NonZeroU64) {
+    pub(super) fn calculate(self) -> (VarianceNumerator, NonZeroU128) {
         // A u64 sample count adds one limb at most to each moment, yielding
         // two limbs over twice the aligned width and one spare carry limb.
         let width = 2 * self.aligned_words as usize + 3;
@@ -166,7 +165,7 @@ mod tests {
     use super::*;
     use feelite_decnum::Uint256;
 
-    fn exact_sample_ratio(values: &[FixedExactDecimal]) -> (VarianceNumerator, u64) {
+    fn exact_sample_ratio(values: &[FixedExactDecimal]) -> (VarianceNumerator, u128) {
         let numbers: Vec<_> = values
             .iter()
             .map(|value| {
@@ -281,7 +280,7 @@ mod tests {
                     if numerator == 0 { 0 } else { 2 * i128::from(b) }
                 )
             );
-            assert_eq!(d, (nums.len() * (nums.len() - 1)) as u64);
+            assert_eq!(d, (nums.len() * (nums.len() - 1)) as u128);
         }
     }
 
@@ -305,7 +304,7 @@ mod tests {
                     (small(&n), n.exponent()),
                     (expected, 2 * i128::from(exponent))
                 );
-                assert_eq!(u128::from(d), expected);
+                assert_eq!(d, expected);
             }
         }
     }
